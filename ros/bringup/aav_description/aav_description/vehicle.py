@@ -342,6 +342,24 @@ REJOIN_MAX_GAP = 1.5
 REJOIN_MAX_DETOUR = 2.0
 
 
+# How ekf_global's uncertainty grows (ekf_noise:=, TODO 318, a challenger, 30 Nov). time:
+# by the clock, as robot_localization's process noise does by default, so a car standing
+# 20 s thinks its heading could be 26 degrees off and the first GPS heading as it sets off
+# (10 degrees of noise at 0.3 m/s) turns it at once. motion: robot_localization's
+# dynamic_process_noise_covariance, the growth scaled by the speed squared: nothing while
+# standing (the wheels and gyro say it isn't turning), today's at 1 m/s.
+EKF_NOISES = ('time', 'motion')
+DEFAULT_EKF_NOISE = 'time'
+
+
+def check_ekf_noise(name):
+    """Return ekf_noise:= checked: time or motion; empty gives DEFAULT_EKF_NOISE."""
+    name = (name or DEFAULT_EKF_NOISE).strip().lower()
+    if name not in EKF_NOISES:
+        raise ValueError(f'ekf_noise:={name}: one of {", ".join(EKF_NOISES)}')
+    return name
+
+
 def check_replan_from(name):
     """Return replan_from:= checked: car or path; empty gives DEFAULT_REPLAN_FROM."""
     name = (name or DEFAULT_REPLAN_FROM).strip().lower()

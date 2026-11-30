@@ -21,7 +21,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
       [ndt:=false] [ndt_ekf:=false] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
       [kiss_icp:=false]
-      [kiss_ekf:=false] [lane_pose:=false]
+      [kiss_ekf:=false] [lane_pose:=false] [ekf_noise:=]
       [plan_around:=true] [things:=false]
       [watchdog:=true] [geofence:=true] [geofence_radius:=]
       [watch_hud:=false] [faults:=false] [spine:=false] [arm:=true]
@@ -272,6 +272,10 @@ bench's argument names:
                       config/ekf_global_lane.yaml). Needs the camera. Empty: the
                       stack's choice (on in ours since 17 Nov, where there is a camera
                       and a lane map; stacks.yaml's pose level, ekf_lane)
+  ekf_noise:=motion   a challenger (TODO 318): ekf_global's uncertainty grows with the
+                      speed, not the clock, so the heading a standing car had is kept
+                      when it sets off. Empty: the stack's choice (time; stacks.yaml's
+                      pose level, ekf_motion)
   truth_pose:=true    a test (the wiggle, TODO 149): the simulator's truth is the car's pose.
                       No ekf_global; aav_sim_models's truth_localizer publishes
                       /localization/odom/global and map -> odom so that map -> base_link
@@ -513,7 +517,8 @@ STACK_FALLBACK = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.D
                   'lane_costs': 'false', 'lane_source': DEFAULT_LANE_SOURCE, 'lane_route': 'false',
                   'costmap_chunks': 'off', 'kerbs': 'false', 'things': 'false',
                   'lane_graph': DEFAULT_LANE_GRAPH,
-                  'local_chunks': 'false', 'lane_pose': 'false'}
+                  'local_chunks': 'false', 'lane_pose': 'false',
+                  'ekf_noise': vehicle.DEFAULT_EKF_NOISE}
 
 
 ODOM_LIDARS = ('kiss_icp', 'kinematic_icp')
@@ -757,6 +762,7 @@ def launch_setup(context):
                                   if pose_ndt and world == worlds.CAMPUS else ''),
                 global_ekf=str(not truth_pose).lower(),
                 lane_pose=str(lane_pose).lower(), lane_map=pose_map,
+                ekf_noise=vehicle.check_ekf_noise(arg('ekf_noise')),
                 localization_health_impl=vehicle.check_localization_health_impl(
                     arg('localization_health_impl'))),
     ]
@@ -1519,6 +1525,10 @@ def generate_launch_description():
                               description='true: the planner plans round what the radar '
                                           'and lidar see; false: the map only, so the car '
                                           'stops for it'),
+        DeclareLaunchArgument('ekf_noise', default_value=stacks.CHOSEN,
+                              description="ekf_global's uncertainty grows by the clock "
+                                          '(time) or with the speed (motion, a challenger, '
+                                          "TODO 318). Empty: the stack's choice (time)"),
         DeclareLaunchArgument('lane_pose', default_value=stacks.CHOSEN,
                               description='the lane finder as a pose sensor into ekf_global '
                                           "(aav_lane_pose, TODO 155). Empty: the stack's "

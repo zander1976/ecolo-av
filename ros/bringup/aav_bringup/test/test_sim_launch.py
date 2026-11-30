@@ -999,6 +999,21 @@ def global_ekf_dicts(**args):
     return found
 
 
+def test_ekf_noise_grows_by_the_clock_unless_asked_to_grow_with_the_speed():
+    # TODO 318 (30 Nov), a challenger: the champion's EKF as before; ekf_motion's in step
+    # with the speed, so a standing car keeps its heading.
+    assert global_ekf_dicts()['dynamic_process_noise_covariance'] is False
+    assert global_ekf_dicts(ekf_noise='motion')['dynamic_process_noise_covariance'] is True
+    with pytest.raises(ValueError, match='time, motion'):
+        global_ekf_dicts(ekf_noise='never')
+    assert included(started(SIM, world='road'))['localization.launch.py'][
+        'ekf_noise'] == 'time'
+    assert included(started(SIM, world='road', pose='ekf_motion'))['localization.launch.py'][
+        'ekf_noise'] == 'motion'
+    assert included(started(SIM, world='road', ekf_noise='motion'))['localization.launch.py'][
+        'ekf_noise'] == 'motion'
+
+
 def test_the_global_ekf_reads_the_lane_pose_only_with_lane_pose():
     assert not any(k.startswith('pose') for k in global_ekf_dicts())
     p = global_ekf_dicts(lane_pose='true', lane_map='/x/lanes.yaml')

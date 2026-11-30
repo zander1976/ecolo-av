@@ -33,6 +33,11 @@ levels:
       # place. A challenger (19 Nov), scored in stage 2.
       kinematic_ekf: {ndt_ekf: 'false', kiss_ekf: 'true', lane_pose: 'false',
                       odom_lidar: kinematic_icp}
+      # The EKF whose uncertainty grows with the speed, not the clock (ekf_noise:=motion,
+      # TODO 318, 30 Nov): a challenger for the heading as the car sets off (weak point 3:
+      # the champion 8-17 degrees off on the campus's first leg).
+      ekf_motion: {ndt_ekf: 'false', kiss_ekf: 'false', lane_pose: 'false',
+                   ekf_noise: motion}
     score: ''
   costmap:
     what: what is in the way (aav_costmap, Nav2's layers ported)

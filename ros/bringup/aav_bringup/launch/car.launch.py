@@ -70,7 +70,7 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            a session with no HUD screen, said in the test card)
       [bridge:=rust]      (spine_bridge's language, where the machine runs the spine: rust,
                            aav_spine_bridge; or python, aav_spine's)
-      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [pose_source:=gps]
+      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [pose_source:=gps] [ekf_noise:=time]
                           (ndt:=true: NDT on the lot's saved lidar map (aav_ndt, Rust), where
                            the machine file has the ndt part (the Orin, beside the lidar), as
                            sim.launch.py runs it: from the start pose, the same parameters,
@@ -709,6 +709,7 @@ def launch_setup(context):
         # above); pose_check (aav_pose_check) then feeds ekf_global, as in the sim.
         actions.append(include('aav_localization', 'localization.launch.py',
                                gps=flag('gps'), pose_source=pose_source,
+                               ekf_noise=vehicle.check_ekf_noise(arg('ekf_noise')),
                                start_x=arg('start_x'),
                                start_y=arg('start_y'), start_yaw=arg('start_yaw'),
                                localization_health_impl=impls['localization_health_impl']))
@@ -961,6 +962,10 @@ def generate_launch_description():
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global, the "
                                           'GPS checks it; only with ndt:=true and ndt_map'),
+        DeclareLaunchArgument('ekf_noise', default_value=vehicle.DEFAULT_EKF_NOISE,
+                              description="ekf_global's uncertainty grows by the clock "
+                                          '(time, the default) or with the speed (motion, '
+                                          'a challenger, TODO 318)'),
         DeclareLaunchArgument('start_x', default_value='0.0'),
         DeclareLaunchArgument('start_y', default_value='0.0'),
         DeclareLaunchArgument('start_yaw', default_value='0.0',

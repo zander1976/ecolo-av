@@ -8,7 +8,7 @@ map -> odom, worked out on top of ekf_local's odom -> base_link.
       [health:=true] [localization_health_impl:=rust] [gps_heading_impl:=rust]
       [ndt_ekf:=false] [kiss_ekf:=false]
       [pose_source:=gps] [pose_trust_score:=]
-      [lane_pose:=false] [lane_map:=]
+      [lane_pose:=false] [lane_map:=] [ekf_noise:=time]
       [start_x:=0.0] [start_y:=0.0]
       [start_yaw:=0.0] [use_sim_time:=false]
 
@@ -53,6 +53,11 @@ kiss_ekf:=true (a trial, docs/trials.md): ekf_local also takes KISS-ICP's twist,
 /localization/kiss_icp/odom (vx, vyaw; never its pose), with config/ekf_local_kiss.yaml
 on top of ekf_local.yaml. KISS-ICP itself is aav_kiss_icp's: sim.launch.py
 kiss_ekf:=true starts both. Without its odometry, ekf_local runs on the wheels and IMU.
+
+ekf_noise:=motion (a challenger, TODO 318): ekf_global's uncertainty grows with the
+speed (robot_localization's dynamic_process_noise_covariance), not the clock, so a car
+that stood before setting off still trusts its heading, and the first slow GPS headings
+don't turn it 10-30 degrees at once. time (the default): by the clock, as before.
 
 lane_pose:=true (a trial, TODO 155): lane_pose (aav_lane_pose) turns the lane finder's
 lines and lane_map:= (a lanes.yaml) into the car's place across its lane, and ekf_global
@@ -187,6 +192,9 @@ def global_ekf(context):
         name='ekf_global',
         parameters=files + [vehicle.ekf_control_params(vehicle.load()),
                             {'initial_state': initial_state,
+                             'dynamic_process_noise_covariance': vehicle.check_ekf_noise(
+                                 LaunchConfiguration('ekf_noise').perform(context))
+                             == 'motion',
                              'use_sim_time': LaunchConfiguration('use_sim_time')}],
         remappings=([('odometry/filtered', '/localization/odom/global'),
                      ('cmd_vel', vehicle.EKF_CONTROL_TOPIC)]
@@ -230,6 +238,10 @@ def generate_launch_description():
                               default_value=vehicle.DEFAULT_LOCALIZATION_HEALTH_IMPL,
                               description='rust (aav_localization_health_rs): which '
                                           'localization_health runs (the Python removed 20 Nov)'),
+        DeclareLaunchArgument('ekf_noise', default_value=vehicle.DEFAULT_EKF_NOISE,
+                              description="ekf_global's uncertainty grows by the clock "
+                                          '(time) or with the speed (motion, a challenger, '
+                                          'TODO 318)'),
         DeclareLaunchArgument('ndt_ekf', default_value='false',
                               description="ekf_global also takes NDT's pose (a trial)"),
         DeclareLaunchArgument('pose_source', default_value='gps',

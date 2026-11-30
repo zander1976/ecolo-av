@@ -24,7 +24,8 @@ DEFAULTS = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.DEFAULT
             'lane_costs': 'false', 'lane_source': lane_map.DEFAULT_LANE_SOURCE,
             'lane_route': 'false', 'costmap_chunks': 'off',
             'kerbs': 'false', 'things': 'false', 'lane_pose': 'false',
-            'lane_graph': lane_map.DEFAULT_LANE_GRAPH, 'local_chunks': 'false'}
+            'lane_graph': lane_map.DEFAULT_LANE_GRAPH, 'local_chunks': 'false',
+            'ekf_noise': vehicle.DEFAULT_EKF_NOISE}
 # What the launch passes when no switch is given: each declared empty, "the stack's choice".
 NOT_GIVEN = {name: stacks.CHOSEN for name in DEFAULTS}
 VALID = {'controller': vehicle.CONTROLLERS, 'tracker': vehicle.TRACKERS,
@@ -45,7 +46,7 @@ VALID = {'controller': vehicle.CONTROLLERS, 'tracker': vehicle.TRACKERS,
          'costmap_chunks': ('auto', 'off'), 'kerbs': ('true', 'false'),
          'things': ('true', 'false'), 'lane_pose': ('true', 'false'),
          'lane_graph': lane_map.LANE_GRAPHS,
-         'local_chunks': ('true', 'false')}
+         'local_chunks': ('true', 'false'), 'ekf_noise': vehicle.EKF_NOISES}
 
 
 def test_the_four_stacks_are_there():

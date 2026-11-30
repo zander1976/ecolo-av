@@ -707,6 +707,10 @@ def test_the_car_day_stack_is_the_defaults():
     # NDT leading (TODO 210) is the sim's challenger: the car refuses it without NDT and
     # the lot's map (TODO 261), and NDT is off.
     assert loc['pose_source'] == 'gps'
+    # TODO 318: the EKF's noise by the clock, unless asked (a challenger, not yet driven).
+    assert loc['ekf_noise'] == 'time'
+    assert included(started(CAR, machine='orin', ekf_noise='motion'))[
+        'localization.launch.py']['ekf_noise'] == 'motion'
     assert 'ndt.launch.py' not in included(started(CAR, machine='orin'))
     with pytest.raises(ValueError, match='pose_source'):
         started(CAR, machine='orin', pose_source='ndt')
