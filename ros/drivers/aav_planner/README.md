@@ -62,6 +62,7 @@ W_DATA=0.02 cargo run --release -p lattice-planner --example staircase   # a roa
 cargo run --release -p lattice-planner --example cusps       # the turns in a street by cusp_penalty (TODO 174)
 cargo run --release -p lattice-planner --example lane -- <lanes.json>   # path:=lane on the campus's legs (its header: how to make the file)
 cargo run --release -p lattice-planner --example steps -- <lanes.json> <chunks>   # the same legs on the chunks round the car, in steps
+cargo run --release -p lattice-planner --example lanelets -- maps/campus/campus.osm maps/campus/lanes.yaml   # the same legs on Lanelet2 against lanes.yaml, driven with a replan every 10 m (1 Dec)
 echo '{"teachers": {}}' | cargo run --release -p lattice-planner --example teach   # the diffusion data's teacher (tools/diffusion_data.py drives it)
 pixi run build && colcon test --packages-select aav_planner
 ```

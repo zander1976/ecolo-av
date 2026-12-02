@@ -1729,6 +1729,17 @@ car's dash screen has the hardware page (F2) since 25 Nov, with every button `hw
 
 Built in panel-core's `controls` ([who may do what, where](hud.md#who-may-do-what-where)).
 
+## 1 December: why Lanelet2 is slower
+
+**Q (Ben, 1 Dec):** "lanelet2 can we optimize, why is it slower"
+
+**A:** Its routes were never much longer than `lanes.yaml`'s (offline, within 5 m a leg).
+What the car felt: the campus map's joins stepped backwards at every turn, so the lane line
+looped there; a car in a junction could start only on the join it stood on (once 606 m
+round a dead end); and Lanelet2 stops at every stop sign on the route (since 17 Nov).
+The first two are fixed, and a dead end's turn-round now costs 100 m more. To score in
+Ravensim ([own-planner](../own-planner.md#why-slower-and-the-fixes-1-dec)).
+
 ## Open threads
 
 Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **Closed**, **Folded** and **Dead** threads keep their old text, with what ended them.
@@ -1812,3 +1823,4 @@ Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **
   - whether the 8-spoke encoder can hold walking pace; Still open: the Orin's CAN was down on 6 Nov, so no wheel frame has been seen.
   - the IR sensor spacing needed for quadrature;
   - the Orin module part number, before JetPack 7.2.
+- **Lanelet2 in Ravensim (1 Dec):** the joins and junction starts fixed offline; remake the map (`pixi run campus`), then score `own_calm_chunks_ll2` against `own_calm_chunks` on the campus and University Drive.
