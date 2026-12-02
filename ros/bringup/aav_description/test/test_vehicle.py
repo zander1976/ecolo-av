@@ -1146,6 +1146,27 @@ def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
         vehicle.check_replan_from('goal')
 
 
+def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
+    # TODO 319: something 1 m past the bumper (the stop zone's reach) out of the lidar's
+    # blind circle (1.52 m / tan 15 deg = 5.67 m) by 0.5 m.
+    cfg = vehicle.load(CONFIG)
+    v, lidar = cfg['vehicle'], cfg['sensors']['lidar_link']['xyz']
+    d = vehicle.backup_distance(v, lidar)
+    front = v['body']['length'] - v['body']['rear_overhang']
+    blind = lidar[2] / math.tan(math.radians(15.0))
+    assert front + vehicle.STOP_ZONE_AHEAD + d - lidar[0] == pytest.approx(blind + 0.5, abs=0.01)
+    assert d == pytest.approx(3.86)
+    assert vehicle.backup_distance(v) == 1.0
+    with_lidar = vehicle.navigator_params(v, True, lidar_xyz=lidar)['backup']
+    assert with_lidar['distance'] == d
+    assert vehicle.navigator_params(v, True)['backup']['distance'] == 1.0
+    assert vehicle.navigator_params(v, False, lidar_xyz=lidar)['backup'] is None
+    # The follower ends a path up to its goal tolerance short: that much more.
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    assert vehicle.follower_stops_short(nav2) == 1.0
+    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.86)
+
+
 def test_the_planner_snaps_its_goal_only_when_asked():
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     v = vehicle.load(CONFIG)['vehicle']
@@ -1225,3 +1246,17 @@ def test_drive_to_point_and_arm_when_open_impls_are_rust():
         vehicle.check_arm_when_open_impl('python')
     with pytest.raises(ValueError, match='arm_when_open_impl:=c'):
         vehicle.check_arm_when_open_impl('c')
+
+
+def test_the_car_command_is_off_by_default_and_needs_a_follower_that_sends_it():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, option C): a challenger, off.
+    assert vehicle.check_car_command('') is False
+    assert vehicle.check_car_command('false') is False
+    assert vehicle.check_car_command('true') is True
+    for tracker in vehicle.CAR_COMMAND_TRACKERS:
+        assert vehicle.check_car_command('true', tracker) is True
+    assert vehicle.check_car_command('false', 'mpc_data') is False
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_car_command('true', 'mpc_data')
+    with pytest.raises(ValueError, match='true or false'):
+        vehicle.check_car_command('on')
