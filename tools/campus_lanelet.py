@@ -5,9 +5,12 @@ TODO 175, step 6: the route level's map, on the same roads the street router dri
 (campus_site.yaml's kinds, campus_graph.drivable), cut at every junction. Each road
 becomes one lanelet per lane, its
 lines offset from the road's centre line (3.5 m lanes: a one-way road all one way, a
-two-way road half each way); where road ends meet (within JOIN m), short lanelets with
-virtual lines join each lane coming in to each lane going out, except a U-turn or a turn
-sharper than MAX_TURN; at a dead end, a lane turns round onto its road's other way.
+two-way road half each way). Where road ends meet (within JOIN m), each lane stops
+SETBACK m short of the meeting point, and a lanelet with virtual lines curves (a cubic
+Bezier on each bound) from each lane coming in to each lane going out, except a U-turn or
+a turn sharper than MAX_TURN; at a dead end, a lane turns round onto its road's other way.
+(Until 1 Dec the lanes ran to the meeting point and the joins were straight: on a turn
+they stepped backwards, and the route level's line looped there.)
 A stop sign (OpenStreetMap's highway=stop on the road, within STOP_REACH m of a road
 end) gives each lane ending there a stop line across its end and a traffic_sign rule.
 Points carry local_x, local_y (lanelet-map reads them) and lat/lon
@@ -39,6 +42,10 @@ JOIN = 0.5                  # m: road ends this close meet
 MAX_TURN = math.radians(150.0)   # rad: sharper is a U-turn, never joined
 STOP_REACH = 30.0           # m: a stop sign this near a road's end stops the lanes ending there
 STOP_BAR = 0.4              # m: a painted stop line's depth, along the road
+SETBACK = 6.0               # m: a lane ends this far short of a junction (at most a third
+#                             of its road), so the join between two lanes can curve
+JOIN_SPACING = 1.0          # m between a curved join's points
+JOIN_PULL = 0.4             # a join's Bezier handles, as a share of the gap they bridge
 
 
 @dataclass
@@ -54,13 +61,18 @@ class Osm:
         self.next_id += 1
         return self.next_id - 1
 
+    def points(self, points) -> list:
+        """Add a node at each point; return their ids."""
+        ids = []
+        for x, y in points:
+            ids.append(self.new_id())
+            self.nodes.append((ids[-1], x, y))
+        return ids
+
     def line(self, points, kind='line_thin', subtype='solid', nodes=None) -> tuple:
         """Add a way through points (new nodes unless given); return (way id, node ids)."""
         if nodes is None:
-            nodes = []
-            for x, y in points:
-                nodes.append(self.new_id())
-                self.nodes.append((nodes[-1], x, y))
+            nodes = self.points(points)
         way = self.new_id()
         self.ways.append((way, list(nodes), {'type': kind, 'subtype': subtype}))
         return way, nodes
@@ -89,6 +101,70 @@ def offset(points, d):
         else:
             scale = 1.0
         out.append((x + nx * d * scale, y + ny * d * scale))
+    return out
+
+
+def trim(points, start: float, end: float) -> list:
+    """Return the line without its first `start` m and its last `end` m."""
+    along = [0.0]
+    for a, b in zip(points, points[1:]):
+        along.append(along[-1] + math.dist(a, b))
+    total = along[-1]
+    if start <= 0 and end <= 0 or total <= start + end:
+        return [tuple(p) for p in points]
+
+    def at(s):
+        for k in range(1, len(points)):
+            if along[k] >= s:
+                span = along[k] - along[k - 1]
+                t = (s - along[k - 1]) / span if span > 0 else 0.0
+                (ax, ay), (bx, by) = points[k - 1], points[k]
+                return (ax + t * (bx - ax), ay + t * (by - ay))
+        return tuple(points[-1])
+
+    lo, hi = start, total - end
+    inner = [tuple(p) for p, s in zip(points, along) if lo < s < hi]
+    return [at(lo)] + inner + [at(hi)]
+
+
+def set_back(roads: list) -> list:
+    """
+    Return the roads with each end that meets another road's end cut SETBACK m short.
+
+    At most a third of the road goes at each end. Dead ends stay whole. The roads keep
+    every other key; `junction_ends` says which ends were cut (start, end).
+    """
+    ends = [(tuple(r['points'][0]), tuple(r['points'][-1])) for r in roads]
+
+    def meets(i, p):
+        return any(j != i and (math.dist(p, a) <= JOIN or math.dist(p, b) <= JOIN)
+                   for j, (a, b) in enumerate(ends))
+
+    out = []
+    for i, road in enumerate(roads):
+        points = road['points']
+        length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+        cut = min(SETBACK, length / 3.0)
+        at_start, at_end = meets(i, ends[i][0]), meets(i, ends[i][1])
+        out.append(dict(road, points=trim(points, cut if at_start else 0.0,
+                                          cut if at_end else 0.0),
+                        junction_ends=(at_start, at_end)))
+    return out
+
+
+def bezier(p0, h0, p3, h3) -> list:
+    """Return a cubic Bezier from p0 heading h0 to p3 heading h3, about JOIN_SPACING apart."""
+    gap = math.dist(p0, p3)
+    pull = JOIN_PULL * gap
+    p1 = (p0[0] + pull * math.cos(h0), p0[1] + pull * math.sin(h0))
+    p2 = (p3[0] - pull * math.cos(h3), p3[1] - pull * math.sin(h3))
+    n = max(2, math.ceil(gap / JOIN_SPACING))
+    out = []
+    for k in range(n + 1):
+        t = k / n
+        u = 1.0 - t
+        out.append(tuple(u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d
+                         for a, b, c, d in zip(p0, p1, p2, p3)))
     return out
 
 
@@ -163,15 +239,33 @@ def add_stop(osm: Osm, lanelet: int, right_end: int, left_end: int, sign_at) -> 
 
 
 def join(osm: Osm, roads: list, lanes: list[Lane]) -> int:
-    """Join each lane ending at a meeting point to each lane starting there; return how many."""
+    """
+    Join each lane ending at a meeting point to each lane starting there; return how many.
+
+    roads: as drawn, before set_back (their ends are the meeting points).
+    """
     def end_point(lane, at_end):
-        """Return where the lane ends (at_end) or starts, on its road's centre line."""
+        """Return where the lane's road ends (at_end) or starts, on its centre line."""
         pts = roads[lane.road]['points']
         return tuple(pts[-1] if at_end == lane.forward else pts[0])
 
+    def drawn_heading(lane, at_end):
+        """Return the lane's heading at its road's end (at_end) or start, as drawn."""
+        pts = roads[lane.road]['points']
+        line = pts if lane.forward else pts[::-1]
+        return heading(line[-2], line[-1]) if at_end else heading(line[0], line[1])
+
+    where = {n: (x, y) for n, x, y in osm.nodes}
+
+    def bound(n0, h0, n3, h3):
+        """Add a virtual line curving from node n0 to node n3; return its id."""
+        mids = osm.points(bezier(where[n0], h0, where[n3], h3)[1:-1])
+        way, _ = osm.line(None, 'virtual', '', nodes=[n0, *mids, n3])
+        return way
+
     def connect(a, b):
-        left, _ = osm.line(None, 'virtual', '', nodes=[a.end[0], b.start[0]])
-        right, _ = osm.line(None, 'virtual', '', nodes=[a.end[1], b.start[1]])
+        left = bound(a.end[0], a.heading_out, b.start[0], b.heading_in)
+        right = bound(a.end[1], a.heading_out, b.start[1], b.heading_in)
         osm.lanelet(left, right, {'one_way': 'yes', 'location': 'urban', 'turn': 'yes'})
 
     joined = 0
@@ -179,7 +273,8 @@ def join(osm: Osm, roads: list, lanes: list[Lane]) -> int:
         here = end_point(a, True)
         onward = [b for b in lanes if b.road != a.road
                   and math.dist(here, end_point(b, False)) <= JOIN
-                  and abs(math.remainder(b.heading_in - a.heading_out, math.tau)) <= MAX_TURN]
+                  and abs(math.remainder(drawn_heading(b, False) - drawn_heading(a, True),
+                                         math.tau)) <= MAX_TURN]
         if not onward:
             # A dead end: turn round onto the same road's other way, if it has one.
             onward = [b for b in lanes if b.road == a.road and b.forward != a.forward]
@@ -192,7 +287,8 @@ def join(osm: Osm, roads: list, lanes: list[Lane]) -> int:
 def build(roads: list) -> tuple[Osm, dict]:
     """Return the map of all the roads, and a report."""
     osm = Osm()
-    lanes = [lane for i, road in enumerate(roads) for lane in road_lanes(osm, i, road)]
+    lanes = [lane for i, road in enumerate(set_back(roads))
+             for lane in road_lanes(osm, i, road)]
     joins = join(osm, roads, lanes)
     stops = sum(1 for _, _, tags in osm.relations if tags.get('subtype') == 'traffic_sign')
     return osm, {'roads': len(roads), 'lanes': len(lanes), 'joins': joins, 'stops': stops}
@@ -298,7 +394,7 @@ def stop_bars(roads) -> list:
     behaviour planner stops the front bumper, so the pictures show the same place.
     """
     bars = []
-    for road in roads:
+    for road in set_back(roads):
         points = [tuple(p) for p in road['points']]
         width = float(road['width'])
         across = width if road['oneway'] else width / 2.0
