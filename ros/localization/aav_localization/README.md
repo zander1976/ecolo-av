@@ -26,7 +26,8 @@ The two EKFs never read each other's topic. They meet only in TF.
 
 `ekf_global` is in `launch/part_localization.launch.py`, which this file includes: a car
 file's localization slot (the digital twin, step 2), so it can also start alone with the
-same arguments (`gps`, `global_ekf`, `ndt_ekf`, `pose_source`, `lane_pose`, the start pose).
+same arguments (`gps`, `global_ekf`, `ndt_ekf`, `pose_source`, `ndt_gate`, `lane_pose`, the
+start pose).
 
 | Argument | Default | Means |
 |---|---|---|
@@ -36,6 +37,7 @@ same arguments (`gps`, `global_ekf`, `ndt_ekf`, `pose_source`, `lane_pose`, the 
 | `kiss_ekf` | false | a trial: `ekf_local` also takes KISS-ICP's twist (`/localization/kiss_icp/odom`: vx, vyaw; never its pose), with `config/ekf_local_kiss.yaml` on top. `sim.launch.py kiss_ekf:=true` starts KISS-ICP too |
 | `ndt_ekf` | false | `ekf_global` also takes NDT's pose (`/localization/ndt/pose`: x, y, yaw), with `config/ekf_global_ndt.yaml` on top. `sim.launch.py` and `car.launch.py` decide it (`ndt_ekf:=auto`, their default since 3 Dec: on where the world or the car has an NDT map, `vehicle.check_ndt_ekf`) and start NDT too |
 | `pose_source` | gps | `ndt`: a challenger (TODO 210), NDT leads, the GPS checks. [aav_pose_check](../aav_pose_check/README.md)'s `pose_check` runs, and `ekf_global` reads NDT's pose and the GPS's only through it (`config/ekf_global_ndt.yaml`, then `config/ekf_global_ndt_leads.yaml`); `pose_trust_score` (empty: its file's) is NDT's score that wins a disagreement. `sim.launch.py pose_source:=ndt` starts NDT and changes the watchdog's and geofence's GPS too; the car refuses it |
+| `ndt_gate` | narrow | `wide`: a challenger (6 Dec): `ekf_global` refuses NDT's fits only past 20 sigma, not 5 (`config/ekf_global_ndt_wide.yaml` on top, only where NDT feeds it), so NDT pulls the filter back at once after a stretch on a drifting GPS ([Trials](../../../docs/trials.md#the-gps-drifts-ndts-gate-in-the-global-ekf-6-dec)) |
 | `lane_pose`, `lane_map` | false, empty | a trial (TODO 155): `lane_pose` ([aav_lane_pose](../aav_lane_pose/README.md)) runs on `lane_map` (a lanes.yaml), and `ekf_global` takes its x and y, with `config/ekf_global_lane.yaml` on top (`pose1` after NDT's). `sim.launch.py lane_pose:=true` starts the lane finder too |
 | `health` | true | false leaves out `localization_health` |
 | `localization_health_impl` | rust | [aav_localization_health_rs](../aav_localization_health_rs/README.md) (Ben, 16 Nov); the only one since the Python went on 20 Nov |
@@ -66,6 +68,7 @@ same arguments (`gps`, `global_ekf`, `ndt_ekf`, `pose_source`, `lane_pose`, the 
 | `config/ekf_local_kiss.yaml` | only with `kiss_ekf:=true`: `odom1` = KISS-ICP's twist, vx and vyaw; refused past 5 sigma; `smooth_lagged_data` with 1 s of history (its twists carry the cloud's stamp) |
 | `config/ekf_global_ndt.yaml` | only with `ndt_ekf:=true`: `pose0` = NDT's pose, x, y, yaw; refused past 5 sigma; `smooth_lagged_data` with 1 s of history (NDT's poses carry the cloud's stamp, so they come late) |
 | `config/ekf_global_ndt_leads.yaml` | only with `pose_source:=ndt`: `pose0` = `/localization/pose_check/ndt_pose`, `odom1` = `/localization/pose_check/gps_odom`: the two never reach the filter together |
+| `config/ekf_global_ndt_wide.yaml` | only with `ndt_gate:=wide` and NDT on: NDT's fits refused past 20 sigma, not 5 |
 | `config/ekf_global_lane.yaml` | only with `lane_pose:=true`: `pose0` = the lane pose, x and y; refused past 5 sigma; `smooth_lagged_data` (the picture's stamp) |
 | `config/navsat.yaml` | `wait_for_datum: true`; `datum` [45.3860, -75.6960, 0] is a placeholder near Carleton (TODO: the test site) |
 
@@ -90,7 +93,7 @@ same arguments (`gps`, `global_ekf`, `ndt_ekf`, `pose_source`, `lane_pose`, the 
 
 This package has no tests of its own (config only); `aav_bringup`'s
 `test_sim_launch.py` checks `ndt_ekf` and `ekf_global_ndt.yaml`, `pose_source` and
-`ekf_global_ndt_leads.yaml`, `kiss_ekf` and
+`ekf_global_ndt_leads.yaml`, `ndt_gate` and `ekf_global_ndt_wide.yaml`, `kiss_ekf` and
 `ekf_local_kiss.yaml`, `lane_pose` and `ekf_global_lane.yaml`.
 
 ```sh

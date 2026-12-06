@@ -928,6 +928,16 @@ def test_ndt_leading_on_the_campus_has_the_campus_trust_score(tmp_path, monkeypa
         worlds.CAMPUS_POSE_TRUST)
 
 
+def test_ndt_min_score_typed_by_hand_wins_over_the_worlds(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    campus_files(tmp_path)
+    sent = included(started(SIM, world='campus'))['ndt.launch.py']
+    assert float(sent['ndt_min_score']) == pytest.approx(worlds.CAMPUS_NDT_MIN_SCORE)
+    sent = included(started(SIM, world='campus', ndt_min_score='1.3'))['ndt.launch.py']
+    assert float(sent['ndt_min_score']) == pytest.approx(1.3)
+    assert float(sent['ndt_min_height']) == pytest.approx(worlds.CAMPUS_NDT_FLOOR)
+
+
 def test_with_ndt_leading_the_global_ekf_reads_both_through_pose_check():
     assert LOCALIZATION.pose_check_node(context_for(LOCALIZATION)) == []
     assert global_ekf_files(pose_source='ndt') == [
@@ -948,6 +958,28 @@ def test_with_ndt_leading_the_global_ekf_reads_both_through_pose_check():
     assert values['trust_score'] == 1.7
     with pytest.raises(ValueError, match='pose_source'):
         global_ekf_files(pose_source='both')
+
+
+def test_the_wide_ndt_gate_is_a_challenger_and_only_where_ndt_feeds_the_filter():
+    # 6 Dec, the GPS drifts: off by default (today's 5 sigma).
+    assert included(started(SIM, world='test_lot'))['localization.launch.py'][
+        'ndt_gate'] == 'narrow'
+    assert included(started(SIM, world='test_lot', ndt_gate='wide'))[
+        'localization.launch.py']['ndt_gate'] == 'wide'
+    assert global_ekf_files(ndt_ekf='true', ndt_gate='narrow') == [
+        'ekf_global.yaml', 'ekf_global_ndt.yaml']
+    assert global_ekf_files(ndt_ekf='true', ndt_gate='wide') == [
+        'ekf_global.yaml', 'ekf_global_ndt.yaml', 'ekf_global_ndt_wide.yaml']
+    assert global_ekf_files(pose_source='ndt', ndt_gate='wide')[-1] == \
+        'ekf_global_ndt_wide.yaml'
+    assert global_ekf_files(ndt_gate='wide') == ['ekf_global.yaml']     # no NDT, no gate
+    path = os.path.join(get_package_share_directory('aav_localization'), 'config',
+                        'ekf_global_ndt_wide.yaml')
+    with open(path) as f:
+        p = yaml.safe_load(f)['ekf_global']['ros__parameters']
+    assert p == {'pose0_rejection_threshold': 20.0}
+    with pytest.raises(ValueError, match='ndt_gate'):
+        global_ekf_files(ndt_ekf='true', ndt_gate='open')
 
 
 def test_kiss_icp_needs_the_lidar_and_is_off_by_default():

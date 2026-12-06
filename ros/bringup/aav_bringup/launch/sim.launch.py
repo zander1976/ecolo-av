@@ -19,7 +19,8 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [behaviour_impl:=rust] [watchdog_impl:=rust] [localization_health_impl:=rust]
       [io_mux_impl:=rust] [stop_sign_impl:=rust]
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
-      [ndt:=false] [ndt_ekf:=auto] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
+      [ndt:=false] [ndt_ekf:=auto] [pose_source:=gps] [ndt_gate:=narrow]
+      [ndt_map:=maps/ndt/test_lot.pcd]
       [kiss_icp:=false]
       [kiss_ekf:=false] [lane_pose:=false]
       [plan_around:=true] [things:=false]
@@ -281,6 +282,12 @@ bench's argument names:
                       says HOLD when neither is. The watchdog watches gps_check (the GPS's
                       checks, warn only) and pose_check (stops on HOLD) in gps's place; the
                       geofence's fix is /localization/pose_check/fix. Default gps: today's
+  ndt_min_score:=     NDT's poor-fit floor (score per point). Empty: the world's (the
+                      campus 1.5, else ndt.yaml's 2.3); a number wins (6 Dec, docs/trials.md)
+  ndt_gate:=wide      a challenger (6 Dec): ekf_global refuses NDT's fits only past 20
+                      sigma, not 5, so NDT pulls it back at once after a stretch on a
+                      drifting GPS (aav_localization config/ekf_global_ndt_wide.yaml;
+                      docs/trials.md). Default narrow: today's
   kiss_icp:=true      KISS-ICP lidar odometry (aav_kiss_icp), scored only, never TF or an
                       EKF (docs/designs/2026-10-30_kiss-icp.md): any world with the lidar;
                       needs the kiss environment once (pixi install --locked -e kiss)
@@ -910,7 +917,7 @@ def launch_setup(context):
                          ('imu/data', '/sensors/imu/data')]),
         include(context, 'aav_localization', 'localization.launch.py', use_sim_time='true',
                 ndt_ekf=str(ndt_ekf).lower(), kiss_ekf=str(kiss_ekf).lower(),
-                pose_source='ndt' if pose_ndt else 'gps',
+                pose_source='ndt' if pose_ndt else 'gps', ndt_gate=arg('ndt_gate'),
                 pose_trust_score=(worlds.CAMPUS_POSE_TRUST
                                   if pose_ndt and world == worlds.CAMPUS else ''),
                 global_ekf=str(not truth_pose).lower(),
@@ -1038,6 +1045,9 @@ def launch_setup(context):
         # the difference).
         here = ({'ndt_min_score': worlds.CAMPUS_NDT_MIN_SCORE,
                  'ndt_min_height': worlds.CAMPUS_NDT_FLOOR} if world == worlds.CAMPUS else {})
+        if arg('ndt_min_score').strip():
+            # Typed by hand: wins over the world's (a challenger's floor, 6 Dec).
+            here['ndt_min_score'] = str(float(arg('ndt_min_score')))
         actions.append(include(context, 'aav_ndt', 'ndt.launch.py', use_sim_time='true',
                                ndt_map=ndt_map, ndt_chunks=ndt_chunks,
                                ndt_x=start_x, ndt_y=start_y,
@@ -1727,6 +1737,11 @@ def generate_launch_description():
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global's "
                                           'pose, the GPS checks it (a challenger, TODO 210)'),
+        DeclareLaunchArgument('ndt_min_score', default_value='',
+                              description="NDT's poor-fit floor; empty: the world's"),
+        DeclareLaunchArgument('ndt_gate', default_value='narrow',
+                              description="narrow (today's: ekf_global refuses NDT past 5 "
+                                          'sigma) or wide (20 sigma, a challenger, 6 Dec)'),
         DeclareLaunchArgument('ndt_chunks', default_value='',
                               description='with ndt:=true: the map in 64 m chunks from this '
                                           "folder (TODO 175). Empty: the campus's chunks "

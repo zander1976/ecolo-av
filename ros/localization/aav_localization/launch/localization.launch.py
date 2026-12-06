@@ -195,6 +195,9 @@ def generate_launch_description():
                               description="gps (today's) or ndt: NDT leads ekf_global's "
                                           'pose, the GPS checks it (pose_check, a '
                                           'challenger, TODO 210)'),
+        DeclareLaunchArgument('ndt_gate', default_value='narrow',
+                              description="narrow (today's: ekf_global refuses NDT past 5 "
+                                          'sigma) or wide (20 sigma, a challenger)'),
         DeclareLaunchArgument('pose_trust_score', default_value='',
                               description="pose_source:=ndt: NDT's score per point that "
                                           "wins a disagreement (empty: pose_check.yaml's)"),
@@ -220,8 +223,8 @@ def generate_launch_description():
             PathJoinSubstitution([FindPackageShare('aav_localization'), 'launch',
                                   'part_localization.launch.py']),
             launch_arguments={name: LaunchConfiguration(name) for name in (
-                'gps', 'global_ekf', 'ndt_ekf', 'pose_source', 'lane_pose', 'start_x',
-                'start_y', 'start_yaw', 'use_sim_time')}.items()),
+                'gps', 'global_ekf', 'ndt_ekf', 'pose_source', 'ndt_gate', 'lane_pose',
+                'start_x', 'start_y', 'start_yaw', 'use_sim_time')}.items()),
         OpaqueFunction(function=lane_pose_node),
         OpaqueFunction(function=pose_check_node),
         Node(

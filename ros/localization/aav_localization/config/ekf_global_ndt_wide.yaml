@@ -1,0 +1,16 @@
+# ekf_global with NDT's gate opened to 20 sigma (ndt_gate:=wide, a challenger, 6 Dec):
+# read on top of ekf_global_ndt.yaml (and ekf_global_ndt_leads.yaml, when NDT leads).
+#
+# Why: where NDT is lost a while, ekf_global runs on the GPS alone. A GPS that drifts
+# (sensor_noise:=measured: about 1 m over minutes) pulls it 1-2 m off, while its own
+# sigma says 0.2 m: the filter takes the GPS's errors as white noise and averages them
+# away. When NDT comes back, right to 2 cm, its fits are 6 sigma from the filter and the
+# 5-sigma gate refuses every one until the GPS drifts back (6 Dec: 35 s on the campus,
+# route north). At 20 sigma they pass and pull the filter back at once.
+# NDT's own checks still hold back a poor fit: its score floor, its convergence, and while
+# tracking, no jump of more than 0.5 m from the guess. While NDT feeds the filter its
+# sigma is about 2.5 cm, so 20 sigma is about that same 0.5 m.
+# Scores: docs/trials.md (The GPS drifts: ekf_global's gate for NDT).
+ekf_global:
+  ros__parameters:
+    pose0_rejection_threshold: 20.0

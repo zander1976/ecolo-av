@@ -76,6 +76,36 @@ motion.
 - A follower must also pass the obstacle tours: MPPI reads the costmap, the one MPC keeps
   off things by its barriers.
 
+## The GPS drifts: NDT's gate in the global EKF (6 Dec)
+
+With Ravensim's measured GPS (`sensor_noise:=measured`: a slow drift, about 1 m over
+300 s), `ekf_global` sat 1.4-1.8 m off for about 100 s on the campus's route north, while
+NDT was right to 5 cm. The real GPS drifts too.
+
+### Why: two steps, from a bag of the run
+
+| Step | Time | What happened |
+|---|---|---|
+| 1. NDT lost | 77 s | Near the roundabout NDT's score per point sits at 1.4-1.5, on the campus floor (1.5). Its fits were still right to 2 cm, but under the floor: LOST, 153 restarts. `ekf_global` had only the GPS, and followed its drift 1.1 m off |
+| 2. NDT refused | 35 s | NDT came back right, 1.1 m from the filter. The filter, on the GPS alone, said it was sure to 0.19 m (it takes the GPS's drift as white noise and averages it away): 6 sigma, so the 5-sigma gate refused every fit (311 of 311) until the GPS drifted back |
+
+The GPS was never refused (its gate is 10 sigma, its own sigma 1.04 m).
+Tool: `gate_check.py` (in the run folder, below) puts each NDT fit and GPS position
+against the filter's output and covariance, as robot_localization's gate does.
+
+### The challengers
+
+| Switch | Changes | Aims at |
+|---|---|---|
+| `ndt_gate:=wide` | NDT refused only past 20 sigma, not 5 (`ekf_global_ndt_wide.yaml`). NDT's own checks still hold back a poor fit | step 2 |
+| `ndt_min_score:=1.3` | NDT's poor-fit floor on the campus, 1.3, not 1.5 | step 1 |
+| both | | steps 1 and 2 |
+| `pose_source:=ndt` | NDT leads, the GPS checks (TODO 210): the GPS kept out while NDT is trusted | both, in part |
+
+### Scores
+
+On their way (6 Dec): each against the default, on the same seeds, measured and plain.
+
 ## On the car: the diffusion planner's trial
 
 Car day's step A12 ([the order](car-day.md#the-order)), moved here on 3 Dec.

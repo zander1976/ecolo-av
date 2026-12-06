@@ -2,7 +2,8 @@
 A car's localization part alone: ekf_global, the localization slot of a car file.
 
   ros2 launch aav_localization part_localization.launch.py [ndt_ekf:=false]
-      [pose_source:=gps] [lane_pose:=false] [gps:=true] [global_ekf:=true]
+      [pose_source:=gps] [ndt_gate:=narrow] [lane_pose:=false] [gps:=true]
+      [global_ekf:=true]
       [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [use_sim_time:=false]
 
 The digital twin, step 2 (docs/designs/2026-12-03_digital-twin.md, section 4): the node
@@ -17,7 +18,8 @@ alone. Its configuration files and their order are localization.launch.py's desc
       ──> ekf_global ──> /localization/odom/global, TF map -> odom
 
 Only with gps:=true and global_ekf:=true; ndt_ekf here is true or false (the launches
-decide auto).
+decide auto). ndt_gate:=wide (a challenger, 6 Dec): NDT's fits refused only past 20 sigma,
+not 5 (config/ekf_global_ndt_wide.yaml on top; only where NDT feeds the filter).
 """
 
 import os
@@ -32,6 +34,7 @@ from launch_ros.substitutions import FindPackageShare
 import yaml
 
 POSE_SOURCES = ('gps', 'ndt')
+NDT_GATES = ('narrow', 'wide')
 EKF_CONTROL_SERVICES = ('set_pose', 'enable', 'reset', 'toggle')
 
 
@@ -41,6 +44,14 @@ def pose_source(context):
     if source not in POSE_SOURCES:
         raise ValueError(f'pose_source:={source}: use {" or ".join(POSE_SOURCES)}')
     return source
+
+
+def ndt_gate(context):
+    """Return ndt_gate:= checked: narrow (today's 5 sigma) or wide (20, a challenger)."""
+    gate = LaunchConfiguration('ndt_gate').perform(context).strip().lower() or 'narrow'
+    if gate not in NDT_GATES:
+        raise ValueError(f'ndt_gate:={gate}: use {" or ".join(NDT_GATES)}')
+    return gate
 
 
 def lane_pose_params(path, index):
@@ -64,6 +75,9 @@ def global_ekf(context):
     if leads:
         # NDT's pose and the GPS's, both through pose_check (TODO 210).
         files.append(PathJoinSubstitution([config, 'ekf_global_ndt_leads.yaml']))
+    if ndt_gate(context) == 'wide' and ndt:
+        # NDT's gate at 20 sigma, not 5: back at once after the GPS drifted (6 Dec).
+        files.append(PathJoinSubstitution([config, 'ekf_global_ndt_wide.yaml']))
     if LaunchConfiguration('lane_pose').perform(context).lower() == 'true':
         # robot_localization reads pose0, pose1... in order: after NDT's, the lane's is pose1.
         files.append(lane_pose_params(
@@ -94,6 +108,9 @@ def generate_launch_description():
                               description="ekf_global also takes NDT's pose"),
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads, the GPS checks"),
+        DeclareLaunchArgument('ndt_gate', default_value='narrow',
+                              description="narrow (today's: NDT refused past 5 sigma) or "
+                                          'wide (20 sigma, a challenger)'),
         DeclareLaunchArgument('lane_pose', default_value='false',
                               description='ekf_global also takes the lane pose'),
         DeclareLaunchArgument('start_x', default_value='0.0'),
