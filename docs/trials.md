@@ -102,9 +102,64 @@ against the filter's output and covariance, as robot_localization's gate does.
 | both | | steps 1 and 2 |
 | `pose_source:=ndt` | NDT leads, the GPS checks (TODO 210): the GPS kept out while NDT is trusted | both, in part |
 
-### Scores
+### Scores (9 Dec)
 
-On their way (6 Dec): each against the default, on the same seeds, measured and plain.
+Route north, the first 4 goals, `pixi run virtualcars mppi_lag --no-cameras --loop`, one
+car at a time. Three seed sets for the measured GPS and IMU (the car file's component
+seeds: 12/11, 22/21, 32/31), the same for every variant; plain on the first. Errors
+against Ravensim's truth.
+
+**The mean of each variant**
+
+| Variant | Profile | Runs | EKF mean (cm) | EKF p95 (cm) | EKF max (cm) | EKF over 1 m (s) | NDT LOST (s) | 4 goals (s) |
+|---|---|---|---|---|---|---|---|---|
+| default | measured | 3 | 35 | 130 | 183 | 64 | 54 | 272, one STUCK |
+| `ndt_gate:=wide` | measured | 3 | 20 | 108 | 187 | 25 | 47 | 262 |
+| `ndt_min_score:=1.3` | measured | 3 | 18 | 62 | 184 | 31 | 19 | 270 |
+| both | measured | 3 | **8** | **50** | 182 | **6** | 18 | **248** |
+| default | plain | 1 | 4 | 16 | 40 | 0 | 28 | 243 |
+| `ndt_gate:=wide` | plain | 1 | 4 | 14 | 38 | 0 | 28 | 242 |
+| `ndt_min_score:=1.3` | plain | 1 | 4 | 8 | 31 | 0 | 13 | 241 |
+| both | plain | 1 | 3 | 8 | 35 | 0 | 13 | 241 |
+
+**Each measured run**: EKF over 1 m (s) / NDT LOST (s) / NDT fits refused while the EKF
+was over 1 m off
+
+| Seeds | default | wide | floor 1.3 | both |
+|---|---|---|---|---|
+| 12/11 | 97 / 86 / 172 of 172 | 74 / 84 / 0 of 1 | 94 / 33 / 643 of 643 | 18 / 29 / 0 of 1 |
+| 22/21 | 94 / 48 / 886 of 887, then STUCK | 1 / 28 / none | 0 / 12 / none | 0 / 12 / none |
+| 32/31 | 0 / 29 / none | 0 / 29 / none | 0 / 13 / none | 0 / 13 / none |
+
+NDT itself stayed right in every run (mean 2.6-3.0 cm, p95 5.1-5.4 cm), the lower floor
+too: it let no poor fit through. No watchdog or geofence event after the start, except
+the default's STUCK run.
+
+### What the scores say
+
+- **The cause holds.** In both default runs that went over 1 m, NDT was LOST first (86 s,
+  48 s), then every NDT fit was refused by the 5-sigma gate while the EKF was over 1 m off
+  (172 of 172, 886 of 887). The GPS was never refused.
+- **Each switch mends one step.** `wide` ends the refusals (0 in every run), but on seeds
+  12/11 NDT is still LOST 84 s, so the EKF still follows the GPS (74 s over 1 m). The
+  floor cuts LOST time to a third, but on 12/11 the gate then refuses the fits it gets
+  back (643 of 643).
+- **Both together** leave 18 s over 1 m in one run of three (NDT still LOST 29 s at the
+  roundabout), against 64 s on average for the default.
+- **The default's STUCK run** (22/21): with the EKF 1.4 m off at the roundabout the
+  planner found the car "doesn't fit at the start", goal 4 aborted, and the car stayed
+  held. Neither challenger got stuck.
+- **Plain** is no worse with either; the floor makes it better (p95 16 to 8 cm).
+
+### Recommendation (for Ben; nothing changed yet)
+
+| Choice | Why |
+|---|---|
+| Make **both** the default in Ravensim: `ndt_gate:=wide` and the campus floor at 1.3 | best on every measured seed, plain not worse |
+| Before the car takes the wide gate | check it on a real campus bag: 20 sigma also lets a wrong NDT fit in, held back only by NDT's own checks (its floor, convergence, the 0.5 m jump limit) |
+| Next, if the 18 s matters | NDT still goes LOST at the roundabout on seeds 12/11 (29 s). `pose_source:=ndt` (TODO 210) was not scored here |
+
+Runs, tools and bags: `~/aav-tests/2026-12-gps-drift/score-9dec/` (`OPEN-ME.md` one up).
 
 ## On the car: the diffusion planner's trial
 
