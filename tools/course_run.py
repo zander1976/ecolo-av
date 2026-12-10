@@ -20,7 +20,8 @@ Ravensim's truth. The car's locks and limits are as in every simulated drive; th
 Never the real car: it refuses any domain outside 61-80.
 
 The run's folder (`--out`, ~/aav-tests/courses/<time>-<name>): `truth.csv` (s, x, y, yaw),
-`result.yaml` (the score), `path.png` (the drive from above), `course.log` (the car's). Ends 0: passed, 1: not, 2: can't run.
+`result.yaml` (the score), `path.png` (the drive from above), `course.log` (the car's).
+Ends 0: passed, 1: not, 2: can't run.
 
 Subscribes  /vehicle/sim/truth (nav_msgs/Odometry), and what `virtual_goal.GoalSender` does
 Calls       /vehicle/sim/spawn_entity (simulation_interfaces/SpawnEntity),
@@ -61,6 +62,10 @@ def table(score):
     lines = [f'  {"PASS" if ok else "FAIL"}  {question:34s} {what}'
              for question, ok, what in score.answers()]
     closest = 'no cones' if math.isinf(score.closest) else f'{score.closest:.2f} m'
+    if score.off_end is not None:
+        past, left = score.off_end
+        lines.append(f'        {"Stopped, from the last gate":34s} {abs(past):.2f} m '
+                     f'{"past" if past > 0 else "short"}, {abs(left):.2f} m to the side')
     return lines + [f'        {"Closest to a cone":34s} {closest}',
                     f'        {"Time, distance":34s} {score.seconds:.0f} s, '
                     f'{score.metres:.0f} m']
@@ -74,6 +79,7 @@ def result(course, score, follower, why):
         'answers': [{'question': q, 'passed': ok, 'what': w} for q, ok, w in score.answers()],
         'gates_at_s': [round(t - score.began, 1) for t in score.passed],
         'closest_m': None if math.isinf(score.closest) else round(score.closest, 3),
+        'off_end_m': None if score.off_end is None else [round(v, 3) for v in score.off_end],
         'seconds': round(score.seconds, 1), 'metres': round(score.metres, 1)}
 
 

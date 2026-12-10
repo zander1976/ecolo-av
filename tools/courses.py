@@ -241,6 +241,7 @@ class Score:
     began: float = 0.0                             # s, the clock at the first pose
     seconds: float = 0.0
     metres: float = 0.0
+    off_end: tuple = None                          # m (past, left of) the last gate's middle
 
     @property
     def ok(self):
@@ -295,7 +296,7 @@ def score(course, poses, arrived, outline=None):
         out.began = poses[0][0]
         out.seconds = poses[-1][0] - out.began
         last = course.gates[-1]
-        _, side = last.pose.seen(before[1], before[2])
+        _, side = out.off_end = last.pose.seen(before[1], before[2])
         if arrived and len(out.passed) == len(course.gates) - 1 and \
                 abs(side) <= last.width / 2:
             out.passed.append(before[0])

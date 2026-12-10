@@ -1,7 +1,7 @@
 # Test courses on campus parking lots
 
 * **Author:** Ben Woodhead
-* **Status:** Decided (Ben, 10 Dec), in the simulator first (TODO 332). Nothing here is built yet
+* **Status:** Decided (Ben, 10 Dec), in the simulator first (TODO 332). Steps 1 and 3 built 10 Dec: `pixi run course s-course`
 * **Date:** 2026-12-10
 * **Builds on:** [the digital twin](2026-12-03_digital-twin.md), the test ladder
   ([proving it](../proving-it.md)), `tools/campus_routes.yaml`
@@ -49,27 +49,31 @@ move to another lot by changing one line.
 
 ```yaml
 name: s-course
-about: an S between two rows of cones
+about: an S round two rows of cones
 lot: P5
-corner: {x: 200.0, y: 120.0, deg: 0}   # where the course's own (0, 0) is, map frame
-area: [50, 30]                         # m; nothing of the course is outside it
-start: {x: 5, y: 5, deg: 0}
-gates:                                 # passed in this order, the last is the stop
-  - {x: 25, y: 5,  deg: 0,   width: 4}
-  - {x: 40, y: 15, deg: 90,  width: 4}
-  - {x: 25, y: 25, deg: 180, width: 4}
-cones: [[20, 8], [25, 8], [30, 8]]
-speed: 1.5                             # m/s at most, under the car's own limit, never over
+corner: {x: 199.3, y: 121.7, deg: 22.6}   # where the course's own (0, 0) is, map frame
+area: [60, 36]                            # m; nothing of the course is outside it
+start: {x: 5, y: 6, deg: 0}
+gates:                                    # passed in this order, the last is the stop
+  - {at: the first straight, x: 28, y: 6, deg: 0, width: 6}
+  - {at: the first turn, x: 52, y: 12, deg: 90, width: 8}
+  # ...
+cones:
+  - [16, 12]
+  # ...
+speed: 1.5                                # m/s at most; the car's own limits still hold
 ```
 
-The numbers are an example, not yet measured on P5.
+The whole file: [`s-course.yaml`](../../tools/courses/s-course.yaml). It lies between P5's two
+lamp posts, as OpenStreetMap has them: nobody has measured the lot yet. The lots' outlines are in
+[`lots.yaml`](../../tools/courses/lots.yaml).
 
 ## 4. What already exists
 
 | Need | Use | New work |
 |---|---|---|
 | the real lot's outline and name | `map-core`'s `campus.rs` | none |
-| cones in the simulator | `/vehicle/sim/spawn_entity`, the proving ground's cone | a cone as its own model |
+| cones in the simulator | `/vehicle/sim/spawn_entity`, the proving ground's cone | a cone as its own model (done) |
 | the goals, one after another | `tools/campus_routes.py`'s `Tour` | read gates instead of a loop |
 | the score | `tools/rung_measures.py` | gates passed, cones touched |
 | Run and the result | the test ladder and the Tests tab | courses as one more list |
@@ -95,6 +99,33 @@ Time, smoothness and the closest cone are numbers to watch, not pass marks.
 | 3 | the simulator stands the cones; the real planner drives it; the score | the S passes, and fails when a cone is put in the way on purpose |
 | 4 | courses in the Tests tab | Run on a laptop, the result on the page |
 | 5 | the real lot: empty, coned off, a person at the e-stop | the same file, the same score |
+
+| Step | State |
+|---|---|
+| 1 | **built** 10 Dec: `tools/courses.py`, 24 tests |
+| 2 | not yet |
+| 3 | **built** 10 Dec: `tools/course_run.py`, a cone model, 7 drives (below) |
+| 4, 5 | not yet |
+
+### The first drives (10 Dec, simulator, no cameras)
+
+| Drive | Controller | Passed | Closest cone | Time |
+|---|---|---|---|---|
+| the S, twice | MPPI | yes, yes | 2.70 m, 2.90 m | 118 s, 118 s |
+| the S, twice | the MPC | yes, yes | 3.11 m, 2.43 m | 114 s, 113 s |
+| an extra cone in its way | MPPI | yes: went round it | 2.08 m | 120 s |
+| an extra cone in its way | the MPC | yes: went round it | 2.44 m | 114 s |
+| **blocked** by a fence of cones | MPPI | **no, as it must be**: drove round outside the area | 0.98 m | 162 s |
+
+![An extra cone on the first straight: the car goes round it](../img/course-s-in-the-way.png)
+
+![A fence across the course: the car leaves the area to get round, and fails](../img/course-s-blocked.png)
+
+* It stops about **0.95 m short** of the last gate each time: the navigator's goal tolerance is
+  1.0 m (`nav2.yaml`), so it is done as soon as it is inside that.
+* The lanes are 12 m apart, wide for a 1 m car. A tighter course is the next one to draw.
+* The simulator's cone is a 0.3 m square post, 0.7 m tall. Whether the real lidar sees a real
+  cone is still question C3.
 
 Step 5 waits for the steering and for autonomy on the car (#68), and for leave to use the lot.
 

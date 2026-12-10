@@ -25,7 +25,7 @@ def changed(tmp_path, **what):
 
 
 def along(course, points, step=0.1):
-    """Return poses along straight lines between a course's own points, 1 m/s, facing along them."""
+    """Return poses along straight lines between a course's points, 1 m/s, facing along."""
     poses, t = [], 0.0
     for (ax, ay), (bx, by) in zip(points, points[1:]):
         yaw, long = math.atan2(by - ay, bx - ax), math.hypot(bx - ax, by - ay)
@@ -107,6 +107,7 @@ def test_round_the_s_passes(course):
     assert score.passed == sorted(score.passed)
     assert score.metres == pytest.approx(157, abs=1)
     assert 4.0 < score.closest < 5.5
+    assert score.off_end == pytest.approx((0.0, 0.0), abs=0.01)
 
 
 def test_a_drive_that_stops_early_fails_only_the_gates_and_the_end(course):
