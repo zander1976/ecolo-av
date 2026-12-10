@@ -1,0 +1,31 @@
+# The parking lots a course may stand on: each lot's outline, m in the map frame
+# (docs/naming.md; x east, y north, pixi run campus's datum).
+# From OpenStreetMap, (c) OpenStreetMap contributors, ODbL. Painted bays, islands and lamp
+# posts are not here: walk and measure a lot before the real car drives a course on it.
+lots:
+  P5:
+    osm_way: 24762985
+    outline:
+      - [181.3, 192.5]
+      - [139.1, 176.9]
+      - [141.4, 172.7]
+      - [142.7, 168.4]
+      - [142.9, 166.3]
+      - [142.0, 164.6]
+      - [139.2, 163.2]
+      - [165.4, 98.5]
+      - [171.9, 101.5]
+      - [175.0, 94.7]
+      - [240.7, 122.2]
+      - [249.1, 107.4]
+      - [246.8, 104.8]
+      - [259.9, 78.7]
+      - [270.7, 84.3]
+      - [274.9, 78.0]
+      - [307.7, 97.5]
+      - [304.7, 101.9]
+      - [320.7, 111.2]
+      - [255.8, 223.9]
+      - [204.6, 191.6]
+      - [192.3, 186.1]
+

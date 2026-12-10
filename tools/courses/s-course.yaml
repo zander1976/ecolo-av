@@ -1,0 +1,32 @@
+# The first course (docs/designs/2026-12-10_test-courses.md): an S round two rows of cones,
+# on lot P5, between its two lamp posts. tools/courses.py reads and checks it.
+#
+# The S is three straights, 12 m apart, joined by two half-turns: east below the first row,
+# back west between the rows, east again above the second. x, y: m from the course's own
+# corner, x along it; deg: the way the car faces, 0 along x.
+name: s-course
+about: an S round two rows of cones
+lot: P5
+corner: {x: 199.3, y: 121.7, deg: 22.6}
+area: [60, 36]
+start: {x: 5, y: 6, deg: 0}
+gates:
+  - {at: the first straight, x: 28, y: 6, deg: 0, width: 6}
+  - {at: the first turn, x: 52, y: 12, deg: 90, width: 8}
+  - {at: between the rows, x: 30, y: 18, deg: 180, width: 6}
+  - {at: the second turn, x: 8, y: 24, deg: 90, width: 8}
+  - {at: the end, x: 50, y: 30, deg: 0, width: 6}
+cones:
+  - [16, 12]
+  - [22, 12]
+  - [28, 12]
+  - [34, 12]
+  - [40, 12]
+  - [46, 12]
+  - [14, 24]
+  - [20, 24]
+  - [26, 24]
+  - [32, 24]
+  - [38, 24]
+  - [44, 24]
+speed: 1.5
