@@ -10,6 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'ros/bringup/aav_description'))
+import course_run  # noqa: E402, I100
 import courses  # noqa: E402, I100
 
 CAR = (-0.4, 1.7, -0.5, 0.5)    # rear, front, right, left: a round-numbered car
@@ -143,3 +144,27 @@ def test_leaving_the_area_fails(course):
 def test_no_poses_is_no_pass(course):
     score = courses.score(course, [], arrived=False, outline=CAR)
     assert not score.ok and math.isinf(score.closest)
+
+
+def test_a_cone_in_the_way_is_scored_too(course):
+    more = course_run.with_cones(course, [course_run.in_the_way(course)])
+    score = courses.score(more, along(course, ROUND), arrived=True, outline=CAR)
+    assert score.touched == [13] and not score.ok
+
+
+def test_the_fence_leaves_no_room_for_the_car(course):
+    own = [course.corner.seen(x, y) for x, y in course_run.fence(course)]
+    ys = [0.0] + [y for _, y in own] + [course.area[1]]
+    assert max(b - a for a, b in zip(ys, ys[1:])) < 1.0      # the car is 1 m wide
+    fenced = course_run.with_cones(course, course_run.fence(course))
+    assert courses.score(fenced, along(course, ROUND), True, CAR).touched
+
+
+def test_the_run_keeps_its_result_and_its_picture(course, tmp_path):
+    poses = along(course, ROUND)
+    score = courses.score(course, poses, arrived=True, outline=CAR)
+    kept = course_run.result(course, score, 'mppi_lag', '')
+    assert kept['passed'] and kept['where'] == 'simulator' and len(kept['gates_at_s']) == 5
+    assert yaml.safe_load(yaml.safe_dump(kept)) == kept
+    course_run.picture(course, poses, score, tmp_path / 'path.png')
+    assert (tmp_path / 'path.png').stat().st_size > 5000

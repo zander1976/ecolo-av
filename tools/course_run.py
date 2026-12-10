@@ -5,8 +5,10 @@ Drive a test course in the simulator and score it (docs/designs/2026-12-10_test-
     pixi run course                     # the courses there are
     pixi run course s-course            # one virtual car drives it; the score
     pixi run course s-course --follower mpc_lag_rs
-    pixi run course s-course --in-the-way   # one more cone, in the first straight's middle,
-                                        # that the score doesn't expect: a check of the check
+    pixi run course s-course --in-the-way   # one more cone, in the first straight's middle:
+                                        # the car must go round it, and still pass
+    pixi run course s-course --blocked  # a fence of cones right across the first straight:
+                                        # this must NOT pass, or the score is worth nothing
 
 It starts one virtual car (`virtual_cars.py`'s own command, on a free domain of 61-80, this
 computer only) at the course's start, places the cones in its Ravensim, and sends the gates
@@ -18,7 +20,7 @@ Ravensim's truth. The car's locks and limits are as in every simulated drive; th
 Never the real car: it refuses any domain outside 61-80.
 
 The run's folder (`--out`, ~/aav-tests/courses/<time>-<name>): `truth.csv` (s, x, y, yaw),
-`result.yaml` (the score), `course.log` (the car's). Ends 0: passed, 1: not, 2: can't run.
+`result.yaml` (the score), `path.png` (the drive from above), `course.log` (the car's). Ends 0: passed, 1: not, 2: can't run.
 
 Subscribes  /vehicle/sim/truth (nav_msgs/Odometry), and what `virtual_goal.GoalSender` does
 Calls       /vehicle/sim/spawn_entity (simulation_interfaces/SpawnEntity),
@@ -27,6 +29,7 @@ Calls       /vehicle/sim/spawn_entity (simulation_interfaces/SpawnEntity),
 
 import argparse
 import csv
+import dataclasses
 import math
 import os
 from pathlib import Path
@@ -74,13 +77,53 @@ def result(course, score, follower, why):
         'seconds': round(score.seconds, 1), 'metres': round(score.metres, 1)}
 
 
+def with_cones(course, more):
+    """Return the course with more cones on it, scored as its own are."""
+    return dataclasses.replace(course, cones=course.cones + tuple(more))
+
+
 def in_the_way(course):
-    """Return where a cone blocks the way from the start to the first gate, half way."""
+    """Return the place half way from the start to the first gate."""
     a, b = course.start, course.gates[0].pose
     return ((a.x + b.x) / 2, (a.y + b.y) / 2)
 
 
-def drive(course, extra_cones, truth_file):
+def fence(course, every=0.8):
+    """Return cones right across the area there, too close together for the car."""
+    ahead, _ = course.corner.seen(*in_the_way(course))
+    wide = course.area[1]
+    places = (course.corner.put(ahead, every / 2 + i * every) for i in range(int(wide / every)))
+    return [(p.x, p.y) for p in places]
+
+
+def picture(course, poses, score, path):
+    """Draw the drive from above, in the course's own frame."""
+    import matplotlib
+    matplotlib.use('Agg')
+    from matplotlib import pyplot as plt
+    own = [course.corner.seen(x, y) for _, x, y, _ in poses]
+    long, wide = course.area
+    fig, ax = plt.subplots(figsize=(10, 10 * wide / long + 1.2))
+    ax.add_patch(plt.Rectangle((0, 0), long, wide, fill=False, ec='0.5', lw=1.5))
+    for i, g in enumerate(course.gates, 1):
+        x, y = course.corner.seen(g.pose.x, g.pose.y)
+        yaw = g.pose.yaw - course.corner.yaw
+        dx, dy = -math.sin(yaw) * g.width / 2, math.cos(yaw) * g.width / 2
+        ax.plot([x - dx, x + dx], [y - dy, y + dy], color='0.6', lw=3)
+        ax.annotate(str(i), (x + dx, y + dy), color='0.3', fontsize=12)
+    for i, cone in enumerate(course.cones, 1):
+        ax.plot(*course.corner.seen(*cone), marker='^', ms=9,
+                color='#b5121b' if i in score.touched else '#f28c0d')
+    if own:
+        ax.plot([x for x, _ in own], [y for _, y in own], color='#1e6fe0', lw=2.5)
+    ax.set(aspect='equal', xlim=(-1, long + 1), ylim=(-1, wide + 1), xlabel='m', ylabel='m',
+           title=f'{course.name}: {"passed" if score.ok else "not passed"}')
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
+def drive(course, truth_file):
     """
     Place the cones and drive the gates, on this process's own ROS domain.
 
@@ -106,7 +149,7 @@ def drive(course, extra_cones, truth_file):
     try:
         if not node.spin_until(spawn.service_is_ready, START_TIME):
             return None, 'the simulator never offered spawn_entity'
-        for i, (x, y) in enumerate(list(course.cones) + list(extra_cones), 1):
+        for i, (x, y) in enumerate(course.cones, 1):
             request = SpawnEntity.Request(name=f'course_cone_{i}', uri=str(CONE))
             request.initial_pose.header.frame_id = 'map'
             request.initial_pose.pose.position.x = x
@@ -115,7 +158,7 @@ def drive(course, extra_cones, truth_file):
             placed = spawn.call_async(request)
             if not node.spin_until(placed.done, 10.0) or placed.result().result.result != 1:
                 return None, f'the simulator did not place cone {i}'
-        say(f'{len(course.cones) + len(extra_cones)} cones placed; waiting for the car')
+        say(f'{len(course.cones)} cones placed; waiting for the car')
         if virtual_goal.wait_ready(node) is not True:
             return None, 'the car never got ready'
         on[0] = True
@@ -142,7 +185,7 @@ def read_truth(path):
         return [tuple(float(r[k]) for k in ('s', 'x', 'y', 'yaw')) for r in csv.DictReader(f)]
 
 
-def run(course, follower, cameras, blocked, out):
+def run(course, follower, cameras, out):
     """Start the car, drive the course, stop the car; return (score or None, why not)."""
     from aav_io_mux.domains import free_domain
     template = virtual_cars.CAR_FILE.read_text()
@@ -176,7 +219,7 @@ def run(course, follower, cameras, blocked, out):
             if launch.poll() is not None or time.monotonic() > end:
                 return None, f'the car did not start: {log}'
             time.sleep(1.0)
-        arrived, why = drive(course, blocked, out / 'truth.csv')
+        arrived, why = drive(course, out / 'truth.csv')
         if arrived is None:
             return None, why
         return courses.score(course, read_truth(out / 'truth.csv'), arrived), why
@@ -191,6 +234,8 @@ def main(argv=None):
     parser.add_argument('--cameras', action='store_true', help='with the cameras (slower)')
     parser.add_argument('--in-the-way', action='store_true',
                         help='one more cone, half way to the first gate')
+    parser.add_argument('--blocked', action='store_true',
+                        help='a fence of cones across the area there: it must not pass')
     parser.add_argument('--out', type=Path, help="the run's folder")
     args = parser.parse_args(argv)
     if not args.course:
@@ -211,9 +256,12 @@ def main(argv=None):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, interrupted)
-    blocked = [in_the_way(course)] if args.in_the_way else []
+    if args.in_the_way:
+        course = with_cones(course, [in_the_way(course)])
+    if args.blocked:
+        course = with_cones(course, fence(course))
     try:
-        score, why = run(course, args.follower, args.cameras, blocked, out)
+        score, why = run(course, args.follower, args.cameras, out)
     except KeyboardInterrupt:
         say('stopped: no score')
         return 130
@@ -224,6 +272,7 @@ def main(argv=None):
         return CAN_NOT
     (out / 'result.yaml').write_text(
         yaml.safe_dump(result(course, score, args.follower, why), sort_keys=False))
+    picture(course, read_truth(out / 'truth.csv'), score, out / 'path.png')
     say(f'{course.name}: {"PASSED" if score.ok else "NOT PASSED"}{": " + why if why else ""}')
     print('\n'.join(table(score)))
     return 0 if score.ok else 1
