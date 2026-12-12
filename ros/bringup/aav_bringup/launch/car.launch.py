@@ -1267,7 +1267,7 @@ def generate_launch_description():
                                           'chunks (empty: the whole ndt_map)'),
         DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
                               description="gps_guard's cov_scale: each GPS pose's "
-                                          "sigma times this for ekf_global (1: as "
+                                          'sigma times this for ekf_global (1: as '
                                           "navsat says; the GPS drift league's C: 3)"),
         DeclareLaunchArgument('ndt_ekf', default_value=car_files.CHOSEN,
                               description='auto (empty too; on with ndt_map:= given and '

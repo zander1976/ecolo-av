@@ -1731,7 +1731,7 @@ def generate_launch_description():
                                           '(world:=test_lot lidar:=true, ndt_map present)'),
         DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
                               description="gps_guard's cov_scale: each GPS pose's "
-                                          "sigma times this for ekf_global (1: as "
+                                          'sigma times this for ekf_global (1: as '
                                           "navsat says; the GPS drift league's C: 3)"),
         DeclareLaunchArgument('ndt_ekf', default_value=stacks.CHOSEN,
                               description='auto, true or false: NDT (ndt:=true implied) and '
