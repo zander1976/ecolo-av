@@ -44,7 +44,7 @@ deeper on two parts of this page.
 | mmWave radar (TI) | USB | `aav_radar_ti` (inherited) | `/sensors/radar/points` | radar clusters, the local costmap, the stop zone | ✅ bench, simulator; ❌ car |
 | Lidar (roof Velodyne VLP-16) | Ethernet | the stock `velodyne` driver, on by default on the car | `/sensors/lidar/points` | the costmap, the stop zone | ✅ simulator, bench, a pretend VLP-16; ❌ the real lidar |
 | IMU (Yahboom) | USB | `aav_imu_yahboom` (Rust) + Madgwick filter | `/sensors/imu/data` | both EKFs | ✅ simulator; ❌ car |
-| GPS (ZED-F9R) | USB to the RTK-Pi | `ublox_gps` (stock) | `/sensors/gps/fix` | navsat_transform, HUD | ✅ simulator; ❌ car |
+| GPS (NEO-M9N) | USB to the localization Pi | `ublox_gps` (stock) | `/sensors/gps/fix` | navsat_transform, HUD | ✅ simulator; ✅ car (10 Hz, 4 Dec) |
 | Wheel speed, today | the hardware lead's Arduino on the Orin's CAN (0x200/0x201) | `spine_bridge role:=sensors` | `/vehicle/wheels`, `/vehicle/odom` | both EKFs | ✅ fed wheel frames by hand; ❌ car. The 2025-26 UDP encoder is off since 23 Oct |
 | Steering | Jrk G2 + KTC-100 pot (KEFC) | the control board | `/vehicle/status` (angle) | EKF (later), HUD | ❌ no sensor today (open loop) |
 | Brake | Jrk G2 | the control board | `/vehicle/status` (brake %) | HUD | ❌ |

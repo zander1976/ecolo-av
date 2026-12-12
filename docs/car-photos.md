@@ -80,7 +80,7 @@ trigger) and **ES** (e-stop status). Beside it, an 8-relay module and fuse block
 
 | What | Notes |
 |---|---|
-| SparkFun ZED-F9R board | USB-C to a Pi. Its antenna lead is a thin u.FL cable, held by tape: the reason for the new board with a screw-on connector |
+| SparkFun ZED-F9R board | USB-C to a Pi. Its antenna lead is a thin u.FL cable, held by tape. Removed 3 Dec: its antenna input had failed; the car now has a NEO-M9N ([Learn: GPS](learn-gps.md)) |
 | 2 Raspberry Pis (a Pi 5 and a Pi 4?) | one is the RTK-Pi |
 | A 12 V → 5 V converter | showed 5.11 V, 1.55 A |
 | Fuse block F1-F4 | |

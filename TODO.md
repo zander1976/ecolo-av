@@ -250,7 +250,7 @@ The steps: [try the car](docs/try-the-car.md), [car day](docs/car-day.md), [car 
 | 285 | The free wheels' spin-up on the real stands (`free_wheel_mass`); the preflight and `speed_loop.mode pi` | ⬜ |
 | 37c, 25, 156 | Cameras on the Orin and the Pi, their calibration and the lidar's (C3, C4 freezes, T6.6, T6.7) | ⬜ |
 | — | GPS: its driver on the car's ROS (C1, T6.4); `ekf_global` tuned for it (N7, Q18); IMU Allan variance (T6.5) | ⬜ |
-| — | The GPS receiver (ZED-F9R) to 5 Hz: the contract expects 4.5 Hz, the car gives ~1 Hz; the Orin page's Nodes tab shows it amber until then (Ben, 3 Dec) | ⬜ hardware lead |
+| — | The GPS receiver to 5 Hz: the contract expects 4.5 Hz, the car gave ~1 Hz (Ben, 3 Dec). Done at 10 Hz on the new NEO-M9N, saved on the receiver ([Learn: GPS](docs/learn-gps.md)) | ✅ 3 Dec |
 | — | A parked GPS report: fix rate, status, spread over 2 min, one verdict (today `ros2 topic echo`: [try the car](docs/try-the-car.md#when-the-gps-or-the-lidar-isnt-working)) | ⬜ |
 | 218 | Kerbs on the car: record by a real 0.15 m kerb, then `kerbs:=true`; 120 the campus map against a drive | ⬜ |
 | 299 | What each stop cuts; the brake on power loss; the e-stop input (B3, B4, Q3, Q6) | ⬜ hardware lead |

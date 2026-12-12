@@ -76,7 +76,7 @@ The [Glossary](glossary.md) explains each word.
 | ESP32 MicroMod | the microcontroller on that board | | Rust firmware (`esp32-umod`) since 28 Nov, replacing the 2025-26 C++ (which had **no command timeout**) | brakes 100 ms after the Orin's heartbeat stops, on the UART link (frame version 2 or more) or CAN. Proven in QEMU |
 | Wheel encoder (Pico 2 + W5500) | counts wheel spokes, sends them over UDP to the Motor-Pi | Ethernet | the 2025-26 one: off in our machine files since 23 Oct | replaced |
 | Wheel sensors' Arduino (the hardware lead's) | reads the wheel sensors; wheel speed on CAN, straight to the Orin | CAN (0x200 L, 0x201 R) | today (23 Oct) | the same, or the KEFC wheel nodes (Hall sensors, ESP32-CAN-X2, 100 Hz: Proposed) |
-| ZED-F9R GPS board (SparkFun) | GPS position, to a Pi over USB-C | USB | fitted; its antenna lead is held by tape (*photos*) | a new board, same chip, screw-on antenna, RTK |
+| NEO-M9N GPS board | GPS position, to the localization Pi over USB | USB | fitted 3 Dec, 10 Hz; replaced the ZED-F9R, whose antenna input failed ([Learn: GPS](learn-gps.md)) | an RTK board (ZED-F9P or F9R) with a screw-on antenna |
 
 ![The control board: a Pi 4, the ESP32 MicroMod, two Jrk G2](img/car/control-board.jpg)
 
@@ -88,7 +88,7 @@ transceiver chip (U7) fitted? Still to check ([Audit questions](history/audit-qu
 | Sensor | Measures | Wire | In our code |
 |---|---|---|---|
 | IMU (Yahboom) | turn rate and acceleration | USB, to which computer? | `aav_imu_yahboom` |
-| GPS (u-blox ZED-F9R) | latitude and longitude | USB to the RTK-Pi | `ublox_gps` (the default) |
+| GPS (u-blox NEO-M9N) | latitude and longitude | USB to the localization Pi | `ublox_gps` (the default) |
 | Wheel speed | how fast the wheels turn | CAN, straight to the Orin, from the hardware lead's Arduino (23 Oct; was UDP to the Motor-Pi) | `spine_bridge role:=sensors` (was `encoder_udp`) |
 | Lidar, on the roof: Velodyne VLP-16 | 3D points around the car | Ethernet (UDP to the Jetson) | the stock `velodyne` driver (`aav_sensors lidar:=true`); untested with the real lidar |
 | Cameras | pictures | two ribbon cables into one Pi 5, then H.264 over Ethernet | MediaMTX on the Pi → `aav_camera_stream` on the Orin, RF-DETR inside each stream |
@@ -127,7 +127,7 @@ transceiver chip (U7) fitted? Still to check ([Audit questions](history/audit-qu
 | If the computer freezes | the Rust firmware brakes after 100 ms once the bridge sends frame version 2 or more (`legacy.yaml` still says 1: check the car's own setting) | the same (proven in QEMU) |
 | Wheel speed | the hardware lead's Arduino → CAN → the Orin (since 23 Oct) | the same, or two wheel nodes → CAN, 100 Hz |
 | Steering position | not measured | KTC-100 pot through the Jrk |
-| GPS | ZED-F9R, taped antenna lead | new board, screw-on antenna, RTK |
+| GPS | NEO-M9N, 10 Hz, no RTK (since 3 Dec) | an RTK board (ZED-F9P or F9R), screw-on antenna |
 | Perception and navigation | on Orin #1 (in our plan) | on Orin #2 |
 
 The rollout, from the KEFC request: write the DBC first; test on the bench with a CANable

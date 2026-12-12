@@ -434,7 +434,7 @@ jobs:
             os: ubuntu-22.04-arm
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.name == 'car-kit-22.04' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
     steps:
@@ -471,7 +471,9 @@ jobs:
         run: bash car-kit/car_install.sh --dry-run
       - name: car_install.sh --all, offline
         if: env.DOCS_ONLY != 'true'
-        timeout-minutes: 30
+        # It builds every package from nothing (no cache offline): 18 to 28 min in December,
+        # and 30.2 once on a slow runner, so 30 was too tight.
+        timeout-minutes: 45
         run: |
           # As the runner's own user (car_install.sh refuses root), in a network namespace
           # whose only network is its own loopback. sudo sets PSModulePath again (the

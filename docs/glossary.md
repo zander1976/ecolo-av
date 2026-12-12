@@ -176,7 +176,8 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | `TwistStamped` | a twist with a time stamp | `/drivers/*/cmd_vel`, `/control/cmd_vel` |
 | `twist_mux` | picks one command from all the drivers, by priority | `ros/command_mux/aav_command_mux` |
 | UART | a simple serial line between two chips | the Motor-Pi to the ESP32 |
-| u-blox ZED-F9R | the GPS chip on the car | `ublox_gps` |
+| u-blox NEO-M9N | the GPS chip on the car since 3 Dec: single band, no RTK, no IMU | `ublox_gps` |
+| u-blox ZED-F9R | the car's GPS chip until 3 Dec (its antenna input failed): dual band, RTK, a built-in IMU | `ublox_gps` |
 | UDP | a quick network message with no delivery check | the wheel encoder today |
 | URDF | a file that describes the car's shape and where each sensor sits | `ros/bringup/aav_description/urdf` |
 | USB | the plug on any computer | the IMU, the GPS board |

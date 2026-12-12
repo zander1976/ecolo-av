@@ -38,6 +38,8 @@ const LINES: usize = 200;
 /// How long a stopped run may tidy up before it is killed: longer than `tools/ladder.py`
 /// gives its simulator (`STOP_WAIT`, 60 s), or a slow stop would leave the simulator open.
 const TIDY: Duration = Duration::from_secs(70);
+/// How long an ended run's last lines may take to arrive (a busy computer).
+const LAST_LINES: Duration = Duration::from_millis(500);
 
 /// Why a request isn't answered: the HTTP code and the words.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +88,13 @@ impl Run {
         self.lines.drain(..extra);
     }
 
+    /// Once it has ended: every line it printed, the last ones too.
+    fn read_to_end(&mut self) {
+        let last = self.process.last_lines(LAST_LINES);
+        self.lines.extend(last);
+        self.read();
+    }
+
     fn refused(&mut self) -> bool {
         self.read();
         let last = self.lines.iter().rfind(|l| !l.trim().is_empty());
@@ -117,13 +126,19 @@ impl Runs {
             // It had its time to tidy up. An error here: the group has already gone.
             let _ = run.process.stop(Signal::Kill);
         }
-        let words = match run.process.ended() {
+        let ended = match run.process.ended() {
             Ok(None) => return,
-            Ok(Some(_)) if run.stopped.is_some() => "stopped".to_owned(),
-            Ok(Some(status)) if status.success() => "finished: passed".to_owned(),
+            Ok(Some(status)) => Ok(status),
+            Err(why) => Err(why),
+        };
+        // Its exit can be seen before its last line (REFUSED, say) has been read.
+        run.read_to_end();
+        let words = match ended {
+            Ok(_) if run.stopped.is_some() => "stopped".to_owned(),
+            Ok(status) if status.success() => "finished: passed".to_owned(),
             // The tool says REFUSED when it never started: that is no result at all.
-            Ok(Some(_)) if run.refused() => "did not run".to_owned(),
-            Ok(Some(status)) => format!("finished: not passed ({status})"),
+            Ok(_) if run.refused() => "did not run".to_owned(),
+            Ok(status) => format!("finished: not passed ({status})"),
             Err(why) => format!("lost: {why}"),
         };
         run.read();

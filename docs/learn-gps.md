@@ -6,7 +6,7 @@ explains how that works, how good it is, and how our car turns it into metres on
 **You'll learn:**
 - what GNSS is, and why "GPS" is only part of it;
 - fix types, and what RTK float and RTK fixed mean;
-- what our receiver, the u-blox ZED-F9R, can do;
+- what our receiver, the u-blox NEO-M9N, can do, and why the ZED-F9R came off the car;
 - every field of a ROS `NavSatFix` message;
 - the datum, and how `navsat_transform` turns degrees into metres;
 - how to check that GPS data is really arriving;
@@ -32,7 +32,7 @@ shows the big picture. Read that one first if you haven't.
 | The sky is blocked (buildings, trees, a garage) | fewer satellites; no fix indoors |
 | Signals bounce off walls (multipath) | a position a few metres off, near buildings |
 | The air (ionosphere) slows the signal | metres of error, mostly removed by dual-band receivers |
-| A poor antenna cable | weak signal. Our ZED-F9R's antenna lead is held on with tape ([Car photos](car-photos.md)) |
+| A poor antenna cable or socket | weak or no signal. The car's ZED-F9R heard no satellites at all: its antenna input had failed ([section 3](#3-our-receiver-u-blox-neo-m9n)) |
 
 ## 2. Fix types: how good is this fix?
 
@@ -65,23 +65,75 @@ shows the big picture. Read that one first if you haven't.
     Not known yet. The switch has a port labelled **RTK-PI**, so the 2025-26 car probably
     had a corrections setup. Still to find out at the car ([Audit questions](history/audit-questions.md)).
 
-## 3. Our receiver: u-blox ZED-F9R
+## 3. Our receiver: u-blox NEO-M9N
 
-| Feature | What it means for us |
+Since 3 December the car's GPS is a **u-blox NEO-M9N**: single band, no RTK and no
+built-in IMU. It replaced the ZED-F9R, whose antenna input had failed.
+
+| Feature | NEO-M9N (on the car) | ZED-F9R (removed 3 Dec) |
+|---|---|---|
+| Bands | L1 only | L1 + L2: removes most of the air's error |
+| Satellite systems | GPS, Galileo, GLONASS, BeiDou, all at once | the same |
+| Accuracy, no corrections | about 1.5-2 m (u-blox: 1.5 m CEP) | about 1.5 m; 2.06 m measured by the 2025-26 team |
+| RTK (centimetres) | **no** | yes, with corrections (0.16 m measured by the 2025-26 team) |
+| Built-in IMU, dead reckoning | **no** | yes, but it never ran: it needs a fix to calibrate |
+| Rate | **10 Hz**, saved on the receiver (factory: 1 Hz) | 10 Hz, saved by the 2025-26 team |
+| USB | `/dev/ttyACM*`; our udev rule names it `/dev/aav/gps` (same USB ID, `1546:01a9`) | the same |
+| Antenna | u-blox ANN-MB (multi-band, active), through a u.FL-to-SMA lead | the same antenna |
+
+On the car: the NEO-M9N board on the ceiling panel, USB into the localization Pi.
+
+### The ZED-F9R's fault (3 Dec)
+
+From its first runs with our stack the ZED-F9R heard **no satellites**, also on the 13 Nov
+drive. On a laptop, outdoors, each part was swapped in turn:
+
+| Test | Satellites heard | Receiver's gain (AGC) |
+|---|---|---|
+| ZED-F9R, its own lead, ANN-MB | 0 | stuck at 86 % |
+| ZED-F9R, spare lead, ANN-MB | 0 | stuck at 86 % |
+| ZED-F9R, spare lead, a second antenna | 0 | stuck at 86 % |
+| ZED-F9R, u.FL plug held down by hand | 0 | stuck at 86 % |
+| **NEO-M9N**, spare lead, ANN-MB | **14**, at 45-49 dB-Hz; 3D fix, 12 used | 39 % |
+| **NEO-M9N**, spare lead, the second antenna | **13**, at 42-49 dB-Hz | 38 % |
+
+The ZED-F9R's chip and settings were fine (it answered over USB; all four satellite
+systems on, in RAM and in flash), so the fault is its antenna socket or the circuit behind
+it. The board is set aside, labelled. The three spare boards are all NEO-M9N.
+
+!!! warning "Dead reckoning is now the EKF's job"
+    With no IMU in the receiver, dead reckoning through a GPS gap comes from `ekf_global`:
+    the Yahboom gyro for heading and, once fitted, the wheel encoder for speed. Without
+    wheel speed, the EKF can hold the heading through a gap but not the position.
+
+### The NEO-M9N's saved settings
+
+Two settings were written to the receiver on 3 Dec, to RAM, battery-backed RAM and flash;
+it acknowledged both. **A new or reset NEO-M9N needs both again.** Stop the stack first
+(`systemctl --user stop aav-car` on the localization Pi): `ublox_gps` holds the port.
+
+| Key (u-blox configuration) | Value | Why |
+|---|---|---|
+| `CFG-RATE-MEAS` | `100` (ms): 10 Hz | the factory's 1 Hz is under the contract's 4.5 Hz |
+| `CFG-UART1OUTPROT-NMEA` | `0` | nothing is wired to UART1; at 10 Hz its 38400 baud overflowed, and the driver logged `INF: txbuf alloc` every second |
+
+Set them with u-blox's u-center (Configure, Generation 9 Advanced Configuration) or with a
+`UBX-CFG-VALSET` message. To undo: rate back to `1000`, UART1 NMEA back to `1`.
+
+### The first drive (4 Dec)
+
+22 minutes and about 1.2 km, driven by RC (bag `2026-12-04-0126_full-route-2`):
+
+| | |
 |---|---|
-| **Dual band** (L1 + L2) | removes most of the air's error |
-| **RTK** | centimetres, once it gets corrections |
-| **A built-in IMU** (gyro + accelerometer) | **dead reckoning**: it keeps a position going for a while in a tunnel or under trees |
-| Can read wheel speed | better dead reckoning. Not wired on our car |
-| USB | it shows up on the Pi as `/dev/ttyACM*`; our udev rule names it `/dev/aav/gps` |
-| Rate | 1 fix a second from the factory. Faster is set once, with u-blox's u-center |
+| Fix | 3D in every one of 13,449 epochs, at 10 Hz, also beside and under a building |
+| Satellites used | median 15, at least 8 |
+| The receiver's own estimate (`h_acc`, 1 sigma) | median ±0.69 m, 95 % under ±1.10 m, worst ±2.36 m |
+| Scatter, parked 15 s | half the fixes within 0.11 m, 95 % within 0.20 m |
+| Speed seen | up to 2.1 m/s |
 
-On the car today: a SparkFun ZED-F9R board on the ceiling panel, USB-C into a Pi. The
-KEFC plan replaces it with a board that has a screw-on antenna connector.
-
-!!! warning "Never tried with our code"
-    Our GPS driver (`ublox_gps`) has **never run** with this receiver. The first step at
-    the car: is there any data at all?
+`h_acc` is the receiver's own guess, not a measured error. The true accuracy needs the car
+parked on a surveyed point for 20-30 minutes (T6.9).
 
 ### The driver: three choices
 

@@ -117,8 +117,9 @@ signals: good to about **0.05 m/s**. Our driver (`ublox_gps`) publishes it on
 |---|---|
 | the **heading** (`gps_heading`, into `ekf_global`) | the speed: no EKF reads it as a speed |
 
-!!! warning "Never seen from our receiver"
-    `ublox_gps` has never run with the car's ZED-F9R. The simulator makes a stand-in velocity.
+!!! note "From the car's receiver"
+    `ublox_gps` runs with the car's NEO-M9N: `/sensors/gps/fix_velocity` at 10 Hz on the
+    4 Dec drive. The simulator makes a stand-in velocity.
 
 ## 5. Lidar localization: planned
 

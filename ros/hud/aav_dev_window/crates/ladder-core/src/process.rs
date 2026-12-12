@@ -7,6 +7,7 @@ use std::{
     process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver, Sender},
     thread,
+    time::{Duration, Instant},
 };
 
 /// A short call's whole answer.
@@ -96,6 +97,21 @@ impl Running {
     /// When the system cannot say.
     pub fn ended(&mut self) -> io::Result<Option<ExitStatus>> {
         self.child.try_wait()
+    }
+
+    /// Once it has ended, the lines still on their way: the threads may not have read its
+    /// last ones when its exit is seen. Waits until both streams close, or `within`.
+    pub fn last_lines(&mut self, within: Duration) -> Vec<String> {
+        let until = Instant::now() + within;
+        let mut lines = Vec::new();
+        while let Some(left) = until.checked_duration_since(Instant::now()) {
+            match self.lines.recv_timeout(left) {
+                Ok(line) => lines.push(line),
+                // Both streams closed, or out of time.
+                Err(_) => break,
+            }
+        }
+        lines
     }
 
     /// Signal the whole process group.
@@ -220,6 +236,23 @@ mod tests {
             status.is_some()
         }));
         assert!(status.is_some_and(|s| s.success()));
+    }
+
+    #[test]
+    fn its_last_lines_are_read_after_it_ends() {
+        let mut run = Running::start(sh("echo last; exit 2")).expect("sh starts");
+        let mut status = None;
+        assert!(wait_for(|| {
+            status = run.ended().ok().flatten();
+            status.is_some()
+        }));
+        let mut lines: Vec<String> = run.new_lines().collect();
+        lines.extend(run.last_lines(Duration::from_secs(2)));
+        assert_eq!(lines, ["last"]);
+        assert!(
+            run.last_lines(Duration::from_secs(2)).is_empty(),
+            "both streams closed"
+        );
     }
 
     #[test]

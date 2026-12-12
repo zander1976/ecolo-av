@@ -233,9 +233,9 @@ setting (u-center, once), for whoever sets it up (Q18).
 | Upgrade | Heading | Standing still? |
 |---|---|---|
 | Today: one antenna, velocity + gyro | 1.6-2.1° median, worst ~14°, in Gazebo | no: the gyro carries it |
-| RTK (the ZED-F9R can, with a base station or NTRIP) | position to 1-2 cm, so the fixes' own heading gets ~25 times better | no |
+| RTK (an RTK board such as a ZED-F9P or F9R, with a base station or NTRIP; not the car's NEO-M9N) | position to 1-2 cm, so the fixes' own heading gets ~25 times better | no |
 | Two antennas (a moving base, e.g. two ZED-F9P), 1 m apart | about 0.4° | **yes** |
-| The ZED-F9R's own fusion (its built-in IMU, `publish.esf` in `ublox_gps.yaml`) | to measure: it needs a calibration drive | after calibrating |
+| A ZED-F9R's own fusion (its built-in IMU, `publish.esf` in `ublox_gps.yaml`) | not on the car since 3 Dec: the NEO-M9N has no IMU | after calibrating |
 
 Real GPS errors drift slowly, not fresh each fix as in Gazebo ([Learn: GPS](learn-gps.md)):
 that hurts the heading from fixes more than the heading from velocity, so on the car the

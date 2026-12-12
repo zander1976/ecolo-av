@@ -34,7 +34,7 @@ Each sensor fails in its own way. Together they cover each other's gaps
 | Wheel speed | forward speed | 50 Hz (sim); 100 Hz CAN frames on the car (`aav.dbc`) | `/vehicle/odom` | `nav_msgs/Odometry` | `base_link` | **yes**, on `main` |
 | Steering angle | front wheel angle | 50 Hz (in CAN feedback) | `/vehicle/status`, `/vehicle/joint_states` | `VehicleStatus`, `JointState` | the steering joints | yes (status) |
 | IMU (Yahboom) | turn rate, acceleration | 200 Hz device; 50 Hz sim | `/sensors/imu/data_raw` → `/sensors/imu/data` | `sensor_msgs/Imu` | `imu_link` | **yes**, on `main` |
-| GPS (ZED-F9R) | latitude, longitude | 1 Hz factory; 5 Hz sim | `/sensors/gps/fix` | `sensor_msgs/NavSatFix` | `gps_link` | **yes**, on `main` |
+| GPS (NEO-M9N) | latitude, longitude | 10 Hz on the car; 5 Hz sim | `/sensors/gps/fix` | `sensor_msgs/NavSatFix` | `gps_link` | **yes**, on `main` |
 | Radar (TI mmWave) | points and their speed | 10 Hz | `/sensors/radar/points` | `sensor_msgs/PointCloud2` | `radar_link` | **yes**, in the road world |
 | Front cameras (one Pi 5) | pictures | 15 fps, 1280 × 720, H.264 | `/perception/detections` (the pictures stay in `camera_stream`; `image_raw` only with the lane part) | `vision_msgs/Detection2DArray` | `camera_left_link`, `camera_right_link` | **yes**, in the road world (front left only) |
 | Lidar (roof, VLP-16) | 3D points all round | 10 Hz | `/sensors/lidar/points` | `sensor_msgs/PointCloud2` | `lidar_link` | a generic 16-beam one, on by default |
@@ -79,16 +79,16 @@ Every frame's position on the car is in `ros/bringup/aav_description/config/vehi
 | **Used by** | both EKFs: the **yaw rate** only |
 | **Ravensim** | yes, 50 Hz, with noise 0.02 rad/s and 0.2 m/s² |
 
-## 6. GPS: u-blox ZED-F9R
+## 6. GPS: u-blox NEO-M9N
 
 | | |
 |---|---|
-| **Measures** | latitude, longitude, altitude, time |
-| **Rate** | 1 Hz from the factory; faster once set up with u-center |
-| **Good at** | never drifts; centimetres with RTK |
-| **Bad at** | slow; metres off without RTK; nothing indoors; jumps near buildings |
+| **Measures** | latitude, longitude, altitude, speed, time |
+| **Rate** | 10 Hz, saved on the receiver (3 Dec); 1 Hz from the factory |
+| **Good at** | never drifts; held a 3D fix for a whole 22-minute drive (4 Dec) |
+| **Bad at** | metres off (no RTK); no built-in IMU; nothing indoors; worse near buildings |
 | **Driver** | `ublox_gps` (default; Tentative, Q18), or `nmea_navsat_driver`, or `ublox_dgnss` |
-| **On the car** | a SparkFun board on the ceiling panel, USB to a Pi; its antenna lead is taped |
+| **On the car** | on the ceiling panel, USB to the localization Pi, u-blox ANN-MB antenna. Since 3 Dec: the ZED-F9R before it had a dead antenna input |
 | **Ravensim** | yes, 5 Hz, about 0.5 m noise |
 
 All about it: [Learn: GPS](learn-gps.md).

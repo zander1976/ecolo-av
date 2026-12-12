@@ -323,7 +323,7 @@ In Ravensim, one command does both: `pixi run sim world:=test_lot hud:=true`.
 | HUD panel | Turtle (`pixi run turtle`) | Sim (`pixi run sim world:=road`; Ravensim, Gazebo until 16 Nov) | Bench (`pixi run bench`) | Car |
 |---|---|---|---|---|
 | Speed, steering, mode, armed | ✅ from the turtle's motion (15 Oct) | ✅ 50 Hz, from the simulated wheels | ✅ | the backend's `/vehicle/status` |
-| GPS panel | NEVER: no GPS | ✅ 3D fix, about 5 Hz | ✅ | the ZED-F9R, once it runs |
+| GPS panel | NEVER: no GPS | ✅ 3D fix, about 5 Hz | ✅ | the NEO-M9N, 10 Hz on the car |
 | Camera | NEVER: no camera | ✅ road world, about 9 Hz | ✅ the drawn road | the camera Pis |
 | Stop sign | NEVER | with `perception:=true` (`pixi run -e ml sim ...`) | with `--perception` | YOLO |
 | Battery | NEVER | NEVER: not simulated | ✅ | the battery monitor |

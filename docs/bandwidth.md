@@ -65,7 +65,7 @@ On the car, as planned (Q22 picks the cameras; the rates are ours or the 21 Oct 
 | Lidar, flattened for the costmap | `/sensors/lidar/scan` | 10 | 2.9 kB | 0.03 | 0.2 | Orin | stays | costmap, the stop zone | measured |
 | Radar (TI IWR6843AOP) | `/sensors/radar/points` | 10 | <5 kB | <0.05 | <0.4 | the Pi it's plugged into | USB serial, then Ethernet | radar_clusters, the costmap and the stop zone | guess (its serial port tops out at 0.09 MB/s) |
 | IMU (Yahboom) | `/sensors/imu/data_raw`, `/data` | 200 | 324 B | 0.13 (both) | 1.0 | LOCALIZATION-PI today | USB serial, then Ethernet | the filter, the EKFs | audit (rate), measured (size) |
-| GPS (ZED-F9R) | `/sensors/gps/fix` | 10 | 128 B | 0.001 | 0.01 | LOCALIZATION-PI today | USB, then Ethernet | navsat_transform | audit (rate), measured (size) |
+| GPS (NEO-M9N) | `/sensors/gps/fix` | 10 | 128 B | 0.001 | 0.01 | LOCALIZATION-PI today | USB, then Ethernet | navsat_transform | audit (rate), measured (size) |
 | Wheel speeds | CAN 0x200, 0x201, then `/vehicle/wheels` | 100 each | 8 B a frame; 48 B | 0.005 | 0.04 | the wheel Arduino | CAN, then stays on the Orin | the EKFs, the watchdog | config (DBC) |
 | Drive command | `/ego/actuator_cmd`, then CAN 0x100 | 50 | 48 B; 8 B | 0.002 | 0.02 | Orin | CAN (Ethernet to the Motor Pi today) | the spine | config, measured |
 | Twist command | `/control/cmd_vel` | 20 | 76 B | 0.002 | 0.01 | Orin | stays | ego | measured |
