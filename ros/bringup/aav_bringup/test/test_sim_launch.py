@@ -495,12 +495,24 @@ def test_the_mux_lock_is_fail_safe_unless_told_no_watchdog_runs():
         MUX.mux(context_for(MUX, sensor_lock='maybe', geofence_lock='true'))
 
 
+def test_named_things_need_the_road_users(hud_package):
+    # sim-check --parked-car, 12 Dec: with stop signs only, a parked car was never named.
+    named = included(started(SIM, world='road', perception='true', detector_impl='python',
+                             things='true', things_names='true'))
+    labels = named['detector.launch.py']['labels'].split(',')
+    assert labels[0] == 'stop sign' and 'car' in labels and 'person' in labels
+    plain = included(started(SIM, world='road', perception='true', detector_impl='python'))
+    assert plain['detector.launch.py']['labels'] == 'stop sign'
+
+
 def test_the_road_worlds_full_graph(hud_package):
     actions = started(SIM, world='road', perception='true', lane='true', detector_impl='python',
                       camera_obstacles='true', hud='true', obstacle='true', start_y='0.3')
     sent = included(actions)
-    assert sent['detector.launch.py'] == {'labels': 'stop sign', 'use_sim_time': 'true',
-                                          'detector_impl': 'python'}
+    # camera_obstacles needs the road users (12 Dec: it had stop signs only).
+    labels = sent['detector.launch.py'].pop('labels').split(',')
+    assert labels[0] == 'stop sign' and 'person' in labels and 'car' in labels
+    assert sent['detector.launch.py'] == {'use_sim_time': 'true', 'detector_impl': 'python'}
     assert sent['lane_finder.launch.py'] == {'lane_finder_impl': 'rust'}
     assert 'lane_follower.launch.py' not in sent   # removed 19 Nov (TODO 264)
     assert sent['hud.launch.py'] == {}   # aav_hud's window (15 Oct)

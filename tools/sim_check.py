@@ -139,6 +139,12 @@ docs/history/league-results-2026-11-16.md).
                                             things; the thing at the stop sign must be
                                             named stop sign, nothing else so;
                                             --thing-names-only skips the road world's run)
+    pixi run sim-check --parked-car       (Ben, 12 Dec: another virtual car's body parked
+                                            in the lane 15 m ahead: the lidar finds it,
+                                            the camera names it car, the car keeps 0.3 m
+                                            clear, round it or stopped; needs
+                                            models/rf-detr-nano.onnx; --parked-car-only
+                                            skips the road world's run)
     pixi run sim-check --low-box          (TODO 188: a 0.5 m box the roof lidar loses near
                                             the bumper, the radar off; the car must go round
                                             it clear. Two runs: lidar_memory:=0, then 3 s;
@@ -3296,6 +3302,135 @@ def check_thing_names(probe, near=1.5):
             probe.destroy_subscription(sub)
 
 
+CAR = os.path.join(MODELS, 'car', 'model.sdf')             # another virtual car's body
+
+
+def box_corners(x, y, yaw, body):
+    """Return the body's four corners from above, base_link at (x, y) facing yaw."""
+    c, sn = math.cos(yaw), math.sin(yaw)
+    back, front = -body['rear_overhang'], body['length'] - body['rear_overhang']
+    half = body['width'] / 2.0
+    return [(x + a * c - b * sn, y + a * sn + b * c)
+            for a, b in ((back, -half), (front, -half), (front, half), (back, half))]
+
+
+def box_gap(a, b, step=0.1):
+    """
+    Metres between two rectangles' outlines (corner lists), 0 if they touch or overlap.
+
+    Each outline sampled every `step` m against the other rectangle: enough to judge a
+    0.3 m clearance.
+    """
+    def inside_distance(point, box):
+        # From the point to the rectangle: 0 inside, else to its nearest edge.
+        (x0, y0), (x1, y1), _, (x3, y3) = box
+        ux, uy, vx, vy = x1 - x0, y1 - y0, x3 - x0, y3 - y0
+        lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+        px, py = point[0] - x0, point[1] - y0
+        a = (px * ux + py * uy) / lu
+        b = (px * vx + py * vy) / lv
+        da = max(0.0, -a, a - lu)
+        db = max(0.0, -b, b - lv)
+        return math.hypot(da, db)
+
+    def outline(box):
+        for i, (x0, y0) in enumerate(box):
+            x1, y1 = box[(i + 1) % 4]
+            n = max(1, int(math.hypot(x1 - x0, y1 - y0) / step))
+            for k in range(n):
+                yield x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+
+    return min(min(inside_distance(p, b) for p in outline(a)),
+               min(inside_distance(p, a) for p in outline(b)))
+
+
+def check_parked_car(probe, ahead=15.0, goal=40.0, near=2.0, clear=0.3):
+    """
+    Another virtual car parked in the lane `ahead` m past the bumper (Ben, 12 Dec).
+
+    The world sim's own `car` model (what every other virtual car's Ravensim shows): the
+    lidar finds its rays' box, the cameras draw the car inside it. Fixed before any run:
+    the lidar has a thing within `near` m of its middle, the camera's detector names it
+    car (things_names:=true), and our body stays `clear` m off its body, whether the car
+    goes round it to the goal `goal` m on or stops before it. Which one, and how slow it
+    went beside it, is reported, not judged.
+    """
+    from aav_interfaces.msg import Things
+    body = vehicle.load()['vehicle']['body']
+    front = body['length'] - body['rear_overhang']
+    x0, y0 = probe.xy(probe.truth)
+    h = yaw_of(probe.truth)
+    c, s = math.cos(h), math.sin(h)
+    along = front + ahead + body['rear_overhang']       # its base_link
+    px, py = x0 + along * c, y0 + along * s
+    mid = body['length'] / 2.0 - body['rear_overhang']
+    mx, my = px + mid * c, py + mid * s
+    parked = box_corners(px, py, h, body)
+    if not place_model(CAR, px, py, h, name='parked car'):
+        result('parked car', False, f'could not place the car: {SERVICE_SAID[0]}')
+        return
+    newest, odom = {}, {}
+    subs = [probe.create_subscription(Things, '/world/things',
+                                      lambda m: newest.update(things=m), 10),
+            probe.create_subscription(Odometry, '/localization/odom/local',
+                                      lambda m: odom.update(pose=m), 10)]
+    start = len(probe.track)
+    seen_at, named_at, kinds = None, None, set()
+    try:
+        done = probe.go_to(x0 + goal * c, y0 + goal * s, h)
+        if done is None:
+            result('parked car', False, 'no navigator, or it refused the goal')
+            return
+        end = time.monotonic() + 180.0
+        while time.monotonic() < end and not done.done():
+            probe.spin_for(0.2)
+            if 'things' not in newest or 'pose' not in odom:
+                continue
+            p = odom['pose'].pose.pose
+            ox, oy, oh = p.position.x, p.position.y, yaw_of(odom['pose'])
+            tx, ty = probe.xy(probe.truth)
+            th = yaw_of(probe.truth)
+            gap_now = math.hypot(mx - tx, my - ty)
+            for thing in newest['things'].things:
+                dx, dy = thing.x - ox, thing.y - oy
+                ax = dx * math.cos(oh) + dy * math.sin(oh)
+                ay = -dx * math.sin(oh) + dy * math.cos(oh)
+                wx = tx + ax * math.cos(th) - ay * math.sin(th)
+                wy = ty + ax * math.sin(th) + ay * math.cos(th)
+                off = math.hypot(wx - mx, wy - my)
+                if off > near:
+                    continue
+                kinds.add(thing.kind)
+                if seen_at is None:
+                    seen_at = (gap_now, off)
+                if thing.kind.replace('_', ' ').strip().lower() == 'car' and named_at is None:
+                    named_at = (gap_now, off)
+        if not done.done():
+            probe.goal.cancel_goal_async()
+    finally:
+        for sub in subs:
+            probe.destroy_subscription(sub)
+        remove_model('parked car')
+    drive = probe.track[start:]
+    gaps = [box_gap(box_corners(x, y, yaw, body), parked) for _, x, y, yaw, _ in drive[::5]]
+    closest = min(gaps) if gaps else float('nan')
+    reached = done.done() and done.result().status == 4
+    x1, y1 = probe.xy(probe.truth)
+    went_by = (x1 - x0) * c + (y1 - y0) * s > along + front
+    beside = [abs(v) for _, x, y, _, v in drive
+              if abs((x - px) * c + (y - py) * s) < body['length']]
+    how = ('went round it and reached the goal' if reached and went_by else
+           'stopped before it' if not went_by else 'passed it but did not reach the goal')
+    ok = seen_at is not None and named_at is not None and closest >= clear
+    seen = (f'the lidar had it {seen_at[0]:.1f} m away ({seen_at[1]:.2f} m off its middle)'
+            if seen_at else 'the lidar never had a thing on it')
+    named = (f'the camera named it car {named_at[0]:.1f} m away'
+             if named_at else f'never named car (its names: {sorted(kinds) or "none"})')
+    slowest = f', {min(beside):.2f} m/s at the slowest beside it' if beside else ''
+    result('parked car', ok, f'{seen}; {named}; {how}; {closest:.2f} m clear at the '
+           f'closest{slowest}')
+
+
 def lowest_cap(probe, since):
     caps = [cap for t, _, _, cap, _ in probe.behaviour if t >= since and cap > 0.0]
     return min(caps) if caps else None
@@ -3627,7 +3762,7 @@ def main():
             '--stop-point-only', '--loaded-stop-only', '--behaviour-only',
             '--things-only', '--behaviour-things-only', '--legs-only', '--movers-only',
             '--three-point-only', '--blocked-street-only', '--moving-only', '--low-box-only',
-            '--thing-names-only', '--people-only',
+            '--thing-names-only', '--people-only', '--parked-car-only',
             '--actuator-faults-only', '--kerb-only', '--tight-turn-only'} & set(args):
         # With --obstacle the planner is blind to the box, so the stop zone must stop the car.
         session([f'perception:={str(perception).lower()}', f'lidar:={str(lidar).lower()}']
@@ -3805,6 +3940,13 @@ def main():
         logs.append(f'{stem}-thing-names{ext}')
         session(['perception:=true', 'lidar:=true', 'things:=true', 'things_names:=true'],
                 [check_thing_names], logs[-1], 'thing names')
+    if {'--parked-car', '--parked-car-only'} & set(args):
+        # Another virtual car's body parked in the lane (Ben, 12 Dec): seen, named, kept
+        # clear of. Its own run, as thing names: the Rust detector, models/rf-detr-nano.onnx.
+        stem, ext = os.path.splitext(log)
+        logs.append(f'{stem}-parked-car{ext}')
+        session(['perception:=true', 'lidar:=true', 'things:=true', 'things_names:=true'],
+                [check_parked_car], logs[-1], 'parked car')
     if {'--low-box', '--low-box-only'} & set(args):
         # Two runs, the radar off: without the lidar's memory, then with 3 s of it.
         stem, ext = os.path.splitext(log)

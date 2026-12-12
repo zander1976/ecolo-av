@@ -443,6 +443,7 @@ from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, Log
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
+import yaml
 
 MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.yaml',
         'proving_ground': 'proving_ground.yaml',   # the empty map, 100 m longer east (rung 5)
@@ -532,6 +533,25 @@ def campus_costmap_chunks(given, world):
 
 
 # The parts that read the camera, so need a world that renders it.
+def detector_labels(context, road_users):
+    """
+    Return the labels the detector keeps: stop signs, and the road users when asked.
+
+    stop_sign_watcher needs only the stop sign (it picks it out itself). The things' names
+    (things_names:=true) and camera_obstacles need the road users too: camera_obstacles.yaml's
+    classes, as car.launch.py's stream_labels. Without them a parked car is never named
+    (sim-check --parked-car, 12 Dec).
+    """
+    labels = ['stop sign']
+    if road_users:
+        path = os.path.join(FindPackageShare('aav_detector').perform(context), 'config',
+                            'camera_obstacles.yaml')
+        with open(path) as f:
+            classes = yaml.safe_load(f)['camera_obstacles']['ros__parameters']['classes']
+        labels += [c for c in classes if c not in labels]
+    return ','.join(labels)
+
+
 CAMERA_PARTS = ('perception', 'camera_obstacles')
 
 
@@ -1157,8 +1177,11 @@ def launch_setup(context):
         if why:
             print(f'[sim.launch.py] WARNING {why}', flush=True)
         else:
+            names = flag['things'] and arg('things_names').lower() == 'true'
             actions.append(include(context, 'aav_detector', 'detector.launch.py',
-                                   labels='stop sign', use_sim_time='true',
+                                   labels=detector_labels(context, names
+                                                          or flag['camera_obstacles']),
+                                   use_sim_time='true',
                                    detector_impl=detector_impl))
         actions += [
             # With things named (TODO 192), the lidar gives the stop sign's distance.
