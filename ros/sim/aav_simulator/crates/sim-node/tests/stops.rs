@@ -129,12 +129,16 @@ fn stops_on_sigterm() {
 fn stops_when_its_parent_dies() {
     let log = log_file("orphan");
     // A shell stands in for the launch: it starts the simulator, says its pid, waits.
+    // macOS strips DYLD_LIBRARY_PATH from /bin/sh (a protected program), and the simulator
+    // finds aav_interfaces' library in install/ only through it (12 Dec, the sky's
+    // message): the shell sets it again for the simulator. Elsewhere it is set as it was.
     let mut parent = Command::new("/bin/sh")
         .arg("-c")
-        .arg(r#""$0" --ros-args -p "world:=$1" > "$2" 2>&1 & echo $!; wait"#)
+        .arg(r#"DYLD_LIBRARY_PATH="$3" "$0" --ros-args -p "world:=$1" > "$2" 2>&1 & echo $!; wait"#)
         .arg(env!("CARGO_BIN_EXE_simulator"))
         .arg(world())
         .arg(&log)
+        .arg(std::env::var("DYLD_LIBRARY_PATH").unwrap_or_default())
         .stdout(Stdio::piped())
         .spawn()
         .expect("the shell starts");
