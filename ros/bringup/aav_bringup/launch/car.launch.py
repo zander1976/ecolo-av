@@ -212,6 +212,10 @@ Parts and what they start:
   detector        YOLO on /sensors/camera/front_left/image_raw -> /perception/detections, as
                   object_detector_<machine>, with the machine file's model. Not for a camera
                   the camera_stream part streams: its own detector replaces this one
+                  With either part, camera_status_<machine> (ros2 topic pub) says, latched,
+                  on /perception/camera/status whether its cameras look for stop signs:
+                  NO CAMERA and why when a model, PyTorch or decoder is missing (the part
+                  is skipped, the car still drives); the HUD and the web page show it red
   stop_signs      stop_sign_watcher -> /perception/stop_sign, twist_mux's stop-sign lock (the
                   lock is in aav_command_mux's config). One per car, next to the mux
   radar_clusters  DBSCAN (aav_radar_clusters, Rust) on /sensors/radar/points ->
@@ -255,7 +259,8 @@ from aav_description import car_file as car_files, cars, vehicle
 from aav_spine import bridges
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            OpaqueFunction)
 from launch.conditions import evaluate_condition_expression
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.logging import get_logger
@@ -345,10 +350,58 @@ def web_options(views, views_assets, tls, host, maps='', exists=os.path.exists):
     return out, off
 
 
+# Why each part was skipped in this launch (the camera's status says it): part -> why.
+SKIPPED = {}
+
+
 def skipped(part, why):
     """Warn that a part the machine file asks for can't run here; the rest still starts."""
     get_logger('car.launch.py').warning(f'{part}: not started: {why}')
+    SKIPPED[part] = why
     return []
+
+
+CAMERA_STATUS = '/perception/camera/status'
+
+
+def camera_words(streaming, stream_kind, stream_why, detector_on, detector_started,
+                 detector_why):
+    """
+    Return (missing, words): whether this machine's cameras see no stop signs, and why.
+
+    None when this machine runs no camera part. The camera stays optional (not proven on
+    the car): a missing model, library or decoder never stops the launch, but the screens
+    show NO CAMERA in red, so nobody thinks stop signs are being seen.
+    """
+    if stream_why is not None:
+        return True, f'the camera streams did not start: {stream_why}'
+    if detector_on and not detector_started:
+        return True, f'the detector did not start: {detector_why}'
+    if streaming and stream_kind == 'none':
+        return True, 'detector: none in camera_stream: the streams only, no stop signs'
+    if streaming or detector_started:
+        what = ', '.join(streaming) if streaming else 'the detector'
+        return False, f'{what}: looking for stop signs'
+    return None
+
+
+def camera_status(machine, missing, words):
+    """
+    Say, latched and again every 10 s, whether this machine's cameras see stop signs.
+
+    /perception/camera/status, diagnostic_msgs/DiagnosticStatus: name camera, level ERROR
+    and "NO CAMERA - why", or OK; hardware_id the machine. The HUD and the web page's
+    NODES tab show NO CAMERA in red. level is a byte: YAML's !!binary carries it.
+    """
+    status = {'level': bytes([2 if missing else 0]), 'name': 'camera',
+              'message': ('NO CAMERA - ' if missing else 'OK - ') + words,
+              'hardware_id': machine}
+    node = 'camera_status_' + re.sub(r'\W', '_', machine)
+    return ExecuteProcess(name=node, output='log', cmd=[
+        'ros2', 'topic', 'pub', '-n', node, '-r', '0.1',
+        '--qos-reliability', 'reliable', '--qos-durability', 'transient_local',
+        '--qos-depth', '1', CAMERA_STATUS, 'diagnostic_msgs/msg/DiagnosticStatus',
+        yaml.safe_dump(status, default_flow_style=True, width=10000).strip()])
 
 
 def workspace():
@@ -660,9 +713,31 @@ def apply_car_file(context, car_file):
     return car
 
 
+def steering_measured(role):
+    """
+    Return True where a backend publishes the measured steering (/vehicle/steering).
+
+    The CAN spine always does (role spine, actuators:=can); legacy_uart_bridge only with
+    legacy.yaml's uplink on (off until the hardware lead confirms the ESP32's TX wire).
+    The same rule as the self-test's: watching a topic nobody sends would hold navigation
+    for good.
+    """
+    if role == 'spine':
+        return True
+    try:
+        share = get_package_share_directory('aav_legacy')
+    except PackageNotFoundError:
+        return False
+    with open(os.path.join(share, 'config', 'legacy.yaml')) as f:
+        params = yaml.safe_load(f)['legacy_uart_bridge']['ros__parameters']
+    return bool(params.get('uplink', False))
+
+
 def launch_setup(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
+
+    SKIPPED.clear()
 
     car_file = arg('car_file').strip()
     the_car = apply_car_file(context, car_file)
@@ -814,6 +889,13 @@ def launch_setup(context):
                                # HOLD stops (TODO 210), as sim.launch.py.
                                + ((',gps_check' if flag('gps') else '') + ',pose_check'
                                   if pose_ndt else (',gps' if flag('gps') else ''))
+                               # The speed and the steering the car really has (audit #1):
+                               # ego's speed against the wheels' (a runaway throttle; the
+                               # wheels' silence is odom's), and the steering asked against
+                               # measured (stuck), where a backend measures it. Silent past
+                               # max_age: STOP, as any sensor.
+                               + ',speed'
+                               + (',steering' if steering_measured(role) else '')
                                + (',hud' if flag('watch_hud') else '')
                                + (',lidar' if on('lidar') else '')
                                + ''.join(f',{c}_stream' for c in streaming),
@@ -912,8 +994,20 @@ def launch_setup(context):
         else:
             actions += skipped('camera', 'usb_cam is not installed here (it is Linux only)')
     actions += streams
+    started = []
     if run_detector:
-        actions += detector(context, machine, config.get('detector') or {})
+        started = detector(context, machine, config.get('detector') or {})
+        actions += started
+    # The camera's status (NO CAMERA when its model, library or decoder is missing).
+    stream_settings = config.get('camera_stream')
+    stream_kind = (str(stream_settings.get('detector', 'rfdetr'))
+                   if isinstance(stream_settings, dict) else 'rfdetr')
+    said = camera_words(
+        streaming, stream_kind.strip().lower(),
+        SKIPPED.get('camera_stream') if on('camera_stream') and not streaming else None,
+        run_detector, bool(started), SKIPPED.get('detector', ''))
+    if said is not None:
+        actions.append(camera_status(machine, *said))
     if on('stop_signs'):
         actions.append(Node(package=vehicle.STOP_SIGN_IMPLS[impls['stop_sign_impl']],
                             executable='stop_sign_watcher', name='stop_sign_watcher'))

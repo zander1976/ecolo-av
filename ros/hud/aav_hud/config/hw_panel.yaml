@@ -14,6 +14,7 @@ hw_panel:
     geofence_lock_topic: /safety/geofence/lock    # std_msgs/msg/Bool: shown; true holds the buttons (51 > 45)
     no_timeout_lock_topic: /safety/legacy_uart_bridge/lock  # std_msgs/msg/Bool, latched: the C++ ESP32 has no command timeout (the stands rule)
     source_topic: /system/source                  # aav_interfaces/msg/DataSource, latched: SIM, BENCH or REAL decides the speed buttons
+    camera_status_topic: /perception/camera/status  # diagnostic_msgs/msg/DiagnosticStatus, latched, one per machine: the web page's NODES tab shows NO CAMERA
     # --- the sensors and actuators, each from its own node ---
     vehicle_status_topic: /vehicle/status         # aav_interfaces/msg/VehicleStatus: mode, armed, e-stop, speed
     steering_topic: /vehicle/steering             # aav_interfaces/msg/ActuatorState: seen steering (rad)

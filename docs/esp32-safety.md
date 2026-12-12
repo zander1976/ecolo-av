@@ -5,8 +5,9 @@ what counts as a lost link, and what each failure upstream does. Every line is c
 against the code; the proofs are in the last table.
 
 !!! warning "Which firmware this is about"
-    - **The car runs the 2025-26 C++ today** (`legacy.yaml`: `frame_version: 1`). It has
-      none of the timeouts below. What it does instead: [section 8](#8-the-2025-26-c-and-open-questions).
+    - **The Motor Pi sends version 2 by default** (`legacy.yaml`: `frame_version: 2`, since
+      12 Dec), for the Rust firmware. The 2025-26 C++ needs `frame_version: 1` set by hand,
+      and has none of the timeouts below. What it does instead: [section 8](#8-the-2025-26-c-and-open-questions).
     - Sections 2 to 7 are the **Rust firmware** (`firmware/spine/boards/esp32-umod`).
       [[untested]] on the car: **no record of a flash** (the board ran the C++ on 6 Nov). Proven in `cargo test` and in the
       emulator (QEMU) only.

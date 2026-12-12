@@ -7,6 +7,11 @@
 
 use std::{collections::BTreeMap, fmt};
 
+/// How many `/system/source` messages a subscriber keeps: one latched message per
+/// announcer (18 in docs/interfaces.yaml), and room to spare, so a late joiner, handed
+/// them all at once, loses none. The muxes keep the same (aav_io_mux_rs `SOURCE_DEPTH`).
+pub const ANNOUNCEMENT_DEPTH: u32 = 50;
+
 /// Where one sensor's data comes from (aav_interfaces/SensorSource's constants).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]

@@ -24,6 +24,7 @@ use legacy_link::{CalRequest, Flags, Frame, FrameV2, FrameV3, FrameV4, WheelSpee
 
 use crate::mapping::{from_pedals, stop_command, to_legacy, Mapping, Values};
 use crate::speed::{Pedals, SpeedControl, Stance};
+use crate::within;
 
 /// s: the panel asks again at 10 Hz while its person holds.
 pub const CAL_REQUEST_TIMEOUT: f64 = 0.5;
@@ -435,7 +436,7 @@ impl Relay {
     #[must_use]
     pub fn cal_wanted(&self, now: f64) -> bool {
         self.cal_request
-            .is_some_and(|r| r.mode != CalMode::Off && now - r.at <= CAL_REQUEST_TIMEOUT)
+            .is_some_and(|r| r.mode != CalMode::Off && within(now, r.at, CAL_REQUEST_TIMEOUT))
     }
 
     /// Why the panel's calibration request isn't passed on now; None: it is.
@@ -448,7 +449,10 @@ impl Relay {
         if !s.version.has_calibration() {
             return Some(CalRefusal::Version(s.version));
         }
-        if self.uplink_at.is_none_or(|at| now - at > s.uplink_timeout) {
+        if !self
+            .uplink_at
+            .is_some_and(|at| within(now, at, s.uplink_timeout))
+        {
             return Some(CalRefusal::NoUplink);
         }
         if self.estop {
@@ -460,7 +464,7 @@ impl Relay {
             }
         }
         if let Some((speed, at)) = self.measured {
-            if now - at <= s.odom_timeout && speed.abs() >= STANDSTILL {
+            if within(now, at, s.odom_timeout) && speed.abs() >= STANDSTILL {
                 return Some(CalRefusal::Moving(speed));
             }
         }
@@ -482,7 +486,8 @@ impl Relay {
     /// Ego's last command, if it is fresh.
     #[must_use]
     pub fn fresh_command(&self, now: f64) -> Option<Command> {
-        self.cmd.filter(|c| now - c.at <= self.settings.cmd_timeout)
+        self.cmd
+            .filter(|c| within(now, c.at, self.settings.cmd_timeout))
     }
 
     /// This tick's frame.
@@ -527,7 +532,7 @@ impl Relay {
     #[must_use]
     pub fn sent_speed(&self, now: f64) -> WheelSpeed {
         self.measured
-            .filter(|(_, at)| now - at <= self.settings.odom_timeout)
+            .filter(|(_, at)| within(now, *at, self.settings.odom_timeout))
             // f64 to the frame's f32: the nearest, as Python's struct.pack('<f').
             .map(|(speed, _)| speed as f32)
             .filter(|s| s.is_finite())
@@ -726,6 +731,29 @@ mod tests {
     fn accel(frame: &[u8]) -> f32 {
         let bytes: [u8; legacy_link::FRAME_LEN] = frame.try_into().expect("a version 1 frame");
         Frame::decode(&bytes).expect("a good frame").accel
+    }
+
+    #[test]
+    fn a_command_from_the_future_is_stale_so_a_clock_going_back_stops_the_car() {
+        let mut r = relay(FrameVersion::V2);
+        r.command(1.0, 0.1, 100.0);
+        assert!(r.fresh(100.2), "0.2 s old: fresh");
+        assert!(!r.fresh(100.4), "0.4 s old: stale");
+        assert!(
+            !r.fresh(99.0),
+            "the clock went back 1 s: stale, never kept alive"
+        );
+        assert!(!r.fresh(-3600.0), "an hour back: stale");
+    }
+
+    #[test]
+    fn odom_and_uplink_from_the_future_are_stale_too() {
+        let mut r = relay(FrameVersion::V4);
+        r.wheel_speed(1.0, 50.0);
+        assert!(matches!(r.sent_speed(50.1), WheelSpeed::Known(_)));
+        assert!(matches!(r.sent_speed(49.0), WheelSpeed::Unknown));
+        assert!(crate::within(10.1, 10.0, 0.2));
+        assert!(!crate::within(9.9, 10.0, 0.2));
     }
 
     #[test]

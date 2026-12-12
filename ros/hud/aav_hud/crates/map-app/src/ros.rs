@@ -214,7 +214,8 @@ fn spin(
             )
         }
     })?;
-    let _source = node.create_subscription(config.topic(Topic::Source).qos(latched), {
+    let source_qos = latched.keep_last(hud_core::origin::ANNOUNCEMENT_DEPTH);
+    let _source = node.create_subscription(config.topic(Topic::Source).qos(source_qos), {
         let tx = tx.clone();
         move |m: DataSource| send(&tx, Update::Source(announcement(&m)))
     })?;

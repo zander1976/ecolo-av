@@ -4,8 +4,10 @@
 //! Runs on the car, next to the mux. The language driver runs on a laptop and sends goals
 //! to drivers on the car; a ROS action carries on when its client vanishes. While it
 //! runs, it beats; when the beats stop for `timeout` s, this cancels every goal on
-//! `actions` once, so the car slows to a stop the driver's own way (not an e-stop). A
-//! goodbye beat (0) disarms it. Nothing happens until a first beat.
+//! `actions`, and again at every tick until the next beat, so a goal that reaches a server
+//! after the first cancel is cancelled too. The car slows to a stop the driver's own way
+//! (not an e-stop). A goodbye beat (0) disarms it and clears a trip; so does the next
+//! count. Nothing happens until a first beat.
 //!
 //! Subscribes  heartbeat_topic   std_msgs/UInt64 (/drivers/language/heartbeat), reliable,
 //!                               depth 10: 1, 2, 3... at 5 Hz; 0 = goodbye
@@ -58,25 +60,33 @@ impl GoalLeash {
 
     fn tick(&mut self) {
         let now = self.now();
+        let first = !self.leash.tripped();
         if !self.leash.check(now) {
             return;
         }
-        log_error!(
-            &self.logger,
-            "the laptop driver went quiet for {} s: cancelling the goals on {}; the car slows \
-             to a stop",
-            g(self.leash.timeout()),
-            self.actions.join(", ")
-        );
+        if first {
+            log_error!(
+                &self.logger,
+                "the laptop driver went quiet for {} s: cancelling the goals on {}, and any \
+                 new one, until it beats again; the car slows to a stop",
+                g(self.leash.timeout()),
+                self.actions.join(", ")
+            );
+        }
         for (name, client) in &self.cancels {
             if !client.service_is_ready().unwrap_or(false) {
-                log_warn!(&self.logger, "{name}: no action server to cancel");
+                if first {
+                    log_warn!(&self.logger, "{name}: no action server to cancel");
+                }
                 continue;
             }
             let sent: Result<Promise<CancelGoal_Response>, _> =
                 client.call(&CancelGoal_Request::default());
             if let Err(e) = sent {
-                log_error!(&self.logger, "{name}: the cancel was not sent: {e}");
+                log_error!(
+                    self.logger.throttle(Duration::from_secs(2)),
+                    "{name}: the cancel was not sent: {e}"
+                );
             }
         }
     }

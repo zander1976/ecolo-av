@@ -113,7 +113,8 @@ def ask(args):
     rclpy.init()
     node = rclpy.create_node('jacks_cli')
     try:
-        latched = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE,
+        # /system/source: one latched message per announcer, deep enough for them all.
+        latched = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         sources, state = {}, {}
 

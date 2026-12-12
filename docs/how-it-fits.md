@@ -232,10 +232,11 @@ still drive ([Geofence](geofence.md)).
 
 !!! warning "Layer 5 on the car: there, but not yet timed"
   The Rust ESP32 firmware has the timeout (QEMU: it brakes 111-120 ms after the frames
-  stop). It's on the car's ESP32, but nobody has timed a stop there yet. Tell the bridge
-  with `frame_version:=2`. Without it the bridge expects the 2025-26 firmware, which has no
-  timeout (if the bridge dies, the last throttle stays on), so it locks every program out:
-  scripted, replay, point, navigation and AI. Until the stop is timed on stands, keep the
+  stop). It's on the car's ESP32, but nobody has timed a stop there yet. The bridge sends
+  version 2 by default (12 Dec); the hardware lead confirms it on the bench. With
+  `frame_version: 1` (the 2025-26 firmware, which has no timeout: if the bridge dies, the
+  last throttle stays on) it locks every program out: scripted, replay, point, navigation
+  and AI. Until the stop is timed on stands, keep the
   wheels off the ground and the e-stop in hand: see [Firmware](firmware.md).
 
 ## 8. The real graph, three ways

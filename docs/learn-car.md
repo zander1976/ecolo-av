@@ -124,7 +124,7 @@ transceiver chip (U7) fitted? Still to check ([Audit questions](history/audit-qu
 | | Today | After KEFC |
 |---|---|---|
 | Command path | Orin → Ethernet → Motor-Pi → UART → ESP32 (`actuators:=uart`, the default) | the same for now; the CAN spine (Orin #1 → CAN → ESP32) with `actuators:=can` |
-| If the computer freezes | the Rust firmware brakes after 100 ms once the bridge sends frame version 2 or more (`legacy.yaml` still says 1: check the car's own setting) | the same (proven in QEMU) |
+| If the computer freezes | the Rust firmware brakes after 100 ms once the bridge sends frame version 2 or more (`legacy.yaml` says 2 since 12 Dec: check the car's own `car.env` doesn't say 1) | the same (proven in QEMU) |
 | Wheel speed | the hardware lead's Arduino → CAN → the Orin (since 23 Oct) | the same, or two wheel nodes → CAN, 100 Hz |
 | Steering position | not measured | KTC-100 pot through the Jrk |
 | GPS | NEO-M9N, 10 Hz, no RTK (since 3 Dec) | an RTK board (ZED-F9P or F9R), screw-on antenna |

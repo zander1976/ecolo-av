@@ -12,6 +12,7 @@ use std::{
 };
 
 use hud_core::{
+    camera::{Cameras, Said},
     gps::{Fix, FixKind},
     health::{Health, LastSeen},
     origin::{Announcement, Origins},
@@ -188,6 +189,9 @@ pub enum Update {
     Battery(Battery),
     /// `/system/source`.
     Source(Announcement),
+    /// One machine's camera status (`/perception/camera/status`): its `hardware_id`, and
+    /// what it said.
+    Camera(String, Said),
     /// `/safety/estop`.
     Estop(bool),
     /// `/control/cmd_vel`: twist_mux's output.
@@ -284,6 +288,8 @@ pub struct PanelState {
     pub origins: Origins,
     /// Whether anyone announced on `/system/source` yet.
     announced: bool,
+    /// Whether the cameras look for stop signs, by machine.
+    pub cameras: Cameras,
     /// `/safety/estop`'s last value.
     pub estop: Option<bool>,
     /// twist_mux's last output, and when.
@@ -322,6 +328,7 @@ impl PanelState {
             battery: None,
             origins: Origins::default(),
             announced: false,
+            cameras: Cameras::default(),
             estop: None,
             mux: None,
             geofence_lock: None,
@@ -393,6 +400,7 @@ impl PanelState {
                 self.announced = true;
                 self.origins.apply(a);
             }
+            Update::Camera(machine, said) => self.cameras.hear(&machine, said),
             Update::Estop(on) => self.estop = Some(on),
             Update::Mux(c) => {
                 self.mux = Some((now, c));

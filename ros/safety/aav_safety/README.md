@@ -110,8 +110,9 @@ cancels its goals if the beats stop:
 |---|---|
 | no beat yet | nothing (no laptop driver) |
 | beats on `/drivers/language/heartbeat` (`std_msgs/UInt64`, 1, 2, 3...) | armed |
-| quiet over `timeout` (1 s) | cancels every goal on `actions` (`/scripted_drive`, `/follow_gps_waypoints`) once: the car slows to a stop the driver's way, no e-stop |
-| beat 0 (goodbye: closed cleanly, its goals cancelled) | disarmed, nothing cancelled |
+| quiet over `timeout` (1 s) | tripped: cancels every goal on `actions` (`/scripted_drive`, `/follow_gps_waypoints`), and again at every tick (10 Hz), so a second goal can't slip through: the car slows to a stop the driver's way, no e-stop |
+| tripped, then a beat | armed again, no more cancels |
+| beat 0 (goodbye: closed cleanly, its goals cancelled) | disarmed (a trip cleared), nothing cancelled |
 
 Started next to the mux on the car, in the sim and on the bench. Calls each action's
 `_action/cancel_goal` with an empty goal id and a zero stamp (ROS's "every goal").
@@ -213,7 +214,7 @@ to one, run `aav_safety_rs/gen_vectors.py` (and port it).
 | `hold.py` | yes | `StopHold`: locked from a stop until `clear_time` s of no stop |
 | `geofence.py` | yes | `Circle`, `Polygon`, `site_fence`; `Motion`, `reaction_time`, `braking`, `backend_stale`, `measured_stop`, `coasts`, `motion_from`, `stopping_distance`, `along_arc`; `Settings`, `Pose`, `Geofence` (the states) |
 | `joy_alive.py` | yes | `JoyAlive`: the joystick's `WAITING`, `SILENT`, `FROZEN` and their latch |
-| `leash.py` | yes | `Leash`: armed by beats, trips once after `timeout` s quiet, disarmed by `GOODBYE` |
+| `leash.py` | yes | `Leash`: armed by beats, trips after `timeout` s quiet and cancels at every check until a beat, disarmed by `GOODBYE` |
 
 ## Invariants
 

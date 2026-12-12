@@ -120,7 +120,7 @@ command's.
 | Spine overspeed | over 1.25 m/s: throttle 0, brake 0.5; still over after 2 s: full brake, latched | `spine-core` (Arsh's stop rules) |
 | ESP32 throttle cap | DAC at most 700 of 1023; open-loop cap 1.0 / 3.0 (3.0 a guess) | `esp32-umod` |
 | Actuator tests | stop on a speed rising while the command falls (`runaway`) | `aav_actuator_tests` |
-| Watchdog (OVERSPEED) | the wheels over ego's speed by 0.2 m/s while not slowing (under 0.3 m/s²): OVER (a warning) after 1 s, OVERSPEED after 2 s, latched, holds the programs (TODO 207). Only fresh numbers count: a wheel speed older than the input's `max_age` (1 s), or a command after a gap longer than that, is no check; quiet wheels are odometry's own fault, STALE (16 Nov) | `aav_safety` `watchdog.py`, input `speed`; the sim only |
+| Watchdog (OVERSPEED) | the wheels over ego's speed by 0.2 m/s while not slowing (under 0.3 m/s²): OVER (a warning) after 1 s, OVERSPEED after 2 s, latched, holds the programs (TODO 207). Only fresh numbers count: a wheel speed older than the input's `max_age` (1 s), or a command after a gap longer than that, is no check; quiet wheels are odometry's own fault, STALE (16 Nov) | `aav_safety` `watchdog.py`, input `speed`; the sim, and the car's launch since 12 Dec (untested on the car) |
 
 | Number | Where, when | Who |
 |---|---|---|
@@ -210,7 +210,7 @@ brake does with no power ([ESP32 safety](esp32-safety.md), row 7; tests 3.5, 3.8
 | Boot self-test | nothing arms until both Jrks and the DAC answer | `spine-core` (Arsh) |
 | Driver fault | a Jrk error: full brake, latched | `esp32-umod`, `spine-core` |
 | Calibration | the steering actuator's ends and centre, `steering_limits` | [actuator tests](actuator-tests.md#find-the-steering-actuators-ends-and-centre) |
-| Watchdog (STUCK) | the steering asked against measured: over 0.15 rad apart for 1 s latches STUCK and holds the programs (TODO 207) | `aav_safety` `watchdog.py`, input `steering`; the sim only |
+| Watchdog (STUCK) | the steering asked against measured: over 0.15 rad apart for 1 s latches STUCK and holds the programs (TODO 207) | `aav_safety` `watchdog.py`, input `steering`; the sim, and the car's launch since 12 Dec where the steering is measured (`actuators:=can`, or the UART bridge's uplink on); untested on the car |
 
 | Number | Where, when | Who |
 |---|---|---|

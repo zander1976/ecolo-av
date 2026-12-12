@@ -245,6 +245,15 @@ Copied unchanged from the 2025-26 team, as the fallback until the spine exists.
     the C++. The C++ stays here, and on the car, until the Rust one is proven on the car: [Rust firmware](rust-firmware.md),
     [First flash on the bench](esp32-bench.md).
 
+!!! note "The link's frame: version 2 by default (12 Dec)"
+    | Firmware | `legacy.yaml` `frame_version` |
+    |---|---|
+    | the Rust (on the car since 28 Nov) | **2**, the default: the Orin's counter; the ESP32 brakes 100 ms after it stops |
+    | this C++ (the roll-back) | 1, set by hand: it reads only the 13-byte frame |
+
+    Software only: no new wire, the uplink stays off. The hardware lead confirms it on
+    [the bench](esp32-bench.md) before the car drives on it.
+
 | Folder | What | Talks to ROS through |
 |---|---|---|
 | `aav_umod_esp32/` | the ESP32 actuator firmware | UART from the Motor Pi, 13-byte frames: `legacy_uart_bridge` |

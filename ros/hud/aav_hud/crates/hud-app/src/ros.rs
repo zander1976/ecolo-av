@@ -43,6 +43,7 @@ use anyhow::{anyhow, Context as _, Result};
 use hud_core::{
     ahead::{Point, StopMark, Summary},
     behaviour,
+    camera::Said,
     config::{Face, HudConfig, Topic, NODE_NAME},
     estop::EstopButton,
     gps::{Fix, RawFix},
@@ -284,6 +285,24 @@ fn spin(
             move |m: StringMsg| send(&tx, Update::OutputMux(m.data))
         },
     )?;
+    // One latched status per machine with a camera part: deep enough for them all.
+    let _camera_status = node.create_subscription(
+        config.topic(Topic::CameraStatus).qos(
+            QoSProfile::topics_default()
+                .reliable()
+                .transient_local()
+                .keep_last(10),
+        ),
+        {
+            let tx = tx.clone();
+            move |m: DiagnosticStatus| {
+                send(
+                    &tx,
+                    Update::Camera(m.hardware_id, Said::from_status(m.level, &m.message)),
+                )
+            }
+        },
+    )?;
     let _self_test = node.create_subscription(
         config
             .topic(Topic::SelfTest)
@@ -351,7 +370,8 @@ fn spin(
         .reliable()
         .transient_local()
         .keep_last(1);
-    let _source = node.create_subscription(config.topic(Topic::Source).qos(latched), {
+    let source_qos = latched.keep_last(hud_core::origin::ANNOUNCEMENT_DEPTH);
+    let _source = node.create_subscription(config.topic(Topic::Source).qos(source_qos), {
         let tx = tx.clone();
         move |m: DataSource| send(&tx, Update::Source(announcement(&m)))
     })?;

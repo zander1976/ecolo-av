@@ -227,7 +227,7 @@ can't re-arm it.
 |---|---|---|
 | Rust firmware | version 2 (and 3 and 4); `--no-default-features --features legacy-uart,link-v1` for version 1 | both our ends speak it |
 | `legacy_uart_bridge` | `frame_version: 2` in the code | the same |
-| the car's `legacy.yaml` | **`frame_version: 1`** | the car's ESP32 still runs the C++, which reads only version 1, and its resync could misread a version 2 stream. Set 2 the day the Rust is flashed ([the bench](esp32-bench.md)) |
+| the car's `legacy.yaml` | **`frame_version: 2`** (since 12 Dec) | the Rust has been on the car's ESP32 since 28 Nov (Ben, 12 Dec: "We should go to version 2 of the frame"). Software only, no new wire; the hardware lead confirms it on [the bench](esp32-bench.md). Back to 1 only with the C++ (a roll-back): it reads only version 1 |
 
 Tests: `cargo test -p legacy-link -p spine-board`; aav_legacy's `test_uart_relay.py`,
 `test_legacy_protocol.py` (the shared vectors: 14 version 2 cases and a noisy stream, in

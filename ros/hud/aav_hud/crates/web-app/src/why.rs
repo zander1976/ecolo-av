@@ -31,12 +31,14 @@ pub enum Trouble {
     PoorFix,
     /// The ESP32's uplink counts bad or lost frames.
     LinkErrors,
+    /// A camera part didn't start (its model, PyTorch or decoder): no stop sign is seen.
+    NoCamera,
 }
 
 impl Trouble {
     /// Every trouble, for the tests (each has a fall-back).
     #[cfg(test)]
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::NodeMissing,
         Self::NoPublisher,
         Self::WrongType,
@@ -46,6 +48,7 @@ impl Trouble {
         Self::NoFix,
         Self::PoorFix,
         Self::LinkErrors,
+        Self::NoCamera,
     ];
 
     /// Only a warning, not a problem: a rate under the contract's floor (in a simulator the
@@ -68,6 +71,7 @@ impl Trouble {
             Self::NoFix => "no fix",
             Self::PoorFix => "poor fix",
             Self::LinkErrors => "link errors",
+            Self::NoCamera => "NO CAMERA",
         }
     }
 }
@@ -77,6 +81,7 @@ const NEVER: &str = "docs/try-the-car.md#when-a-screen-says-never";
 const GPS_LIDAR: &str = "docs/try-the-car.md#when-the-gps-or-the-lidar-isnt-working";
 const WEB: &str = "docs/try-the-car.md#the-web-pages";
 const HARDWARE: &str = "docs/hardware-debug.md#layer-2-by-hand-through-the-pi";
+const CAMERA: &str = "docs/try-the-car.md#when-a-screen-says-no-camera";
 
 /// One row of the table.
 #[derive(Debug, Clone, Copy)]
@@ -110,7 +115,8 @@ const fn rule(
 }
 
 use Trouble::{
-    LinkErrors, NeverHeard, NoFix, NoPublisher, NodeMissing, PoorFix, Slow, Stale, WrongType,
+    LinkErrors, NeverHeard, NoCamera, NoFix, NoPublisher, NodeMissing, PoorFix, Slow, Stale,
+    WrongType,
 };
 
 /// The table: the specific rules first, then the fall-backs (`*`).
@@ -211,6 +217,11 @@ pub const RULES: &[Rule] = &[
         "The ESP32 stopped sending: it restarted, lost power, or its wire came off.",
         "the ESP32's page; its USB log: pixi run esp first-check",
         WEB),
+    // --- the cameras: car.launch.py says whether they look for stop signs ---
+    rule("/perception/camera/status", NoCamera,
+        "A camera part didn't start: its model, PyTorch or decoder is missing (or detector: none). The car drives, but sees no stop sign.",
+        "ros2 topic echo --once --qos-durability transient_local /perception/camera/status (message); car.launch.py's log",
+        CAMERA),
     // --- the EKFs: odom -> base_link (local), map -> odom (global) ---
     rule("ekf_local", NodeMissing,
         "ekf_local isn't running: no odom -> base_link, so nothing knows how the car moves.",
@@ -274,6 +285,10 @@ pub const RULES: &[Rule] = &[
         "Frames arrive bad or lost.",
         "the Hops tab's counts",
         HARDWARE),
+    rule("*", NoCamera,
+        "A camera part didn't start: no stop sign is seen.",
+        "ros2 topic echo --once --qos-durability transient_local {topic}",
+        CAMERA),
 ];
 
 /// One finding: the trouble, what the page saw, and the rule's words.

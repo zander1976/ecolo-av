@@ -393,3 +393,9 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | Decision | Why | By |
 |---|---|---|
 | **One chunked map format with every layer** ([Map tiles](map-tiles.md), RavenTiles version 2). Each 64 m chunk carries its costmap, NDT points, lanes, stop lines and static objects; `chunks.yaml` gets a `version` and a `layers` list, and names the whole road graph. Lanes are Lanelet2 `.osm`, every lanelet touching the chunk written whole, joined back by id; stops and objects are small YAML. Old folders load unchanged. Built straight away, no design round. No node reads the new layers yet | "we need to create a route format that includes, costmaps, ndt, rodes, lane marking, static ojects, etc all together that is chuncked and loaded as we go". Whole lanelets: our `lanelet-map` reads a chunk with no new code, and any Lanelet2 tool opens it | Ben |
+
+## Decided on 12 December
+
+| Decision | Why | By |
+|---|---|---|
+| **The Motor Pi sends serial frame version 2 by default** (`legacy.yaml` `frame_version: 2`, was 1). The C++ roll-back sets 1 by hand | Ben: "We should go to version 2 of the frame between the esp32 and the motor pi". The Rust firmware has been on the car since 28 Nov and reads 2 by default: with the Orin's counter the ESP32 brakes 100 ms after the Orin stops. Software only, no new wire; the hardware lead confirms it on the bench | Ben |

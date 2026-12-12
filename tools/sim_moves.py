@@ -66,7 +66,7 @@ def main(argv=None):
     import rclpy
     from rclpy.action import ActionClient
     from rclpy.node import Node
-    from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy
+    from rclpy.qos import qos_profile_sensor_data, QoSProfile, DurabilityPolicy, ReliabilityPolicy
     from ackermann_msgs.msg import AckermannDriveStamped
     from aav_interfaces.action import ScriptedDrive
     from aav_interfaces.msg import ActuatorState, DataSource, SensorSource
@@ -98,10 +98,17 @@ def main(argv=None):
                              keep('x', lambda m: m.pose.pose.position.x), best)
     node.create_subscription(Odometry, '/localization/odom/local',
                              keep('y', lambda m: m.pose.pose.position.y), best)
-    latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    # /system/source: one latched message per announcer, deep enough for them all.
+    latched = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
+                         durability=DurabilityPolicy.TRANSIENT_LOCAL)
     # Every entry of every announcement must say SIM (the actuator tests' rule, loosely).
-    node.create_subscription(DataSource, '/system/source',
-                             keep('source', lambda m: {s.source for s in m.sensors}), latched)
+    announced = {}
+
+    def on_source(m):
+        announced[m.announcer] = {s.source for s in m.sensors}
+        now['source'] = set().union(*announced.values())
+
+    node.create_subscription(DataSource, '/system/source', on_source, latched)
 
     def spin_for(seconds):
         end = time.monotonic() + seconds

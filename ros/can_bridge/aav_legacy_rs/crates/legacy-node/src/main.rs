@@ -36,6 +36,8 @@
 //!
 //! port is a device (/dev/ttyAMA0) or socket://host:port (Ravensim's sim_esp32). If it won't
 //! open, the bridge says so and tries again every second; no frames go out until it opens.
+//! Every age and timeout (command, odom, uplink, calibration) runs on a steady clock that
+//! never jumps; the simulator's clock with use_sim_time. Stamps stay on the node's clock.
 //! On exit it writes five stop frames, to leave the car braked. The logic is the
 //! legacy-bridge crate, with no ROS. Where it differs from the Python, on purpose: a
 //! calibration request with an unknown mode is logged and dropped (the Python's callback
@@ -248,6 +250,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         port_name: port,
         baud,
         last_open: 0.0,
+        timer: timing_clock(&node.get_clock()),
         clock: node.get_clock(),
         logger: logger.clone(),
         link_pub: node.create_publisher("control/car/link_frame")?,
@@ -415,6 +418,17 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     Ok((bridge, keep))
 }
 
+/// The clock that times commands' freshness. The wall clock can jump (NTP, a GPS fix, a
+/// person setting the date): back, it would keep an old command alive; forward, it would
+/// stop the car. So a steady clock, unless the node runs on the simulator's clock
+/// (use_sim_time: its clock is ROS time), whose time is what the commands are sent in.
+fn timing_clock(node_clock: &Clock) -> Clock {
+    match node_clock.clock_type() {
+        ClockType::RosTime => node_clock.clone(),
+        ClockType::SystemTime | ClockType::SteadyTime => Clock::steady(),
+    }
+}
+
 /// The bridge, even if a callback panicked while holding it: the car must still be braked.
 fn lock(b: &Mutex<Bridge>) -> MutexGuard<'_, Bridge> {
     b.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -442,6 +456,9 @@ struct Bridge {
     port_name: String,
     baud: u32,
     last_open: f64,
+    /// Times every age and timeout: steady, unless the simulator's clock runs.
+    timer: Clock,
+    /// Stamps the messages: this node's clock.
     clock: Clock,
     logger: Logger,
     link_pub: Publisher<LinkFrame>,
@@ -455,9 +472,10 @@ struct Bridge {
 }
 
 impl Bridge {
-    /// s, this node's clock (the simulator's with use_sim_time).
+    /// s, for ages and timeouts only: a steady clock that never jumps (the simulator's
+    /// with use_sim_time). Never a stamp: see `stamp`.
     fn now(&self) -> f64 {
-        self.clock.now().nsec as f64 * 1e-9
+        self.timer.now().nsec as f64 * 1e-9
     }
 
     fn stamp(&self) -> Time {

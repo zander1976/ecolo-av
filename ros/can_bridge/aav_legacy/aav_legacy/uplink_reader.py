@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from aav_legacy.legacy_protocol import CAL_LIMP, CAL_OFF, CAL_STATES, Uplink, UplinkParser
+from aav_legacy.uart_relay import within
 
 NAN = float('nan')
 
@@ -45,7 +46,7 @@ class UplinkReader:
 
     def fresh(self, now: float) -> bool:
         """Return True if a frame came within the timeout."""
-        return self.at is not None and now - self.at <= self.timeout
+        return self.at is not None and within(now, self.at, self.timeout)
 
     @property
     def bad(self) -> int:

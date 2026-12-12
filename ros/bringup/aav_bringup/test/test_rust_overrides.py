@@ -10,7 +10,7 @@ languages; ego and the muxes are Rust only since 22 Nov):
 | Launch | Argument | The node's parameter |
 |---|---|---|
 | ego.launch.py | max_speed:=0.3 | /ego max_speed 0.3, max_reverse_speed 0.3 |
-| legacy.launch.py | port:=socket://..., frame_version:=2| port, frame_version (YAML: ttyAMA0, 1) |
+| legacy.launch.py | port:=socket://..., frame_version:=3 | port, frame_version (YAML: 2) |
 | legacy.launch.py | (vehicle.yaml) | /legacy_uart_bridge max_steering_angle, over legacy.yaml's |
 | io_mux.launch.py | target:=bench | /output_mux target bench |
 
@@ -117,7 +117,7 @@ def test_legacy_port_frame_and_steering_reach_the_bridge(ros, impl):
     server.listen(1)
     port = f'socket://127.0.0.1:{server.getsockname()[1]}'
     run = Launched('aav_legacy', 'legacy.launch.py', f'legacy_impl:={impl}', 'encoder:=false',
-                   'rc:=false', f'port:={port}', 'frame_version:=2')
+                   'rc:=false', f'port:={port}', 'frame_version:=3')
     try:
         got = params(ros, '/legacy_uart_bridge',
                      ['port', 'frame_version', 'max_steering_angle'])
@@ -125,7 +125,7 @@ def test_legacy_port_frame_and_steering_reach_the_bridge(ros, impl):
         run.stop()
         server.close()
     steering = float(vehicle.load()['vehicle']['max_steering_angle'])
-    assert got == {'port': port, 'frame_version': 2, 'max_steering_angle': steering}
+    assert got == {'port': port, 'frame_version': 3, 'max_steering_angle': steering}
 
 
 @RUST

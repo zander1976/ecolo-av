@@ -7,9 +7,11 @@ The interim backend for the 2025-26 hardware, until the CAN spine drives the car
 turns the 2025-26 UDP wheel encoder into `/vehicle/odom`. `car.launch.py` starts the
 bridge with `actuators:=uart` (today's wiring), on the Motor Pi.
 
-**Read docs/firmware.md before driving.** The ESP32's 2025-26 C++ firmware has no
-command timeout: if the bridge dies, the last throttle stays on. So with
-`frame_version: 1` the bridge locks the programs out (the no-timeout lock, below).
+**Read docs/firmware.md before driving.** `frame_version: 2` is the default (12 Dec):
+the Rust ESP32 firmware brakes 100 ms after the Orin's counter stops. The 2025-26 C++
+firmware has no command timeout: if the bridge dies, the last throttle stays on. So with
+`frame_version: 1` (the C++ only) the bridge locks the programs out (the no-timeout lock,
+below).
 
 ### The speed loop (`speed_loop.mode`)
 
@@ -95,8 +97,8 @@ front wheel sensors ─CAN─> Orin (/vehicle/odom) ─ROS─> Motor Pi bridge �
 | What goes in | `/vehicle/odom`'s `twist.linear.x` (m/s, + forward) |
 | When it is unknown (NaN) | never heard, or older than `speed_loop.odom_timeout` (0.3 s) |
 | What the firmware does | past 1.25 m/s (0.75 back): throttle off, brake; a known speed then silent for 300 ms: a hard stop, latched |
-| Which firmware | the Rust one only. The C++ on the car today reads only version 1 |
-| Not on the car yet | the default stays `frame_version: 1` |
+| Which firmware | the Rust one only. The C++ reads only version 1 |
+| Not on the car yet | the default is `frame_version: 2` |
 
 | Caveat | So |
 |---|---|
@@ -171,7 +173,7 @@ ros2 run aav_legacy steering_limits --left 3420 --centre 1890 --right 480 --left
 |---|---|---|---|
 | bridge | `port`, `baud` | `/dev/ttyAMA0`, 115200 | |
 | bridge | `rate_hz`, `cmd_timeout` | 50.0, 0.3 | Hz, s |
-| bridge | `frame_version` | 1 today (C++ firmware); 2 for the Rust firmware; 3 adds the steering calibration; 4 adds the wheel speed | |
+| bridge | `frame_version` | 2, the default (the Rust firmware, since 12 Dec); 1 for the C++ firmware; 3 adds the steering calibration; 4 adds the wheel speed | |
 | bridge | `steering_calibration` | `none`; `stands` or `bench` only with the hardware lead | |
 | bridge | `allow_programs_without_timeout` | false; true only on a supervised stand | |
 | bridge | `uplink`, `uplink_timeout` | false, 0.2 | s |
@@ -235,7 +237,7 @@ frame byte for byte. The chain tests (`test_heartbeat_chain.py`, `test_uplink_ch
   ESP32 firmware brakes when it hasn't changed for 100 ms.
 - Version 2, 3 and 4 frames and the uplink use CRC-8/SAE-J1850, as `aav.dbc`. Both sides check
   `firmware/spine/crates/legacy-link/vectors.json`.
-- With `frame_version: 1` and no override, the lock says true: no program drives
+- With `frame_version: 1` (set by hand) and no override, the lock says true: no program drives
   through firmware with no command timeout. It is sent again at 5 Hz, as twist_mux's
   lock subscription is volatile: a mux started (or restarted) later still hears it.
 - ROS's steering is + left; `steering_sign` flips it for the ESP32.

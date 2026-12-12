@@ -401,6 +401,20 @@ Not built yet: a parked GPS report (fix rate, status, spread over 2 min, one ver
 | Points, but no screen shows them | `ros2 run tf2_ros tf2_echo base_link lidar_link` | `lidar_link` missing: the description isn't running |
 | Under 10 Hz | `pixi run drop-in` | the network, or the Orin busy (`tegrastats`) |
 
+### When a screen says NO CAMERA
+
+The camera is optional: the car still drives, but **no stop sign is seen**. The HUD
+shows NO CAMERA in red, and the web page's Nodes tab a NO CAMERA row (12 Dec).
+
+| Words after NO CAMERA | Likely cause | Fix |
+|---|---|---|
+| `... has no torch, rfdetr` | this Python has no PyTorch | the Orin: JetPack's PyTorch; a laptop: `pixi run -e ml car <machine>` |
+| `... is missing. Make it with ...` | the model file isn't there | build it: `python3 tools/build_engine.py` on the Orin (docs/perception.md) |
+| `decoder:=... which this computer lacks` | no decoder program | the Orin's JetPack GStreamer, or `decoder: auto` |
+| `detector: none` | the machine file turns it off on purpose | `detector: rfdetr` in `camera_stream` |
+
+Read it whole: `ros2 topic echo --once --qos-durability transient_local /perception/camera/status`.
+
 ### Recording, and the work at home
 
 Record on **the Orin**, beside the lidar: a laptop on WiFi drops the lidar and cameras

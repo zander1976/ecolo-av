@@ -726,7 +726,8 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
         |c: &mut Core, m: Bool| c.on_lock(&m),
     )?));
     keep.push(Box::new(worker.create_subscription(
-        latched("system/source"),
+        // One latched message per announcer: deep enough for them all.
+        latched("system/source").keep_last(50),
         |c: &mut Core, m: DataSource| c.on_source(&m),
     )?));
     keep.push(Box::new(worker.create_subscription(

@@ -1002,6 +1002,20 @@ fn camera(
         c.fitted(inner.0 + 8.0, top + 9.0, 22.0, inner.2 - 16.0, text, ink);
         top += 40.0;
     }
+    // No camera (its model, PyTorch or decoder missing): a red band, steady, so nobody
+    // thinks stop signs are seen. The car still drives: the camera is optional.
+    if let Some(why) = state.no_camera() {
+        c.bar((inner.0, top, inner.2, 40.0), c.t.stop_fill);
+        c.fitted(
+            inner.0 + 8.0,
+            top + 9.0,
+            22.0,
+            inner.2 - 16.0,
+            &why,
+            c.t.stop_ink,
+        );
+        top += 40.0;
+    }
     // The boot self-test: NOT READY and why (or SILENT) as a stop banner under the
     // watchdog's; READY as a small green tag in the corner. Never heard: nothing.
     match state.readiness(now) {

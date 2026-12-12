@@ -293,6 +293,7 @@ fn leash_every_event_the_same() {
                 assert_eq!(Some(l.check(t)), e["trip"].as_bool(), "event {i}");
             }
             assert_eq!(Some(l.armed()), e["armed"].as_bool(), "event {i}");
+            assert_eq!(Some(l.tripped()), e["tripped"].as_bool(), "event {i}");
             events += 1;
         }
     }

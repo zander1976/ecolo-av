@@ -144,6 +144,25 @@ pub fn cut_objects(grid: &Grid, objects: &[Object]) -> BTreeMap<ChunkKey, Vec<Ob
     out
 }
 
+/// The most nodes one of our own map files may hold: the campus's `objects.yaml` has about
+/// 270,000 (12 Dec), so serde-saphyr's default, 250,000 for files from anyone, refused it.
+pub const MAP_NODES: usize = 20_000_000;
+
+/// Read one of our own map files (`pixi run campus`'s, a drive's): serde-saphyr with its
+/// budget raised to [`MAP_NODES`], its other limits as they are.
+///
+/// # Errors
+///
+/// Why the text isn't a `T`.
+pub fn map_yaml<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, serde_saphyr::Error> {
+    serde_saphyr::from_str_with_options(
+        text,
+        serde_saphyr::options! {
+            budget: serde_saphyr::budget! { max_nodes: MAP_NODES, max_events: 4 * MAP_NODES },
+        },
+    )
+}
+
 /// The stops of a `lanes.yaml` (`pixi run campus`'s: `stops:` beside `roads:`).
 ///
 /// # Errors
@@ -155,7 +174,7 @@ pub fn stops_from_lanes_yaml(text: &str) -> Result<Vec<Stop>, String> {
         #[serde(default)]
         stops: Vec<Stop>,
     }
-    serde_saphyr::from_str::<LanesYaml>(text)
+    map_yaml::<LanesYaml>(text)
         .map(|f| f.stops)
         .map_err(|e| e.to_string())
 }
@@ -179,7 +198,7 @@ pub fn objects_from_world_yaml(text: &str) -> Result<Vec<Object>, String> {
         #[serde(default)]
         objects: Vec<WorldObject>,
     }
-    let file: WorldYaml = serde_saphyr::from_str(text).map_err(|e| e.to_string())?;
+    let file: WorldYaml = map_yaml(text).map_err(|e| e.to_string())?;
     Ok((1..)
         .zip(file.objects)
         .map(|(id, o)| Object {
@@ -191,4 +210,41 @@ pub fn objects_from_world_yaml(text: &str) -> Result<Vec<Object>, String> {
             source: ObjectSource::Map,
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fmt::Write as _;
+
+    #[test]
+    fn a_campus_sized_objects_file_reads() {
+        // 12 Dec: the campus's objects.yaml (about 270,000 nodes) breached serde-saphyr's
+        // default 250,000. This one has about 500,000.
+        let mut text = String::from("objects:\n");
+        for k in 0..28_000 {
+            let x = f64::from(k % 500);
+            let y = f64::from(k / 500);
+            writeln!(
+                text,
+                "- class: building\n  height: 6.0\n  ring: [[{x}, {y}], [{}, {y}], [{}, {}], [{x}, {}]]",
+                x + 0.5,
+                x + 0.5,
+                y + 0.5,
+                y + 0.5
+            )
+            .expect("a String takes it");
+        }
+        let objects = objects_from_world_yaml(&text).expect("reads");
+        assert_eq!(objects.len(), 28_000);
+        #[derive(Deserialize)]
+        struct Any {
+            #[allow(dead_code)]
+            objects: Vec<serde::de::IgnoredAny>,
+        }
+        assert!(
+            serde_saphyr::from_str::<Any>(&text).is_err(),
+            "the default budget's"
+        );
+    }
 }

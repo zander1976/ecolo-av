@@ -94,6 +94,7 @@ blue, global green, AMCL orange, NDT purple). docs/hud.md, "Themes".
 | sub | `watchdog_topic`: `/safety/sensor_watchdog/state` | std_msgs/String |
 | sub | `output_mux_topic`: `/safety/output_mux/state` | std_msgs/String |
 | sub | `self_test_topic`: `/safety/self_test/status` (the boot self-test: a small green READY, or a NOT READY banner; reliable, depth 1) | diagnostic_msgs/DiagnosticStatus |
+| sub | `camera_status_topic`: `/perception/camera/status` (latched, depth 10, one per machine: NO CAMERA in red, with why, when a camera part couldn't start; none heard: nothing) | diagnostic_msgs/DiagnosticStatus |
 | sub | `trace_topic`: `/ego/trace`; `plan_ahead_topic`: `/ego/plan_ahead` (base_link) | nav_msgs/Path |
 | sub | `stop_point_topic`: `/ego/stop_point` (base_link) | geometry_msgs/PoseStamped |
 | sub | `ahead_topic`: `/ego/ahead` (the gap, the room, the body) | diagnostic_msgs/DiagnosticStatus |
@@ -165,6 +166,7 @@ relative to where it starts; key M), `ndt_map_cell` (1.0 m), `voxels_cube_size` 
 | sub | `control_topic`: `/control/cmd_vel` (someone else's command for 0.3 s: a takeover) | geometry_msgs/TwistStamped |
 | sub | `geofence_lock_topic`: `/safety/geofence/lock`; `no_timeout_lock_topic`: `/safety/legacy_uart_bridge/lock` (latched) | std_msgs/Bool |
 | sub | `source_topic`: `/system/source` (latched) | aav_interfaces/DataSource |
+| sub | `camera_status_topic`: `/perception/camera/status` (latched; the web page's Nodes tab: a red NO CAMERA row) | diagnostic_msgs/DiagnosticStatus |
 | sub | `vehicle_status_topic`: `/vehicle/status`; `steering_topic`, `throttle_topic`, `brake_topic`: `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake`; `wheels_topic`: `/vehicle/wheels` | aav_interfaces/VehicleStatus, ActuatorState, WheelSpeeds |
 | sub | `imu_topic`: `/sensors/imu/data`; `gps_topic`: `/sensors/gps/fix`; `battery_topic`: `/vehicle/battery` | sensor_msgs/Imu, NavSatFix, BatteryState |
 | sub | `lidar_topic`, `radar_topic`: `/sensors/lidar/points`, `/sensors/radar/points`; `camera_topic`: `/sensors/camera/front_left/image_raw` (counted only: Hz; best effort, keep last 1) | sensor_msgs/PointCloud2, Image |
@@ -255,7 +257,8 @@ for each trouble a **"why" dropdown** (`<details>`): what was seen, the likely c
 next command and the testing guide's section. Troubles: not running, no publisher, wrong
 type, nothing heard, stopped, too slow (amber: a warning, under 90 % of the contract's
 `min_hz`), no fix (GPS status -1), poor fix (spread over 10 m), link errors (the ESP32
-uplink's lost and bad frames over 1 %). The causes are one table, `web-app/src/why.rs`:
+uplink's lost and bad frames over 1 %), NO CAMERA (`/perception/camera/status`: a camera
+part didn't start; a red row of its own, as the camera is optional). The causes are one table, `web-app/src/why.rs`:
 specific rules for the GPS, navsat_transform, the lidar, the IMU, the wheels, the bridge,
 the EKFs and `/map`, a fall-back for every trouble; tests check each rule names a topic or
 node of the contract and a guide section that exists. Seen on the virtual car, 3 Dec: 32

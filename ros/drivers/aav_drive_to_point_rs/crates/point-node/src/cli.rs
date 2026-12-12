@@ -107,7 +107,8 @@ fn run(a: &Args) -> Result<u8> {
     let heard = Arc::new(Mutex::new(Heard::default()));
     let h = Arc::clone(&heard);
     let _source = node.create_subscription(
-        "system/source".keep_last(1).reliable().transient_local(),
+        // One latched message per announcer: deep enough for them all.
+        "system/source".keep_last(50).reliable().transient_local(),
         move |m: DataSource| {
             lock(&h).sources.insert(
                 m.announcer.clone(),

@@ -75,11 +75,13 @@ pub enum Topic {
     LinkFrame,
     /// Read (the GRAPHS page): how the ESP32's uplink frames arrive.
     UplinkHealth,
+    /// Read, latched: whether the cameras look for stop signs (the web page's NODES tab).
+    CameraStatus,
 }
 
 impl Topic {
     /// Every topic.
-    pub const ALL: [Topic; 26] = [
+    pub const ALL: [Topic; 27] = [
         Topic::ScreenAlive,
         Topic::Buttons,
         Topic::Estop,
@@ -106,6 +108,7 @@ impl Topic {
         Topic::SimCommand,
         Topic::LinkFrame,
         Topic::UplinkHealth,
+        Topic::CameraStatus,
     ];
 
     /// The ROS parameter that holds this topic's name.
@@ -138,6 +141,7 @@ impl Topic {
             Self::SimCommand => "sim_command_topic",
             Self::LinkFrame => "link_frame_topic",
             Self::UplinkHealth => "uplink_health_topic",
+            Self::CameraStatus => "camera_status_topic",
         }
     }
 }
@@ -247,6 +251,8 @@ pub struct PanelConfig {
     pub no_timeout_lock_topic: String,
     /// [`Topic::Source`]'s topic.
     pub source_topic: String,
+    /// [`Topic::CameraStatus`]'s topic.
+    pub camera_status_topic: String,
     /// [`Topic::VehicleStatus`]'s topic.
     pub vehicle_status_topic: String,
     /// [`Topic::Steering`]'s topic.
@@ -452,6 +458,7 @@ impl PanelConfig {
             Topic::SimCommand => &self.sim_command_topic,
             Topic::LinkFrame => &self.link_frame_topic,
             Topic::UplinkHealth => &self.uplink_health_topic,
+            Topic::CameraStatus => &self.camera_status_topic,
         }
     }
 
@@ -484,6 +491,7 @@ impl PanelConfig {
             Topic::SimCommand => &mut self.sim_command_topic,
             Topic::LinkFrame => &mut self.link_frame_topic,
             Topic::UplinkHealth => &mut self.uplink_health_topic,
+            Topic::CameraStatus => &mut self.camera_status_topic,
         };
         *slot = name;
     }

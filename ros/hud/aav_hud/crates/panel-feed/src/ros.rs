@@ -27,7 +27,8 @@
 //! QoS (a watcher's: every one best-effort, the latched ones as it is told):
 //! - the lidar, the radar and the camera: best effort, keep last 1 (only counted);
 //! - `/system/source` and the no-timeout lock: reliable, transient local, depth 1
-//!   (latched);
+//!   (latched); `/system/source` keeps 50 and `/perception/camera/status` 10 (one
+//!   latched message per announcer or machine);
 //! - `/safety/estop`, both ways: reliable, depth 10, as the backends;
 //! - the buttons' command and `/control/cmd_vel`: reliable, depth 10 (twist_mux's);
 //! - the calibration request and the bridge's line: reliable, depth 10 (the bridge's);
@@ -50,6 +51,7 @@ use std::{
 
 use anyhow::{anyhow, Context as _, Result};
 use hud_core::{
+    camera::Said,
     estop::EstopButton,
     gps::{Fix, RawFix},
     heartbeat::{Frames, Heartbeat},
@@ -71,6 +73,7 @@ use ros_env::aav_interfaces::msg::{
     VehicleStatus as VehicleStatusMsg, WheelSpeeds,
 };
 use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
+use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
 use ros_env::geometry_msgs::msg::{Twist, TwistStamped, Vector3};
 use ros_env::nav_msgs::msg::{OccupancyGrid, Odometry};
 use ros_env::sensor_msgs::msg::{BatteryState, Image, Imu, NavSatFix, PointCloud2};
@@ -475,10 +478,27 @@ fn spin(
             send(&tx, Update::Battery(b))
         }
     })?;
-    let _source = node.create_subscription(topic(Topic::Source).as_str().qos(latched), {
+    // Every announcer's latched message; a watcher keeps its reliability choice.
+    let source_qos = latched.keep_last(hud_core::origin::ANNOUNCEMENT_DEPTH);
+    let _source = node.create_subscription(topic(Topic::Source).as_str().qos(source_qos), {
         let tx = tx.clone();
         move |m: DataSource| send(&tx, Update::Source(announcement(&m)))
     })?;
+    // Whether the cameras look for stop signs: one latched status per machine.
+    let _camera_status = node.create_subscription(
+        topic(Topic::CameraStatus)
+            .as_str()
+            .qos(latched.keep_last(10)),
+        {
+            let tx = tx.clone();
+            move |m: DiagnosticStatus| {
+                send(
+                    &tx,
+                    Update::Camera(m.hardware_id, Said::from_status(m.level, &m.message)),
+                )
+            }
+        },
+    )?;
     let _estop_in = node.create_subscription(topic(Topic::Estop).as_str().qos(reliable10), {
         let tx = tx.clone();
         move |m: Bool| send(&tx, Update::Estop(m.data))

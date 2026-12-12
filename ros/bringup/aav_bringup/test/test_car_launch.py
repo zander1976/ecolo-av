@@ -11,7 +11,7 @@ import os
 from aav_description import vehicle
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import IncludeLaunchDescription
+from launch.actions import ExecuteProcess, IncludeLaunchDescription
 from launch.conditions import InvalidConditionExpressionError
 from launch.utilities import perform_substitutions
 from launch_ros.actions import Node
@@ -215,7 +215,11 @@ def test_the_rear_camera_sees_behind_only_when_its_detector_reads_it_for_people(
 
 def test_the_watchdog_guards_navigation():
     sent = included(started(CAR, machine='all'))
-    assert sent['watchdog.launch.py']['inputs'] == 'odom,imu,local,global,gps,hud,lidar'
+    assert sent['watchdog.launch.py']['inputs'] == 'odom,imu,local,global,gps,speed,hud,lidar'
+    # The speed always (a runaway throttle); the steering only where it is measured: the
+    # CAN spine, not today's UART with legacy.yaml's uplink off (audit #1).
+    can = included(started(CAR, machine='all', actuators='can'))
+    assert {'speed', 'steering'} <= set(can['watchdog.launch.py']['inputs'].split(','))
     # The lidar where this machine runs it (TODO 246's step 5e); lidar:=false, none.
     no_lidar = included(started(CAR, machine='all', lidar='false'))
     assert 'lidar' not in no_lidar['watchdog.launch.py']['inputs'].split(',')
@@ -437,6 +441,57 @@ def test_the_detector_is_skipped_without_pytorch_or_its_model(monkeypatch, tmp_p
     assert CAR.detector(context, 'orin', {'model': str(tmp_path / 'rf-detr-none.pth')}) == []
     assert CAR.detector(context, 'orin', {'detector': 'yolo',
                                           'model': str(tmp_path / 'none.engine')}) == []
+
+
+def camera_said(actions):
+    """Return the camera status each machine says (its ros2 topic pub's message), by node."""
+    said = {}
+    for a in actions:
+        if isinstance(a, ExecuteProcess) and not isinstance(a, Node):
+            cmd = [''.join(part.perform(LaunchContext()) for part in arg) for arg in a.cmd]
+            if CAR.CAMERA_STATUS in cmd:
+                said[cmd[cmd.index('-n') + 1]] = yaml.safe_load(cmd[-1])
+    return said
+
+
+def test_a_missing_camera_model_is_said_loudly_and_the_car_still_starts(monkeypatch):
+    # The camera stays optional: no PyTorch, the streams don't start, the rest does; and
+    # NO CAMERA is said, latched, for the HUD and the web page (level 2, ERROR).
+    monkeypatch.setattr(CAR, 'found', lambda program: True)   # the decoder is here
+    monkeypatch.setattr(CAR, 'lacks', lambda modules: ('python3', ['torch']))
+    actions = started(CAR, machine='orin')
+    said = camera_said(actions)['camera_status_orin']
+    assert said['level'] == bytes([2])
+    assert said['message'].startswith('NO CAMERA - the camera streams did not start')
+    assert 'torch' in said['message'] and said['hardware_id'] == 'orin'
+    assert 'watchdog.launch.py' in included(actions)
+
+
+def test_the_camera_words():
+    # A machine with no camera part says nothing.
+    assert CAR.camera_words([], 'rfdetr', None, False, False, '') is None
+    assert CAR.camera_words(['front_left'], 'rfdetr', None, False, False, '') == (
+        False, 'front_left: looking for stop signs')
+    assert CAR.camera_words([], 'rfdetr', 'no gst', False, False, '')[0]
+    assert CAR.camera_words([], 'rfdetr', None, True, False, 'no model')[0]
+    assert CAR.camera_words([], 'rfdetr', None, True, True, '') == (
+        False, 'the detector: looking for stop signs')
+    # The streams on purpose without a detector: no stop signs seen either.
+    assert CAR.camera_words(['front_left'], 'none', None, False, False, '')[0]
+
+
+def test_the_camera_status_message_reads_back_as_ros_sets_it():
+    # DiagnosticStatus.level is a byte: ros2 topic pub needs it as YAML's !!binary.
+    from diagnostic_msgs.msg import DiagnosticStatus
+    from rosidl_runtime_py.set_message import set_message_fields
+    action = CAR.camera_status('all', True, "it's: missing")
+    cmd = [''.join(part.perform(LaunchContext()) for part in arg) for arg in action.cmd]
+    message = DiagnosticStatus()
+    set_message_fields(message, yaml.safe_load(cmd[-1]))
+    assert message.level == DiagnosticStatus.ERROR
+    assert message.message == "NO CAMERA - it's: missing"
+    assert (message.name, message.hardware_id) == ('camera', 'all')
+    assert cmd[cmd.index('--qos-durability') + 1] == 'transient_local'
 
 
 @pytest.mark.parametrize('machine', MACHINES)

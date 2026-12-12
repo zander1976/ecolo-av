@@ -170,7 +170,8 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Inner>>, Keep)> {
     let mut keep: Keep = Vec::new();
     let i = Arc::clone(&inner);
     keep.push(Box::new(node.create_subscription(
-        "/system/source".keep_last(10).reliable().transient_local(),
+        // One latched message per announcer: deep enough for them all.
+        "/system/source".keep_last(50).reliable().transient_local(),
         move |m: DataSource| {
             let entries = m
                 .sensors

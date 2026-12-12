@@ -97,6 +97,9 @@ pub enum Topic {
     OutputMux,
     /// The boot self-test (aav_self_test_rs): READY, or a banner with why not.
     SelfTest,
+    /// Whether the cameras look for stop signs (`/perception/camera/status`, latched):
+    /// NO CAMERA in red when not.
+    CameraStatus,
     /// `/hud/heartbeat`, sent: the screen is alive (hud_core::heartbeat).
     Heartbeat,
     /// The trajectory line (hud_core::ahead): ego's trace, the bold line.
@@ -139,12 +142,13 @@ impl Topic {
     /// (latched), the watchdog and the self-test (banners of their own) and the output mux
     /// (its own panel). The trajectory line's four, the things and the car's pose have their
     /// own panel, AHEAD. The last five are only the campus face's ([`Topic::CAMPUS`]).
-    pub const UNLISTED: [Topic; 17] = [
+    pub const UNLISTED: [Topic; 18] = [
         Topic::Estop,
         Topic::Source,
         Topic::Watchdog,
         Topic::OutputMux,
         Topic::SelfTest,
+        Topic::CameraStatus,
         Topic::Heartbeat,
         Topic::Trace,
         Topic::PlanAhead,
@@ -183,6 +187,7 @@ impl Topic {
             Self::Watchdog => "watchdog_topic",
             Self::OutputMux => "output_mux_topic",
             Self::SelfTest => "self_test_topic",
+            Self::CameraStatus => "camera_status_topic",
             Self::Heartbeat => "heartbeat_topic",
             Self::Trace => "trace_topic",
             Self::PlanAhead => "plan_ahead_topic",
@@ -224,6 +229,8 @@ pub struct HudConfig {
     pub output_mux_topic: String,
     /// [`Topic::SelfTest`]'s topic.
     pub self_test_topic: String,
+    /// [`Topic::CameraStatus`]'s topic.
+    pub camera_status_topic: String,
     /// [`Topic::Heartbeat`]'s topic.
     pub heartbeat_topic: String,
     /// [`Topic::Trace`]'s topic.
@@ -341,6 +348,7 @@ impl HudConfig {
             Topic::Watchdog => &self.watchdog_topic,
             Topic::OutputMux => &self.output_mux_topic,
             Topic::SelfTest => &self.self_test_topic,
+            Topic::CameraStatus => &self.camera_status_topic,
             Topic::Heartbeat => &self.heartbeat_topic,
             Topic::Trace => &self.trace_topic,
             Topic::PlanAhead => &self.plan_ahead_topic,
@@ -370,6 +378,7 @@ impl HudConfig {
             Topic::Watchdog => &mut self.watchdog_topic,
             Topic::OutputMux => &mut self.output_mux_topic,
             Topic::SelfTest => &mut self.self_test_topic,
+            Topic::CameraStatus => &mut self.camera_status_topic,
             Topic::Heartbeat => &mut self.heartbeat_topic,
             Topic::Trace => &mut self.trace_topic,
             Topic::PlanAhead => &mut self.plan_ahead_topic,

@@ -271,6 +271,7 @@ pub fn facts(
                 rate_hz: state.rate(row, now),
                 fix,
                 link: None,
+                no_camera: false,
             };
             (config.topic(topic).to_owned(), facts)
         })
@@ -293,6 +294,17 @@ pub fn facts(
             ..TopicFacts::default()
         },
     );
+    // The cameras' latched status, once heard: NO CAMERA makes a red row in NODES.
+    if state.cameras.heard() {
+        out.insert(
+            config.topic(Topic::CameraStatus).to_owned(),
+            TopicFacts {
+                heard: Some(Heard::Ok),
+                no_camera: state.cameras.missing().is_some(),
+                ..TopicFacts::default()
+            },
+        );
+    }
     for (topic, latched) in watched {
         let times = arrivals.get(topic).map_or(&[][..], Vec::as_slice);
         out.insert(topic.clone(), nodes::timed(times, *latched, now));

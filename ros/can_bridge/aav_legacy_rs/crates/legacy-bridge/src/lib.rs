@@ -30,6 +30,15 @@ pub use relay::{
 pub use speed::{Pedals, SpeedConfig, SpeedControl, Stance};
 pub use uplink::{UplinkParser, UplinkReader};
 
+/// True if something noted at `at` (s) is no older than `limit` (s) at `now` (s). A time
+/// after `now` (the clock went back) is not fresh either: an old command must never stay
+/// alive because the clock jumped. The node times everything on a steady clock, so this
+/// is the second line.
+#[must_use]
+pub fn within(now: f64, at: f64, limit: f64) -> bool {
+    (0.0..=limit).contains(&(now - at))
+}
+
 /// Python's `max(a, b)`: `a`, unless `b` is greater (so NaN answers as Python's does).
 #[must_use]
 pub fn py_max(a: f64, b: f64) -> f64 {

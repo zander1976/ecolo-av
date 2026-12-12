@@ -241,8 +241,10 @@ def leash_runs(rng):
             if rng.random() < 0.5:
                 count = 0 if rng.random() < 0.08 else count + 1
                 leash.beat(count, t)
-                events.append({'op': 'beat', 't': t, 'value': count, 'armed': leash.armed})
-            events.append({'op': 'check', 't': t, 'trip': leash.check(t), 'armed': leash.armed})
+                events.append({'op': 'beat', 't': t, 'value': count, 'armed': leash.armed,
+                               'tripped': leash.tripped})
+            events.append({'op': 'check', 't': t, 'trip': leash.check(t), 'armed': leash.armed,
+                           'tripped': leash.tripped})
         runs.append({'timeout': timeout, 'events': events})
     return runs
 

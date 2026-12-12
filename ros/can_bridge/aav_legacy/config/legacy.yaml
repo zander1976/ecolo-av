@@ -7,18 +7,20 @@ legacy_uart_bridge:
     rate_hz: 50.0
     cmd_timeout: 0.3
     # The serial frame (TODO 50; docs/rust-firmware.md, "The heartbeat"). It must match the
-    # ESP32's build. 1: the 2025-26 13-byte frame, for the C++ and the Rust `link-v1` build.
-    # The Rust firmware has been on the car since 28 Nov (#52); its default build reads 2
-    # and more, so set the car's own frame_version:= (car.env) to match what is flashed. 2
-    # carries the Orin's counter, and the ESP32 brakes 100 ms
-    # after it stops changing. The bridge's own default is 2. 3 (1 Nov): version 2 and the
+    # ESP32's build. 2, the default since 12 Dec (Ben: "We should go to version 2 of the
+    # frame between the esp32 and the motor pi"): the Rust firmware, on the car since 28 Nov
+    # (#52), reads 2 and more in its default build. 2 carries the Orin's counter, and the
+    # ESP32 brakes 100 ms after it stops changing. Software only, no new wire (the uplink
+    # stays off): the hardware lead confirms it on the bench (docs/esp32-bench.md) before
+    # the car drives on it. 1: the 2025-26 13-byte frame, for the C++ and the Rust
+    # `link-v1` build only (the roll-back), with no heartbeat. 3 (1 Nov): version 2 and the
     # steering calibration (limp, jog) for the hardware panel; the Rust firmware of 1 Nov
     # reads 2 and 3 alike. 4 (1 Dec): version 3 and the car's wheel speed from /vehicle/odom
     # (the Orin's front wheel sensors; NaN when older than speed_loop.odom_timeout), so the
     # Rust firmware's overspeed and lost-speed rules run. Rust firmware only. The speed is
     # ~20-40 ms old (a safety check, not control), and 0 on stands (the front wheels don't
     # turn): if /vehicle/odom stops, the ESP32 latches a stop 300 ms later.
-    frame_version: 1
+    frame_version: 2
     # With frame_version 1 (no firmware timeout) the bridge says true on
     # /safety/legacy_uart_bridge/lock: twist_mux's no_timeout lock (priority 60) holds every
     # program (scripted, replay, point, Nav2, AI); people and the actuator tests still drive.

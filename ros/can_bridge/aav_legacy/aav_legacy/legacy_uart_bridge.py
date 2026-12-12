@@ -85,6 +85,10 @@ car's push, vehicle.yaml mass / free_wheel_mass). Nothing on the car senses it: 
 says so, and actuator-test --stands and car-test --stands set it for their run and put it
 back after. Left true on the ground, the car gets too little throttle, never too much.
 
+Every age and timeout (command, odom, uplink, calibration, reopening the port) runs on
+time.monotonic(), which never jumps; on the simulator's clock with use_sim_time. Stamps
+stay on the node's clock.
+
 The bridge only relays the counter, never makes one: when ego or the output mux go quiet
 it keeps sending its stale-stop frames (brake, no throttle), with the last counter
 unchanged. If the command goes stale (cmd_timeout) or /safety/estop is true, it sends
@@ -95,6 +99,7 @@ only (wheels off the ground, a person at the e-stop).
 """
 
 import signal
+import time
 
 from aav_description.adaptive_brake import AdaptiveBrake, BrakeLimits
 from aav_description.car_model import ActuatorConfig
@@ -122,6 +127,7 @@ class LegacyUartBridge(Node):
 
     def __init__(self):
         super().__init__('legacy_uart_bridge')
+        self.sim_time = bool(self.get_parameter('use_sim_time').value)
         self.port = self.declare_parameter('port', '/dev/ttyAMA0').value
         self.baud = self.declare_parameter('baud', 115200).value
         source = self.declare_parameter('source', 'real').value
@@ -244,7 +250,17 @@ class LegacyUartBridge(Node):
                 'control/car/heartbeat; the ESP32 brakes 100 ms after it stops changing')
 
     def now(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        """
+        Return s for ages and timeouts only, on a clock that never jumps.
+
+        The wall clock can jump (NTP, a GPS fix, a person setting the date): back, it would
+        keep an old command alive; forward, it would stop the car. So time.monotonic(),
+        unless use_sim_time: then the simulator's clock, the time commands are sent in.
+        Stamps stay on the node's clock.
+        """
+        if self.sim_time:
+            return self.get_clock().now().nanoseconds * 1e-9
+        return time.monotonic()
 
     def on_cmd(self, msg):
         self.relay.command(msg.drive.speed, msg.drive.steering_angle, self.now())

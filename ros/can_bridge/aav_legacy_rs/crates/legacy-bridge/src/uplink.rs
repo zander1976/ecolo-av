@@ -124,7 +124,8 @@ impl UplinkReader {
     /// True if a frame came within the timeout.
     #[must_use]
     pub fn fresh(&self, now: f64) -> bool {
-        self.at.is_some_and(|at| now - at <= self.timeout)
+        self.at
+            .is_some_and(|at| crate::within(now, at, self.timeout))
     }
 
     /// The latest frame, if any.

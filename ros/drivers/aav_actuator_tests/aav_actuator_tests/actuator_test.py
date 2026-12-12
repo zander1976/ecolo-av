@@ -126,7 +126,8 @@ class ActuatorTest(Node):
         self.has_steering = False
 
         sensor = qos_profile_sensor_data
-        latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+        # /system/source has one latched message per announcer: deep enough for them all.
+        latched = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub = self.create_publisher(TwistStamped, 'drivers/tests/cmd_vel', 10)
         self.create_subscription(Odometry, 'vehicle/odom', self.on_odom, sensor)

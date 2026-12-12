@@ -545,8 +545,8 @@ agree. **All of Day A: version 2.**
 
 | Firmware on the ESP32 | `legacy.yaml` `frame_version` | When |
 |---|---|---|
-| the 2025-26 C++ | **1** | until 6b; and after a roll-back (6d) |
-| the Rust, `spine-esp32-umod-v2.elf` (or `-v2-uplink`) | **2** | Day A, from 6b |
+| the 2025-26 C++ | **1**, set by hand (the file says 2 since 12 Dec) | until 6b; and after a roll-back (6d) |
+| the Rust, `spine-esp32-umod-v2.elf` (or `-v2-uplink`) | **2**, the default | Day A, from 6b |
 | the Rust with the uplink, for Way B (the hardware panel) | **3**, with `uplink: true` | a later day, once H9 says yes and the hardware lead agrees ([Way B](actuator-tests.md#way-b-the-hardware-panel-rust-firmware)) |
 
 The Rust reads version 2 and 3 alike, so moving to 3 later needs no new flash; only
@@ -573,7 +573,7 @@ The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 |---|---|---|---|
 | 1 | On the Motor Pi: theirs off (A7b step 4); check `systemctl status aav_serial_bridge` | inactive, and disabled | never two drive paths: do A7b first |
 | 2 | `vendor/cargo-tools/bin/espflash flash --chip esp32 --monitor car-day/esp32/spine-esp32-umod-v2.elf` | `spine-esp32-umod 0.1.0, link: Motor-Pi UART, version 2 frames (the Orin's heartbeat)` | roll back (6d) |
-| 3 | On the Motor Pi: `legacy.yaml` to version 2: in `~/aav-jazzy/aav/ros/can_bridge/aav_legacy/config/legacy.yaml`, `frame_version: 2`, then `~/aav-jazzy/aav.sh build` | | |
+| 3 | On the Motor Pi: check `legacy.yaml` says version 2 (the default since 12 Dec): `frame_version: 2` in `~/aav-jazzy/aav/ros/can_bridge/aav_legacy/config/legacy.yaml`, and no `frame_version:=1` in `car.env`; after a change, `~/aav-jazzy/aav.sh build` | | |
 | 4 | Start the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.3 gps:=false lidar:=false stands:=true` | the output mux makes the heartbeat. | |
 | 5 | Start the Motor Pi: `~/aav-jazzy/aav.sh car motor_pi` | the ESP32's log: `LINK frames=` rising, `bad=0` | `bad=` rising: the speed or the wire (H1) |
 

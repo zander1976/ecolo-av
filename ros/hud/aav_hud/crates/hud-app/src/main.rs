@@ -14,6 +14,9 @@
 //!                                                                 GO / STOP panel (hud_core::gate)
 //!             self_test_topic       diagnostic_msgs/DiagnosticStatus  the boot self-test: a small
 //!                                                                 READY, or a NOT READY banner
+//!             camera_status_topic   diagnostic_msgs/DiagnosticStatus  latched, one per machine:
+//!                                                                 NO CAMERA, red, when a camera
+//!                                                                 part couldn't start
 //!             and only with the campus face (face: campus, --face campus; face.rs):
 //!             mux_state_topic       diagnostic_msgs/DiagnosticStatus  who drives, the locks
 //!             map_pose_topic        nav_msgs/Odometry             the car on the campus

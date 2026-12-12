@@ -7,6 +7,12 @@ Its safety rules (boot, release, lost links, what each failure does): [ESP32 saf
 
 [[untested]] Nothing here has been done on a board yet. The emulator has (next section).
 
+!!! note "Version 2 is the default now (12 Dec)"
+    The Motor Pi sends version 2 frames by default (`legacy.yaml`), as the Rust firmware
+    reads. A software change only: no new wire, and the uplink stays off. **The hardware
+    lead confirms it here, on the bench**, before the car drives on it: step 3 below,
+    `LINK frames=` rising and `bad=0`.
+
 ## Walk me through it: `pixi run esp walk`
 
 One command walks this whole page with you, one step at a time. Each step is a few words
@@ -169,7 +175,7 @@ over each run they agreed to 0.1 %.
 |---|---|
 | A laptop with this repo, `pixi run esp tools` done | builds and flashes |
 | A USB cable to the ESP32 MicroMod's USB port | flashing and the log |
-| The Motor-Pi running `aav_legacy` (`pixi run car` profile, or `legacy.launch.py`), with **`frame_version: 2`** in `legacy.yaml` | sends version 2 frames, with the Orin's counter. The car's file says 1 while the C++ is on |
+| The Motor-Pi running `aav_legacy` (`pixi run car` profile, or `legacy.launch.py`), with **`frame_version: 2`** in `legacy.yaml` | sends version 2 frames, with the Orin's counter: the file's default since 12 Dec. Set 1 by hand only while the C++ is on |
 | The Orin running the output mux (the car profile), or a laptop as the Orin | makes the counter: no Orin, no heartbeat, the car stays braked |
 | The RC transmitter | the override; for the three modes, a three-position switch on CH6 (H10) |
 | For the uplink: the wire from the ESP32's TX1 (GPIO17) to the Pi's RX, confirmed by the hardware lead (H9) | the status back up; without it, skip "The uplink and the RC modes" |

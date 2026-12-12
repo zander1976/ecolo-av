@@ -128,7 +128,8 @@ def place(rung, wait=5.0, ready=0.0):
         Parameter('use_sim_time', value=True)])
     seen = {}
     try:
-        latched = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE,
+        # /system/source: one latched message per announcer, deep enough for them all.
+        latched = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         sources = {}
         node.create_subscription(

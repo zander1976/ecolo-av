@@ -5,7 +5,8 @@ geofence: the fence arrives (transient local); a steady pose and fixes on a rema
 topic (as fix_topic does): OK; the fixes stop: LOST; back: OK; the pose 45 m out:
 OUTSIDE, a clear refused; back in: still OUTSIDE (latched) until a clear succeeds.
 stop_hold: STOP locks; clear for clear_time lets go. goal_leash: beats, then silence,
-cancels the goals once. Then a clean exit on Ctrl-C.
+cancels the goals, again while quiet, and stops once the beats come back. Then a clean
+exit on Ctrl-C.
 Needs the workspace built and sourced: `colcon test` runs it.
 """
 
@@ -179,12 +180,24 @@ def test_goal_leash():
             beat.publish(UInt64(data=count))
             rclpy.spin_once(ros, timeout_sec=0.1)
         assert not cancels
-        wait_for(lambda: len(cancels) == 1, 5, 'one cancel')
+        wait_for(lambda: len(cancels) >= 1, 5, 'the first cancel')
         assert cancels[0].goal_info.goal_id.uuid.tolist() == [0] * 16
-        end = time.monotonic() + 1.5
-        while time.monotonic() < end:
-            rclpy.spin_once(ros, timeout_sec=0.1)
-        assert len(cancels) == 1
+        # Still quiet: it cancels again, so a second goal sent after the first cancel
+        # can't slip through.
+        wait_for(lambda: len(cancels) >= 3, 5, 'the cancels again while quiet')
+
+        def beat_for(seconds):
+            nonlocal count
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                count += 1
+                beat.publish(UInt64(data=count))
+                rclpy.spin_once(ros, timeout_sec=0.1)
+
+        beat_for(0.5)                  # the laptop is back: re-armed, no more cancels
+        settled = len(cancels)
+        beat_for(1.0)
+        assert len(cancels) == settled
         ros.destroy_node()
     finally:
         rclpy.shutdown()

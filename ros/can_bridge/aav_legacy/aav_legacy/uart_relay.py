@@ -75,6 +75,17 @@ ADAPTIVE_CAR = ('max_brake', 'brake_lag', 'brake_dead_time', 'drag', 'throttle_d
                 'throttle_lag')
 
 
+def within(now: float, at: float, limit: float) -> bool:
+    """
+    Return True if something noted at `at` (s) is no older than `limit` (s) at `now`.
+
+    A time after `now` (the clock went back) is not fresh either: an old command must never
+    stay alive because the clock jumped. The bridge times on a steady clock; this is the
+    second line.
+    """
+    return 0.0 <= now - at <= limit
+
+
 def programs_locked(version: int, allow_programs_without_timeout: bool = False) -> bool:
     """
     Return True if twist_mux must hold the programs (scripted, replay, point, Nav2, AI).
@@ -167,7 +178,7 @@ class Relay:
     def cal_wanted(self, now: float) -> bool:
         """Return True if the panel asks for limp or jog, and asked within 0.5 s."""
         r = self.cal_request
-        return r is not None and r[0] != CAL_MODE_OFF and now - r[2] <= CAL_REQUEST_TIMEOUT
+        return r is not None and r[0] != CAL_MODE_OFF and within(now, r[2], CAL_REQUEST_TIMEOUT)
 
     def cal_refusal(self, now: float) -> Optional[str]:
         """Return why the panel's calibration request isn't passed on now, or None."""
@@ -177,13 +188,13 @@ class Relay:
         if self.version not in WITH_CALIBRATION:
             return (f'frame_version {self.version}: the calibration needs 3 or 4 '
                     '(the Rust firmware)')
-        if self.uplink_at is None or now - self.uplink_at > self.uplink_timeout:
+        if self.uplink_at is None or not within(now, self.uplink_at, self.uplink_timeout):
             return 'no uplink from the ESP32: nothing to read the position with'
         if self.estop:
             return 'the e-stop is on'
         if self.fresh(now) and abs(self.cmd[0]) >= self.mapping.stop_speed:
             return f'ego asks for {self.cmd[0]:.2f} m/s: someone is driving'
-        if (self.measured is not None and now - self.measured[1] <= self.odom_timeout
+        if (self.measured is not None and within(now, self.measured[1], self.odom_timeout)
                 and abs(self.measured[0]) >= STANDSTILL):
             return f'the car moves ({self.measured[0]:.2f} m/s)'
         return None
@@ -194,7 +205,7 @@ class Relay:
 
     def fresh(self, now: float) -> bool:
         """Return True if ego's last command is no older than the timeout."""
-        return self.cmd_time is not None and now - self.cmd_time <= self.timeout
+        return self.cmd_time is not None and within(now, self.cmd_time, self.timeout)
 
     def frame(self, now: float) -> bytes:
         """Return this tick's frame."""
@@ -219,7 +230,7 @@ class Relay:
 
     def sent_speed(self, now: float) -> Optional[float]:
         """Return the wheel speed a version 4 frame carries: if fresh, else None (NaN)."""
-        if self.measured is not None and now - self.measured[1] <= self.odom_timeout:
+        if self.measured is not None and within(now, self.measured[1], self.odom_timeout):
             return self.measured[0]
         return None
 
@@ -237,7 +248,7 @@ class Relay:
         """Run the speed loop one tick; return the frame's values."""
         dt = now - self.last_tick if self.last_tick is not None else 0.02
         self.last_tick = now
-        fresh = self.measured is not None and now - self.measured[1] <= self.odom_timeout
+        fresh = self.measured is not None and within(now, self.measured[1], self.odom_timeout)
         speed, steering = self.cmd
         measured = self.measured[0] if fresh else None
         # The way to drive (4 Dec): the loop itself runs forward only, so backwards it runs

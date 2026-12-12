@@ -429,8 +429,15 @@ fn notes(
         p.middle(r, size, text, colours.ink);
     };
     // A STOP is the state panel's; a warning holds nothing, so it is only said here.
+    let mut y = layout.speed.y;
     if let Some(Alarm::Warn(why)) = hud.sensor_alarm(now) {
-        line(layout.speed.y, 60.0, 30.0, &why, c.reacting);
+        line(y, 60.0, 30.0, &why, c.reacting);
+        y += 68.0 * u;
+    }
+    // No camera (its model, PyTorch or decoder missing): red, so nobody thinks stop
+    // signs are seen. The car still drives: the camera is optional.
+    if let Some(why) = hud.no_camera() {
+        line(y, 60.0, 30.0, &why, c.held);
     }
     let quiet = Pill {
         fill: c.card,

@@ -1208,7 +1208,8 @@ def heard_source(seconds=4.0):
     node = rclpy.create_node('car_test_listen')
     sources = {}
     try:
-        latched = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE,
+        # One latched message per announcer: deep enough for them all.
+        latched = QoSProfile(depth=50, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         node.create_subscription(
             DataSource, 'system/source',

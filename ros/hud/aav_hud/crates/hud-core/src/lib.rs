@@ -15,6 +15,7 @@
 //! | [`estop`] | the e-stop button: five `true`s, 0.1 s apart, never `false` |
 //! | [`heartbeat`] | `/hud/heartbeat` to the sensor watchdog: 10 Hz while the screen draws |
 //! | [`watchdog`] | the sensor watchdog's verdict, as a banner (the map window's too) |
+//! | [`camera`] | `/perception/camera/status`: NO CAMERA, red, when a camera's model, library or decoder is missing |
 //! | [`self_test`] | the boot self-test's answer: a small READY, or a NOT READY / SILENT banner |
 //! | [`gate`] | may the car move? GO / WAIT / STOP and the one main reason: the e-stop, the output mux, the watchdog |
 //! | [`things`] | the things near the car (`/world/things`), named by the camera: kind, words, colour, where in base_link |
@@ -31,6 +32,7 @@
 
 pub mod ahead;
 pub mod behaviour;
+pub mod camera;
 pub mod config;
 pub mod estop;
 pub mod format;

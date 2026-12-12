@@ -10,6 +10,7 @@ pub use crate::watchdog::Alarm;
 
 use crate::{
     ahead, behaviour,
+    camera::{Cameras, Said},
     config::{HudConfig, Topic},
     gate::{self, Verdict},
     gps::Fix,
@@ -85,6 +86,9 @@ pub enum Update {
     OutputMux(String),
     /// The boot self-test's answer: READY, or NOT READY and why.
     SelfTest(Report),
+    /// One machine's camera status (`/perception/camera/status`): its `hardware_id`, and
+    /// what it said.
+    Camera(String, Said),
     /// The trajectory line's bold line: ego's trace, base_link.
     Trace(Vec<ahead::Point>),
     /// Its faint line: the plan ahead, base_link (empty: no plan).
@@ -123,7 +127,7 @@ impl Update {
             Self::CarPose(_) => Some(Topic::Odom),
             Self::Behaviour(_) => Some(Topic::Behaviour),
             // Latched, sent once: its age says nothing about the data.
-            Self::Estop(_) | Self::Source(_) => None,
+            Self::Estop(_) | Self::Source(_) | Self::Camera(..) => None,
         }
     }
 }
@@ -155,6 +159,8 @@ pub struct HudState {
     pub output_mux: Option<String>,
     /// The boot self-test's last answer.
     pub self_test: Option<Report>,
+    /// Whether the cameras look for stop signs, by machine.
+    pub cameras: Cameras,
     /// The trajectory line, as last heard (hud_core::ahead).
     pub ahead: ahead::Ahead,
     /// The things near the car, as last heard (odom).
@@ -204,6 +210,7 @@ impl HudState {
             Update::Watchdog(w) => self.watchdog = Some(w),
             Update::OutputMux(g) => self.output_mux = Some(g),
             Update::SelfTest(r) => self.self_test = Some(r),
+            Update::Camera(machine, said) => self.cameras.hear(&machine, said),
             Update::Trace(t) => self.ahead.trace = t,
             Update::PlanAhead(p) => self.ahead.plan = p,
             Update::StopPoint(s) => self.ahead.stop = Some(s),
@@ -264,6 +271,13 @@ impl HudState {
             .unwrap_or_default()
             .health(now, limit);
         self_test::readiness(health, self.self_test.as_ref())
+    }
+
+    /// `NO CAMERA - why`, red, when any machine's camera part couldn't start: nobody may
+    /// think stop signs are seen. None when every camera heard looks, or none is heard.
+    #[must_use]
+    pub fn no_camera(&self) -> Option<String> {
+        self.cameras.banner()
     }
 
     /// May the car move? GO / WAIT / STOP and the one main reason ([`gate::verdict`]).
@@ -358,6 +372,23 @@ mod tests {
             s.sensor_alarm(later),
             Some(Alarm::Stop("SENSOR WATCHDOG SILENT".into()))
         );
+    }
+
+    #[test]
+    fn no_camera_shows_until_the_camera_looks() {
+        let start = Instant::now();
+        let mut s = HudState::new(HudConfig::default());
+        assert_eq!(s.no_camera(), None);
+        s.apply(
+            Update::Camera("orin".into(), Said::from_status(2, "NO CAMERA - no model")),
+            start,
+        );
+        assert_eq!(s.no_camera().as_deref(), Some("NO CAMERA - no model"));
+        s.apply(
+            Update::Camera("orin".into(), Said::from_status(0, "OK - front_left")),
+            start,
+        );
+        assert_eq!(s.no_camera(), None);
     }
 
     #[test]

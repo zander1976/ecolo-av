@@ -90,4 +90,4 @@ pixi run build && colcon test --packages-select aav_safety_rs && colcon test-res
 |---|---|
 | `safety-core` unit tests | stopping distances, depths, latching, the hold, the leash, Python's numbers |
 | `tests/vectors.rs` | the Python's answers, event by event, bit by bit |
-| `test/test_safety_rs_nodes.py` | the processes: the fence arrives; OK, LOST (fixes on a remapped topic stop), OUTSIDE latched, a clear refused outside and taken inside; a held stop let go after `clear_time`; a quiet laptop's goals cancelled once |
+| `test/test_safety_rs_nodes.py` | the processes: the fence arrives; OK, LOST (fixes on a remapped topic stop), OUTSIDE latched, a clear refused outside and taken inside; a held stop let go after `clear_time`; a quiet laptop's goals cancelled, again while it stays quiet, and no more once it beats |
