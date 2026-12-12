@@ -5,9 +5,10 @@
 use sim_core::car::{Command, TwistFollower};
 use sim_core::lidar::LidarSpec;
 use sim_core::math::{Pose, Vec3};
+use sim_core::noise::Noise;
 use sim_core::scene::Mesh;
 use sim_core::sensors::gps::{
-    FixStatus, GpsComponent, GpsFix, GpsModel, Hysteresis, Multipath, Sky,
+    FixStatus, GpsComponent, GpsFix, GpsModel, GpsNoise, Hysteresis, Multipath, Sky, SkyView,
 };
 use sim_core::sensors::{Components, NoiseProfile};
 use sim_core::sim::{
@@ -43,6 +44,46 @@ fn zed_f9r() -> GpsModel {
         },
         cov_gain: 4.0,
     }
+}
+
+/// config/sensors/neo_m9n.yaml: the car's receiver since 3 Dec, from the 4 Dec drive.
+fn neo_m9n() -> GpsModel {
+    GpsModel {
+        white: 0.05,
+        drift_sigma: 0.49,
+        multipath: Multipath {
+            size: (1.0, 4.0),
+            ..zed_f9r().multipath
+        },
+        dropout: Hysteresis {
+            enter: 2.0,
+            leave: 2.0,
+        },
+        cov_gain: 1.0,
+        ..zed_f9r()
+    }
+}
+
+/// The 2D radius holding 95 % of `secs` s of 10 Hz fixes, parked under `sky`, about their
+/// mean: what the 4 Dec drive measured parked (0.20 m).
+fn parked_radius_95(model: &GpsModel, seed: u64, secs: f64) -> f64 {
+    let mut gps = GpsNoise::new(model.clone(), Noise::portable(seed));
+    let points: Vec<(f64, f64)> = (0..(secs * 10.0).round() as usize)
+        .map(|_| {
+            let e = gps.read(SkyView::OPEN, 0.1);
+            (e.offset.x, e.offset.y)
+        })
+        .collect();
+    let n = points.len() as f64;
+    let mean = points
+        .iter()
+        .fold((0.0, 0.0), |m, p| (m.0 + p.0 / n, m.1 + p.1 / n));
+    let mut radii: Vec<f64> = points
+        .iter()
+        .map(|p| (p.0 - mean.0).hypot(p.1 - mean.1))
+        .collect();
+    radii.sort_by(f64::total_cmp);
+    radii[(0.95 * n) as usize - 1]
 }
 
 fn settings(profile: NoiseProfile, lidar: bool) -> Settings {
@@ -210,4 +251,33 @@ fn a_mount_error_moves_the_antenna() {
     // 1 m north is about 9e-6 degrees of latitude.
     let north = (a.position.latitude - b.position.latitude) * 111_000.0;
     assert!((north - 1.0).abs() < 0.01, "{north}");
+}
+
+#[test]
+fn the_neo_m9n_parked_in_open_sky_scatters_as_the_car_did() {
+    // G1 (a): 15 s parked, the 2D 95 % radius 0.15-0.25 m (the car's: 0.20). One seed
+    // can land outside; the median of 21 says what the model does.
+    let mut radii: Vec<f64> = (0..21)
+        .map(|seed| parked_radius_95(&neo_m9n(), seed, 15.0))
+        .collect();
+    radii.sort_by(f64::total_cmp);
+    let median = radii[10];
+    assert!(
+        (0.15..=0.25).contains(&median),
+        "median 95 % radius {median:.3} m"
+    );
+}
+
+#[test]
+fn the_neo_m9n_keeps_its_fix_boxed_in() {
+    // 4 Dec: a 3D fix in all 13,449 epochs, under a building too. f never reaches 2.
+    let mut gps = GpsNoise::new(neo_m9n(), Noise::portable(3));
+    let boxed_in = SkyView {
+        blocked: 1.0,
+        toward: (0.0, 0.0),
+    };
+    for _ in 0..600 {
+        let e = gps.read(boxed_in, 0.1);
+        assert_eq!(e.status, FixStatus::Fix);
+    }
 }

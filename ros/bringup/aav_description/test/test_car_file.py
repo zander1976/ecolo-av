@@ -206,7 +206,7 @@ def test_the_virtual_imu_component_reads():
                          'rate': 200.0, 'seed': 11, 'noise': {}}
     assert car_file.component_summary(component) == 'imu_yahboom, imu_link, 200 Hz, seed 11'
     assert car_file.component_summary(None) == ''
-    assert VIRTUAL['slots']['gps']['component']['model'] == 'zed_f9r'
+    assert VIRTUAL['slots']['gps']['component']['model'] == 'neo_m9n'
     assert 'imu' in car_file.KEEPER_SLOTS
 
 
@@ -299,12 +299,12 @@ def gps_car(component=GPS_GOOD, part='real'):
 
 
 def test_measured_gives_the_gps_its_model_then_the_component_then_typed():
-    model = sensor_models.gps_numbers(sensor_models.load('zed_f9r'))
+    model = sensor_models.gps_numbers(sensor_models.load('neo_m9n'))
     params = car_file.sensor_params(VIRTUAL, 'measured')
     assert {k: params[f'gps_model.{k}'] for k in model} == model
     assert params['gps_model.sky_elevations'] == pytest.approx(
         [math.radians(25), math.radians(50)])
-    assert (params['gps_rate'], params['gps_seed']) == (5.0, 12)
+    assert (params['gps_rate'], params['gps_seed']) == (10.0, 12)
     assert params['gps_mount_error_xyz'] == [0.0] * 3
     overridden = gps_car('{model: zed_f9r, mount: gps_link, rate: 10, seed: 4, '
                          'noise: {white: 0.5, multipath: {rate: 0.2, size: [1, 3]}}, '

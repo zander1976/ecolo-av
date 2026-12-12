@@ -122,7 +122,7 @@ numbers are the guide's.
 |---|---|---|
 | G1 | **The sim's GPS acts like the car's** | under `measured`, `neo_m9n`: (a) parked 15 s in open sky, the fixes' 2D 95 % radius is 0.15-0.25 m; (b) on the `campus` tour, the sim's reported sigma's 95th percentile over its median is 1.3-2.0 (the car's: 1.6); (c) no NO_FIX on the `campus` and `university` tours |
 | G2 | **The EKF against a drifting GPS, scored** | the league (W1e) writes A, B and C's numbers into [the league](../league.md) and this file, whichever wins |
-| G3 | **One sky** | two GPS streams with the same sky seed and different own seeds, 20 tau long, 5 seeds: the east errors' correlation is 0.68 ± 0.1 (the formula's, W2); without a sky seed, 0 ± 0.1 |
+| G3 | **One sky** | two GPS streams with the same sky seed and different own seeds, 20 tau long, 5 seeds: the east errors' correlation is 0.69 ± 0.1 (the formula's, W2); without a sky seed, 0 ± 0.1 |
 | G4 | **Each virtual car its own noise** | `virtual_cars.py` gives car n its own GPS seed; a test checks two cars differ |
 | G5 | **The real car unchanged** | `gps_guard`'s new `cov_scale` is 1.0 unless set; `plain` and the stands model bit for bit (both `plain_streams.rs`) |
 
@@ -161,9 +161,9 @@ numbers are the guide's.
 | Key | Value | From |
 |---|---|---|
 | `source` | `"4 Dec drive, h_acc and parked scatter; no truth"` | |
-| `white` | **0.08 m** | parked 2D 95 % 0.20 m ÷ 2.45 (a 2D Gaussian's 95 % radius) |
+| `white` | **0.05 m** | parked 15 s, 2D 95 % 0.20 m. Built 12 Dec: 0.20 ÷ 2.45 = 0.08 m gave 0.258 m in the sim, because the drift wanders too in 15 s; 0.05 m gives 0.204 m (`measured_gps.rs`, median of 21 seeds) |
 | `vertical_white` | 0.6 m | copied, GUESS |
-| `drift.sigma` | **0.48 m** | √((0.69/√2)² − 0.08²): `h_acc` median as 2D, per axis, white taken out |
+| `drift.sigma` | **0.49 m** | √((0.69/√2)² − 0.05²): `h_acc` median as 2D, per axis, white taken out |
 | `drift.tau` | 300 s | copied, GUESS |
 | `sky` | as `gps_ublox.yaml` | copied |
 | `multipath.enter`, `leave`, `rate`, `hold`, `settle` | as `gps_ublox.yaml` | copied, GUESS |
@@ -186,7 +186,7 @@ numbers are the guide's.
 
 **C** is new: `gps_guard` gains the parameter `cov_scale` (default 1.0: what it does today),
 which multiplies each GPS pose's covariance by `cov_scale²`. Its maths goes in
-`gps-guard-core`, with tests. 3 is a GUESS: a 0.48 m drift then reads as 1.4 m, about its
+`gps-guard-core`, with tests. 3 is a GUESS: a 0.49 m drift then reads as 1.4 m, about its
 95 % span. `sim.launch.py` and `car.launch.py` pass `gps_cov_scale:=` on; the car's default
 stays 1.0.
 
@@ -210,7 +210,7 @@ at tau 60 s and 900 s (`--launch gps_model.drift_tau:=60`), so a wrong tau guess
 |---|---|
 | message | new `aav_interfaces/SkySeed`: `seed` (uint64), `sigma` (m, per axis), `tau` (s), `shared` (0-1), `epoch` (wall clock). In `docs/interfaces.yaml` first |
 | topic | `/vehicle/sim/sky`: the simulator's own area, beside `/vehicle/sim/truth`. Reliable, transient local, depth 1. Only the simulator subscribes; the contract says so |
-| its numbers | `aav_description/config/sensors/sky.yaml`: sigma 0.48, tau 300, shared 0.7, seed. The world sim reads it (`--sky`) |
+| its numbers | `aav_description/config/sensors/sky.yaml`: sigma 0.49, tau 300, shared 0.7, seed. The world sim reads it (`--sky`) |
 | the maths | `sim-core` `noise.rs`: `SharedDrift`: steps a Gauss-Markov on a 1 s grid from the epoch with its own stream from the seed, then joins the two grid points either side linearly. Every simulator gets the same value at the same wall-clock second |
 | into the GPS | `sim-node` hands it to `Simulator::set_sky` before the first fix. Shared part: `sigma·√shared`. Own drift: `√(max(0, d² − sigma²·shared))`, `d` the receiver's own `drift.sigma`, so two receiver models can share one sky. The reported sigma stays the total |
 | repeatable | without a sky seed, every stream and its draw order is today's (`measured_gps.rs`' same-seed test unchanged). The shared stream comes from its own seed, never from `Simulator::new`'s forks |
@@ -218,8 +218,8 @@ at tau 60 s and 900 s (`--launch gps_model.drift_tau:=60`), so a wrong tau guess
 | the world sim's guard | `world-core`: `Plan::for_kind` gives a virtual domain one publisher, `SKY`; `Plan::watch_only_for_kind` clears publishers (so `aav_web --domains` never inherits it); `world-ros` makes it. `Plan::check` already refuses any publisher on 42 |
 | each car its own noise | `virtual_cars.py` gives car n GPS seed `12 + n` in its car file (G4) |
 
-**G3's number.** With per-axis drift `d` = 0.48 m, white 0.08 m and 70 % shared, two
-parked receivers' east errors correlate at 0.7·0.48² / (0.48² + 0.08²) = **0.68**.
+**G3's number.** With per-axis drift `d` = 0.49 m, white 0.05 m and 70 % shared, two
+parked receivers' east errors correlate at 0.7·0.49² / (0.49² + 0.05²) = **0.69**.
 
 ### 3. Safety
 

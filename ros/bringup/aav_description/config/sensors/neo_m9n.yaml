@@ -1,0 +1,39 @@
+# The u-blox NEO-M9N's noise: a sensor model file. The car's receiver since 3 Dec (PR #80;
+# the ZED-F9R before it: zed_f9r.yaml).
+#
+# docs/designs/2026-12-12_world-systems.md, section 1. Read by aav_description
+# car_file.py sensor_params() when a virtual car's gps component names `model: neo_m9n`
+# and the run says sensor_noise:=measured. Ravensim adds it (sim-core sensors/gps.rs).
+#
+# From the 4 Dec drive (docs/learn-gps.md): the receiver's own h_acc and a parked scatter.
+# No truth yet: an RTK drive would measure the drift itself. What that drive gave is
+# marked 4 DEC; the rest is a GUESS, copied from zed_f9r.yaml.
+#
+# Units: m, s, Hz; the sky's elevations in degrees (read as degrees, sent as radians).
+
+kind: gps
+source: "4 Dec drive, h_acc and parked scatter; no truth"
+
+white: 0.05                  # m, 1 sigma, east and north each. 4 DEC: parked 15 s, the 2D
+                             # 95 % radius was 0.20 m. The drift wanders too in 15 s, so
+                             # white is what makes the two together give 0.20
+                             # (measured_gps.rs: the median of 21 seeds, 0.204 m)
+vertical_white: 0.6          # m, up. GUESS, copied
+drift: {sigma: 0.49, tau: 300.0}  # m, s. sigma 4 DEC: h_acc's median 0.69 m as 2D, per
+                             # axis, white taken out: sqrt((0.69/sqrt 2)^2 - 0.05^2).
+                             # tau GUESS, copied: the league reruns 60 and 900 s
+sky:                         # copied
+  rays_az: 8
+  elevations_deg: [25, 50]
+  length: 200.0
+multipath:                   # copied, GUESS, but for size
+  enter: 0.5
+  leave: 0.375
+  rate: 0.1
+  size: [1.0, 4.0]           # m. GUESS: h_acc's worst on the route was 2.36 m
+  hold: [2.0, 20.0]
+  settle: 1.0
+dropout:                     # off: f never reaches 2. 4 DEC: a 3D fix in all 13,449
+  enter: 2.0                 # epochs, under a building too
+  leave: 2.0
+cov_gain: 1.0                # x (1 + f). GUESS: h_acc's 95 % over its median was 1.6

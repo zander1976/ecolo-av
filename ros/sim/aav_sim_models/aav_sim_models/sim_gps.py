@@ -25,8 +25,8 @@ Publishes   sensors/gps/fix           sensor_msgs/NavSatFix, in gps_link, a fix,
 
 Parameters  gps_stddev (0.5 m: GPS without RTK), gps_speed_stddev (0.05 m/s: a u-blox's
             speed accuracy), antenna_x, antenna_y (m from base_link: vehicle.yaml's
-            gps_link), every (1: pass on every one of Ravensim's 5 Hz fixes; 5: one a
-            second, as the car's receiver sends from the factory; may change while
+            gps_link), every (1: pass on every one of Ravensim's fixes: 5 Hz, or
+            10 Hz, the NEO-M9N's, under sensor_noise:=measured; may change while
             running), fault.gps (ok; stop, freeze, nan, jump, drift), seed (5: the velocity's
             noise, so a run repeats), announce_delay (0 s: at once; a test's part that
             announces late, test_parts_keeper.py; its announcer appears only then)

@@ -324,9 +324,9 @@ def test_measured_gives_the_virtual_cars_gps_component(monkeypatch, nobody_there
     simulator = node_parameters(SIM, 'simulator', sensor_noise='measured',
                                 **{'gps_model.white': '0.6'})
     assert set(GPS_MODEL) <= set(simulator)
-    assert (simulator['gps_rate'], simulator['gps_seed']) == (5.0, 12)
+    assert (simulator['gps_rate'], simulator['gps_seed']) == (10.0, 12)
     assert simulator['gps_model.white'] == 0.6          # typed wins
-    assert simulator['gps_model.drift_tau'] == 300.0    # zed_f9r.yaml's
+    assert simulator['gps_model.drift_tau'] == 300.0    # neo_m9n.yaml's
     assert len(simulator['gps_model.sky_elevations']) == 2
     # sim_gps passes the simulator's covariance on: it takes no new parameter.
     assert set(node_parameters(SIM, 'sim_gps', sensor_noise='measured')) == set(

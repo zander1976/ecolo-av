@@ -27,13 +27,13 @@ slots:
     ready_topic: /sensors/gps/fix
     # The virtual GPS, under sensor_noise:=measured (physics and sensor parts, step 2;
     # plain, the default, ignores it): drift, multipath and dropouts near the world's
-    # buildings. Its noise: config/sensors/zed_f9r.yaml (GUESS until an RTK drive).
+    # buildings. Its noise: config/sensors/neo_m9n.yaml (the car's receiver since 3 Dec).
     # world and off read no component. mount_error: xyz only (an antenna has no turn).
     component:
-      model: zed_f9r
+      model: neo_m9n
       mount: gps_link
       mount_error: {xyz: [0, 0, 0], rpy: [0, 0, 0]}
-      rate: 5                      # Hz, as today
+      rate: 10                     # Hz: the NEO-M9N's, saved on the receiver
       seed: 12
       noise: {}                    # overrides of the model's keys, e.g. {white: 0.5}
   imu:
