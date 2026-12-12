@@ -17,6 +17,7 @@ Each car is `sim.launch.py setup:=car` with:
 |---|---|---|---|
 | ROS domain | the first free of 61-80 (`free_domain`) | the next free | ... |
 | car file | `<follower>-1`, its own colour, its follower | `<follower>-2` | ... |
+| GPS seed (its own noise) | 13 | 14 | 12 + n |
 | web page | 127.0.0.1:8781 | 8782 | 8780 + n |
 | ESP32 stand-in's page | 8767 | 8768 | 8766 + n |
 | start | the world's start | `--gap` m (5) to the left of it | n - 1 gaps |
@@ -76,6 +77,9 @@ ESP32_PORT = 8766             # the ESP32 stand-in's page; car n gets 8766 + n
 CLOCK_HZ = 200
 MOST = 4                      # the design's limit: the laptop's CPU (Risks)
 # Distinct colours (Sasha Trubetskoy's list), one per car, in order.
+# Car n's GPS seed (its component's `seed`): 12 + n, so each car's own GPS noise is its own
+# (the world-systems design, G4); the shared part comes from the world sim's sky (W2).
+GPS_SEED = 12
 COLOURS = ['#3cb44b', '#e6194b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6',
            '#bfef45', '#469990', '#9a6324']
 
@@ -158,11 +162,17 @@ def tours_for(count, routes, names=None):
 
 
 def car_file_text(template, car):
-    """Return the car's own car file: the virtual one with its name, colour and follower."""
+    """
+    Return the car's own car file: the virtual one with its name, colour and follower.
+
+    Its GPS component's seed is GPS_SEED + its number, so no two cars' GPS noise is the
+    same (the same run seed and slot would give every car the same stream).
+    """
     data = yaml.safe_load(template)
     data['name'] = car.name
     data['colour'] = car.colour
     data['slots']['follower']['part'] = car.follower
+    data['slots']['gps']['component']['seed'] = GPS_SEED + car.number
     head = (f'# {car.name}: made by tools/virtual_cars.py from {CAR_FILE.name} '
             f'(domain {car.domain}).\n')
     return head + yaml.safe_dump(data, sort_keys=False)

@@ -189,3 +189,17 @@ def test_each_car_starts_once_the_one_before_is_ready():
                         '[output_mux-14] [INFO] [2.0] [output_mux]: WAIT - sim: unsure\n')
     assert vc.ready('[output_mux-14] [INFO] [9.0] [output_mux]: OPEN - sim: every source SIM\n')
     assert 60.0 <= vc.STAGGER <= 300.0
+
+
+def test_each_car_its_own_gps_noise():
+    # G4: car n's GPS seed is 12 + n, so two cars' own GPS noise differs.
+    template = vc.CAR_FILE.read_text()
+    cars = vc.plan(['mppi_lag', 'mpc_lag_rs'], [61, 62], ALLOWED)
+    seeds = [yaml.safe_load(vc.car_file_text(template, car))['slots']['gps']['component']['seed']
+             for car in cars]
+    assert seeds == [13, 14]
+    # Nothing else in the GPS component changes.
+    gps = yaml.safe_load(template)['slots']['gps']['component']
+    made = yaml.safe_load(vc.car_file_text(template, cars[0]))['slots']['gps']['component']
+    assert {k: v for k, v in made.items() if k != 'seed'} == \
+        {k: v for k, v in gps.items() if k != 'seed'}
