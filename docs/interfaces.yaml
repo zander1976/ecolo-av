@@ -758,6 +758,11 @@ topics:
     sub: [sim_gps, debug_hud, dev_window, sim_cameras, aav_world, lidar_merge]
     live: [sim]
     note: Where Ravensim's car really is (map frame - the world's origin is the datum - 50 Hz), like the bench's /vehicle/bench/truth. Only the stand-ins read it - sim_gps, for the receiver's velocity (/sensors/gps/fix_velocity), never for a position; tools/sim_check.py compares it with /localization/odom/global. Ravensim's other topics (/vehicle/sim/odom, imu, navsat, cmd_vel, radar/points) only link the simulator (aav_simulator's node simulator), sim_adapter and the sensor nodes (sim_imu, sim_gps, sim_radar, sim_camera_relay, sim_lidar_relay - one process per sensor, as on the car); they were /gazebo/* until Gazebo went on 16 Nov, and the same nodes read them. With the stands model (car.launch.py stands_twin:=true, the digital twin, step 7; off by default) stands_twin publishes it instead, on the Orin - where the real car on its stands would be on the campus (its rear wheels' speed and the steering command through car-model), on the node's clock (the wall on the car); lidar_merge casts the far points from it.
+  /vehicle/sim/sky:
+    type: aav_interfaces/msg/SkySeed
+    pub: [aav_world]
+    sub: [simulator]
+    note: "One sky for every virtual car (docs/designs/2026-12-12_world-systems.md, W2) - the seed of the GPS drift nearby receivers share, sigma 0.49 m, tau 300 s, 70 % shared (aav_description config/sensors/sky.yaml). Latched (reliable, transient local, depth 1); the world sim (pixi run world --sky) publishes it once in each virtual car's domain (61-80), never the real car's (42 - world-core's guard refuses any publisher there). Only Ravensim subscribes - the truth stays out of the car's stack. From the seed each simulator steps the same Gauss-Markov on a 1 s grid from the epoch (sim-core noise.rs SharedDrift), so cars side by side are wrong in the same direction; its own drift shrinks so the total stays the receiver's. Counted only when it arrives before the first fix (the simulator waits sky_wait s, 1, for it at the start) and at real time; otherwise that car keeps its own full drift for the run and logs it once. Only with sensor_noise:=measured. Sim only."
   /vehicle/sim/jacks:
     type: std_msgs/msg/Bool
     pub: [simulator]

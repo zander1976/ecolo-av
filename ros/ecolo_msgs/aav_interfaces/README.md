@@ -36,6 +36,7 @@ Every message starts with `std_msgs/Header header`, except `SensorSource` (an en
 | `CarInfo` | `/system/car`, latched, aav_parts' `car_announcer` (with `car_file:=`) | `name`, `colour` (`#rrggbb`), `kind` (`REAL_CAR` 0, `VIRTUAL_CAR` 1), `domain` (its `ROS_DOMAIN_ID`), `car_file` |
 | `Parts` | `/system/parts`, latched, again on each change: aav_parts' `parts_keeper` (a virtual car, `keeper:=true`), else `car_announcer` | `header`, `slots` (`PartSlot[]`, in the car file's order) |
 | `PartSlot` | (inside `Parts`) | `slot`, `part`, `source_kind` (a `SensorSource` value), `state` (`LIVE` 0, `SWAPPING` 1, `FAILED` 2), `why`, `swapped_by`, `swapped_at`, `allowed` (empty: not swapped while the car runs), `component` (a virtual sensor slot's component in one line; empty on the real car) |
+| `SkySeed` | `/vehicle/sim/sky`, latched, the world sim (`aav_world --sky`), virtual cars only (61-80) | `header`, `seed` (the shared GPS drift's stream), `sigma` (m, east and north each), `tau` (s), `shared` (0-1: its part of `sigma²`), `epoch` (wall clock: the drift's 1 s grid starts here). Only Ravensim reads it |
 
 `VehicleStatus` fault bits, the same as `faults` in CAN 0x181:
 
