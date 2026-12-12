@@ -1,8 +1,8 @@
 # World systems: one sky, gravity, receivers and vehicles as parts
 
 * **Author:** Ben Woodhead
-* **Status:** Proposed (12 Dec). Written while Ben slept; choices marked
-  **Decided-by-recommendation** are flagged for Ben.
+* **Status:** Proposed (12 Dec). WQ1, WQ3 and WQ4 decided by Ben the same night; the
+  rest marked **Decided-by-recommendation** are flagged for Ben.
 * **Date:** 2026-12-12
 * **Builds on:** [physics and sensor parts](2026-12-06_physics-and-sensor-parts.md) (its steps 1
   and 2 are built: IMU noise with gravity, GPS noise with the sky's rays),
@@ -20,6 +20,20 @@ Ben, 12 Dec:
 > "Lets get the world system design done and then gps retune stuff as part of it? and safety
 > and gravity. Maybe we can start supporting drones. I know there is a physics library for
 > rust? Myabe we should make that a plugin if needed. We don't know if the orin can run it."
+
+Ben, later that night: "I am working towards a unified platform for testing robots in a
+real world including drones", but "I don't know if I want drones in it yet". And on the
+world: "Each car has a state that has a local understanding of the world around it. The
+car works to figure out what everybody is doing based on what it sees. Since it can't
+actually see we need a world state that keeps track of all the virtual cars and virtual
+data like gps."
+
+So there are two kinds of state:
+
+| State | Holds | Who keeps it |
+|---|---|---|
+| **each car's own** | what it believes about the world around it, from what its sensors see | the car's own stack (RavenPerception, RavenPose); never the world's truth |
+| **the world's** | the truth a virtual sensor can't see for itself: where every virtual car is, the shared GPS error, gravity | the world sim, once for everyone |
 
 The world gets **systems** that every vehicle in it shares. Each vehicle carries
 **components** (its sensors) that read from those systems and add their own error.
@@ -49,7 +63,7 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 | gravity as a system | **Gravity**: one world value that the physics and every IMU read. In the ECS, a world resource that systems read |
 | the GPS retune, as part of it | **step 1**: the NEO-M9N's own model file from the 4 Dec drive, and the EKF's trust in a drifting GPS retuned by league scores |
 | physics library as a plugin; the Orin may not run it | **Rapier as a build feature**, off in every build that goes on the car, and switched on at run time on laptops |
-| start supporting drones | a **vehicle kind** (`ground`, `air`) in car files and the vehicle contract now; the drone's motion model later |
+| a platform for robots, drones too, later | **the door kept open**: car files and the contract name the vehicle (`ground` today) without assuming wheels; nothing that flies is built (WQ4) |
 | safety | world systems feed **virtual parts only**; never domain 42 (section 7) |
 
 ---
@@ -118,7 +132,7 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 | G3 | **One sky for everyone** | two virtual cars parked 5 m apart: their GPS errors' correlation over 10 min above 0.7 (with the default split); one car's own noise still its own |
 | G4 | **Gravity read from one place** | every IMU component and the physics read `World::gravity`; a test changes it and both follow |
 | G5 | **Physics as a plugin** | `sim-core` builds without feature `physics`; the car kit's and `aav_stands`' builds leave it out; a laptop build has it, off until `physics:=true` |
-| G6 | **Drones have a place** | a car file says `kind: air`; the car file check, the vehicle contract and the world sim accept it; a real car file refuses it |
+| G6 | **The door open for other robots** | car files, `CarInfo`, the world sim and the vehicle contract say `vehicle: ground` without assuming wheels; nothing flies; a real car file can't say anything else |
 | G7 | **The real car unchanged** | every node the real car runs gives today's output for today's input (the 6 Dec design's G9 table, kept) |
 
 ## Non-goals
@@ -135,10 +149,10 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 
 | # | Question | Status |
 |---|---|---|
-| WQ1 | Where does the shared sky error live? | **Decided-by-recommendation:** the world sim draws it and publishes it to each virtual domain (`/world/sky`, 1 Hz). A Ravensim that hears none (no world sim) draws its own, as today. Section 2 |
+| WQ1 | Where does the shared sky error live? | **Decided (Ben, 12 Dec): in the world sim's world state**, beside every virtual car; it sends it to each virtual domain (`/world/sky`, 1 Hz). A Ravensim that hears none (no world sim) draws its own, as today. Section 2 |
 | WQ2 | How much of the drift is shared? | **Decided-by-recommendation:** 70 % shared, 30 % own (variance), GUESS. On single-band receivers the air's delay is the biggest error and it is the same for receivers a few km apart; that is what RTK's base station subtracts. Measure later with two receivers parked side by side |
-| WQ3 | If the league says `ekf_global` should change, does the car change? | **Open, for Ben.** Recommendation: a separate commit, after the league and one parked-and-driven check on the car |
-| WQ4 | Drones: whose drone, and when? | **Open, for Ben.** Step 5 (the kind) is cheap and done now; step 6 (the flying model) waits for a named drone or partner team |
+| WQ3 | If the league says `ekf_global` should change, does the car change? | **Decided (Ben, 12 Dec): yes, after a car check:** its own commit, once the league says so and one parked-and-driven check on the car agrees |
+| WQ4 | Drones: whose drone, and when? | **Decided (Ben, 12 Dec): keep the door open, build nothing that flies.** The aim is one platform for testing robots in the real world, drones included, later. So car files, the world and the vehicle contract use words that don't assume wheels (step 5); the flying model (step 6) waits until Ben wants it |
 | WQ5 | Physics ever on the Orin? | **Decided-by-recommendation: no.** The stands model doesn't need bumps. If a need comes, measure it there first |
 
 ---
@@ -219,27 +233,28 @@ Small: gravity already lives in the world. This step makes it the **one** place.
 This changes the 6 Dec plan's "compiled into `sim-node` always". Rapier itself (step 5
 there) is unchanged: `rapier3d-f64`, Apache-2.0, `enhanced-determinism`.
 
-### 5. Vehicle kinds (step 5)
+### 5. Vehicle kinds (step 5): the door kept open
+
+Nothing that flies is built (WQ4). This step only keeps the words general, so another
+robot (a drone, a partner team's rover) can join later without renaming anything.
 
 ```yaml
 # config/cars/<name>.yaml
-name: drone-1
+name: mppi-1
 kind: virtual          # real or virtual, as today
-vehicle: air           # new: ground (default) or air
+vehicle: ground        # new, the default and the only one accepted today
 ```
 
 | Where | Change |
 |---|---|
-| `car_file.py`, `parts-core` | read `vehicle:`; `air` refused in a real car file |
-| `CarInfo` | a `vehicle` field (`ground`, `air`) |
-| the world sim | draws an `air` vehicle as a quad's box at its height |
-| the vehicle contract (6 Dec step 6) | a full twist in, a height, a ceiling for the geofence |
-| Ravensim | refuses `air` until step 6: "no flying model yet" |
+| `car_file.py`, `parts-core` | read `vehicle:`; anything but `ground` refused: "only ground vehicles so far" |
+| `CarInfo` | a `vehicle` field |
+| the vehicle contract (6 Dec step 6) | a full twist in (all six numbers, ground vehicles use three), poses in 3D |
 
-### 6. The drone (step 6, later)
+### 6. The drone (later, when Ben wants it)
 
 A multirotor model in `sim-core` (no Rapier needed): thrust and body rates in, 6-DoF out,
-gravity from the world, the same IMU and GPS components. Waits for WQ4.
+gravity from the world, the same IMU and GPS components. Not planned now (WQ4).
 
 ### 7. Safety
 
@@ -247,9 +262,9 @@ gravity from the world, the same IMU and GPS components. Waits for WQ4.
 |---|---|
 | The safety locks are never swapped out | unchanged: noise, sky and physics sit below every lock |
 | Domain 42 watch-only | `/world/sky` is published only on 61-80; the world sim's guard (`world-core` `guard.rs`) refuses 42 for any publisher; a test checks |
-| The real car's GPS stays real | a real car file can't name a receiver model or `vehicle: air`; the stands model keeps `plain` (G7) |
+| The real car's GPS stays real | a real car file can't name a receiver model; the stands model keeps `plain` (G7) |
 | A drifting GPS pulls the EKF off | step 1's league measures it; the car changes only after Ben's yes and a car check (WQ3) |
-| Drones near people | `air` only virtual; the contract's ceiling and the geofence apply before any real drone |
+| Another kind of robot | nothing but `ground` is accepted until it is designed and Ben wants it |
 
 ---
 
@@ -291,8 +306,7 @@ gravity from the world, the same IMU and GPS components. Waits for WQ4.
 | 2 | `SkyState`, `/world/sky` from the world sim; the GPS component splits shared and own | none: without the topic, today's behaviour | `world-core` and `gps.rs` tests; G3 with two cars; `test_web_guard`-style test that 42 gets nothing |
 | 3 | `World::gravity` handed to physics; tests | none | `sim-core` |
 | 4 | feature `physics` off in `aav_stands` and the car kit | `physics:=` (laptops) | both builds in `tools/test.sh` |
-| 5 | `vehicle: ground or air` in car files, `CarInfo`, the world sim, the contract | `vehicle:` | `test_car_file.py`, `parts-core`, world-core |
-| 6 | the multirotor model | after WQ4 | |
+| 5 | `vehicle: ground` in car files, `CarInfo` and the contract, nothing else accepted yet | `vehicle:` | `test_car_file.py`, `parts-core` |
 
 Every step: its own commit or branch on the fork, `tools/test.sh` and the full `pixi run
 test` green, `docs/features.md` updated, and `plain` and the stands model unchanged
