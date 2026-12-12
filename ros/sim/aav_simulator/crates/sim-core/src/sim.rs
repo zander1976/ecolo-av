@@ -15,7 +15,7 @@ use crate::ground::Ground;
 use crate::jacks::{FreeWheels, SpeedWheels, Stance};
 use crate::lidar::{LidarSpec, Scan};
 use crate::math::{Pose, Rot3, Vec3};
-use crate::noise::{component_seed, Noise};
+use crate::noise::{component_seed, Noise, SkyRefusal, SkySeed};
 use crate::scene::Mesh;
 use crate::sensors::gps::{FixStatus, GpsFix, GpsNoise};
 use crate::sensors::imu::ImuNoise;
@@ -550,6 +550,25 @@ impl Simulator {
                 ..s
             },
         }
+    }
+
+    /// Share the GPS drift with the other virtual cars under one sky (W2): `wall` is the
+    /// wall clock now (s, Unix time), at the simulated time now, and the simulator must run
+    /// at real time from here (the caller's to check: [`crate::node::sky`]). Refused after
+    /// the first fix and without a measured GPS (`sensor_noise:=plain`). Without it, every
+    /// stream is as it was.
+    ///
+    /// # Errors
+    ///
+    /// [`SkyRefusal::AfterFirstFix`], [`SkyRefusal::NoDrift`], or a sky out of range.
+    pub fn set_sky(&mut self, sky: &SkySeed, wall: f64) -> Result<(), SkyRefusal> {
+        // The first fix is due at the next multiple of the GPS's period (time 0 at start).
+        let period = period_ns(self.gps_rate(), self.settings.step_ns).max(1);
+        let next = self.time_ns.div_ceil(period) * period;
+        let Some(gps) = self.gps_measured.as_mut() else {
+            return Err(SkyRefusal::NoDrift);
+        };
+        gps.share(sky, wall + (next - self.time_ns) as f64 * 1e-9)
     }
 
     /// Add a sensor plug-in (a camera).

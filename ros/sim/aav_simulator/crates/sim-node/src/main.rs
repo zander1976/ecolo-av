@@ -53,6 +53,13 @@
 //!                                     stands (the wheels spin free, the body stays put),
 //!                                     sent at the start and on each change. sim_adapter
 //!                                     takes the car's weight off the wheels by it
+//! Subscribes  vehicle/sim/sky         aav_interfaces/SkySeed, latched (reliable, transient
+//!                                     local, depth 1): one sky for every virtual car (the
+//!                                     world sim's, W2). Taken only before the first fix (it
+//!                                     waits sky_wait s for it at the start), at real time
+//!                                     and with sensor_noise measured; then part of the GPS
+//!                                     drift is the other cars' too (sim-core noise.rs
+//!                                     SharedDrift). Otherwise its own drift; said once
 //! Serves      vehicle/sim/set_jacks   std_srvs/SetBool: true puts the car on stands, false
 //!                                     back on the ground. Refused, in words, unless the
 //!                                     car (or its wheels) stands still and no speed is
@@ -97,7 +104,9 @@
 //!             (12; aav_description car_file.py sensor_params writes them all), gps_noise
 //!             (true; false: no GPS noise at all, plain or measured: gps_part:=world), step (s),
 //!             clock_hz, real_time_factor (1.0; 0: as fast as it can), threads, camera_lockstep
-//!             (false; true: wait for the cameras, above), camera_timeout (s, wall: 10)
+//!             (false; true: wait for the cameras, above), camera_timeout (s, wall: 10),
+//!             sky_wait (s, wall: 1; how long to wait for a sky at the start, at real time
+//!             with sensor_noise measured; 0: never)
 //!
 //! The simulated time runs in a thread of its own, paced against the wall clock; the
 //! executor only takes the commands. Cameras plug in through sim-core's SensorPlugin.
@@ -117,6 +126,7 @@ use std::{
 
 use anyhow::{anyhow, Context as _, Result};
 use rclrs::*;
+use ros_env::aav_interfaces::msg::SkySeed as SkySeedMsg;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::geometry_msgs::msg::{
     Point, Pose as PoseMsg, PoseArray, PoseWithCovariance, Quaternion, Twist, TwistWithCovariance,
@@ -142,7 +152,10 @@ use sim_core::lidar::{LidarSpec, Scan, FIELDS, POINT_STEP};
 use sim_core::lifeline;
 use sim_core::lockstep::{CameraGate, Waited};
 use sim_core::math::{Pose, Rot3};
-use sim_core::node::{self, Pace, Placed, Placement, Refusal, SetState, Tell, Wait};
+use sim_core::node::{
+    self, Pace, Placed, Placement, Refusal, SetState, SkyDoor, SkyOffer, Tell, Wait,
+};
+use sim_core::noise::SkySeed;
 use sim_core::scene::Mesh;
 use sim_core::sensors::gps::{FixStatus, GpsComponent, GpsFix, GpsModel};
 use sim_core::sensors::imu::ImuComponent;
@@ -433,6 +446,96 @@ fn main() -> Result<()> {
         None => None,
     };
 
+    // One sky for every virtual car (W2): waited for a moment, taken before the first fix.
+    let measured = sim.settings().profile == NoiseProfile::Measured;
+    let door = Arc::new(Mutex::new(SkyDoor::new(
+        rtf,
+        params.camera_lockstep.get(),
+        measured,
+    )));
+    let wait = door
+        .lock()
+        .map_err(|_| anyhow!("the sky's lock is poisoned"))?
+        .wait(params.sky_wait.get())?;
+    let taken: Arc<Mutex<Option<SkySeed>>> = Arc::new(Mutex::new(None));
+    let (at_door, into, sky_logger) =
+        (Arc::clone(&door), Arc::clone(&taken), node.logger().clone());
+    let _sky = node.create_subscription(
+        "vehicle/sim/sky".reliable().transient_local().keep_last(1),
+        move |msg: SkySeedMsg| {
+            let offer = match at_door.lock() {
+                Ok(mut door) => door.offer(sky_seed(&msg)),
+                Err(_) => return,
+            };
+            match offer {
+                SkyOffer::Take(sky) => {
+                    if let Ok(mut t) = into.lock() {
+                        *t = Some(sky);
+                    }
+                }
+                SkyOffer::Again => {}
+                SkyOffer::Refused { why, say } => {
+                    if say {
+                        log_warn!(
+                            &sky_logger,
+                            "sky {} not used: {why}; this car's GPS drift is its own",
+                            msg.seed
+                        );
+                    }
+                }
+            }
+        },
+    )?;
+    if let Some(wait) = wait {
+        let until = Instant::now() + wait;
+        let arrived = || taken.lock().map(|t| t.is_some()).unwrap_or(true);
+        while !arrived() && Instant::now() < until {
+            let _ = executor.spin(SpinOptions::default().timeout(Duration::from_millis(20)));
+        }
+    }
+    // From here the first fix is out: any sky after this comes too late.
+    if let Ok(mut door) = door.lock() {
+        door.start();
+    }
+    let sky = taken
+        .lock()
+        .map_err(|_| anyhow!("the sky's lock is poisoned"))?
+        .take();
+    match sky {
+        Some(sky) => {
+            let wall = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0.0, |d| d.as_secs_f64());
+            match sim.set_sky(&sky, wall) {
+                Ok(()) => log_info!(
+                    node.logger(),
+                    "sky {}: {:.0} % of the GPS drift shared with the other virtual cars \
+                     (sigma {} m, tau {} s)",
+                    sky.seed,
+                    sky.shared * 100.0,
+                    sky.sigma,
+                    sky.tau
+                ),
+                Err(why) => {
+                    let said = door.lock().map(|mut d| d.refused(why));
+                    if let Ok(SkyOffer::Refused { say: true, .. }) = said {
+                        log_warn!(
+                            node.logger(),
+                            "sky {} not used: {why}; this car's GPS drift is its own",
+                            sky.seed
+                        );
+                    }
+                }
+            }
+        }
+        None if wait.is_some() => log_info!(
+            node.logger(),
+            "no sky on vehicle/sim/sky within {} s: this car's GPS drift is its own",
+            params.sky_wait.get()
+        ),
+        None => {}
+    }
+
     let stop = Arc::new(AtomicBool::new(false));
     let logger = node.logger().clone();
     let running = Arc::clone(&stop);
@@ -625,6 +728,17 @@ impl Shared {
 }
 
 /// A pose as ROS's.
+/// The world sim's sky seed as sim-core's (the epoch in Unix seconds).
+fn sky_seed(msg: &SkySeedMsg) -> SkySeed {
+    SkySeed {
+        seed: msg.seed,
+        sigma: msg.sigma,
+        tau: msg.tau,
+        shared: msg.shared,
+        epoch: f64::from(msg.epoch.sec) + f64::from(msg.epoch.nanosec) * 1e-9,
+    }
+}
+
 fn pose_msg(pose: &Pose) -> PoseMsg {
     let [x, y, z, w] = pose.rotation.quaternion();
     PoseMsg {
@@ -1081,6 +1195,7 @@ struct Params {
     threads: ReadOnlyParameter<i64>,
     camera_lockstep: ReadOnlyParameter<bool>,
     camera_timeout: ReadOnlyParameter<f64>,
+    sky_wait: ReadOnlyParameter<f64>,
 }
 
 impl Params {
@@ -1168,6 +1283,7 @@ impl Params {
             threads: node.declare_parameter("threads").default(4).read_only()?,
             camera_lockstep: flag("camera_lockstep", false)?,
             camera_timeout: number("camera_timeout", 10.0)?,
+            sky_wait: number("sky_wait", 1.0)?,
         })
     }
 }

@@ -5,6 +5,8 @@
 //!   sky:       16 rays from the antenna (8 directions x 25°, 50°), 200 m, into the scene
 //!              f = the fraction that hit a building (or a tree, a wall...)
 //!   drift:     Gauss-Markov, east and north each (sigma 1 m, tau 300 s)
+//!   shared:    with one sky (W2, GpsNoise::share): part of the drift is the other virtual
+//!              cars' too (noise.rs SharedDrift); the own part shrinks, the whole stays
 //!   white:     each fix, white * (1 + cov_gain f): fewer satellites, a worse fix
 //!   multipath: in at f >= 0.5, out at f < 0.375. While in, a jump starts at 0.1 a
 //!              second: 2-8 m, away from the blocked sky, held 2-20 s; the fix moves
@@ -20,7 +22,7 @@
 
 use crate::geo::Geodetic;
 use crate::math::Vec3;
-use crate::noise::{GaussMarkov, Noise};
+use crate::noise::{GaussMarkov, Noise, SharedDrift, SkyRefusal, SkySeed};
 use crate::scene::{Ray, Scene};
 
 /// A switch that turns on at one level and off only below a lower one, so a value sitting
@@ -284,6 +286,21 @@ pub struct GpsNoise {
     jump: Option<Jump>,
     /// m, east and north: where the fix is now, moving onto the jump (or back to 0).
     pulled: (f64, f64),
+    /// m, east and north each: the whole drift's spread, for the sigma it reports (the
+    /// model's, unless a shared sky's part is larger).
+    drift_sigma: f64,
+    /// The drift shared with the other virtual cars (W2), if a sky came before the first fix.
+    shared: Option<Shared>,
+    /// Whether it has read a fix: a sky then comes too late.
+    has_read: bool,
+}
+
+/// The shared drift and the wall clock of the next reading.
+#[derive(Debug, Clone)]
+struct Shared {
+    drift: SharedDrift,
+    /// s, Unix time.
+    wall: f64,
 }
 
 impl GpsNoise {
@@ -298,6 +315,7 @@ impl GpsNoise {
             north.value = noise.gauss(model.drift_sigma);
         }
         Self {
+            drift_sigma: model.drift_sigma,
             model,
             noise,
             east,
@@ -306,7 +324,49 @@ impl GpsNoise {
             no_fix: false,
             jump: None,
             pulled: (0.0, 0.0),
+            shared: None,
+            has_read: false,
         }
+    }
+
+    /// Share the drift with the other virtual cars under one sky (W2): its first reading
+    /// is at `wall` (s, Unix time), each next one `dt` later. The shared part's spread is
+    /// `sigma √shared`; this receiver's own drift shrinks to `√(max(0, d² − sigma² shared))`,
+    /// `d` its model's `drift_sigma`, so its whole drift stays `d` (two receiver models can
+    /// share one sky). Its own stream and its order are untouched: the own drift's values
+    /// are only scaled down. Refused after the first fix (the fix would jump), and for a
+    /// GPS with no drift.
+    ///
+    /// # Errors
+    ///
+    /// [`SkyRefusal::AfterFirstFix`], [`SkyRefusal::NoDrift`], or a sky out of range.
+    pub fn share(&mut self, sky: &SkySeed, wall: f64) -> Result<(), SkyRefusal> {
+        let sky = sky.check()?;
+        if self.has_read {
+            return Err(SkyRefusal::AfterFirstFix);
+        }
+        if !self.east.is_on() {
+            return Err(SkyRefusal::NoDrift);
+        }
+        let d = self.model.drift_sigma;
+        let shared = sky.shared_sigma();
+        let own = libm::sqrt((d * d - shared * shared).max(0.0));
+        for axis in [&mut self.east, &mut self.north] {
+            axis.value *= own / d;
+            axis.sigma = own;
+        }
+        self.drift_sigma = libm::hypot(own, shared);
+        self.shared = Some(Shared {
+            drift: SharedDrift::new(&sky),
+            wall,
+        });
+        Ok(())
+    }
+
+    /// Whether it shares a sky's drift.
+    #[must_use]
+    pub fn is_shared(&self) -> bool {
+        self.shared.is_some()
     }
 
     /// The model it runs.
@@ -322,14 +382,21 @@ impl GpsNoise {
     /// multipath with none held) and, if it starts, its size, hold and (both sides
     /// blocked alike) direction; white east, north, up.
     pub fn read(&mut self, sky: SkyView, dt: f64) -> GpsError {
+        self.has_read = true;
         let f = sky.blocked;
         let m = self.model.multipath;
         self.in_multipath = m.band.next(self.in_multipath, f);
         self.no_fix = self.model.dropout.next(self.no_fix, f);
-        let drift = (
+        let mut drift = (
             self.east.step(dt, &mut self.noise),
             self.north.step(dt, &mut self.noise),
         );
+        // The shared sky's part has its own stream: the own one's order stays as it was.
+        if let Some(shared) = self.shared.as_mut() {
+            let (east, north) = shared.drift.at(shared.wall);
+            shared.wall += dt;
+            drift = (drift.0 + east, drift.1 + north);
+        }
         self.jump = match self.jump {
             Some(j) if self.in_multipath && j.left > dt => Some(Jump {
                 left: j.left - dt,
@@ -367,7 +434,7 @@ impl GpsNoise {
             } else {
                 FixStatus::Fix
             },
-            horizontal_sigma: libm::hypot(white, self.model.drift_sigma) + pulled,
+            horizontal_sigma: libm::hypot(white, self.drift_sigma) + pulled,
             vertical_sigma: vertical,
             blocked: f,
         }

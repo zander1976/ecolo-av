@@ -196,9 +196,212 @@ impl GaussMarkov {
     }
 }
 
+/// One sky for every virtual car (`aav_interfaces/SkySeed`, the world sim's): the GPS
+/// drift nearby receivers share (the air's delay), from one seed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SkySeed {
+    /// The shared drift's own stream.
+    pub seed: u64,
+    /// m, east and north each: the whole drift's settled spread.
+    pub sigma: f64,
+    /// s: how long it remembers.
+    pub tau: f64,
+    /// 0-1: the part of `sigma²` every receiver shares.
+    pub shared: f64,
+    /// s, wall clock (Unix time): the drift's 1 s grid starts here.
+    pub epoch: f64,
+}
+
+/// Why a sky seed isn't used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkyRefusal {
+    /// It came after the first fix: taking it now would make the fix jump.
+    AfterFirstFix,
+    /// The simulator isn't at real time, so its seconds aren't the others'.
+    NotRealTime,
+    /// No measured GPS (`sensor_noise:=plain`): no drift to share.
+    NoDrift,
+    /// A number out of range, by name.
+    Invalid(&'static str),
+}
+
+impl std::fmt::Display for SkyRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SkyRefusal::AfterFirstFix => write!(f, "it came after the first fix"),
+            SkyRefusal::NotRealTime => write!(f, "the simulator isn't at real time"),
+            SkyRefusal::NoDrift => write!(f, "no measured GPS (sensor_noise plain)"),
+            SkyRefusal::Invalid(what) => write!(f, "{what} is out of range"),
+        }
+    }
+}
+
+impl std::error::Error for SkyRefusal {}
+
+impl SkySeed {
+    /// Its numbers checked: sigma 0 or more, tau above 0, shared 0-1, every one finite.
+    ///
+    /// # Errors
+    ///
+    /// [`SkyRefusal::Invalid`], naming the first number out of range.
+    pub fn check(self) -> Result<Self, SkyRefusal> {
+        if !(self.sigma.is_finite() && self.sigma >= 0.0) {
+            return Err(SkyRefusal::Invalid("sigma"));
+        }
+        if !(self.tau.is_finite() && self.tau > 0.0) {
+            return Err(SkyRefusal::Invalid("tau"));
+        }
+        if !(0.0..=1.0).contains(&self.shared) {
+            return Err(SkyRefusal::Invalid("shared"));
+        }
+        if !self.epoch.is_finite() {
+            return Err(SkyRefusal::Invalid("epoch"));
+        }
+        Ok(self)
+    }
+
+    /// m, east and north each: the shared part's settled spread, `sigma √shared`.
+    #[must_use]
+    pub fn shared_sigma(&self) -> f64 {
+        self.sigma * libm::sqrt(self.shared)
+    }
+}
+
+/// The shared GPS drift (W2): a Gauss-Markov, east and north, stepped on a 1 s grid from
+/// the sky's epoch with its own stream from the sky's seed (portable maths), and joined
+/// linearly between the two grid points either side. Every simulator with the same sky
+/// gets the same value at the same wall-clock second, whenever it started.
+#[derive(Debug, Clone)]
+pub struct SharedDrift {
+    sky: SkySeed,
+    noise: Noise,
+    east: GaussMarkov,
+    north: GaussMarkov,
+    /// The grid point `at` reached last: its index and value, and the next one's.
+    k: u64,
+    here: (f64, f64),
+    next: (f64, f64),
+}
+
+impl SharedDrift {
+    /// The drift of this sky, settled at its epoch (drawn from its spread, east then north).
+    #[must_use]
+    pub fn new(sky: &SkySeed) -> Self {
+        let sigma = sky.shared_sigma();
+        let mut noise = Noise::portable(mix(sky.seed ^ fnv1a("sky")));
+        let mut east = GaussMarkov::new(sigma, sky.tau);
+        let mut north = east;
+        if east.is_on() {
+            east.value = noise.gauss(sigma);
+            north.value = noise.gauss(sigma);
+        }
+        let here = (east.value, north.value);
+        let mut drift = Self {
+            sky: *sky,
+            noise,
+            east,
+            north,
+            k: 0,
+            here,
+            next: here,
+        };
+        drift.next = drift.advance();
+        drift
+    }
+
+    /// m, east and north each: its settled spread.
+    #[must_use]
+    pub fn sigma(&self) -> f64 {
+        self.east.sigma
+    }
+
+    /// m, east and north: the shared drift at `wall` (s, Unix time). Before the epoch: its
+    /// value there. Going back in time starts again from the epoch (the same numbers).
+    pub fn at(&mut self, wall: f64) -> (f64, f64) {
+        let t = (wall - self.sky.epoch).max(0.0);
+        let k = libm::floor(t) as u64;
+        if k < self.k {
+            *self = Self::new(&self.sky);
+        }
+        while self.k < k {
+            self.here = self.next;
+            self.next = self.advance();
+            self.k += 1;
+        }
+        let w = t - self.k as f64;
+        (
+            self.here.0 + (self.next.0 - self.here.0) * w,
+            self.here.1 + (self.next.1 - self.here.1) * w,
+        )
+    }
+
+    /// The next grid point, one second on.
+    fn advance(&mut self) -> (f64, f64) {
+        (
+            self.east.step(1.0, &mut self.noise),
+            self.north.step(1.0, &mut self.noise),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sky(seed: u64) -> SkySeed {
+        SkySeed {
+            seed,
+            sigma: 0.49,
+            tau: 300.0,
+            shared: 0.7,
+            epoch: 1000.0,
+        }
+    }
+
+    #[test]
+    fn every_simulator_gets_the_same_shared_drift_at_the_same_second() {
+        // One stepped along from the epoch, one joining 2 hours later, one going back.
+        let mut early = SharedDrift::new(&sky(3));
+        let along: Vec<(f64, f64)> = (0..80_000)
+            .map(|i| early.at(1000.0 + f64::from(i) * 0.1))
+            .collect();
+        let mut late = SharedDrift::new(&sky(3));
+        let at = |d: &mut SharedDrift, i: usize| d.at(1000.0 + i as f64 * 0.1);
+        assert_eq!(at(&mut late, 72_000), along[72_000]);
+        assert_eq!(at(&mut late, 79_999), along[79_999]);
+        assert_eq!(
+            at(&mut late, 10),
+            along[10],
+            "back in time: the same numbers"
+        );
+        // Before the epoch: its value there.
+        assert_eq!(late.at(0.0), along[0]);
+        // Another seed, another drift.
+        assert_ne!(SharedDrift::new(&sky(4)).at(1500.0), along[5000]);
+        // Joined linearly: no step between fixes bigger than the drift moves in a second.
+        let biggest = along
+            .windows(2)
+            .map(|w| (w[1].0 - w[0].0).abs())
+            .fold(0.0, f64::max);
+        assert!(biggest < 0.05, "a step of {biggest} m in 0.1 s");
+    }
+
+    #[test]
+    fn the_shared_drift_settles_at_sigma_root_shared() {
+        // 40 skies x 1 hour: the spread 0.49 √0.7 = 0.41 m.
+        let (mut sum, mut n) = (0.0, 0.0);
+        for seed in 0..40 {
+            let mut d = SharedDrift::new(&sky(seed));
+            assert!((d.sigma() - 0.49 * 0.7_f64.sqrt()).abs() < 1e-12);
+            for s in 0..3600 {
+                let (e, north) = d.at(1000.0 + f64::from(s));
+                sum += e * e + north * north;
+                n += 2.0;
+            }
+        }
+        let spread = (sum / n).sqrt();
+        assert!((spread - 0.41).abs() < 0.06, "spread {spread:.3}");
+    }
 
     #[test]
     fn the_same_seed_repeats() {

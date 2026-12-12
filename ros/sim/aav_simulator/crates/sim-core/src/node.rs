@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::math::{Pose, Rot3, Vec3};
+use crate::noise::{SkyRefusal, SkySeed};
 use crate::sensors::gps::{GpsModel, Hysteresis, Multipath, Sky};
 use crate::sensors::imu::{AxisNoise, ImuModel};
 use crate::sim::Velocity;
@@ -42,6 +43,8 @@ pub enum ParamError {
     GpsRate(f64),
     /// `gps_mount_error_xyz`: three numbers, each at most 0.5 m.
     GpsMountError(f64),
+    /// `sky_wait`: 0 to 10 s.
+    SkyWait(f64),
 }
 
 impl fmt::Display for ParamError {
@@ -74,6 +77,7 @@ impl fmt::Display for ParamError {
                 f,
                 "gps_mount_error_xyz: {v} is more than {MOST_MOUNT_ERROR} m (three numbers)"
             ),
+            ParamError::SkyWait(v) => write!(f, "sky_wait:={v}: between 0 and 10 s"),
         }
     }
 }
@@ -129,6 +133,96 @@ pub fn real_time_factor(v: f64) -> Result<f64, ParamError> {
         Ok(v)
     } else {
         Err(ParamError::RealTimeFactor(v))
+    }
+}
+
+/// What became of a sky seed (`/vehicle/sim/sky`, W2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SkyOffer {
+    /// Take it: hand it to `Simulator::set_sky` before the first fix.
+    Take(SkySeed),
+    /// The one already taken, sent again (latched, a world sim restarted): nothing to do.
+    Again,
+    /// Not used.
+    Refused {
+        /// Why not.
+        why: SkyRefusal,
+        /// True the first time only, so the log says it once.
+        say: bool,
+    },
+}
+
+/// The door the sky seed comes through (W2): open until the simulator starts, only at
+/// real time (`real_time_factor` 1 and no camera lockstep: otherwise its seconds aren't
+/// the other cars'), and only with a measured GPS (`sensor_noise:=measured`: plain has no
+/// drift). Once shut, that car keeps its own full drift for the whole run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SkyDoor {
+    real_time: bool,
+    measured: bool,
+    started: bool,
+    taken: Option<SkySeed>,
+    told: bool,
+}
+
+impl SkyDoor {
+    /// A door for a simulator at this `real_time_factor`, with or without camera lockstep,
+    /// with a measured GPS or not.
+    #[must_use]
+    pub fn new(rtf: f64, camera_lockstep: bool, measured: bool) -> Self {
+        Self {
+            real_time: rtf == 1.0 && !camera_lockstep,
+            measured,
+            started: false,
+            taken: None,
+            told: false,
+        }
+    }
+
+    /// Whether to wait for a sky at the start: only at real time with a measured GPS, and
+    /// `wait` s at most (the `sky_wait` parameter; 0: never).
+    ///
+    /// # Errors
+    ///
+    /// [`ParamError::SkyWait`] outside 0-10 s.
+    pub fn wait(&self, wait: f64) -> Result<Option<Duration>, ParamError> {
+        if !(0.0..=10.0).contains(&wait) {
+            return Err(ParamError::SkyWait(wait));
+        }
+        Ok((self.real_time && self.measured && wait > 0.0).then(|| Duration::from_secs_f64(wait)))
+    }
+
+    /// The simulator started: its first fix is out, so any sky now comes too late.
+    pub fn start(&mut self) {
+        self.started = true;
+    }
+
+    /// A sky seed arrived.
+    pub fn offer(&mut self, sky: SkySeed) -> SkyOffer {
+        if self.taken == Some(sky) {
+            return SkyOffer::Again;
+        }
+        let why = match sky.check() {
+            Err(why) => why,
+            Ok(_) if !self.measured => SkyRefusal::NoDrift,
+            Ok(_) if !self.real_time => SkyRefusal::NotRealTime,
+            Ok(_) if self.started || self.taken.is_some() => SkyRefusal::AfterFirstFix,
+            Ok(sky) => {
+                self.taken = Some(sky);
+                return SkyOffer::Take(sky);
+            }
+        };
+        let say = !self.told;
+        self.told = true;
+        SkyOffer::Refused { why, say }
+    }
+
+    /// The simulator refused the sky it was handed (no measured GPS): said once too.
+    pub fn refused(&mut self, why: SkyRefusal) -> SkyOffer {
+        self.taken = None;
+        let say = !self.told;
+        self.told = true;
+        SkyOffer::Refused { why, say }
     }
 }
 
@@ -721,6 +815,103 @@ impl Pace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sky() -> SkySeed {
+        SkySeed {
+            seed: 7,
+            sigma: 0.49,
+            tau: 300.0,
+            shared: 0.7,
+            epoch: 1.8e9,
+        }
+    }
+
+    #[test]
+    fn a_sky_counts_only_before_the_start_and_at_real_time() {
+        let mut door = SkyDoor::new(1.0, false, true);
+        assert_eq!(door.wait(1.0), Ok(Some(Duration::from_secs(1))));
+        assert_eq!(door.offer(sky()), SkyOffer::Take(sky()));
+        // Latched, sent again: nothing; a new one after it: refused, said once.
+        assert_eq!(door.offer(sky()), SkyOffer::Again);
+        let other = SkySeed { seed: 8, ..sky() };
+        let late = SkyOffer::Refused {
+            why: SkyRefusal::AfterFirstFix,
+            say: true,
+        };
+        assert_eq!(door.offer(other), late);
+        assert_eq!(
+            door.offer(other),
+            SkyOffer::Refused {
+                why: SkyRefusal::AfterFirstFix,
+                say: false
+            }
+        );
+
+        let mut started = SkyDoor::new(1.0, false, true);
+        started.start();
+        assert_eq!(started.offer(sky()), late);
+
+        for (rtf, lockstep) in [(0.0, false), (2.0, false), (1.0, true)] {
+            let mut door = SkyDoor::new(rtf, lockstep, true);
+            assert_eq!(door.wait(1.0), Ok(None), "no wait off real time");
+            assert_eq!(
+                door.offer(sky()),
+                SkyOffer::Refused {
+                    why: SkyRefusal::NotRealTime,
+                    say: true
+                }
+            );
+        }
+        assert_eq!(SkyDoor::new(1.0, false, true).wait(0.0), Ok(None));
+        // Plain noise: no drift to share, so no wait either.
+        let mut plain = SkyDoor::new(1.0, false, false);
+        assert_eq!(plain.wait(1.0), Ok(None));
+        assert_eq!(
+            plain.offer(sky()),
+            SkyOffer::Refused {
+                why: SkyRefusal::NoDrift,
+                say: true
+            }
+        );
+        assert!(SkyDoor::new(1.0, false, true).wait(-1.0).is_err());
+    }
+
+    #[test]
+    fn a_sky_out_of_range_is_refused_by_name() {
+        let mut door = SkyDoor::new(1.0, false, true);
+        let bad = SkySeed {
+            shared: 1.5,
+            ..sky()
+        };
+        assert_eq!(
+            door.offer(bad),
+            SkyOffer::Refused {
+                why: SkyRefusal::Invalid("shared"),
+                say: true
+            }
+        );
+        for (bad, name) in [
+            (
+                SkySeed {
+                    sigma: -1.0,
+                    ..sky()
+                },
+                "sigma",
+            ),
+            (SkySeed { tau: 0.0, ..sky() }, "tau"),
+            (
+                SkySeed {
+                    epoch: f64::NAN,
+                    ..sky()
+                },
+                "epoch",
+            ),
+        ] {
+            assert_eq!(bad.check(), Err(SkyRefusal::Invalid(name)));
+        }
+        // Still open for a good one.
+        assert_eq!(door.offer(sky()), SkyOffer::Take(sky()));
+    }
 
     const LEVEL: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
