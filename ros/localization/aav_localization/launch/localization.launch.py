@@ -9,7 +9,7 @@ slot's part (the digital twin, step 2), so it can also start alone.
   ros2 launch aav_localization localization.launch.py [gps:=true] [gps_heading:=true]
       [health:=true] [localization_health_impl:=rust] [gps_heading_impl:=rust]
       [ndt_ekf:=false] [kiss_ekf:=false]
-      [pose_source:=gps] [pose_trust_score:=]
+      [pose_source:=gps] [pose_trust_score:=] [gps_cov_scale:=1.0]
       [lane_pose:=false] [lane_map:=]
       [start_x:=0.0] [start_y:=0.0]
       [start_yaw:=0.0] [use_sim_time:=false]
@@ -86,6 +86,7 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Opaq
 from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 POSE_SOURCES = ('gps', 'ndt')
@@ -212,6 +213,10 @@ def generate_launch_description():
         DeclareLaunchArgument('start_y', default_value='0.0'),
         DeclareLaunchArgument('start_yaw', default_value='0.0'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
+        DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
+                              description="gps_guard's cov_scale: each GPS pose's sigma "
+                                          'times this for ekf_global (1: as navsat says; '
+                                          'at least 1; the GPS drift league, 12 Dec)'),
 
         OpaqueFunction(function=local_ekf),
         # ekf_global is the localization slot's part (the digital twin, step 2): its own
@@ -242,7 +247,8 @@ def generate_launch_description():
             package='aav_gps_guard',
             executable='gps_guard',
             name='gps_guard',
-            parameters=[use_sim_time],
+            parameters=[use_sim_time, {'cov_scale': ParameterValue(
+                LaunchConfiguration('gps_cov_scale'), value_type=float)}],
             condition=IfCondition(LaunchConfiguration('gps')),
         ),
         OpaqueFunction(function=gps_heading_node),

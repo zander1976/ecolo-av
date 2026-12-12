@@ -110,6 +110,8 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            speed_loop open the car coasts: every program stays held.
                            stands:=true: the wheels are off the ground, so NO fence, said
                            loudly; gps:=false needs it. docs/geofence.md)
+      [gps_cov_scale:=1.0] (gps_guard's cov_scale: each GPS pose's sigma times this for
+                           ekf_global; at least 1. 1, the car's default: as navsat says)
       [watch_hud:=true]   (the safety drivers rely on the HUD: the sensor watchdog stops
                            navigation and the AI slot while its /hud/heartbeat is missing. false:
                            a session with no HUD screen, said in the test card)
@@ -955,6 +957,7 @@ def launch_setup(context):
         actions.append(include('aav_localization', 'localization.launch.py',
                                gps=flag('gps'), pose_source=pose_source,
                                ndt_ekf=str(ndt_ekf).lower(),
+                               gps_cov_scale=arg('gps_cov_scale'),
                                start_x=arg('start_x'),
                                start_y=arg('start_y'), start_yaw=arg('start_yaw'),
                                localization_health_impl=impls['localization_health_impl']))
@@ -1262,6 +1265,10 @@ def generate_launch_description():
         DeclareLaunchArgument('ndt_chunks', default_value='',
                               description='with ndt:=true: a folder of the map in 64 m '
                                           'chunks (empty: the whole ndt_map)'),
+        DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
+                              description="gps_guard's cov_scale: each GPS pose's "
+                                          "sigma times this for ekf_global (1: as "
+                                          "navsat says; the GPS drift league's C: 3)"),
         DeclareLaunchArgument('ndt_ekf', default_value=car_files.CHOSEN,
                               description='auto (empty too; on with ndt_map:= given and '
                                           'there, and the lidar: NDT runs and ekf_global '

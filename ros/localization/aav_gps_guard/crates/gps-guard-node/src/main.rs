@@ -6,15 +6,20 @@
 //!                                        of base_link for each fix, map frame
 //! Publishes   localization/gps/odom      nav_msgs/Odometry: the same messages, unchanged,
 //!                                        but for navsat's placeholder (the identity),
-//!                                        which is dropped and logged
+//!                                        which is dropped and logged; each pose's
+//!                                        covariance times cov_scale squared
 //!
-//! No parameters. Both topics reliable, depth 10, as navsat_transform's and the EKF's.
+//! Parameters  cov_scale (1.0: the covariance as navsat says, bit for bit; 3: the EKF
+//!             trusts the GPS 3 times less in sigma; at least 1, read once;
+//!             `gps_cov_scale:=`, the world-systems design's league choice C)
+//!
+//! Both topics reliable, depth 10, as navsat_transform's and the EKF's.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::Result;
-use gps_guard_core::{check, Verdict};
+use gps_guard_core::{check, CovScale, Verdict};
 use rclrs::*;
 use ros_env::nav_msgs::msg::Odometry;
 
@@ -22,14 +27,20 @@ fn main() -> Result<()> {
     let context = Context::default_from_env()?;
     let mut executor = context.create_basic_executor();
     let node = executor.create_node("gps_guard")?;
+    let scale_param = node
+        .declare_parameter::<f64>("cov_scale")
+        .default(1.0)
+        .read_only()?;
+    let scale = CovScale::new(scale_param.get())?;
     let out: Publisher<Odometry> = node.create_publisher("localization/gps/odom")?;
     let logger = node.logger().clone();
     let held = Arc::new(Mutex::new(0_u64));
-    let _sub = node.create_subscription("localization/navsat/odom", move |msg: Odometry| {
+    let _sub = node.create_subscription("localization/navsat/odom", move |mut msg: Odometry| {
         let p = &msg.pose.pose.position;
         let q = &msg.pose.pose.orientation;
         match check((p.x, p.y), (q.x, q.y, q.z, q.w)) {
             Verdict::Pass => {
+                scale.apply(&mut msg.pose.covariance);
                 if let Err(e) = out.publish(msg) {
                     log_warn!(
                         logger.throttle(Duration::from_secs(2)),
@@ -54,7 +65,8 @@ fn main() -> Result<()> {
     log_info!(
         node.logger(),
         "gps_guard: localization/navsat/odom -> localization/gps/odom, navsat's placeholders \
-         held back"
+         held back, covariance x {}^2",
+        scale.get()
     );
     let commands = Arc::clone(executor.commands());
     ctrlc::set_handler(move || commands.halt_spinning())?;
