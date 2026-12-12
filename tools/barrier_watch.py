@@ -47,9 +47,9 @@ import subprocess
 import sys
 import time
 
+import barrier_run  # beside this file
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import barrier_run  # noqa: E402, I100 - beside this file
 
 OUT = '/tmp/aav-barrier-watch'
 GROUPS = []         # the process groups this run started, to stop

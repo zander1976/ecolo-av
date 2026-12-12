@@ -16,16 +16,13 @@ nobody has measured a spring on the car yet. No ROS needed: numpy, scipy, matplo
 
 import argparse
 import math
-from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'ros' / 'ego' / 'aav_ego'))
-
-from aav_ego import vehicle_model as vm  # noqa: E402
-import numpy as np  # noqa: E402
-from scipy import linalg, signal  # noqa: E402
-import yaml  # noqa: E402
+from _source_tree import ROOT
+from aav_ego import vehicle_model as vm
+import numpy as np
+from scipy import linalg, signal
+import yaml
 
 VEHICLE_YAML = ROOT / 'ros/bringup/aav_description/config/vehicle.yaml'
 IMG = ROOT / 'docs' / 'img'

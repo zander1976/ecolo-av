@@ -16,9 +16,8 @@ import argparse
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'ros' / 'drivers' / 'aav_routes'))
-from aav_routes import campus_graph, osrm_route  # noqa: E402, I100
+from _source_tree import ROOT
+from aav_routes import campus_graph, osrm_route
 
 SITE = ROOT / 'ros' / 'drivers' / 'aav_routes' / 'config' / 'campus_site.yaml'
 

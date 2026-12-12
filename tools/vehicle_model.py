@@ -25,13 +25,10 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'ros' / 'ego' / 'aav_ego'))
-sys.path.insert(0, str(ROOT / 'ros' / 'bringup' / 'aav_description'))
-
-from aav_description import car_model as am  # noqa: E402, I100
-from aav_ego import vehicle_model as vm  # noqa: E402
-import numpy as np  # noqa: E402
+from _source_tree import ROOT
+from aav_description import car_model as am
+from aav_ego import vehicle_model as vm
+import numpy as np
 
 VEHICLE_YAML = ROOT / 'ros/bringup/aav_description/config/vehicle.yaml'
 # Ravensim's car behind the actuator model (sim-core's TwistFollower): its steering lag.

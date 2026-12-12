@@ -38,6 +38,7 @@ from pathlib import Path
 import sys
 import time
 
+import lane_data as L
 import numpy as np
 import torch
 from torch import nn
@@ -45,8 +46,6 @@ import torch.nn.functional as F
 import torchvision
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-import lane_data as L  # noqa: E402, I100
 
 MODELS = ROOT / 'models'
 FIT_X = (4.0, 25.0)        # m ahead: the fit's span for the scores (and the node's default)

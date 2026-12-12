@@ -48,13 +48,10 @@ import subprocess
 import sys
 import time
 
+from _source_tree import ROOT
+from aav_description import vehicle   # no ROS: vehicle.load() is given the file's path
 import numpy as np
 import yaml
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'ros' / 'bringup' / 'aav_description'))
-# No ROS: vehicle.load() is given the file's path.
-from aav_description import vehicle  # noqa: E402, I100
 OUT = ROOT / 'maps' / 'ndt' / 'test_lot'
 CLOUD_TOPIC = '/sensors/lidar/points'
 TRUTH_TOPIC = '/vehicle/sim/truth'
@@ -326,7 +323,6 @@ def read_bag(bag, poses=TRUTH_TOPIC):
 def drive(bag):
     """Start the test lot headless, drive ROUTE with Nav2, record the lidar and truth."""
     import rclpy
-    sys.path.insert(0, str(ROOT / 'tools'))
     import controller_compare as cc   # its Recorder, private domain, process-group stop
 
     domain = cc.private(set())

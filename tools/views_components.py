@@ -23,14 +23,12 @@ import json
 from pathlib import Path
 import platform
 import subprocess
-import sys
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
+from web_views_check import chrome_args, read_page
 
-from web_views_check import chrome_args, read_page  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 PANELS = ('world', 'debug', 'map', 'all')
 

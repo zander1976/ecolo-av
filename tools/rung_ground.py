@@ -33,15 +33,13 @@ from __future__ import annotations
 
 import math
 import os
-import sys
+
+import painted as pt
+import people_measures as pm
+import rung_answer as ra
+import rung_measures as rm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-
-import painted as pt  # noqa: E402
-import people_measures as pm  # noqa: E402
-import rung_answer as ra  # noqa: E402
-import rung_measures as rm  # noqa: E402
 
 # The steps a whole run of each rung has, by name.
 EXPECTED = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight'),

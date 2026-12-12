@@ -27,7 +27,6 @@ The parts that need neither ROS nor MCP are in tools/mcp_parts.py, with their te
 
 import atexit
 import os
-from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -36,8 +35,7 @@ import time
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mcp_parts as parts  # noqa: E402
+import mcp_parts as parts
 
 ROOT = parts.ROOT
 # Seconds to let ROS discovery find the other nodes, after this server's node starts.

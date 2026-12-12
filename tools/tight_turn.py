@@ -26,16 +26,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import os
-import sys
 from typing import Optional, Sequence, Tuple
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _package in (('ros', 'ego', 'aav_ego'), ('ros', 'bringup', 'aav_description')):
-    _path = os.path.join(ROOT, *_package)
-    if _path not in sys.path:
-        sys.path.append(_path)   # after any installed copy: the built one wins
+import _source_tree
+from aav_ego import dynamics
 
-from aav_ego import dynamics  # noqa: E402
+ROOT = str(_source_tree.ROOT)
 
 TURN_SPEED = 3.0        # m/s asked: over the turn's speed, so ego must slow the car
 TURN_CURVATURE = 0.3    # 1/m: a 3.3 m radius, inside full lock (about 2.9 m)

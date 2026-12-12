@@ -49,9 +49,9 @@ import subprocess
 import sys
 import time
 
+import dry_run  # its start and stop: one way to run process groups
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import dry_run  # noqa: E402  (its start and stop: one way to run process groups)
 
 WINDOWS = ('world', 'hud', 'map')
 SIM, CAR = 'sim', 'car'

@@ -63,10 +63,10 @@ import sys
 import tempfile
 import time
 
+from _source_tree import ROOT
 import campus_routes
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
 CAR_FILE = ROOT / 'ros/bringup/aav_description/config/cars/virtual.yaml'
 FIRST, LAST = 61, 80          # the virtual cars' domains (design section 2)
 WEB_PORT = 8780               # the single virtual car's page; car n gets 8780 + n
@@ -282,7 +282,6 @@ def report(cars, folder):
 
 def world_start(world, extra):
     """Return the world's own start (x, y, yaw), as sim.launch.py picks it; None if unknown."""
-    sys.path.insert(0, str(ROOT / 'ros/sim/aav_sim_models'))
     from aav_sim_models import worlds
     given = dict(a.split(':=', 1) for a in extra)
     if 'start_x' in given or 'start_y' in given:

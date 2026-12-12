@@ -29,12 +29,10 @@ import statistics
 import sys
 import time
 
+from _source_tree import ROOT
+from aav_detector.detectors import coco_names, RfdetrTorch, rgb_of
+from aav_detector.detr import decode, input_size, preprocess, split_outputs
 import cv2
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'ros' / 'perception' / 'aav_detector'))
-from aav_detector.detectors import coco_names, RfdetrTorch, rgb_of  # noqa: E402, I100
-from aav_detector.detr import decode, input_size, preprocess, split_outputs  # noqa: E402
 
 CORE = ROOT / 'ros' / 'perception' / 'aav_detector_rs' / 'crates' / 'detector-core'
 PICTURES = CORE / 'tests' / 'pictures'

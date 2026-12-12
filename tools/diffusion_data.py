@@ -37,12 +37,11 @@ import sys
 import threading
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import make_map
+import numpy as np
+import yaml
 
-import make_map  # noqa: E402
-import numpy as np  # noqa: E402
-import yaml  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 OUT = os.path.join(ROOT, 'models', 'diffusion', 'data')
 NAV2 = os.path.join(ROOT, 'ros', 'drivers', 'aav_navigation', 'config', 'nav2.yaml')

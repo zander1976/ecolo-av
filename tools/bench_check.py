@@ -75,6 +75,7 @@ from aav_interfaces.action import ScriptedDrive  # noqa: E402
 from aav_interfaces.msg import VehicleStatus  # noqa: E402
 from aav_lane_geometry.msg import LaneGeometry  # noqa: E402
 from aav_safety import geofence  # noqa: E402
+import drive_metrics  # noqa: E402
 from geometry_msgs.msg import TwistStamped  # noqa: E402
 from nav2_msgs.action import NavigateToPose  # noqa: E402
 from nav2_msgs.msg import CollisionMonitorState  # noqa: E402
@@ -88,9 +89,6 @@ from sensor_msgs.msg import Image, Joy  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402
 from std_srvs.srv import SetBool  # noqa: E402
 import yaml  # noqa: E402
-
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import drive_metrics  # noqa: E402, I100
 
 RESULTS = []
 

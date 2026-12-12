@@ -31,20 +31,15 @@ import csv
 from dataclasses import dataclass, field
 import math
 import os
-import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for path in (os.path.join(ROOT, 'tools'),
-             os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests'),
-             os.path.join(ROOT, 'ros', 'bringup', 'aav_description')):
-    if path not in sys.path:
-        sys.path.insert(0, path)
+import _source_tree
+from aav_actuator_tests import analysis as an
+from aav_actuator_tests import hallway, reports
+import drive_metrics as dm
+import scorecard as sc
 
-from aav_actuator_tests import analysis as an  # noqa: E402
-from aav_actuator_tests import hallway, reports  # noqa: E402
-import drive_metrics as dm  # noqa: E402
-import scorecard as sc  # noqa: E402
+ROOT = str(_source_tree.ROOT)
 
 NAN = float('nan')
 SPEED_SHARE = hallway.SPEED_TOLERANCE     # 0.10 of the run's top speed (rms)

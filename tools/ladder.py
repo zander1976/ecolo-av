@@ -88,7 +88,6 @@ import time
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
 RUNGS = os.path.join(ROOT, 'tools', 'ladder', 'rungs.yaml')
 PLACES = ('sim', 'car')
 # Names that were rungs before 23 Nov and are neither a rung nor a check now: their lines

@@ -61,9 +61,9 @@ import math
 import os
 import sys
 
+import drive_metrics as dm
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import drive_metrics as dm  # noqa: E402
 
 EKF = '/localization/odom/global'
 TRUTH = '/vehicle/sim/truth'

@@ -31,15 +31,14 @@ import subprocess
 import sys
 import time
 
+import map_drive as md
+import ndt_map
 import numpy as np
+import passes as ps
+import slam_map as sm
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-import map_drive as md  # noqa: E402, I100
-import ndt_map  # noqa: E402, I100
-import passes as ps  # noqa: E402, I100
-import slam_map as sm  # noqa: E402, I100
 
 STAMP_GAP = 0.005       # s: a cloud and its pose in poses.tum (written to the microsecond)
 

@@ -55,10 +55,11 @@ import sys
 import tempfile
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'bringup', 'aav_description'))
-from aav_description import vehicle  # noqa: E402
-import yaml  # noqa: E402
+import _source_tree
+from aav_description import vehicle
+import yaml
+
+ROOT = str(_source_tree.ROOT)
 
 GENERATOR = os.path.join(ROOT, 'vendor', 'ros2-src', 'ecosystem', 'navigation2',
                          'nav2_smac_planner', 'lattice_primitives')

@@ -28,9 +28,9 @@ from __future__ import annotations
 import bisect
 from dataclasses import dataclass
 import math
-import sys
 from typing import List, Optional, Sequence, Tuple
 
+from _source_tree import ROOT
 import yaml
 
 # m: from a painted road's edge to its edge line (tools/campus_world.py's EDGE_INSET).
@@ -424,11 +424,9 @@ def main(argv=None):
     import argparse
     import json
     import os
-    here = os.path.dirname(os.path.abspath(__file__))
-    sys.path.insert(0, os.path.join(os.path.dirname(here), 'ros', 'bringup', 'aav_description'))
     from aav_description import lane_map, vehicle
-    vehicle_yaml = os.path.join(os.path.dirname(here), 'ros', 'bringup', 'aav_description',
-                                'config', 'vehicle.yaml')
+    vehicle_yaml = os.path.join(ROOT, 'ros', 'bringup', 'aav_description', 'config',
+                                'vehicle.yaml')
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument('results', nargs='+', help="measure controllers' results.json files")
     parser.add_argument('--lanes', default=os.path.join('maps', 'campus', 'lanes.yaml'),

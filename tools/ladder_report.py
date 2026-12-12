@@ -21,12 +21,11 @@ Tested in tools/tests/test_ladder_report.py.
 import csv
 import math
 import os
-import sys
 
+import _source_tree
 import yaml
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests'))
+ROOT = str(_source_tree.ROOT)
 
 GRAPH_POINTS = 300      # at most this many points a line: enough for a screen
 NUMBERS = 12            # at most this many key numbers a step

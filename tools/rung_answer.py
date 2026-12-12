@@ -32,14 +32,12 @@ import html as html_lib
 import math
 import os
 import re
-import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests'))
+import _source_tree
+import step_response as sr
+import yaml
 
-import step_response as sr  # noqa: E402
-import yaml  # noqa: E402
+ROOT = str(_source_tree.ROOT)
 
 SCREEN_POINTS = 300     # at most this many points a line on the tests screen
 PAGE_POINTS = 1500      # and on the saved page

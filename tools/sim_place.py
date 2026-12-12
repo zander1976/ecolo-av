@@ -51,7 +51,6 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 NEAR = 1.0        # m: a car this near its start is left there
 TURNED = 0.1      # rad

@@ -50,13 +50,11 @@ from pathlib import Path
 import random
 import sys
 
+from campus_world import BALL, Mesh
+import painted
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'tools'))
-
-from campus_world import BALL, Mesh  # noqa: E402, I100
-import painted  # noqa: E402
 
 WORLDS = ROOT / 'ros' / 'sim' / 'aav_sim_models' / 'worlds'
 SDF = WORLDS / 'proving_ground.sdf'

@@ -16,9 +16,9 @@ import json
 import os
 import sys
 
+import scorecard as sc
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import scorecard as sc  # noqa: E402
 
 TRUTH, EKF, WHEEL = '/vehicle/sim/truth', '/localization/odom/global', '/vehicle/odom'
 ROAD, PLAN, POINT_PLAN = '/world/road_ahead', '/plan', '/drivers/point/plan'

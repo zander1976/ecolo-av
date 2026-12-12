@@ -38,8 +38,7 @@ from rclpy.serialization import deserialize_message
 from rosgraph_msgs.msg import Clock
 from rosidl_runtime_py.utilities import get_message
 
-sys.path.insert(0, __file__.rsplit('/', 1)[0])
-import topic_load  # noqa: E402
+import topic_load
 
 ME = 'bandwidth_meter'
 

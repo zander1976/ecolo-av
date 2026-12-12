@@ -37,16 +37,15 @@ import os
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from aav_interfaces.msg import ActuatorState
+import controller_compare as cc
+from geometry_msgs.msg import PoseStamped
+from nav2_msgs.action import FollowPath
+from nav_msgs.msg import Path
+import rclpy
+from rclpy.action import ActionClient
 
-from aav_interfaces.msg import ActuatorState  # noqa: E402
-import controller_compare as cc  # noqa: E402
-from geometry_msgs.msg import PoseStamped  # noqa: E402
-from nav2_msgs.action import FollowPath  # noqa: E402
-from nav_msgs.msg import Path  # noqa: E402
-import rclpy  # noqa: E402
-from rclpy.action import ActionClient  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 START_X, END_X, LINE_Y = -95.0, 10.0, 0.0
 STEP = 0.25          # m between the path's poses, as the lattice's

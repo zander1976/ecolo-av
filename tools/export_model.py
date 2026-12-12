@@ -32,8 +32,8 @@ import sys
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'ros' / 'perception' / 'aav_detector'))
+from _source_tree import ROOT
+
 FORMATS = {'coreml': '.mlpackage', 'onnx': '.onnx'}
 NEEDS = {'coreml': 'coremltools', 'onnx': 'onnx'}
 

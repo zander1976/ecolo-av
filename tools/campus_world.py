@@ -64,18 +64,15 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
+from _source_tree import ROOT
+from aav_carla.frames import geodetic_to_enu
+from aav_carla.georef import CARLETON
+import campus_lanelet
 import cv2
+from ndt_map import write_pcd
 import numpy as np
 from PIL import Image
 import yaml
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'ros' / 'sim' / 'aav_carla'))
-sys.path.insert(0, str(ROOT / 'tools'))
-from aav_carla.frames import geodetic_to_enu  # noqa: E402, I100
-from aav_carla.georef import CARLETON  # noqa: E402
-import campus_lanelet  # noqa: E402, I100
-from ndt_map import write_pcd  # noqa: E402, I100
 
 NAVSAT = ROOT / 'ros' / 'localization' / 'aav_localization' / 'config' / 'navsat.yaml'
 OSM = ROOT / 'maps' / 'carla' / 'carleton.osm'

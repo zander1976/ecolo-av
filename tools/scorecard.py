@@ -38,17 +38,13 @@ from __future__ import annotations
 import bisect
 from dataclasses import dataclass, field
 import math
-import os
-import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for path in (os.path.join(ROOT, 'tools'),
-             os.path.join(ROOT, 'ros', 'bringup', 'aav_description')):
-    if path not in sys.path:
-        sys.path.insert(0, path)
-from aav_description.road_ahead import along_of, limit_at  # noqa: E402
-import drive_metrics as dm  # noqa: E402
+import _source_tree
+from aav_description.road_ahead import along_of, limit_at
+import drive_metrics as dm
+
+ROOT = str(_source_tree.ROOT)
 
 SLACK = 0.1         # m/s over the road ahead's limit before it counts
 PAST = 0.3          # m beyond the road ahead's end before it counts

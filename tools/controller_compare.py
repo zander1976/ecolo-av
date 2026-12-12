@@ -146,7 +146,6 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
 # On this computer only: the comparison can't disturb a car, another laptop or someone
 # else's simulator. Each run also gets its own ROS domain (private()),
 # so one still shutting down can't meet the next (21 Oct: the second run never came up).

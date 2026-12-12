@@ -43,13 +43,13 @@ import math
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'bringup', 'aav_description'))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from aav_description import vehicle  # noqa: E402
-import lattice_primitives as lp  # noqa: E402
-import numpy as np  # noqa: E402
-import yaml  # noqa: E402
+import _source_tree
+from aav_description import vehicle
+import lattice_primitives as lp
+import numpy as np
+import yaml
+
+ROOT = str(_source_tree.ROOT)
 
 EGO = os.path.join(ROOT, 'ros', 'ego', 'aav_ego', 'config', 'ego.yaml')
 # Each file's design speed (m/s): smooth for ego's max_speed (1.0, the lot and Nav2's

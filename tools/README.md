@@ -249,6 +249,10 @@ Each lands outside git, checksum pinned where the script says.
   type a word first. `actuator_test` caps its own speed (1 m/s; 0.3 m/s on `--stands`);
   `drive_to_point.sh` has no cap of its own and relies on ego's `max_speed` (1 m/s by default).
 - **Portable for Macs**: bash 3.2, no GNU-only flags, no Linux-only serial speeds.
+- **Our ROS packages from source.** A tool that imports one (`aav_description`...) with
+  no build imports `_source_tree` first (`from _source_tree import ROOT`): its list says
+  which packages. A tool needs no path line for its neighbours in `tools/`, and a test
+  none at all: `tests/conftest.py` sets the path once.
 - **Logic without ROS** (`topic_load.py`, `stalls.py`, `drive_metrics.py`, `scorecard.py`, `mcp_parts.py`)
   has its own tests in `tools/tests/`.
 - **`mcp_server.py` only reads**: no call that writes to ROS, no file outside git

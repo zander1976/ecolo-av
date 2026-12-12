@@ -36,9 +36,8 @@ import subprocess
 import sys
 from typing import Callable, List, Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import esp32_first_check as fc  # noqa: E402
-import esp32_walk_steps as ws  # noqa: E402
+import esp32_first_check as fc
+import esp32_walk_steps as ws
 
 ROOT = fc.ROOT
 COLOURS = {'ask': '\x1b[1;38;5;214m', 'go': '\x1b[1;32m', 'stop': '\x1b[1;31m'}

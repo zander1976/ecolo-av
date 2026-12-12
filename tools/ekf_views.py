@@ -23,10 +23,9 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ekf_views_core as core  # noqa: E402
-import numpy as np  # noqa: E402
-import yaml  # noqa: E402
+import ekf_views_core as core
+import numpy as np
+import yaml
 
 LAYOUT = Path(__file__).resolve().parent / 'ekf_views.yaml'
 

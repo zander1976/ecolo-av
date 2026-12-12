@@ -39,11 +39,11 @@ import os
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import _source_tree
+import people_measures as pm
+import yaml
 
-import people_measures as pm  # noqa: E402
-import yaml  # noqa: E402
+ROOT = str(_source_tree.ROOT)
 
 # The worlds whose open simulator rung 7 may use: a crosswalk at rung 7's start
 # (tools/ladder/rungs.yaml start:, tools/proving_ground.py).
@@ -74,7 +74,6 @@ def attach_plan(kind, world):
 
 def heard_here():
     """Return (what /system/source says here, the open simulator's world): car_test's."""
-    sys.path.insert(0, os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests'))
     from aav_actuator_tests import car_test as ct
     from aav_actuator_tests.car_test_node import heard_source, simulator_world
     import rclpy

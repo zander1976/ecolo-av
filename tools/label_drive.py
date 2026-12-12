@@ -40,15 +40,13 @@ import json
 import math
 from pathlib import Path
 import subprocess
-import sys
 import time
 
+import label_core as lc
 import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-import label_core as lc  # noqa: E402, I100
 
 VEHICLE = ROOT / 'ros' / 'bringup' / 'aav_description' / 'config' / 'vehicle.yaml'
 CAMERAS_YAML = ROOT / 'ros' / 'sim' / 'aav_sim_cameras' / 'config' / 'cameras.yaml'

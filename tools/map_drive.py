@@ -44,16 +44,13 @@ import subprocess
 import sys
 import time
 
+from _source_tree import ROOT
+from aav_description import vehicle
+from aav_kiss_icp import odometry as od
+import ndt_map
 import numpy as np
+import slam_map as sm
 import yaml
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-sys.path.insert(0, str(ROOT / 'ros' / 'localization' / 'aav_kiss_icp'))
-import ndt_map  # noqa: E402, I100
-from aav_description import vehicle  # noqa: E402, I100  (ndt_map put it on the path)
-from aav_kiss_icp import odometry as od  # noqa: E402
-import slam_map as sm  # noqa: E402, I100
 
 CLOUDS = '/sensors/lidar/points'
 GPS = '/sensors/gps/fix'

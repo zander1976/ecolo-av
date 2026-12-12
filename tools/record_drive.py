@@ -63,12 +63,9 @@ import subprocess
 import sys
 import time
 
+from _source_tree import ROOT
+import recording as rec
 import yaml
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-sys.path.insert(0, str(ROOT / 'ros' / 'drivers' / 'aav_actuator_tests'))
-import recording as rec  # noqa: E402, I100
 
 VEHICLE = ROOT / 'ros' / 'bringup' / 'aav_description' / 'config' / 'vehicle.yaml'
 MACHINES = ROOT / 'ros' / 'bringup' / 'aav_bringup' / 'config' / 'machines'

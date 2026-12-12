@@ -34,14 +34,12 @@ import argparse
 import math
 from pathlib import Path
 import shutil
-import sys
 
+import label_core as lc
 import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
-import label_core as lc  # noqa: E402, I100
 
 POLE_SIDE = 0.15        # m: a post's square
 DEFAULT_TOP = {'building': 6.0, 'tree': 6.0, 'pole': 3.0, 'other': 1.5, 'parked_car': 1.5}

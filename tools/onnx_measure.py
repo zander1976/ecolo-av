@@ -48,12 +48,12 @@ import sys
 import tempfile
 import time
 
+from _source_tree import ROOT
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
 DIFFUSION = ROOT / 'ros' / 'drivers' / 'aav_diffusion_planner'
-sys.path.insert(0, str(ROOT / 'tools'))
-sys.path.insert(0, str(DIFFUSION))
+# The planner's training scripts (measure.py, model.py): generic names, so on the path
+# for this tool only, not in _source_tree.
 sys.path.insert(0, str(DIFFUSION / 'training'))
 
 PROVIDERS = {'cpu': 'CPUExecutionProvider', 'coreml': 'CoreMLExecutionProvider',
