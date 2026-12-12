@@ -26,7 +26,7 @@ pretend data fills them too.
 | PLOTS | speed (wheels, local EKF, command) and steering (command, measured), the last 20 s | Foxglove's plots |
 | EVENTS | each change of the watchdog lock, both muxes, the e-stop, behaviour, who drives; newest first, coloured | Foxglove's state timeline |
 | DIAGNOSTICS | every `/diagnostics` status: level, message, the watchdog's rate and longest gap | Foxglove's diagnostics panel |
-| CAR | the car's body and every sensor frame on `/tf_static`, from above and the side, against `vehicle.yaml` | `pixi run view` (RViz) |
+| CAR | the car's body and every sensor frame on `/tf_static`, from above and the side, against `vehicle.yaml` | RViz's robot view (`view`, removed 28 Nov) |
 | Radar (map, key X) | the radar's points, and its clusters boxed | `radar_rviz:=true` (RViz) |
 
 `pixi run dev-window --page plots` (or `events`, `diagnostics`, `car`) starts on one.

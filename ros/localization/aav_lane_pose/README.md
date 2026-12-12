@@ -82,5 +82,5 @@ cd ros/localization/aav_lane_pose && python3 -m pytest -q   # the maths and gate
 pixi run build && colcon test --packages-select aav_lane_pose aav_bringup
 ```
 
-In the simulator, against the truth: `tools/lane_drive.py --lane-pose` (results in
-`docs/trials.md`, "The lane finder as a pose sensor").
+In the simulator, against the truth: `lane_drive.py --lane-pose` did it until the lane
+followers went (19 Nov); its results stay in `docs/trials.md`, "The lane finder as a pose sensor".
