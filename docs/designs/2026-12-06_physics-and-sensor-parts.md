@@ -651,6 +651,10 @@ fixture); `real.yaml` refused; an existing name refused. **Proves:** G5. **Check
 
 ### Step 5: Rapier: ride and pushes (switch `physics:=false`, default off)
 
+**Changed 12 Dec** ([world systems](2026-12-12_world-systems.md#changes-to-the-6-dec-design)):
+Rapier comes in behind `sim-core`'s feature `physics`, **off by default**; only `sim-node`
+(laptops) turns it on, and Rapier reads `World::gravity`. `aav_stands` (the Orin) never does.
+
 **Gate before the default flips:** the cost budget (section 3); the flat-ground test; the
 contact-list repeat test; a league run reaches every leg with physics on; hits with physics on
 and off the same on the proving ground (walls and kerbs). Miss one: the springs fallback (PQ5).
