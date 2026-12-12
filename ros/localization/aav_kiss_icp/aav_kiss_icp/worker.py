@@ -13,10 +13,11 @@ import signal
 import sys
 import time
 
+import numpy as np
+
 # -I leaves this file's own folder off the path: put it back, for wire.py beside it.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np  # noqa: E402
 import wire  # noqa: E402
 
 

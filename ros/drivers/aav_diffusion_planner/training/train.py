@@ -26,14 +26,14 @@ import os
 import sys
 import time
 
+import model as net
+import numpy as np
+import torch
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))      # aav_diffusion_planner, beside training/
-sys.path.insert(0, HERE)
 
-from aav_diffusion_planner import guard, window  # noqa: E402
-import model as net  # noqa: E402
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
+from aav_diffusion_planner import guard, window  # noqa: E402, I100
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 OUT = os.path.join(ROOT, 'models', 'diffusion')

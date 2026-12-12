@@ -30,11 +30,12 @@ import platform
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+import numpy as np
 
-from aav_diffusion_planner import engines, guard, window  # noqa: E402
-import numpy as np  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))      # aav_diffusion_planner, beside training/
+
+from aav_diffusion_planner import engines, guard, window  # noqa: E402, I100
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 MODEL = os.path.join(ROOT, 'models', 'diffusion', 'planner.onnx')

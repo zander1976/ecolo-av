@@ -14,9 +14,10 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-# E402 and I100 (imports after a sys.path line) are free until the tools are a package.
+# E402 and I100 are free: imports after ROS's environment or matplotlib's backend is set,
+# or after the path line a script loaded by file (gen_vectors.py) or with -I still needs.
 FREE = {'E402', 'I100'}
-MOST = {'python': 20, 'rust': 50, 'shell': 19}
+MOST = {'python': 17, 'rust': 50, 'shell': 19}
 
 
 def lines(pattern, files):
