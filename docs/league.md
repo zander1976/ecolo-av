@@ -114,6 +114,7 @@ recording in its `score:`.
 
 | When | What | Page |
 |---|---|---|
+| **12 Dec** | the GPS drift: how the EKF copes with the NEO-M9N, NDT in or out | [league results, 12 Dec](league-results-2026-12-12.md) |
 | **2 Dec** | every algorithm, with comfort (the current results) | [league results, 2 Dec](league-results-2026-12-02.md) |
 | 29 Nov | the followers; straight lines | [29 Nov](history/league-results-2026-11-29.md) |
 | 20 Nov | stage 2: challengers, planners, lanes, MPC against MPPI | [20 Nov](history/league-results-2026-11-20.md) |

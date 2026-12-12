@@ -285,6 +285,33 @@ Rapier comes in behind `sim-core`'s feature `physics`, **off by default**. Only 
 | W1d | `gps_guard`'s `cov_scale` (`gps-guard-core`, the node, its docstring); `gps_cov_scale:=` in `sim.launch.py`, `car.launch.py`, `localization.launch.py`; default 1.0 | `gps-guard-core` tests: 1.0 leaves the message as it was, bit for bit; 3 multiplies the covariance by 9 |
 | W1e | the league: `pixi run campus`, then A, B, C (section 1), 5 runs each; the reruns at tau 60 and 900 s | G1 (b), (c) and G2 read from `results.json`; the table into `docs/league.md` ("GPS drift, NEO-M9N") and this file |
 
+**W1e's results (12 Dec)**, in full on [league results, 12 Dec](../league-results-2026-12-12.md):
+
+
+| Choice | How | Runs | Legs reached | EKF off: mean | 95 % | worst | over 1 m |
+|---|---|---|---|---|---|---|---|
+| A | today: NDT and the GPS into the EKF (`ndt_ekf:=auto`) | 5 | 24/30 | 0.03 m | 0.06 m | 0.29 m | 0 s |
+| B | NDT leads, the GPS checks (`--ndt-leads`) | 5 | 24/30 | 0.03 m | 0.06 m | 0.25 m | 0 s |
+| C | A, the GPS trusted 3 times less (`gps_cov_scale:=3`) | 5 | 27/30 | 0.03 m | 0.07 m | 0.29 m | 0 s |
+| A0 | the GPS alone (`ndt_ekf:=false`) | 3 | 18/18 | 0.51 m | 0.79 m | 0.85 m | 0 s |
+| C0 | A0, the GPS trusted 3 times less | 3 | 18/18 | 0.50 m | 0.76 m | 0.86 m | 0 s |
+
+What it says:
+
+- **NDT in the EKF is what keeps the car where it is**: 0.51 m off with the GPS alone,
+  0.03 m with NDT. A, B and C can't be told apart: in Ravensim NDT's map is the world's own
+  (5 cm off), so the GPS hardly counts.
+- **Trusting the GPS less doesn't help** (A0 0.51 m, C0 0.50 m): the drift is slow
+  (minutes), so the EKF can't average it away, only follow it more slowly.
+- So the car's 6 Dec drive (the EKF 1.4-1.8 m off with NDT 5 cm off) points at NDT not
+  feeding the EKF there, not at the GPS's weight. On the car, check `ndt_ekf` and its map.
+- **Every leg missed (6 in A, 6 in B, 3 in C) was the sensor watchdog**, not the GPS:
+  `odom DISAGREE`, the wheels and the IMU 0.5 m/s apart over 1.5 s, latched before the goal.
+  The measured IMU's accelerometer bias (`imu_yahboom.yaml`, a GUESS) drifts its speed.
+  The threshold is unchanged; the IMU model needs the stand recording (physics and sensor
+  parts, step 0).
+- Not run: the reruns at tau 60 s and 900 s (the design's). With NDT in, tau can't show.
+
 ### W2: one sky
 
 | Step | Change | Checks |

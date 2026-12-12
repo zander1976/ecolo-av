@@ -197,6 +197,8 @@ PAGES = [
     ('hud.md', 'HUD', 'The in-car screen and the map window: Rust and raylib'),
     ('league-results-2026-12-02.md', 'League scores, 2 Dec',
      'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
+    ('league-results-2026-12-12.md', 'League scores, 12 Dec',
+     'The GPS drift: the EKF with the NEO-M9N, NDT in or out'),
 ]
 BUILT = {name for name, _, _ in PAGES}
 # The pages kept at the root: their name here -> their file, from the root.
