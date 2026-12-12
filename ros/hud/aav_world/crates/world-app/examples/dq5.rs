@@ -46,7 +46,7 @@ fn main() -> Result<(), String> {
     for plan in &plans {
         println!("domain {}: {}", plan.domain, plan.discovery.env_value());
     }
-    let mut watch = RosWatch::start_plans(plans)?;
+    let mut watch = RosWatch::start_plans(plans, None)?;
     println!("pid {}", std::process::id());
     let end = Instant::now() + Duration::from_secs(seconds);
     while Instant::now() < end {

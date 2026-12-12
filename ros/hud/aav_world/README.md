@@ -5,7 +5,8 @@
 **The world sim** (the digital twin, step 4,
 [the design](../../../docs/designs/2026-12-03_digital-twin.md#6-the-world-sim)): one window
 on a laptop that shows **every car** on the campus, real and virtual, each in its own ROS
-domain. It only watches: it sends nothing to any car.
+domain. It watches; the only thing it sends is the virtual cars' bodies and, with `--sky`,
+one sky for their GPS (never anything to the real car).
 
 ```text
                  aav_world (laptop): one rclrs context per domain
@@ -42,6 +43,7 @@ pixi run world --pretend             # three pretend cars: no ROS, no build
 pixi run world --pretend --attach mppi-1 --seconds 6 --screenshot /tmp/world.png
 pixi run world --domains 61,62 --chunks maps/campus/chunks   # the map's cubes and stop signs too
 pixi run world --domains 61,62 --hidden   # no window on the screen (twin-demo with AAV_NO_OPEN)
+pixi run world --domains 61,62 --sky      # one sky for the virtual cars' GPS (W2)
 ```
 
 `--hidden` (6 Dec): the window is never shown, but the world sim still runs: it still puts
@@ -61,7 +63,8 @@ A car appears only once it says who it is: start it with a car file
 | | the real car (42) | a virtual car (61-80) |
 |---|---|---|
 | discovery | SUBNET | LOCALHOST |
-| publishers, services | none | none |
+| publishers | none | with `--sky` only: `/vehicle/sim/sky` (latched, once) |
+| services | none | none |
 | service clients | none | `spawn_entity` (each other car's body, `model://car`, once), `set_entity_state` (it, at that car's truth, 10 Hz) |
 | `/vehicle/sim/truth` | not read | best-effort: where this car's body goes in the others |
 | rosout, parameter services | off | off |
@@ -131,6 +134,11 @@ What went wrong on the way, and the fix:
 
 ## Invariants
 
+- **One sky** (`--sky`, [W2](../../../docs/designs/2026-12-12_world-systems.md#2-w2-one-sky)):
+  `aav_description`'s `config/sensors/sky.yaml` (seed, sigma 0.49 m, tau 300 s, 70 % shared;
+  compiled in, world-core `sky.rs`), with this run's start as the epoch, sent once, latched,
+  on `/vehicle/sim/sky` in each virtual car's domain. Each car's Ravensim takes it only
+  before its first fix, so a car started before the world sim keeps its own drift.
 - **Nothing written into domain 42**: every context, node, subscription and client is made
   from world-core's `Plan`, and `Plan::check` refuses a publisher, a service client, rosout,
   parameter services or a reliable subscription there. `tests/real_car_guard.rs` counts them in ROS itself.

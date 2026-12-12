@@ -15,6 +15,7 @@ No Bevy and no message types: the world sim (`aav_world`) and the web page (`aav
 | `open_context(plan)` | a context on the plan's domain, with its discovery range (42 SUBNET, 61-80 LOCALHOST): the range is in the process's environment only while the context starts, behind one lock |
 | `plan_node(executor, plan, name)`, `node_options` | a node: rosout and parameter services as the plan says (off), no global arguments |
 | `qos(plan, topic)` | the topic's QoS from the plan; `None` if the plan has no such subscription |
+| `publisher_qos(plan, topic)` | a publisher's QoS (latched: reliable, transient local, depth 1); `None` if the plan has no such publisher or fails `Plan::check` (the real car's has none) |
 
 ## Invariants
 

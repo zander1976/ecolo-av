@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! aav_world [--pretend] [--domains 42,61-80] [--attach NAME] [--cubes N]
-//!           [--seconds S] [--screenshot FILE]
+//!           [--seconds S] [--screenshot FILE] [--sky]
 //! ```
 //!
 //! It joins every watched domain (the `ros` feature, `ros.rs`): the real car's (42, over
@@ -19,6 +19,10 @@
 //! `--screenshot` saves the window halfway through, panels and labels too (off screen:
 //! the scene and egui each into a picture, joined by `glass`); each car's pose is printed at the
 //! start, the picture and the end.
+//!
+//! `--sky` (W2): one sky for every virtual car. It sends `aav_description`'s `sky.yaml`
+//! (compiled in), with this run's start as the epoch, once, latched, on `/vehicle/sim/sky`
+//! in each virtual car's domain (61-80; never 42: world-core's guard). Only its write.
 
 use std::{
     path::PathBuf,
@@ -57,7 +61,8 @@ use world_app::{
 };
 
 const USAGE: &str = "usage: aav_world [--pretend] [--domains 42,61-80] [--attach NAME] \
-                     [--cubes N] [--seconds S] [--screenshot FILE] [--chunks DIR] [--hidden]";
+                     [--cubes N] [--seconds S] [--screenshot FILE] [--chunks DIR] [--hidden] \
+                     [--sky]";
 /// Seconds before `--screenshot`'s clock starts: the window and the first news settle.
 const WARM_UP: f32 = 3.0;
 /// The most lidar points drawn: lines cost more than cubes.
@@ -79,6 +84,8 @@ struct Options {
     /// No window on the screen: the world sim still places each virtual car's body in the
     /// others' Ravensim (`twin-demo` with `AAV_NO_OPEN`: a test or a helper, 6 Dec).
     hidden: bool,
+    /// Send one sky to every virtual car (W2: `sky.yaml`, latched on `/vehicle/sim/sky`).
+    sky: bool,
 }
 
 impl Options {
@@ -92,6 +99,7 @@ impl Options {
             screenshot: None,
             chunks: None,
             hidden: false,
+            sky: false,
         };
         let mut args = args;
         while let Some(arg) = args.next() {
@@ -110,6 +118,7 @@ impl Options {
                 "--screenshot" => options.screenshot = Some(value()?.into()),
                 "--chunks" => options.chunks = Some(value()?.into()),
                 "--hidden" => options.hidden = true,
+                "--sky" => options.sky = true,
                 other => return Err(format!("unknown option {other}")),
             }
         }
@@ -235,7 +244,21 @@ fn make_watch(options: &Options) -> Result<Box<dyn Watch>, String> {
     }
     #[cfg(feature = "ros")]
     {
-        world_app::ros::RosWatch::start(&options.domains).map(|w| Box::new(w) as Box<dyn Watch>)
+        use world_app::ros::{RosWatch, SkySend};
+        let sky = if options.sky {
+            let sky = world_core::sky::Sky::default_file().map_err(|e| e.to_string())?;
+            println!(
+                "aav_world: one sky for the virtual cars: seed {}, sigma {} m, tau {} s, {:.0} % shared",
+                sky.seed,
+                sky.sigma,
+                sky.tau,
+                sky.shared * 100.0
+            );
+            Some(SkySend::now(sky))
+        } else {
+            None
+        };
+        RosWatch::start(&options.domains, sky).map(|w| Box::new(w) as Box<dyn Watch>)
     }
     #[cfg(not(feature = "ros"))]
     {
@@ -855,6 +878,8 @@ mod tests {
         let parse = |args: &[&str]| Options::parse(args.iter().map(|a| (*a).to_owned()));
         assert!(!parse(&[]).unwrap().hidden);
         assert!(parse(&["--hidden"]).unwrap().hidden);
+        assert!(!parse(&[]).unwrap().sky);
+        assert!(parse(&["--sky"]).unwrap().sky);
     }
 
     #[test]

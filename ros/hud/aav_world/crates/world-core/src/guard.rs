@@ -5,7 +5,8 @@
 //! | | the real car (42) | a virtual car (61-80) |
 //! |---|---|---|
 //! | discovery | SUBNET: over the car's WiFi | LOCALHOST: this computer only |
-//! | publishers, service clients | **none** | the other cars' bodies (step 5): `spawn_entity`, `set_entity_state` |
+//! | publishers | **none** | one: the sky (`/vehicle/sim/sky`, W2), latched, made only with `--sky` |
+//! | service clients | **none** | the other cars' bodies (step 5): `spawn_entity`, `set_entity_state` |
 //! | rosout, parameter services | **off** | off |
 //! | subscriptions | **best-effort only**: a slow WiFi reader never holds back the car's publishers | best-effort; the latched two reliable; Ravensim's truth |
 //!
@@ -49,6 +50,9 @@ pub const TRUTH: &str = "/vehicle/sim/truth";
 pub const SPAWN: &str = "/vehicle/sim/spawn_entity";
 /// Ravensim's service: move it (`simulation_interfaces/SetEntityState`).
 pub const SET_STATE: &str = "/vehicle/sim/set_entity_state";
+/// One sky for every virtual car (`aav_interfaces/SkySeed`, W2), latched: the world sim's
+/// only publisher, and only in a virtual car's domain.
+pub const SKY: &str = "/vehicle/sim/sky";
 
 /// How far discovery reaches: `ROS_AUTOMATIC_DISCOVERY_RANGE`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,12 +215,13 @@ impl Plan {
             stream(LIDAR, When::Attached),
             stream(VOXELS, When::Attached),
         ];
-        // Only a virtual car is given the others' bodies (step 5): never the real car.
-        let clients = match kind {
-            Kind::Real => Vec::new(),
+        // Only a virtual car is given the others' bodies (step 5) and the sky (W2): never
+        // the real car.
+        let (publishers, clients) = match kind {
+            Kind::Real => (Vec::new(), Vec::new()),
             Kind::Virtual => {
                 subscriptions.push(stream(TRUTH, When::Always));
-                vec![SPAWN, SET_STATE]
+                (vec![SKY], vec![SPAWN, SET_STATE])
             }
         };
         Self {
@@ -225,15 +230,15 @@ impl Plan {
             discovery,
             rosout: false,
             parameter_services: false,
-            publishers: Vec::new(),
+            publishers,
             clients,
             subscriptions,
         }
     }
 
     /// The plan for one of `aav_web`'s extra domains (`--domains`; the screens in the
-    /// browser, step 2): watch only, whatever the kind. No publishers, no clients (not even
-    /// a virtual car's bodies), no truth, rosout and parameter services off; best-effort
+    /// browser, step 2): watch only, whatever the kind. No publishers (not even the sky), no
+    /// clients (not even a virtual car's bodies), no truth, rosout and parameter services off; best-effort
     /// streams; the latched topics as [`Plan::for_kind`] has them. 42 SUBNET, 61-80
     /// LOCALHOST; any other domain refused.
     pub fn watch_only(domain: u8) -> Result<Self, GuardError> {
@@ -251,6 +256,7 @@ impl Plan {
     /// is for tests, which keep the real car's rules on a test domain on this computer.
     pub fn watch_only_for_kind(kind: Kind, domain: u8, discovery: Discovery) -> Self {
         let mut plan = Self::for_kind(kind, domain, discovery);
+        plan.publishers.clear();
         plan.clients.clear();
         plan.subscriptions.retain(|s| s.topic != TRUTH);
         let stream = |topic, when| Subscription {
@@ -466,5 +472,31 @@ mod tests {
         assert_eq!(topics(false), vec![CAR, PARTS, POSE, TRUTH]);
         assert_eq!(topics(true), vec![CAR, PARTS, POSE, LIDAR, VOXELS, TRUTH]);
         assert_eq!(plan.clients, vec![SPAWN, SET_STATE]);
+    }
+
+    #[test]
+    fn only_a_virtual_car_is_sent_the_sky_and_42_never_any_publisher() {
+        // W2: the sky only on 61-80.
+        for domain in 61..=80 {
+            assert_eq!(plan(domain).unwrap().publishers, vec![SKY]);
+        }
+        let real = plan(42).unwrap();
+        assert!(real.publishers.is_empty());
+        assert!(Plan::for_kind(Kind::Real, 140, Discovery::Localhost)
+            .publishers
+            .is_empty());
+        // The sky on the real car's plan, by mistake: refused.
+        let mut sky = real;
+        sky.publishers.push(SKY);
+        assert_eq!(
+            sky.check(),
+            Err(GuardError::WritesIntoRealCar(format!(
+                "a publisher on {SKY}"
+            )))
+        );
+        // aav_web's watch-only plans never inherit it.
+        for domain in std::iter::once(42).chain(61..=80) {
+            assert!(Plan::watch_only(domain).unwrap().publishers.is_empty());
+        }
     }
 }

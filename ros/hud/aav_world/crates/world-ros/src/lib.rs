@@ -7,6 +7,7 @@
 //! | [`open_context`] | a context on the plan's domain, with the plan's discovery range |
 //! | [`plan_node`] | a node in it: rosout and parameter services as the plan says (off), no global arguments |
 //! | [`qos`] | a topic's QoS, from the plan: `None` if the plan has no such subscription |
+//! | [`publisher_qos`] | a publisher's QoS (latched): `None` if the plan has no such publisher (the real car's has none) |
 //!
 //! rcl reads `ROS_AUTOMATIC_DISCOVERY_RANGE` at each context's start (and Cyclone DDS makes
 //! one DDS domain per domain id, with that range: DQ5, measured 3 Dec), so the range is put
@@ -79,4 +80,19 @@ pub fn qos(plan: &Plan, topic: &str) -> Option<QoSProfile> {
         Reliability::BestEffort => base.best_effort(),
         Reliability::Reliable => base.reliable(),
     })
+}
+
+/// A publisher's QoS, from the plan: latched (reliable, transient local, depth 1), as the
+/// world sim's only one, the sky, is. `None`: the plan has no such publisher, and the real
+/// car's plan has none at all (`Plan::check`).
+pub fn publisher_qos(plan: &Plan, topic: &str) -> Option<QoSProfile> {
+    if plan.check().is_err() || !plan.publishers.contains(&topic) {
+        return None;
+    }
+    Some(
+        QoSProfile::topics_default()
+            .keep_last(1)
+            .reliable()
+            .transient_local(),
+    )
 }

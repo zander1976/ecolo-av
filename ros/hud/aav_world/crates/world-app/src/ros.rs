@@ -11,7 +11,10 @@
 //!             and the attached car's only, while attached:
 //!             /sensors/lidar/points        sensor_msgs/PointCloud2: its lidar
 //!             /perception/voxels/cubes     sensor_msgs/PointCloud2 (base_link): its voxels
-//! Publishes   nothing. Serves nothing.
+//! Publishes   (a virtual car only, never 42, and only with --sky) /vehicle/sim/sky
+//!             (aav_interfaces/SkySeed), latched, once: one sky for every virtual car (W2,
+//!             sky.yaml's numbers, this run's start as the epoch); only Ravensim reads it.
+//! Serves      nothing.
 //! Calls       (a virtual car only, never 42) /vehicle/sim/spawn_entity
 //!             (simulation_interfaces/SpawnEntity): each other virtual car's body, model://car,
 //!             once; /vehicle/sim/set_entity_state (SetEntityState): it, at that car's truth,
@@ -41,7 +44,7 @@ use debug_core::{
 };
 use map_core::geom::{Pose as MapPose, Quaternion};
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{CarInfo, Parts};
+use ros_env::aav_interfaces::msg::{CarInfo, Parts, SkySeed};
 use ros_env::geometry_msgs::msg::{Point, Pose as PoseMsg, Quaternion as QuaternionMsg};
 use ros_env::nav_msgs::msg::Odometry;
 use ros_env::sensor_msgs::msg::PointCloud2;
@@ -56,6 +59,7 @@ use world_core::{
     guard::{self, Plan},
     others::{self, Order},
     pose::{Heard, Pose},
+    sky::Sky,
 };
 use world_view::feed::{self, Update};
 
@@ -365,10 +369,66 @@ struct Link {
     attached: Option<Attached>,
     /// A virtual car's Ravensim, for the other cars' bodies; `None` on the real car.
     bodies: Option<Bodies>,
+    /// The sky, latched (a virtual car's, with `--sky`): kept, so late joiners get it.
+    _sky: Option<Publisher<SkySeed>>,
+}
+
+/// The sky as sent: the same in every domain, `epoch` this run's start (Unix s).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkySend {
+    /// `sky.yaml`'s numbers.
+    pub sky: Sky,
+    /// Unix s: where the shared drift's grid starts.
+    pub epoch: f64,
+}
+
+impl SkySend {
+    /// The sky with now as its epoch.
+    pub fn now(sky: Sky) -> Self {
+        Self {
+            sky,
+            epoch: clock_unix(),
+        }
+    }
+
+    fn message(&self) -> SkySeed {
+        let stamp = time(clock_unix());
+        SkySeed {
+            header: Header {
+                stamp,
+                frame_id: String::new(),
+            },
+            seed: self.sky.seed,
+            sigma: self.sky.sigma,
+            tau: self.sky.tau,
+            shared: self.sky.shared,
+            epoch: time(self.epoch),
+        }
+    }
+}
+
+/// The wall clock, Unix seconds.
+fn clock_unix() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
+fn time(unix: f64) -> ros_env::builtin_interfaces::msg::Time {
+    let sec = unix.floor();
+    ros_env::builtin_interfaces::msg::Time {
+        sec: sec as i32,
+        nanosec: ((unix - sec) * 1e9) as u32,
+    }
 }
 
 impl Link {
-    fn start(plan: Plan, tx: SyncSender<(u8, News)>, mount: [f32; 3]) -> Result<Self, String> {
+    fn start(
+        plan: Plan,
+        tx: SyncSender<(u8, News)>,
+        mount: [f32; 3],
+        sky: Option<SkySend>,
+    ) -> Result<Self, String> {
         let words = |e: RclrsError| format!("domain {}: {e}", plan.domain);
         let context = world_ros::open_context(&plan).map_err(words)?;
         let mut executor = context.create_basic_executor();
@@ -448,6 +508,17 @@ impl Link {
             })
             .map_err(words)?;
         let bodies = Bodies::start(&plan, &node, &shared)?;
+        // The sky: only where the plan has its publisher (a virtual car's), only if asked.
+        let sky = match (sky, world_ros::publisher_qos(&plan, guard::SKY)) {
+            (Some(sky), Some(qos)) => {
+                let publisher = node
+                    .create_publisher::<SkySeed>(guard::SKY.qos(qos))
+                    .map_err(words)?;
+                publisher.publish(sky.message()).map_err(words)?;
+                Some(publisher)
+            }
+            _ => None,
+        };
         thread::Builder::new()
             .name(format!("ros-{domain}"))
             .spawn(move || {
@@ -467,6 +538,7 @@ impl Link {
             _pose: pose,
             attached: None,
             bodies,
+            _sky: sky,
         })
     }
 
@@ -499,18 +571,19 @@ pub struct RosWatch {
 }
 
 impl RosWatch {
-    /// Joins each domain, by its plan (42 the real car's, 61-80 virtual cars').
-    pub fn start(domains: &[u8]) -> Result<Self, String> {
+    /// Joins each domain, by its plan (42 the real car's, 61-80 virtual cars'); with a sky,
+    /// sends it to each virtual car (W2).
+    pub fn start(domains: &[u8], sky: Option<SkySend>) -> Result<Self, String> {
         let plans = domains
             .iter()
             .map(|&d| guard::plan(d).map_err(|e| e.to_string()))
             .collect::<Result<Vec<_>, _>>()?;
-        Self::start_plans(plans)
+        Self::start_plans(plans, sky)
     }
 
     /// Joins each plan's domain. [`RosWatch::start`] is the one to use; this is for the DQ5
     /// measurement and tests, which use test domains.
-    pub fn start_plans(plans: Vec<Plan>) -> Result<Self, String> {
+    pub fn start_plans(plans: Vec<Plan>, sky: Option<SkySend>) -> Result<Self, String> {
         for plan in &plans {
             plan.check().map_err(|e| e.to_string())?;
         }
@@ -518,7 +591,7 @@ impl RosWatch {
         let (tx, rx) = mpsc::sync_channel(QUEUE);
         let links = plans
             .into_iter()
-            .map(|plan| Link::start(plan, tx.clone(), mount))
+            .map(|plan| Link::start(plan, tx.clone(), mount, sky))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             links,
