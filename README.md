@@ -3,14 +3,64 @@
 Single code base for the Ecolo autonomous vehicle (SYSC 4907, Carleton University).
 Goal for Gate 4 (26 Feb 2027): drive from GPS point A to B at 1 m/s and stop within 1 m.
 
+**One stack, real or virtual:** the same software drives the real car and virtual cars in
+a twin of Carleton's campus. ROS 2 Jazzy on the car's computers (the Jetson AGX Orin and
+the Raspberry Pis); Pixi on Macs and other Linux machines. The current release is
+[0.5](docs/release-0.5.md).
+
 **New here? Start with [docs/first-day.md](docs/first-day.md).**
 **Making a change? Read [CONTRIBUTING.md](CONTRIBUTING.md): fork, branch, pull request, merge queue.**
 
-The ROS 2 workspace and spine firmware for Carleton's autonomous vehicle capstone, built
-by the 2026–27 team. Target: **ROS 2 Jazzy on Ubuntu 24.04** on the car's computers (the
-Jetson AGX Orin and the Raspberry Pis); Pixi on Macs and other Linux machines.
+## The commands you want
 
-**Sensors become telemetry, drivers become one command, and ego moves the car.**
+Each is `pixi run <command>`, from this folder. Install first: [Your first day](#your-first-day).
+
+| To | Command |
+|---|---|
+| build our code, then run every test | `pixi run build`, `pixi run test` |
+| start a virtual car: the whole car on the campus, no windows | `pixi run virtualcar` |
+| watch it: the 3D world, the lidar, the map | `pixi run ravensim` |
+| the HUD and the map window, for whichever car runs | `pixi run screens` |
+| several virtual cars, the world sim and one web page for all | `pixi run twin-demo` |
+| the tests: the ladder, in a window or a browser | `pixi run ladder`, `pixi run tests-page` |
+| the real car, one computer at a time | `pixi run car orin` (or `motor_pi`, `laptop`, `all`) |
+| is this laptop ready for car day? | `pixi run car-day-check` |
+| the docs, offline | `pixi run docs`, then open `docs/html/index.html` |
+
+Every command, grouped: [Every command](#every-command), below.
+
+## How it works
+
+Everything flows one way, and each box talks to the next only through ROS topics, so any
+box can be swapped for another that makes the same topics (a real sensor, a virtual one, a
+new algorithm).
+
+```text
+ sensors ──▶ where am I ──▶ drivers propose ──▶ the mux picks one ──▶ ego ──▶ one backend
+ lidar, GPS,  IMU, wheels,   navigation (ours,   locks: e-stop,        the car's   the real car (ESP32)
+ IMU, wheels, GPS, NDT,      Rust), joystick,    watchdog, geofence    limits,     or Ravensim,
+ cameras      two EKFs       RC, keyboard...                           Ackermann   CARLA, a turtle
+```
+
+The parts by name (Ben, 9 Dec): seven on the car, two around it.
+
+| Part | What it does |
+|---|---|
+| RavenPerception | what's around the car: lidar, cameras, radar, lanes, the things tracker |
+| RavenPose | where the car is: IMU, wheels, GPS, NDT, the two EKFs |
+| RavenWorld | the map: tiles, lanes, mapping |
+| RavenPlan | what to do: the route, the rules (stop, yield, pass), the path and speed near the car |
+| RavenControl | how to move: the MPC, then `ego` turns it into steering, throttle and brake |
+| RavenSafety | keeps it safe, never swapped: the command mux, the safety filter, the locks, the watchdogs |
+| RavenSpine | the hardware: the ESP32 firmware, the boards, CAN |
+| RavenSim *(around the car)* | the truth for virtual cars: physics, virtual sensors |
+| RavenView *(around the car)* | every screen: the web page, the HUD, the map |
+
+Many cars can share one world, real and virtual, each on its own ROS network: a car sees
+the others only through its own sensors. Each box in detail: [How it fits](docs/how-it-fits.md);
+the ideas behind it: [How self-driving works](docs/how-self-driving-works.md).
+
+## The pages people ask for
 
 Every page is in [`docs/`](docs/). The ones people ask for most:
 
