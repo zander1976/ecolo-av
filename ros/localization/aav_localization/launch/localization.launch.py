@@ -246,7 +246,7 @@ def generate_launch_description():
         Node(
             package='aav_gps_guard',
             executable='gps_guard',
-            name='gps_guard',
+            name='gps_guard', namespace='/',
             parameters=[use_sim_time, {'cov_scale': ParameterValue(
                 LaunchConfiguration('gps_cov_scale'), value_type=float)}],
             condition=IfCondition(LaunchConfiguration('gps')),
