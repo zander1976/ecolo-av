@@ -15,8 +15,8 @@ use sim_core::sim::{
 };
 use sim_core::world::World;
 
-/// config/sensors/gps_ublox.yaml's GUESS numbers.
-fn ublox() -> GpsModel {
+/// config/sensors/zed_f9r.yaml's GUESS numbers.
+fn zed_f9r() -> GpsModel {
     GpsModel {
         white: 0.3,
         vertical_white: 0.6,
@@ -65,7 +65,7 @@ fn settings(profile: NoiseProfile, lidar: bool) -> Settings {
         profile,
         components: Components {
             gps: GpsComponent {
-                model: ublox(),
+                model: zed_f9r(),
                 ..GpsComponent::default()
             },
             ..Components::default()

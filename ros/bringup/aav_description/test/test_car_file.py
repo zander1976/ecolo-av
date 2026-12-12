@@ -206,7 +206,7 @@ def test_the_virtual_imu_component_reads():
                          'rate': 200.0, 'seed': 11, 'noise': {}}
     assert car_file.component_summary(component) == 'imu_yahboom, imu_link, 200 Hz, seed 11'
     assert car_file.component_summary(None) == ''
-    assert VIRTUAL['slots']['gps']['component']['model'] == 'gps_ublox'
+    assert VIRTUAL['slots']['gps']['component']['model'] == 'zed_f9r'
     assert 'imu' in car_file.KEEPER_SLOTS
 
 
@@ -291,7 +291,7 @@ GPS_SLOT = """  gps:
     topics: [/sensors/gps/fix]
     component: {component}
 """
-GPS_GOOD = '{model: gps_ublox, mount: gps_link, rate: 5, seed: 12}'
+GPS_GOOD = '{model: zed_f9r, mount: gps_link, rate: 5, seed: 12}'
 
 
 def gps_car(component=GPS_GOOD, part='real'):
@@ -299,14 +299,14 @@ def gps_car(component=GPS_GOOD, part='real'):
 
 
 def test_measured_gives_the_gps_its_model_then_the_component_then_typed():
-    model = sensor_models.gps_numbers(sensor_models.load('gps_ublox'))
+    model = sensor_models.gps_numbers(sensor_models.load('zed_f9r'))
     params = car_file.sensor_params(VIRTUAL, 'measured')
     assert {k: params[f'gps_model.{k}'] for k in model} == model
     assert params['gps_model.sky_elevations'] == pytest.approx(
         [math.radians(25), math.radians(50)])
     assert (params['gps_rate'], params['gps_seed']) == (5.0, 12)
     assert params['gps_mount_error_xyz'] == [0.0] * 3
-    overridden = gps_car('{model: gps_ublox, mount: gps_link, rate: 10, seed: 4, '
+    overridden = gps_car('{model: zed_f9r, mount: gps_link, rate: 10, seed: 4, '
                          'noise: {white: 0.5, multipath: {rate: 0.2, size: [1, 3]}}, '
                          'mount_error: {xyz: [0.1, 0, 0]}}')
     params = car_file.sensor_params(overridden, 'measured', None, {'white': 0.7})
@@ -328,10 +328,10 @@ def test_a_perfect_or_missing_gps_reads_no_component():
     with pytest.raises(ValueError, match='gps slot has no component'):
         car_file.sensor_params(bare, 'measured')
     with pytest.raises(ValueError, match='unknown colour'):
-        car_file.sensor_params(gps_car('{model: gps_ublox, mount: gps_link, rate: 5, '
+        car_file.sensor_params(gps_car('{model: zed_f9r, mount: gps_link, rate: 5, '
                                        'noise: {colour: 1}}'), 'measured')
     with pytest.raises(ValueError, match='gps_link'):
-        gps_car('{model: gps_ublox, mount: imu_link, rate: 5}')
+        gps_car('{model: zed_f9r, mount: imu_link, rate: 5}')
 
 
 def test_typed_gps_model_switches():
@@ -344,7 +344,7 @@ def test_typed_gps_model_switches():
 
 
 def test_the_gps_model_file_is_marked_guess_and_reads():
-    model = sensor_models.load('gps_ublox')
+    model = sensor_models.load('zed_f9r')
     assert model['kind'] == 'gps' and model['source'] == 'GUESS'
     n = sensor_models.gps_numbers(model)
     assert set(n) == set(sensor_models.GPS_KEYS) | {'sky_elevations'}

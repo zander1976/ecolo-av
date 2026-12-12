@@ -27,10 +27,10 @@ slots:
     ready_topic: /sensors/gps/fix
     # The virtual GPS, under sensor_noise:=measured (physics and sensor parts, step 2;
     # plain, the default, ignores it): drift, multipath and dropouts near the world's
-    # buildings. Its noise: config/sensors/gps_ublox.yaml (GUESS until an RTK drive).
+    # buildings. Its noise: config/sensors/zed_f9r.yaml (GUESS until an RTK drive).
     # world and off read no component. mount_error: xyz only (an antenna has no turn).
     component:
-      model: gps_ublox
+      model: zed_f9r
       mount: gps_link
       mount_error: {xyz: [0, 0, 0], rpy: [0, 0, 0]}
       rate: 5                      # Hz, as today

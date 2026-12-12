@@ -95,7 +95,7 @@ docs/designs/2026-12-06_physics-and-sensor-parts.md): today the IMU's model
 error, from car_file:= (empty: the default virtual car's, config/cars/virtual.yaml).
 imu_model.<key>:=<number> (gyro_white, accel_bias_walk...) typed by hand wins over the
 car file and the model file (aav_description car_file.py sensor_params). Since step 2 the
-GPS's too (config/sensors/gps_ublox.yaml, GUESS until an RTK drive): a slow drift, and
+GPS's too (config/sensors/zed_f9r.yaml, GUESS until an RTK drive): a slow drift, and
 near the world's buildings jumps and no fix, with a covariance that grows with them;
 gps_model.<key>:=<number> (white, drift_sigma, multipath_rate...) typed by hand wins.
 

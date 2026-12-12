@@ -15,7 +15,7 @@
 //!
 //! The buildings are the ones the simulator already knows: the world's scene, the same
 //! triangles the lidar's rays hit. The numbers come from `aav_description`'s
-//! `config/sensors/gps_ublox.yaml` (every one a GUESS until an RTK drive), overridden by the
+//! `config/sensors/zed_f9r.yaml` (every one a GUESS until an RTK drive), overridden by the
 //! car file's component (`noise:`), then by a `gps_model.<key>:=` switch typed by hand.
 
 use crate::geo::Geodetic;
@@ -162,7 +162,7 @@ impl Multipath {
     };
 }
 
-/// A GPS type's noise: one sensor model file (`gps_ublox.yaml`).
+/// A GPS type's noise: one sensor model file (`zed_f9r.yaml`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GpsModel {
     /// m, 1 sigma, each fix, east and north each, under an open sky.
@@ -401,8 +401,8 @@ mod tests {
     use crate::math::Pose;
     use crate::scene::Mesh;
 
-    /// gps_ublox.yaml's GUESS numbers.
-    fn ublox() -> GpsModel {
+    /// zed_f9r.yaml's GUESS numbers.
+    fn zed_f9r() -> GpsModel {
         GpsModel {
             white: 0.3,
             vertical_white: 0.6,
@@ -451,7 +451,7 @@ mod tests {
 
     #[test]
     fn sixteen_rays_round_the_sky() {
-        let sky = ublox().sky;
+        let sky = zed_f9r().sky;
         let rays: Vec<Vec3> = sky.directions().collect();
         assert_eq!(rays.len(), 16);
         assert!(rays.iter().all(|r| (r.length() - 1.0).abs() < 1e-12));
@@ -471,13 +471,13 @@ mod tests {
             &Mesh::cuboid(Vec3::new(400.0, 1.0, 40.0)),
             &Pose::from_xyz_rpy([0.0, 10.0, 20.0], [0.0; 3]),
         );
-        let view = ublox().sky.look(&scene, Vec3::new(0.0, 0.0, 1.4));
+        let view = zed_f9r().sky.look(&scene, Vec3::new(0.0, 0.0, 1.4));
         // North, north-east and north-west, both elevations: 6 of 16; east and west run
         // along it.
         assert_eq!(view.blocked, 6.0 / 16.0);
         assert!(view.toward.1 > 0.5 && view.toward.0.abs() < 1e-9);
         assert_eq!(
-            ublox().sky.look(&Scene::new(Vec::new()), Vec3::default()),
+            zed_f9r().sky.look(&Scene::new(Vec::new()), Vec3::default()),
             SkyView::OPEN
         );
         assert_eq!(
@@ -495,7 +495,7 @@ mod tests {
         for seed in 0..40 {
             let model = GpsModel {
                 white: 0.0,
-                ..ublox()
+                ..zed_f9r()
             };
             let east: Vec<f64> = run(model, seed, SkyView::OPEN, fixes)
                 .iter()
@@ -517,7 +517,7 @@ mod tests {
         let tau = -(lag as f64 * 0.2) / c.ln();
         assert!((tau - 300.0).abs() < 90.0, "drift tau {tau}");
         // Under an open sky the sigma says white and drift, nothing more.
-        let first = run(ublox(), 1, SkyView::OPEN, 1)[0];
+        let first = run(zed_f9r(), 1, SkyView::OPEN, 1)[0];
         assert!((first.horizontal_sigma - 0.3_f64.hypot(1.0)).abs() < 1e-12);
         assert_eq!(first.status, FixStatus::Fix);
     }
@@ -532,7 +532,7 @@ mod tests {
         let model = GpsModel {
             white: 0.0,
             drift_sigma: 0.0,
-            ..ublox()
+            ..zed_f9r()
         };
         let errors = run(model, 3, sky, 30_000);
         let most = errors
@@ -560,7 +560,7 @@ mod tests {
         let model = GpsModel {
             white: 0.0,
             drift_sigma: 0.0,
-            ..ublox()
+            ..zed_f9r()
         };
         let errors = run(model, 5, sky, 30_000);
         let biggest_step = errors
@@ -580,7 +580,7 @@ mod tests {
         let model = GpsModel {
             white: 0.0,
             drift_sigma: 0.0,
-            ..ublox()
+            ..zed_f9r()
         };
         let errors = run(model, 7, sky, 30_000);
         assert!(errors.iter().any(|e| e.offset.x > 1.0));
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn boxed_in_there_is_no_fix_and_the_way_out_has_hysteresis() {
-        let mut gps = GpsNoise::new(ublox(), Noise::portable(9));
+        let mut gps = GpsNoise::new(zed_f9r(), Noise::portable(9));
         let at = |blocked| SkyView {
             blocked,
             toward: (0.0, 0.0),
@@ -602,7 +602,7 @@ mod tests {
         // Sitting at the edge, 0.5 blocked: once in, multipath doesn't flicker out.
         let mut flips = 0;
         let mut was = false;
-        let mut gps = GpsNoise::new(ublox(), Noise::portable(10));
+        let mut gps = GpsNoise::new(zed_f9r(), Noise::portable(10));
         for _ in 0..100 {
             gps.read(at(0.5), 0.2);
             flips += usize::from(gps.in_multipath != was);
@@ -616,7 +616,7 @@ mod tests {
         let model = GpsModel {
             drift_sigma: 0.0,
             multipath: Multipath::OFF,
-            ..ublox()
+            ..zed_f9r()
         };
         let spread = |blocked: f64| {
             let sky = SkyView {
@@ -640,8 +640,8 @@ mod tests {
             blocked: 0.5,
             toward: (0.3, 0.3),
         };
-        assert_eq!(run(ublox(), 4, sky, 500), run(ublox(), 4, sky, 500));
-        assert_ne!(run(ublox(), 4, sky, 50), run(ublox(), 5, sky, 50));
+        assert_eq!(run(zed_f9r(), 4, sky, 500), run(zed_f9r(), 4, sky, 500));
+        assert_ne!(run(zed_f9r(), 4, sky, 50), run(zed_f9r(), 5, sky, 50));
         let perfect = run(GpsModel::default(), 4, sky, 50);
         assert!(perfect.iter().all(|e| e.offset == Vec3::default()
             && e.horizontal_sigma == 0.0

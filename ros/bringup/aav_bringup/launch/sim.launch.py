@@ -111,7 +111,7 @@ bench's argument names:
                       virtual one): the IMU's model (config/sensors/imu_yahboom.yaml,
                       GUESS until measured on the stand), 200 Hz, its seed, its mount
                       error; imu_model.<key>:=<number> typed by hand wins (physics and
-                      sensor parts, step 1). The GPS's (config/sensors/gps_ublox.yaml,
+                      sensor parts, step 1). The GPS's (config/sensors/zed_f9r.yaml,
                       GUESS): drift, and jumps and no fix near buildings, its covariance
                       growing with them; gps_model.<key>:=<number> wins (step 2)
   run_info            always: which algorithms the run uses, from these arguments, on

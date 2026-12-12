@@ -1,8 +1,9 @@
-# The car's GPS receiver's noise (a u-blox without RTK, aav_gps): a sensor model file.
+# The u-blox ZED-F9R's noise, without RTK: a sensor model file. The car's receiver until 3 Dec
+# (its antenna input failed; the car has a NEO-M9N since: neo_m9n.yaml). Kept as history.
 #
 # docs/designs/2026-12-06_physics-and-sensor-parts.md, section 6 and step 2. Read by
 # aav_description car_file.py sensor_params() when a virtual car's gps component names
-# `model: gps_ublox` and the run says sensor_noise:=measured. Ravensim adds it (sim-core
+# `model: zed_f9r` and the run says sensor_noise:=measured. Ravensim adds it (sim-core
 # sensors/gps.rs); the covariance it sends grows with it, and sim_gps passes it on.
 #
 # EVERY NUMBER HERE IS A GUESS until an RTK drive on the campus measures the real

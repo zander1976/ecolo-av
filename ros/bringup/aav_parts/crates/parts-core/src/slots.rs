@@ -347,7 +347,7 @@ mod tests {
         );
         assert_eq!(
             gps.component.as_deref(),
-            Some("gps_ublox, gps_link, 5 Hz, seed 12")
+            Some("zed_f9r, gps_link, 5 Hz, seed 12")
         );
         assert_eq!(slots[0].component, None);
     }
