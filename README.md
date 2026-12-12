@@ -16,7 +16,7 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 
 | Page | What it's for |
 |---|---|
-| [0.4-rc1 on the car](docs/history/release-0.4-rc1.md) | the release candidate: install it on the car, what to check first, what is untested there ([the release](docs/history/release-0.4.md)) |
+| [Release 0.5](docs/release-0.5.md) | the current release: what's new since 0.4-rc1, how to run it, what has run on the car, what's left ([0.4-rc1](docs/history/release-0.4-rc1.md), the last one) |
 | [Status](docs/status.md) | what works, where and when it last ran, and what's next |
 | [The plan](docs/plan.md) | what's left to build, in order, by the gates |
 | [Features](docs/features.md) | what the software does, why, and who built it |

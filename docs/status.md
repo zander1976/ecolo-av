@@ -1,6 +1,6 @@
 # Status: what works and what doesn't yet
 
-Where things stand on 30 November 2026 (before the exam break; the next car day: [Before the live car test](before-the-car.md)). Each row carries the date of its last run: a
+Where things stand on 12 December 2026: release 0.5, [what's in it](release-0.5.md) (the next car day: [Before the live car test](before-the-car.md)). Each row carries the date of its last run: a
 row dated October hasn't been run again unless it says so. The newest work is in
 [Since 20 November](#since-20-november) and [Since 16 November](#since-16-november); the older "Next" lists are in
 [the status log](history/status-log.md).
@@ -23,6 +23,11 @@ The work left is in `TODO.md` and [The plan](plan.md).
 | 6 Nov | "drive as is", nothing of ours flashed or installed: the car didn't move (a fuse and a circuit board, Ben), then moved forward | `docs/history/audit-2026-11-06-car.md` |
 | 13 Nov | the car drove "and stopped well" (Ben), with **only the localization update installed**. The full suite isn't on the car yet | `docs/history/messages-2026-11-13.md`: no recording, numbers or audit page in the repo yet |
 | 18 Nov | the team upgraded the car (Ben: "People are upgrading the car now"). 0.4-rc1 was ready to install ([on the car](history/release-0.4-rc1.md)); the ESP32 flash and Motor Pi upgrade rehearsed the night before, the ESP32 in QEMU ([rehearsal](history/rehearsal-2026-11-18.md)). The Orin moves to JetPack 7.2 or newer: the hardware lead's call | no result of that day in the repo yet: until one is, our stack is [[untested]] on the car |
+| 28 Nov | the **Rust ESP32** drives the car, replacing the 2025-26 C++ (start at 475/525, steer at 2.2 rad/s) | #52 (Arsh) |
+| 2-3 Dec | the RC's **Eco and Sport** modes; the open loop says 0.9 m/s at full throttle | #60 (Senura), #65 (Arsh) |
+| 3 Dec | the ZED-F9R's antenna input failed; a **NEO-M9N** went on the car | [the GPS guide](learn-gps.md#3-our-receiver-u-blox-neo-m9n), #80 (Senura) |
+| 4 Dec | a 22-minute RC drive, about 1.2 km: a 3D GPS fix in every one of 13,449 epochs | bag `2026-12-04-0126_full-route-2` |
+| 8 Dec | 18 measured values into `vehicle.yaml` (T5.5) | #69 (Arsh) |
 
 So every row below is [[untested]] on the car unless it says otherwise. What goes on the
 car, in what order: [Rolling out](history/rollout.md).
@@ -184,7 +189,7 @@ Ravensim on a Mac unless the row says so; none of it on the car yet.
 | Check | Result |
 |---|---|
 | `colcon build`, Jazzy | [[works]] on Linux and the Mac: 37 packages on 25 Oct; 51 on 13 Nov; 72 on 18 Nov (counted by `package.xml`), plus two Bevy crates outside colcon |
-| `pixi run test`: build, tests, lint, `colcon test` | [[works]] 25 Oct: 1110 tests, 0 failures, 4 skipped, 37 packages. 3 Nov (0.2): 1575 tests, 0 failures. 15 Nov: 1934 tests, 0 failures, 6 skipped, 54 packages. CI runs it on Linux (x86_64 and 64-bit ARM) for every pull request and every push to `main` |
+| `pixi run test`: build, tests, lint, `colcon test` | [[works]] 12 Dec (0.5, the fork's `checks`): 2,374 tests, 0 failures, 8 skipped, 81 packages. 25 Oct: 1110 tests, 0 failures, 4 skipped, 37 packages. 3 Nov (0.2): 1575 tests, 0 failures. 15 Nov: 1934 tests, 0 failures, 6 skipped, 54 packages. CI runs it on Linux (x86_64 and 64-bit ARM) for every pull request and every push to `main` |
 | Live graph vs `docs/interfaces.yaml`: turtle, sim, road, replay and bench | [[works]] 0 failures each (sim and road again on 15 Oct, after the topic renaming) |
 | `pixi run bench-check` (`--perception`, `--lane`, `--obstacle`) | [[works]] on `main`, 11 Oct: the default checks, the stop sign, lane keeping and the obstacle |
 | Sim, headless: drive commands (the keyboard's topic) and goals | [[works]] (Ravensim) |
@@ -205,15 +210,14 @@ are in `docs/history/audit-2026-10-10-*.md`.
 
 ## Next
 
-The work list is [TODO.md](../TODO.md): first the plan "A clean slate, then one stack"
-(Ben, 2 Dec), one phase a pull request. The "Next" of 18 Nov is in
-[the status log](history/status-log.md).
+The work list is [TODO.md](../TODO.md); what 0.5 still needs is in
+[Release 0.5](release-0.5.md#before-05-is-done). The "Next" of 30 Nov (the clean slate's
+phases 0-3, all done) and of 18 Nov are in [the status log](history/status-log.md).
 
-| # | Next | TODO |
-|---|---|---|
-| 0 | The docs: one TODO, snapshots to history, [Try the car](try-the-car.md) | Phase 0 |
-| 1 | The coasting bug: a command of almost zero must brake (the watchdog's OVERSPEED) | Phase 1 |
-| 2 | Two designs: the one MPC; one lane map, ours | Phase 2 |
-| 3 | The trajectory, `replan_from:=path` and the smooth lane join the defaults; the one MPC built | Phase 3 |
-| 4 | One map: our lane format in the tiles; the Pi reads them from its own disk | Phase 4 |
-| waits | The car: the Orin on JetPack 7.2, then the ladder rung by rung | Phase 5 |
+| # | Next |
+|---|---|
+| 1 | #79, then the fork's `checks`, `imports` and `night-fixes` as pull requests |
+| 2 | Gate 3, closed loop (18 Dec): steering, wheel speed and brake read back |
+| 3 | The GPS retune for the NEO-M9N, and the EKF against a drifting GPS ([world systems](designs/2026-12-12_world-systems.md), step 1) |
+| 4 | The browser takes the last local windows' jobs; each window deleted once its twin works |
+| 5 | The car: the Orin on JetPack 7.2, then the ladder rung by rung |

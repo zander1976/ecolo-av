@@ -24,11 +24,10 @@ moves the car.**
 | You are | Start with |
 |---|---|
 | after what we built, on one page to share | [What we built](what-we-built.md) |
-| after the release we are working toward | [0.4-rc1: start here](history/release-0.4.md) |
-| after everything on one page | [Overview](history/overview.md) |
-| after what this version does, at a glance | [Release notes](history/release-notes.md) |
+| after the current release: what's new, how to run it, what's left | [Release 0.5](release-0.5.md) |
 | after what works today, and what's next | [Status](status.md); the work list is `TODO.md` |
-| after where it's heading | two designs, proposed, not built: [one shape](designs/2026-11-13_one-shape.md), [the whole car](designs/2026-11-14_the-whole-car.md) |
+| after where it's heading | [the digital twin](designs/2026-12-03_digital-twin.md) (built), [world systems](designs/2026-12-12_world-systems.md) (proposed) |
+| after the older releases | [0.4-rc1](history/release-0.4-rc1.md), [0.2 and 0.3](history/release-notes.md) |
 | new to the team | [Your first day](first-day.md), then [Try the car](try-the-car.md), and your card in [Starting points](team.md) |
 | making a change | [CONTRIBUTING.md](../CONTRIBUTING.md): fork, branch, pull request, merge queue |
 | new to the car, or to ROS | [The car, box by box](learn-car.md), then [A command's journey](learn-journey.md); words in the [Glossary](glossary.md) |
