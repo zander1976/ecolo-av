@@ -1,14 +1,11 @@
 """ndt_map: the truth at a cloud's stamp, the points into the map, thinning, the files."""
 
 import math
-from pathlib import Path
 import struct
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ndt_map as m  # noqa: E402
-import numpy as np  # noqa: E402
-import pytest  # noqa: E402
+import ndt_map as m
+import numpy as np
+import pytest
 
 MOUNT = ([0.9, 0.0, 1.8], [0.0, 0.0, 0.0])      # vehicle.yaml's lidar_link
 CAR = {'vehicle': {'body': {'length': 2.0, 'width': 1.0, 'rear_overhang': 0.2}},

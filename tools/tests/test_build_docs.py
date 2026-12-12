@@ -1,11 +1,7 @@
 """tools/build_docs.py: where the built pages' links go, on a laptop and on the site."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import build_docs  # noqa: E402
+import build_docs
 
 BLOB = 'https://github.com/AAV-2025-2026/ecolo-av/blob/main/'
 

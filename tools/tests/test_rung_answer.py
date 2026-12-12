@@ -1,14 +1,11 @@
 """A rung's answer from a run's own files (tools/rung_answer.py): no ROS."""
 import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ladder  # noqa: E402
-import pytest  # noqa: E402
-import rung_answer as ra  # noqa: E402
-import step_response as sr  # noqa: E402
-import yaml  # noqa: E402
+import ladder
+import pytest
+import rung_answer as ra
+import step_response as sr
+import yaml
 
 DT = 0.02
 RUNG = ladder.find(ladder.load_rungs(), 'stands')

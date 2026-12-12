@@ -1,12 +1,9 @@
 """Tests for tools/compare_detectors.py and tools/sim_frames.py: no models, no network."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import compare_detectors as cd  # noqa: E402
-import sim_frames  # noqa: E402
+import compare_detectors as cd
+import sim_frames
 
 
 def test_class_names_from_every_model():

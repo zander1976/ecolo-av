@@ -2,14 +2,12 @@
 
 import math
 from pathlib import Path
-import sys
 from types import SimpleNamespace as NS
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ekf_views_core as core  # noqa: E402
-import numpy as np  # noqa: E402
-import pytest  # noqa: E402
-import yaml  # noqa: E402
+import ekf_views_core as core
+import numpy as np
+import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWS = yaml.safe_load((ROOT / 'tools' / 'ekf_views.yaml').read_text())['views']

@@ -1,13 +1,10 @@
 """The campus's roads as a Lanelet2 map (tools/campus_lanelet.py)."""
 
 import math
-from pathlib import Path
-import sys
 from xml.etree import ElementTree
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 campus_lanelet = pytest.importorskip('campus_lanelet')
 
 

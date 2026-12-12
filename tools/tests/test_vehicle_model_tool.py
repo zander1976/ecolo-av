@@ -1,13 +1,10 @@
 """vehicle_model: the tables print, and Gazebo's steering gain is read from the xacro."""
 
-from pathlib import Path
 import re
-import sys
 
 import pytest
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
     import vehicle_model as tool
     HAVE_SCIPY = True
@@ -97,7 +94,6 @@ def actuator_keys():
 
 def ego_params_uses(keys):
     """Return the actuators: keys vehicle.ego_params reads: each gets its own number."""
-    sys.path.insert(0, str(tool.ROOT / 'ros/bringup/aav_description'))
     from aav_description import vehicle
     cfg = yaml.safe_load(tool.VEHICLE_YAML.read_text())
     marks = {k: 1000.0 + i for i, k in enumerate(sorted(keys))}

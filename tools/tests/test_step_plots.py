@@ -2,11 +2,8 @@
 
 import math
 import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import step_plots  # noqa: E402
+import step_plots
 
 
 def test_the_test_name_comes_from_the_run_folder():

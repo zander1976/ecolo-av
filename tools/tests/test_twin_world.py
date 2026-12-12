@@ -1,12 +1,9 @@
 """Tests for tools/twin_world.py: a Ravensim world from a labelled map (TODO 253)."""
 
-from pathlib import Path
-import sys
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 pytest.importorskip('cv2')       # campus_world's meshes
 import twin_world as tw  # noqa: E402
 

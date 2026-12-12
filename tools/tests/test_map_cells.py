@@ -1,14 +1,10 @@
 """tools/map_cells.py: the map's static cells (no ROS)."""
 
-from pathlib import Path
 import struct
-import sys
 
+import map_cells
 import numpy as np
 import yaml
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import map_cells  # noqa: E402, I100
 
 WORLD = """<sdf version="1.9"><world name="aav">
   <include><uri>model://stop_sign</uri><name>stop_sign_0</name>

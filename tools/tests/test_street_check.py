@@ -1,13 +1,10 @@
 """The three-point turn's numbers (tools/street_check.py)."""
 
 import math
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-import street_check  # noqa: E402
+import street_check
 
 BODY = {'length': 2.0, 'width': 1.0, 'rear_overhang': 0.2}
 

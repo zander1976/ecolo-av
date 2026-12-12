@@ -1,10 +1,7 @@
 """safety_filter_report: the sums, on made-up drives (no ROS)."""
 
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import safety_filter_report as sfr  # noqa: E402
+import safety_filter_report as sfr
 
 
 def row(t, v_in, v_out, stop_m=1.0, rules=(), driver='ai', **more):

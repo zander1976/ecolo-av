@@ -8,13 +8,11 @@ opened, and no command runs (a fake runner, or --dry-run).
 from datetime import datetime
 from pathlib import Path
 import subprocess
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import esp32_first_check as fc  # noqa: E402
-import esp32_walk as walk  # noqa: E402
-import esp32_walk_steps as ws  # noqa: E402
-import pytest  # noqa: E402
+import esp32_first_check as fc
+import esp32_walk as walk
+import esp32_walk_steps as ws
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent

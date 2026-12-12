@@ -1,12 +1,9 @@
 """heading_check: its sums, without Gazebo."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import heading_check as hc  # noqa: E402
-import pytest  # noqa: E402
+import heading_check as hc
+import pytest
 
 
 def test_errors_are_split_into_forward_and_reversing_and_standing_still_is_left_out():

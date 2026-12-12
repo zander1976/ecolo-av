@@ -1,12 +1,9 @@
 """topic_load: the rates, sizes and loads `pixi run measure bandwidth` prints, on fake messages."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import pytest  # noqa: E402
-import topic_load as t  # noqa: E402
+import pytest
+import topic_load as t
 
 CAMERA = 640 * 360 * 3 + 60     # a Gazebo picture: RGB pixels and a small header
 

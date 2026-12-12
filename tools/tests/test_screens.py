@@ -5,10 +5,8 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import pytest  # noqa: E402
-import screens  # noqa: E402
+import pytest
+import screens
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SIM_HEARD = {'simulator': True, 'message': ''}

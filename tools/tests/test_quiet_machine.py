@@ -1,10 +1,6 @@
 """Is this computer quiet enough to judge the car (tools/quiet_machine.py)? No ROS."""
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import quiet_machine as qm  # noqa: E402
+import quiet_machine as qm
 
 PS = ''.join((
     '  101 /x/install/aav_simulator/lib/aav_simulator/simulator --ros-args -r __node:=simulator',

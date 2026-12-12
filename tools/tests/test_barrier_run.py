@@ -5,13 +5,9 @@ The MPC's barriers, off by default (aav_mpc_lag's README, Barriers).
 """
 
 import math
-import os
-import sys
 
+import barrier_run as br
 import pytest
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-import barrier_run as br  # noqa: E402, I100 - beside the tests' folder
 
 BODY = br.Body(rear=-0.5, front=1.5, half_width=0.5)
 RADIUS = 0.25

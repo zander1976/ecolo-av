@@ -1,11 +1,7 @@
 """tools/sim_moves.py: the 3 m drive's hold works out (no ROS needed)."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import sim_moves  # noqa: E402
+import sim_moves
 
 
 def test_the_whole_drive_is_the_metres_asked():

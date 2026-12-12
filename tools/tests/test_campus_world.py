@@ -2,13 +2,10 @@
 
 import math
 from pathlib import Path
-import sys
 
+import campus_world as c
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import campus_world as c  # noqa: E402, I100
 
 OSM = """<osm>
  <node id="1" lat="0" lon="0"/><node id="2" lat="0" lon="10"/>

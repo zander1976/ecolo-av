@@ -1,10 +1,7 @@
 """Tests for tools/net_map.py: the parts that need no network."""
 
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import net_map  # noqa: E402
+import net_map
 
 MAC_ARP = """\
 ? (192.168.1.41) at 34:19:4d:95:95:2c on en0 ifscope [ethernet]

@@ -7,10 +7,8 @@ its colours included); the JSON lines are firmware/status/golden.jsonl's.
 
 import json
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import esp32_first_check as fc  # noqa: E402
+import esp32_first_check as fc
 
 GOLDEN = Path(__file__).resolve().parents[2] / 'firmware/status/golden.jsonl'
 BUILD = 'abc1234'

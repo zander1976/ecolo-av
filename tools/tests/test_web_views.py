@@ -15,18 +15,15 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import warnings
 
 import pytest
+import web_views_check
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'ros' / 'hud' / 'aav_web_views'
 DIST = APP / 'dist'
 WARN_BYTES = 15 * 1000 * 1000
-
-sys.path.insert(0, str(ROOT / 'tools'))
-import web_views_check  # noqa: E402
 
 
 def built():

@@ -1,14 +1,10 @@
 """Tests for tools/label_core.py: camera boxes onto lidar points, into labels (TODO 252)."""
 
 import math
-from pathlib import Path
-import sys
 
+import label_core as lc
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import label_core as lc  # noqa: E402, I100
 
 CAM = lc.Camera.pinhole('front_left', 640, 360, 343.0, (1.75, 0.29, 1.55))
 

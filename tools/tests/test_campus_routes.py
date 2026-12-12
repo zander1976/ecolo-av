@@ -1,13 +1,9 @@
 """tools/campus_routes.py: the routes, each car's route and start, the tour, stuck, the numbers."""
 
 import math
-from pathlib import Path
-import sys
 
+import campus_routes as cr
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import campus_routes as cr  # noqa: E402, I100
 
 FENCE = 600.0   # m: the campus's geofence round where a car starts (sim.launch.py)
 

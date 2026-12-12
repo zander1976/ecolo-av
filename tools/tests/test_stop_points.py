@@ -1,14 +1,10 @@
 """The stop-point check's maths (tools/stop_points.py)."""
 
 import math
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-from stop_points import (along, at, Sample, slowing_start, Stop, stopped,  # noqa: E402
+from stop_points import (along, at, Sample, slowing_start, Stop, stopped,
                          tolerance)
 
 

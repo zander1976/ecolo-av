@@ -1,12 +1,9 @@
 """stalls: late messages and topics quiet together, as `pixi run measure timing` counts them."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import pytest  # noqa: E402
-import stalls as s  # noqa: E402
+import pytest
+import stalls as s
 
 
 def steady(hz, seconds, start=0.0, holes=()):

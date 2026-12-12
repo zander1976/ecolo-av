@@ -1,19 +1,11 @@
 """The numbers behind rungs 2 to 4 (tools/rung_measures.py), on a pretend car: no ROS."""
 from dataclasses import replace
 import math
-import os
-import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(HERE, '..'))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests', 'test'))
-
-import conftest  # noqa: E402,F401  (the actuator tests' source tree: ego, the car model)
-from aav_actuator_tests import procedures as pr  # noqa: E402,I100
-from aav_description.car_model import ActuatorConfig  # noqa: E402
-import fake_car  # noqa: E402
-import rung_measures as rm  # noqa: E402
+from aav_actuator_tests import procedures as pr
+from aav_description.car_model import ActuatorConfig
+import fake_car
+import rung_measures as rm
 
 SETTINGS = pr.Settings(cap=3.0)
 META = {'wheelbase': 1.561, 'max_steering': 0.5, 'vehicle_yaml': {}}
@@ -135,7 +127,6 @@ def test_rung_4_has_a_route_on_the_dry_runs_road_clear_of_the_stop_sign():
 
 
 def test_every_rung_4_start_in_the_ladder_is_its_routes_start():
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
     import ladder
     navigate = ladder.find(ladder.load_rungs(), 'navigate')
     for world, start in navigate['start'].items():

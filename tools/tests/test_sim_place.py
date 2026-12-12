@@ -1,12 +1,8 @@
 """Putting the open simulator's car at a rung's start (tools/sim_place.py): no ROS."""
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ladder  # noqa: E402
-import sim_place  # noqa: E402
+import ladder
+import sim_place
 
 
 def test_each_built_ground_rung_has_a_start_in_the_dry_runs_world():

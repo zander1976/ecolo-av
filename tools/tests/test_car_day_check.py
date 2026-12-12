@@ -2,10 +2,8 @@
 
 from pathlib import Path
 import re
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import car_day_check as cdc  # noqa: E402
+import car_day_check as cdc
 
 ROOT = Path(__file__).resolve().parents[2]
 HEAD = 'f5730bef0123456789abcdef0123456789abcdef'

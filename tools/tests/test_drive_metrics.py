@@ -1,13 +1,10 @@
 """drive_metrics: the numbers controller_compare.py reports, on made-up drives."""
 
 import math
-from pathlib import Path
-import sys
 import xml.etree.ElementTree as ET
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import drive_metrics as m  # noqa: E402
-import pytest  # noqa: E402
+import drive_metrics as m
+import pytest
 
 BODY = (2.0, 1.0, 0.2)      # length, width, rear overhang: vehicle.yaml's body
 

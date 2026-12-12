@@ -2,16 +2,12 @@
 
 import math
 import os
-import sys
 
+from aav_description import vehicle
 import pytest
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-from tight_turn import (files_body, judge, path_curvature, ROOT, TURN_CURVATURE,  # noqa: E402
+from tight_turn import (files_body, judge, path_curvature, ROOT, TURN_CURVATURE,
                         TURN_SPEED, turn_speed)
 
-from aav_description import vehicle  # noqa: E402, I100  (tight_turn puts it on the path)
 
 VEHICLE = os.path.join(ROOT, 'ros', 'bringup', 'aav_description', 'config', 'vehicle.yaml')
 

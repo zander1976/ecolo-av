@@ -1,12 +1,9 @@
 """Tests for tools/elf2uf2.py: Pico 2 programs into UF2 files, on made-up ELF files."""
 
-from pathlib import Path
 import struct
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import elf2uf2  # noqa: E402
-import pytest  # noqa: E402
+import elf2uf2
+import pytest
 
 FLASH = 0x1000_0000
 START, END = 0xFFFF_DED3, 0xAB12_3579        # a block's markers (datasheet Table 487)

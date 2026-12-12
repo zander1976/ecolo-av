@@ -1,13 +1,9 @@
 """Rung 7's numbers (tools/people_measures.py) and its answer (rung_ground's `things`)."""
 import json
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
-import people_measures as pm  # noqa: E402
-import rung_ground  # noqa: E402
+import people_measures as pm
+import rung_ground
 
 
 def drive(speeds, x0=0.0, dt=0.1, t0=0.0):

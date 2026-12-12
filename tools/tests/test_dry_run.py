@@ -1,13 +1,10 @@
 """The dry run's plan and its stop (tools/dry_run.py): no ROS, no simulator."""
 import os
 import subprocess
-import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import dry_run  # noqa: E402
-import pytest  # noqa: E402
+import dry_run
+import pytest
 
 
 def test_the_simulator_comes_first_with_what_every_rung_needs():

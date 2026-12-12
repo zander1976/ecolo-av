@@ -2,14 +2,11 @@
 
 import importlib.util
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ndt_map  # noqa: E402
-import numpy as np  # noqa: E402
-import pytest  # noqa: E402
-import slam_map as sm  # noqa: E402
+import ndt_map
+import numpy as np
+import pytest
+import slam_map as sm
 
 HAVE_SCIPY = importlib.util.find_spec('scipy') is not None
 needs_scipy = pytest.mark.skipif(not HAVE_SCIPY, reason='scipy is not here')

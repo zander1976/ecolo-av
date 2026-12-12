@@ -1,11 +1,7 @@
 """measure onnx's verdicts, without ONNX Runtime or a model."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import onnx_measure as om  # noqa: E402
+import onnx_measure as om
 
 
 def test_reads_core_mls_share_of_the_graph():

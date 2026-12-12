@@ -1,11 +1,7 @@
 """tools/costmap_diff.py: two costmaps compared where they overlap."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import costmap_diff  # noqa: E402
+import costmap_diff
 
 
 def grid(ox, oy, w, h, data, res=1.0):

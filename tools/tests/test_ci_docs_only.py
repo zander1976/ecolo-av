@@ -4,9 +4,7 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ci_docs_only  # noqa: E402
+import ci_docs_only
 
 SCRIPT = os.path.join(os.path.dirname(__file__), '..', 'ci_docs_only.py')
 

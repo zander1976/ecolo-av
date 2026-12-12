@@ -1,12 +1,9 @@
 """state_space_demo: the teaching simulator agrees with the textbook and with hand sums."""
 
 import math
-from pathlib import Path
-import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
     import numpy as np
     import state_space_demo as ss

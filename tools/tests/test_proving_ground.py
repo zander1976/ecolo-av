@@ -1,15 +1,11 @@
 """The proving ground (tools/proving_ground.py): current in git, its stations, room round them."""
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import proving_ground as pg  # noqa: E402
-import pytest  # noqa: E402
-import rung_measures as rm  # noqa: E402
-import rung_things  # noqa: E402
-import yaml  # noqa: E402
+import proving_ground as pg
+import pytest
+import rung_measures as rm
+import rung_things
+import yaml
 
 ROOT = pg.ROOT
 RUNGS = yaml.safe_load((ROOT / 'tools' / 'ladder' / 'rungs.yaml').read_text())['rungs']

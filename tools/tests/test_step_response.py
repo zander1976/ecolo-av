@@ -1,12 +1,8 @@
 """How a measured value follows what was asked (tools/step_response.py): no ROS, no files."""
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import pytest  # noqa: E402
-import step_response as sr  # noqa: E402
+import pytest
+import step_response as sr
 
 DT = 0.02
 

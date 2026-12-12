@@ -1,12 +1,10 @@
 """esp32_qemu: reading the firmware's log, and judging a heartbeat cycle from it."""
 
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import esp32_qemu as q  # noqa: E402
-from aav_legacy.legacy_protocol import unpack_frame_v2  # noqa: E402,I100
-import pytest  # noqa: E402
+from aav_legacy.legacy_protocol import unpack_frame_v2
+import esp32_qemu as q
+import pytest
 
 # Lines as the firmware prints them on UART0, colour codes and all.
 EVENT = ('\x1b[32mINFO - EVENT t=1415 mode=Manual armed=false estop=true throttle=0.00 '

@@ -1,20 +1,13 @@
 """The answers of rungs 2 to 4 (tools/rung_ground.py) from pretend runs' folders: no ROS."""
 import csv
 import os
-import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(HERE, '..'))
-sys.path.insert(0, os.path.join(ROOT, 'ros', 'drivers', 'aav_actuator_tests', 'test'))
-
-import conftest  # noqa: E402,F401  (the actuator tests' source tree)
-from aav_actuator_tests import procedures as pr  # noqa: E402,I100
-from aav_actuator_tests.reports import COLUMNS  # noqa: E402
-import fake_car  # noqa: E402
-import ladder  # noqa: E402
-import rung_answer as ra  # noqa: E402
-import yaml  # noqa: E402
+from aav_actuator_tests import procedures as pr
+from aav_actuator_tests.reports import COLUMNS
+import fake_car
+import ladder
+import rung_answer as ra
+import yaml
 
 RUNGS = {r['id']: r for r in ladder.load_rungs()}
 ENTRY = {'commit': 'abc1234', 'when': '2026-11-28 20:00'}

@@ -4,11 +4,8 @@ import asyncio
 import base64
 import json
 import os
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'ros' / 'sim' / 'aav_sim_models'))
-from aav_sim_models import esp32_page as sim  # noqa: E402
+from aav_sim_models import esp32_page as sim
 
 
 def keys(d, prefix=''):

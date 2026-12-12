@@ -1,15 +1,11 @@
 """A session's report read for a screen (tools/ladder_report.py): no ROS."""
 import json
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ladder  # noqa: E402
-import ladder_report as lr  # noqa: E402
-import pytest  # noqa: E402
-import yaml  # noqa: E402
+import ladder
+import ladder_report as lr
+import pytest
+import yaml
 
 
 def log_rows(n=1000):

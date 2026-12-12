@@ -1,11 +1,7 @@
 """tools/ci_annotate.py: failed tests become GitHub annotations."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ci_annotate  # noqa: E402
+import ci_annotate
 
 JUNIT = """<?xml version="1.0"?>
 <testsuites><testsuite name="pytest">

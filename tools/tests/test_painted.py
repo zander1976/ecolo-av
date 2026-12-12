@@ -1,16 +1,12 @@
 """Rung 5's painted road (tools/painted.py): the costs, the shapes, the judge, the picture."""
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import painted as pt  # noqa: E402
-import proving_ground as pg  # noqa: E402
-import pytest  # noqa: E402
-import rung_answer as ra  # noqa: E402
-import rung_ground as rg  # noqa: E402
-import yaml  # noqa: E402
+import painted as pt
+import proving_ground as pg
+import pytest
+import rung_answer as ra
+import rung_ground as rg
+import yaml
 
 P = pt.load()
 B = pt.body()

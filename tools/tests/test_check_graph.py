@@ -1,11 +1,8 @@
 """check_graph: the localization health line and the profiles' rules, without ROS running."""
 
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import check_graph as cg  # noqa: E402  (it imports rclpy: run inside pixi)
-import yaml  # noqa: E402
+import check_graph as cg  # it imports rclpy: run inside pixi
+import yaml
 
 TOPICS = yaml.safe_load((cg.ROOT / 'docs' / 'interfaces.yaml').read_text())['topics']
 

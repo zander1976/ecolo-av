@@ -1,12 +1,9 @@
 """recording: the size estimate, the disk, the clocks, rates, the summary and its verdicts."""
 
-from pathlib import Path
-import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import recording as r  # noqa: E402
+import recording as r
 
 TRACKING = """Reference ID    : C0A8018C (192.168.1.140)
 Stratum         : 3

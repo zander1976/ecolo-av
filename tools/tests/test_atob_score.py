@@ -2,12 +2,9 @@
 
 import json
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import atob_score as ab  # noqa: E402
-import pytest  # noqa: E402
+import atob_score as ab
+import pytest
 
 try:
     from geometry_msgs.msg import TwistStamped

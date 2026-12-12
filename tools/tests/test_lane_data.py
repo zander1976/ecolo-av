@@ -1,14 +1,10 @@
 """tools/lane_data.py: the learned lane finder's labels, decoding and ground maths."""
 
 import math
-from pathlib import Path
-import sys
 
+import lane_data as L
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import lane_data as L  # noqa: E402, I100
 
 CAM = L.Camera(343.0, 343.0, 320.0, 180.0, (1.75, 0.29, 1.55), (0.0, 0.0, 0.0))
 ROAD = [L.Paint(L.densify([(-20.0, y), (100.0, y)]), L.WHITE) for y in (1.75, -1.75)]

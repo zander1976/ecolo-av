@@ -1,12 +1,9 @@
 """straight_metrics: the straight tour's scores, on made-up drives."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import pytest  # noqa: E402
-import straight_metrics as s  # noqa: E402
+import pytest
+import straight_metrics as s
 
 EAST = (0.0, 0.0, 0.0)
 

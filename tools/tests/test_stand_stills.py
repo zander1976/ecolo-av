@@ -2,13 +2,10 @@
 
 import math
 import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-from stand_stills import (at_stop_line, longest, stand_stills, StandStill,  # noqa: E402
+from stand_stills import (at_stop_line, longest, stand_stills, StandStill,
                           stop_lines, StopLine)
 
 ROAD_LANES = os.path.join(os.path.dirname(__file__), '..', '..', 'ros', 'sim',

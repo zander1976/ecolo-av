@@ -1,12 +1,9 @@
 """measure_map: the route covers vehicle.yaml, and chained readings add up to its numbers."""
 
 import math
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import measure_map as mm  # noqa: E402
-import pytest  # noqa: E402
+import measure_map as mm
+import pytest
 
 CFG = mm.load()
 

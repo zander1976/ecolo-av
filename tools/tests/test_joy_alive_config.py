@@ -8,13 +8,12 @@ And teleop_twist_joy must read joy_alive's output, never joy_node's.
 
 from pathlib import Path
 import re
-import sys
+
+from aav_safety.joy_alive import JoyAlive
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / 'ros' / 'drivers' / 'aav_teleop' / 'config'
-sys.path.insert(0, str(ROOT / 'ros' / 'safety' / 'aav_safety'))
-from aav_safety.joy_alive import JoyAlive  # noqa: E402
-import yaml  # noqa: E402, I100
 
 
 def params(name, node):
@@ -52,7 +51,6 @@ def test_teleop_reads_only_what_joy_alive_passes():
 def test_our_joystick_driver_reads_the_same_file():
     # joy_teleop:=ackermann (aav_joy_teleop_rs, 1 Dec): the yaml's values, passed by the
     # launch file (rclrs never matches /**/), and the car's steering limit and wheelbase.
-    sys.path.insert(0, str(ROOT / 'ros' / 'bringup' / 'aav_description'))
     from aav_description import vehicle
     car_yaml = ROOT / 'ros' / 'bringup' / 'aav_description' / 'config' / 'vehicle.yaml'
     doc = yaml.safe_load((CONFIG / 'teleop_twist_joy.yaml').read_text())

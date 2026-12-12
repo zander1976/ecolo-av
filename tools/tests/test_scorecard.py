@@ -2,13 +2,10 @@
 
 from collections import namedtuple
 import math
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-import scorecard as sc  # noqa: E402, I100 - scorecard puts aav_description on the path
-from aav_description.road_ahead import build  # noqa: E402, I100, I202
-from aav_description.stop_law import from_car_model  # noqa: E402
+from aav_description.road_ahead import build
+from aav_description.stop_law import from_car_model
+import scorecard as sc
 
 Stop = namedtuple('Stop', 'reason left')
 LINE = [(0.0, 0.0), (50.0, 0.0)]

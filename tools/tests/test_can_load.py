@@ -1,11 +1,8 @@
 """can_load: the CAN bus's load, from the DBC's frames and rates."""
 
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import can_load as c  # noqa: E402
-import pytest  # noqa: E402
+import can_load as c
+import pytest
 
 
 def test_frame_lengths_on_the_wire():

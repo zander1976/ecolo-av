@@ -1,15 +1,12 @@
 """tools/virtual_cars.py (the digital twin, step 5): domains, ports, car files, the command."""
 
 import math
-from pathlib import Path
 import re
 import sys
 
 import pytest
+import virtual_cars as vc
 import yaml
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import virtual_cars as vc  # noqa: E402, I100
 
 ALLOWED = ['mppi_lag', 'mpc_lag_rs']
 

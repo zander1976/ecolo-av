@@ -1,10 +1,7 @@
 """Tests for tools/doctor.py's word on the 2025-26 software, still on the car."""
 
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import doctor  # noqa: E402
+import doctor
 
 
 def test_the_old_car_on_domain_0_says_how_to_watch_it():

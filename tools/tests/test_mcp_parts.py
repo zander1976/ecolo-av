@@ -1,11 +1,8 @@
 """Tests for tools/mcp_parts.py: the MCP server's parts that need neither ROS nor MCP."""
 
-from pathlib import Path
 import subprocess
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import mcp_parts as parts  # noqa: E402
+import mcp_parts as parts
 
 FILES = parts.readable_files()
 SPEC = parts.load_contract()

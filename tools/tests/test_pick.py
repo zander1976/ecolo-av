@@ -1,11 +1,8 @@
 """The switch picker (tools/pick.py): its switches exist, and its questions work."""
 import os
 import re
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import pick  # noqa: E402
+import pick
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 SIM = os.path.join(ROOT, 'ros', 'bringup', 'aav_bringup', 'launch', 'sim.launch.py')

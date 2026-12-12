@@ -1,14 +1,11 @@
 """The test ladder's rules (tools/ladder.py): the ten rungs, what opens one, what is kept."""
 import json
 import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import ladder  # noqa: E402
-import load_watch  # noqa: E402
-import pytest  # noqa: E402
-import yaml  # noqa: E402
+import ladder
+import load_watch
+import pytest
+import yaml
 
 REAL_WATCH = load_watch.Watch
 

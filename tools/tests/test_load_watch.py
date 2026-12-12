@@ -1,10 +1,6 @@
 """Watching the computer while a rung runs (tools/load_watch.py). No ROS."""
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import load_watch as lw  # noqa: E402
+import load_watch as lw
 
 
 def test_the_peak_is_kept_and_over_the_cores_is_busy():

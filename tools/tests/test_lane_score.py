@@ -1,13 +1,9 @@
 """lane_score: the car's offset from its lane's centre, and a drive's numbers."""
 
 import math
-from pathlib import Path
-import sys
 
+import lane_score as s
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import lane_score as s  # noqa: E402, I100
 
 TWO_WAY = s.Road('two way', ((0.0, 0.0), (100.0, 0.0)), 8.0)
 ONE_WAY = s.Road('one way', ((0.0, 50.0), (100.0, 50.0)), 8.0, oneway=True)
@@ -98,8 +94,6 @@ def test_pose_error_splits_sideways_and_along_and_finds_the_jitter():
 
 
 def test_keep_right_counts_the_time_over_the_centre_line_and_each_crossing():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'ros' / 'bringup'
-                           / 'aav_description'))
     from aav_description.lane_map import from_dict
     # Two-way, 7 m: the eastbound lane's centre at y = -1.5, its left line y = 0.
     lanes = from_dict({'roads': [{'name': 'r', 'width': 7.0, 'points': [[0, 0], [100, 0]]}]})
@@ -117,8 +111,6 @@ def test_keep_right_counts_the_time_over_the_centre_line_and_each_crossing():
 
 
 def test_pass_score_measures_how_far_over_how_long_and_how_soon_back():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'ros' / 'bringup'
-                           / 'aav_description'))
     from aav_description.lane_map import from_dict
     # Two-way, 7 m: the eastbound lane's centre at y = -1.5, the centre line y = 0. A 1 m
     # box at x = 50 on the lane's centre; a 1 m wide car, 1.8 m from base_link to bumper.

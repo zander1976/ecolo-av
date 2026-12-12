@@ -16,12 +16,14 @@ measured springs turn out softer than about 7400 N/m a corner: then fix it first
 
 import math
 from pathlib import Path
-import sys
 
-ROOT = Path(__file__).resolve().parents[2]
-for path in ('tools', 'ros/ego/aav_ego', 'ros/bringup/aav_description',
-             'ros/perception/aav_lidar'):
-    sys.path.insert(0, str(ROOT / path))
+from aav_description import vehicle
+from aav_ego.ackermann import EgoModel, Limits
+from aav_ego.dynamics import Body
+from aav_lidar.ground import max_safe_roll, worst_ground_height
+import pytest
+import yaml
+
 try:
     import numpy as np
     from scipy import signal
@@ -30,13 +32,7 @@ try:
 except ImportError:          # no numpy or scipy here: pixi run test has them
     HAVE_SCIPY = False
 
-from aav_description import vehicle  # noqa: E402
-from aav_ego.ackermann import EgoModel, Limits  # noqa: E402
-from aav_ego.dynamics import Body  # noqa: E402
-from aav_lidar.ground import max_safe_roll, worst_ground_height  # noqa: E402
-import pytest  # noqa: E402
-import yaml  # noqa: E402
-
+ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(not HAVE_SCIPY, reason='needs numpy and scipy')
 
 DT = 0.02           # s: ego's 50 Hz

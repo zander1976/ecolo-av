@@ -1,12 +1,9 @@
 """Everything is a drop-in (Ben, 5 Nov): the rules, and that the contract keeps to them."""
 
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import drop_in  # noqa: E402
-import yaml  # noqa: E402
+import drop_in
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = yaml.safe_load((ROOT / 'docs' / 'interfaces.yaml').read_text())

@@ -1,11 +1,7 @@
 """frames_ready: when the league's runner may send its first goal (2 Dec)."""
 
-import os
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-
-import frames_ready  # noqa: E402
+import frames_ready
 
 
 def test_nothing_heard_names_every_part():
