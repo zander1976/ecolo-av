@@ -48,7 +48,7 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
    │ Physics (plugin, off unless asked): bumps, pushes            │
    └───────────────┬──────────────────────────┬───────────────────┘
                    ▼                          ▼
-     car 1 (ground)                    drone 1 (air, later)
+     car 1 (ground)                    another robot (later: a drone?)
      gps: NEO-M9N component            gps: its receiver component
        = sky's shared error              = sky's shared error
        + the sky its antenna sees        + the sky it sees
@@ -92,7 +92,7 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 | **shared error** | the part of a GPS error every receiver in the area has at the same time (mostly the air's delay on single-band receivers) |
 | **own error** | the part only this receiver has: its noise, its filter, its antenna |
 | **sky view** | the 16 rays from an antenna against the scene: how much of the sky the buildings block (6 Dec, built) |
-| **vehicle kind** | `ground` or `air`: what motion model moves the vehicle |
+| **vehicle kind** | what motion model moves the vehicle: `ground` today; others later (WQ4) |
 | **plugin** | a Cargo feature: code that is built in only when asked for |
 | **league** | the same routes driven by each choice, scored the same way |
 
