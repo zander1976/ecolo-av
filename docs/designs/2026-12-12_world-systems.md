@@ -1,70 +1,55 @@
-# World systems: one sky, gravity, receivers and vehicles as parts
+# World systems: the NEO-M9N's GPS and one shared sky
 
 * **Author:** Ben Woodhead
-* **Status:** Proposed (12 Dec). WQ1, WQ3 and WQ4 decided by Ben the same night; the
-  rest marked **Decided-by-recommendation** are flagged for Ben.
+* **Status:** Proposed (12 Dec). Reviewed the same night (EGM, consolidated:
+  [the review](2026-12-12_world-systems_review.md)) and revised: two steps, not five.
+  WQ1, WQ3 and WQ4 are Ben's; the rest marked **Decided-by-recommendation** are flagged for him.
 * **Date:** 2026-12-12
-* **Builds on:** [physics and sensor parts](2026-12-06_physics-and-sensor-parts.md) (its steps 1
-  and 2 are built: IMU noise with gravity, GPS noise with the sky's rays),
+* **Builds on:** [physics and sensor parts](2026-12-06_physics-and-sensor-parts.md) (its
+  steps 1 and 2 are built: IMU noise with gravity, GPS noise with the sky's rays),
   [the digital twin](2026-12-03_digital-twin.md) (car files, slots, the world sim)
 
 ---
 
 ## Overview
 
-Ben, 12 Dec:
+What Ben asked, 12 Dec:
 
 > "Would we consider a GPS and gravity to be systems in the ECS. They can feed noise data to
 > any gps antenna that is listening?"
->
-> "Lets get the world system design done and then gps retune stuff as part of it? and safety
-> and gravity. Maybe we can start supporting drones. I know there is a physics library for
-> rust? Myabe we should make that a plugin if needed. We don't know if the orin can run it."
 
-Ben, later that night: "I am working towards a unified platform for testing robots in a
-real world including drones", but "I don't know if I want drones in it yet". And on the
-world: "Each car has a state that has a local understanding of the world around it. The
-car works to figure out what everybody is doing based on what it sees. Since it can't
-actually see we need a world state that keeps track of all the virtual cars and virtual
-data like gps."
+> "Lets get the world system design done and then gps retune stuff as part of it? and safety
+> and gravity."
+
+> "I am working towards a unified platform for testing robots in a real world including
+> drones." ... "I don't know if I want drones in it yet."
+
+> "Each car has a state that has a local understanding of the world around it ... Since it
+> can't actually see we need a world state that keeps track of all the virtual cars and
+> virtual data like gps."
 
 So there are two kinds of state:
 
-| State | Holds | Who keeps it |
+| State | Holds | Kept by |
 |---|---|---|
-| **each car's own** | what it believes about the world around it, from what its sensors see | the car's own stack (RavenPerception, RavenPose); never the world's truth |
-| **the world's** | the truth a virtual sensor can't see for itself: where every virtual car is, the shared GPS error, gravity | the world sim, once for everyone |
+| **each car's own** | what it believes, from what its own sensors see | the car's own stack; never the world's truth |
+| **the world's** | the truth a virtual sensor can't see for itself: where every virtual car is, the GPS error every receiver shares | the world sim, once for everyone |
 
-The world gets **systems** that every vehicle in it shares. Each vehicle carries
-**components** (its sensors) that read from those systems and add their own error.
+This design does two things:
 
-```text
-   the world (shared by every virtual vehicle)
-   ┌──────────────────────────────────────────────────────────────┐
-   │ Sky: the error every receiver in this area shares            │
-   │      (the air's delay, which satellites are up), and which   │
-   │      part of the sky each place can see (the buildings)      │
-   │ Gravity: one value, down                                     │
-   │ Physics (plugin, off unless asked): bumps, pushes            │
-   └───────────────┬──────────────────────────┬───────────────────┘
-                   ▼                          ▼
-     car 1 (ground)                    another robot (later: a drone?)
-     gps: NEO-M9N component            gps: its receiver component
-       = sky's shared error              = sky's shared error
-       + the sky its antenna sees        + the sky it sees
-       + its own receiver's noise        + its own receiver's noise
-     imu: Yahboom component            imu: its IMU component
-       = motion + gravity + noise        = motion + gravity + noise
-```
+| Step | What | Why |
+|---|---|---|
+| **W1** | the NEO-M9N's own numbers in the simulator, and a league of three ways for `ekf_global` to trust a drifting GPS | the car now has a NEO-M9N (PR #80); on 6 Dec the EKF followed a drifting GPS 1.4-1.8 m off for 100 s while NDT was within 5 cm. That is the real car's risk |
+| **W2** | **one sky**: the world sim hands every virtual car the same seed for the shared GPS error, and each car's simulator works it out itself | two cars side by side are wrong in the same direction, as real receivers are |
 
-| Ben's idea | This design |
+The rest of Ben's list, and where it went:
+
+| Ben's word | Where it is |
 |---|---|
-| GPS as a system feeding every antenna | the **Sky**: a shared error for the area plus each place's view of the sky; each antenna adds its own receiver's noise. Two cars side by side are wrong in the **same** direction, as real ones are |
-| gravity as a system | **Gravity**: one world value that the physics and every IMU read. In the ECS, a world resource that systems read |
-| the GPS retune, as part of it | **step 1**: the NEO-M9N's own model file from the 4 Dec drive, and the EKF's trust in a drifting GPS retuned by league scores |
-| physics library as a plugin; the Orin may not run it | **Rapier as a build feature**, off in every build that goes on the car, and switched on at run time on laptops |
-| a platform for robots, drones too, later | **the door kept open**: car files and the contract name the vehicle (`ground` today) without assuming wheels; nothing that flies is built (WQ4) |
-| safety | world systems feed **virtual parts only**; never domain 42 (section 7) |
+| gravity | already one value: `World::gravity` in `sim-core/src/world.rs`, read by every IMU ([6 Dec, section 2](2026-12-06_physics-and-sensor-parts.md#2-gravity-one-setting)). Nothing to build |
+| the physics library as a plugin; the Orin may not run it | a rule for the 6 Dec Rapier step ([below](#changes-to-the-6-dec-design)): a Cargo feature, off unless a laptop build asks |
+| drones, a platform for robots | the door kept open (WQ4): nothing in W1 or W2 assumes wheels. A `vehicle:` key comes with the first other kind |
+| safety | [section 3](#3-safety) |
 
 ---
 
@@ -72,54 +57,62 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 
 | Today | Why it hurts |
 |---|---|
-| Ravensim's GPS model is `gps_ublox.yaml`: every number a GUESS, made for the ZED-F9R era | the car now has a NEO-M9N (PR #80); we measured it on 4 Dec, and the file doesn't use it |
-| Ravensim sends GPS at 5 Hz | the NEO-M9N sends 10 Hz (saved on the receiver, 3 Dec) |
-| The sky model loses the fix at 12 of 16 rays blocked | on 4 Dec the NEO-M9N kept a 3D fix in all 13,449 epochs, also beside and under a building |
-| Each Ravensim draws its own drift | two virtual cars side by side drift apart; real receivers in one area drift together |
-| The 6 Dec drive: under drift, `ekf_global` sat 1.4-1.8 m off for 100 s while NDT was within 5 cm | the EKF treats each fix as independent and follows the drift. That is the **real car's** risk: its GPS drifts too, now with no RTK |
-| Rapier (step 5 of the 6 Dec plan) would compile into `sim-node` always | `aav_stands` runs `sim-core` on the Orin; nobody has measured Rapier there |
-| Car files and the contract assume a ground car | a drone has nowhere to go |
+| Ravensim's GPS model is `gps_ublox.yaml`: every number a GUESS, from the ZED-F9R era | the car has a NEO-M9N since 3 Dec; its 4 Dec drive isn't used |
+| The virtual car's GPS sends 5 Hz | the NEO-M9N sends 10 Hz (saved on the receiver) |
+| The sky loses the fix at 12 of 16 rays blocked | on 4 Dec the NEO-M9N kept a 3D fix in all 13,449 epochs, under a building too |
+| `ekf_global` follows a drifting GPS (6 Dec drive) | no setting has been scored against the drift |
+| Every virtual car gets the same GPS seed (`virtual_cars.py` copies `virtual.yaml`, `seed: 12`) | their "own" noise is the same stream, started at different times |
+| Each car draws its own drift | real receivers in one area drift together |
 
 ---
 
 ## Glossary
 
+The project's words (EKF, NDT, RTK, Ravensim, the domains...): [the glossary](../glossary.md).
+The 6 Dec words (component, model file, Gauss-Markov, `plain`/`measured`):
+[its glossary](2026-12-06_physics-and-sensor-parts.md#glossary). New here:
+
 | Word | Means |
 |---|---|
-| **world system** | something the whole world has once, read by every vehicle: the sky, gravity, physics |
-| **component** | one sensor on one vehicle: its model file, mount, rate, seed (the 6 Dec design's word) |
-| **receiver model** | one GPS receiver type's numbers: `config/sensors/<receiver>.yaml` |
-| **shared error** | the part of a GPS error every receiver in the area has at the same time (mostly the air's delay on single-band receivers) |
-| **own error** | the part only this receiver has: its noise, its filter, its antenna |
-| **sky view** | the 16 rays from an antenna against the scene: how much of the sky the buildings block (6 Dec, built) |
-| **vehicle kind** | what motion model moves the vehicle: `ground` today; others later (WQ4) |
-| **plugin** | a Cargo feature: code that is built in only when asked for |
-| **league** | the same routes driven by each choice, scored the same way |
+| **GUESS** | a number not yet measured; the files tag each one |
+| **per axis** | east and north each, the way the model files give every GPS number |
+| **`h_acc`** | the receiver's own estimate of its horizontal error. u-blox doesn't say per axis or 2D; we take it as 2D (WQ6) |
+| **shared error** | the part of a GPS error every receiver nearby has at the same moment (mostly the air's delay on single-band receivers) |
+| **own error** | the part only one receiver has |
+| **sky seed** | the numbers that fix the shared error: seed, sigma, tau, the shared fraction, and the moment it starts (the epoch) |
+| **league** | the same routes driven by each choice, scored the same way ([the league](../league.md)) |
+| **domain 42 / 61-80** | the real car's ROS network (only watched) / the virtual cars' |
 
 ---
 
 ## What exists today
 
-| Piece | Where | State |
-|---|---|---|
-| GPS noise: drift, sky rays, multipath, dropout | `sim-core/src/sensors/gps.rs` | built 6 Dec, `sensor_noise:=measured` |
-| its numbers | `aav_description/config/sensors/gps_ublox.yaml` | all GUESS |
-| IMU noise and gravity | `sim-core/src/sensors/imu.rs`; `world.rs` `GRAVITY` (9.8, a world's own value if it gives one) | built 6 Dec |
-| the switch | `sensor_noise:=plain` (default) or `measured` | `plain` is the old white noise, bit for bit |
-| the world sim | `ros/hud/aav_world`: one context per domain, watch-only on 42, moves each car's body in the others' Ravensims | built |
-| the stands model on the Orin | `aav_stands` builds a `sim_core::Simulator` with `plain` | real car, on stands |
-| the 4 Dec drive | `docs/learn-gps.md` section 3; bag `2026-12-04-0126_full-route-2` (not on Ben's Mac) | numbers below |
-
-**The 4 Dec drive (NEO-M9N, 22 min, about 1.2 km, by RC):**
-
-| | |
+| Piece | Where |
 |---|---|
-| fix | 3D in all 13,449 epochs at 10 Hz, also beside and under a building |
-| satellites used | median 15, at least 8 |
-| the receiver's estimate (`h_acc`, 1 sigma) | median 0.69 m, 95 % under 1.10 m, worst 2.36 m |
-| parked 15 s | half the fixes within 0.11 m, 95 % within 0.20 m |
+| GPS noise: drift, sky rays, multipath, dropout | `sim-core/src/sensors/gps.rs` (`GpsModel`, `GpsNoise`, `Hysteresis`), `sensor_noise:=measured` |
+| its numbers | `aav_description/config/sensors/gps_ublox.yaml`, read by `sensor_models.py` and `car_file.py` |
+| the virtual car's GPS slot | `config/cars/virtual.yaml`: `component: {model: gps_ublox, rate: 5, seed: 12}` |
+| `plain` (the default) | today's white noise, bit for bit: `sim-core/tests/plain_streams.rs`, `stands-core/tests/plain_streams.rs` |
+| the stands model on the Orin | `aav_stands`, its own Cargo workspace, `sim-core` with no features, always `plain` |
+| GPS on to the EKF | `navsat_transform` → `gps_guard` (Rust, drops navsat's placeholder) → `ekf_global`, on the car and in the simulator |
+| the league runner | `pixi run measure controllers` (`tools/controller_compare.py`): `--tours`, `--runs`, `--ndt-leads`, `--launch`, the EKF against the truth in `results.json` |
+| the world sim | `ros/hud/aav_world`; its guard (`world-core/src/guard.rs`) gives it **no publishers** today and refuses any on domain 42 |
 
-`h_acc` is the receiver's guess, not a measured error: there was no RTK truth.
+### The 4 Dec drive
+
+From [the GPS guide](../learn-gps.md#the-first-drive-4-dec) on `main` (PR #80). This
+branch must merge `main` before W1 is built. 22 minutes, about 1.2 km, driven by remote
+control, bag `2026-12-04-0126_full-route-2`:
+
+| Measure | Value |
+|---|---|
+| fix | 3D in all 13,449 epochs at 10 Hz, beside and under a building too |
+| satellites used | median 15, at least 8 |
+| `h_acc` | median 0.69 m, 95 % under 1.10 m, worst 2.36 m |
+| parked 15 s (2D) | half the fixes within 0.11 m, 95 % within 0.20 m |
+
+`h_acc` is the receiver's own guess: there was no truth. The bag isn't on Ben's Mac; the
+numbers are the guide's.
 
 ---
 
@@ -127,144 +120,122 @@ The world gets **systems** that every vehicle in it shares. Each vehicle carries
 
 | # | Goal | Done when |
 |---|---|---|
-| G1 | **The sim's GPS is the car's GPS** | `neo_m9n.yaml` from the 4 Dec numbers; under `measured` the sim's `h_acc`-like sigma has a median within 25 % of 0.69 m, the parked scatter's 95 % within 25 % of 0.20 m, and no NO_FIX on the campus routes |
-| G2 | **The EKF survives a drifting GPS** | the league (below) scores `ekf_global` against the other choices under `measured`; the best is written down with its numbers, whichever it is |
-| G3 | **One sky for everyone** | two virtual cars parked 5 m apart: their GPS errors' correlation over 10 min above 0.7 (with the default split); one car's own noise still its own |
-| G4 | **Gravity read from one place** | every IMU component and the physics read `World::gravity`; a test changes it and both follow |
-| G5 | **Physics as a plugin** | `sim-core` builds without feature `physics`; the car kit's and `aav_stands`' builds leave it out; a laptop build has it, off until `physics:=true` |
-| G6 | **The door open for other robots** | car files, `CarInfo`, the world sim and the vehicle contract say `vehicle: ground` without assuming wheels; nothing flies; a real car file can't say anything else |
-| G7 | **The real car unchanged** | every node the real car runs gives today's output for today's input (the 6 Dec design's G9 table, kept) |
+| G1 | **The sim's GPS acts like the car's** | under `measured`, `neo_m9n`: (a) parked 15 s in open sky, the fixes' 2D 95 % radius is 0.15-0.25 m; (b) on the `campus` tour, the sim's reported sigma's 95th percentile over its median is 1.3-2.0 (the car's: 1.6); (c) no NO_FIX on the `campus` and `university` tours |
+| G2 | **The EKF against a drifting GPS, scored** | the league (W1e) writes A, B and C's numbers into [the league](../league.md) and this file, whichever wins |
+| G3 | **One sky** | two GPS streams with the same sky seed and different own seeds, 20 tau long, 5 seeds: the east errors' correlation is 0.68 ± 0.1 (the formula's, W2); without a sky seed, 0 ± 0.1 |
+| G4 | **Each virtual car its own noise** | `virtual_cars.py` gives car n its own GPS seed; a test checks two cars differ |
+| G5 | **The real car unchanged** | `gps_guard`'s new `cov_scale` is 1.0 unless set; `plain` and the stands model bit for bit (both `plain_streams.rs`) |
 
 ## Non-goals
 
-* RTK in the sim. The car has none now; `zed_f9r.yaml` keeps the old receiver for history only.
-* One process holding every vehicle (the 6 Dec PQ2 stays: one Ravensim per vehicle).
-* The drone's motion model and its flight controller now (step 6, after a named need).
-* Changing the real car's EKF without a car check (step 1 ends in a recommendation, not a switch).
-* Physics on the Orin.
+* RTK in the simulator. `zed_f9r.yaml` keeps the old receiver's numbers, for history.
+* One process for every vehicle (the 6 Dec PQ2 stays: one Ravensim per vehicle).
+* Another kind of robot now. Nothing here assumes wheels; car files gain `vehicle:` (default
+  `ground`) when a second kind is designed (WQ4).
+* Gravity work: it is already one field, `World::gravity`.
+* Changing the real car's EKF in this design: only after the league **and** a car check (WQ3).
+* The shared sky when a simulator runs faster or slower than real time: that car keeps its
+  own drift.
 
 ---
 
-## Open Questions
+## Decisions
 
-| # | Question | Status |
+| # | Question | Decision |
 |---|---|---|
-| WQ1 | Where does the shared sky error live? | **Decided (Ben, 12 Dec): in the world sim's world state**, beside every virtual car; it sends it to each virtual domain (`/world/sky`, 1 Hz). A Ravensim that hears none (no world sim) draws its own, as today. Section 2 |
-| WQ2 | How much of the drift is shared? | **Decided-by-recommendation:** 70 % shared, 30 % own (variance), GUESS. On single-band receivers the air's delay is the biggest error and it is the same for receivers a few km apart; that is what RTK's base station subtracts. Measure later with two receivers parked side by side |
-| WQ3 | If the league says `ekf_global` should change, does the car change? | **Decided (Ben, 12 Dec): yes, after a car check:** its own commit, once the league says so and one parked-and-driven check on the car agrees |
-| WQ4 | Drones: whose drone, and when? | **Decided (Ben, 12 Dec): keep the door open, build nothing that flies.** The aim is one platform for testing robots in the real world, drones included, later. So car files, the world and the vehicle contract use words that don't assume wheels (step 5); the flying model (step 6) waits until Ben wants it |
-| WQ5 | Physics ever on the Orin? | **Decided-by-recommendation: no.** The stands model doesn't need bumps. If a need comes, measure it there first |
+| WQ1 | Where does the shared GPS error live? | **Ben, 12 Dec: in the world sim's world state.** It sends each virtual car **one latched sky seed**; each car's simulator works out the shared error from it. The review turned down a 1 Hz stream: it lagged, jumped when it started or stopped, wasn't repeatable, and put the truth on a topic the car's stack could read |
+| WQ2 | How much of the drift is shared? | **Decided-by-recommendation:** 70 %, GUESS. The air's delay is the biggest error on single-band receivers, and nearby receivers share it. Measure later with two receivers side by side |
+| WQ3 | If the league says `ekf_global` should change, does the car? | **Ben, 12 Dec: yes, after a car check:** its own commit, once the league and one parked-and-driven check on the car agree |
+| WQ4 | Drones? | **Ben, 12 Dec: keep the door open, build nothing that flies** |
+| WQ5 | Physics on the Orin? | **Decided-by-recommendation: no.** The stands model doesn't need bumps |
+| WQ6 | Is `h_acc` per axis or 2D? | **Decided-by-recommendation: 2D**, so per axis = `h_acc` / √2. GUESS: u-blox doesn't say. The league's sensitivity runs cover a wrong guess |
 
 ---
 
 ## Technical Plan
 
-### 1. The NEO-M9N's numbers (step 1)
+### 1. W1: the NEO-M9N, and the league
 
-A new `config/sensors/neo_m9n.yaml` beside the old file. `gps_ublox.yaml` becomes
-`zed_f9r.yaml` (history). Every virtual car file names its receiver
-(`gps: {component: {model: neo_m9n}}`); the default is `neo_m9n`.
+**The model file**, `config/sensors/neo_m9n.yaml`, every key written out:
 
-| Key | GUESS before | NEO-M9N | From |
-|---|---|---|---|
-| rate | 5 Hz | **10 Hz** | saved on the receiver, 3 Dec |
-| `white` | 0.3 m | **0.1 m** | parked: 95 % within 0.20 m, so 1 sigma about 0.1 m |
-| `drift.sigma` | 1.0 m | **0.65 m** | `h_acc` median 0.69 m, white taken out: sqrt(0.69² − 0.1²) |
-| `drift.tau` | 300 s | 300 s (still GUESS) | no truth on 4 Dec; an RTK or two-receiver test later |
-| `dropout.enter` / `leave` | 12/16, 10/16 | **15/16, 13/16** | a fix all 13,449 epochs, under a building too (8 or more satellites) |
-| `multipath` | 2-8 m jumps | **1-4 m** (GUESS) | `h_acc` worst 2.36 m on the route |
-| `cov_gain` | 4.0 | 2.0 (GUESS) | `h_acc` 95 % 1.10 m against median 0.69: it grows less than ×5 |
+| Key | Value | From |
+|---|---|---|
+| `source` | `"4 Dec drive, h_acc and parked scatter; no truth"` | |
+| `white` | **0.08 m** | parked 2D 95 % 0.20 m ÷ 2.45 (a 2D Gaussian's 95 % radius) |
+| `vertical_white` | 0.6 m | copied, GUESS |
+| `drift.sigma` | **0.48 m** | √((0.69/√2)² − 0.08²): `h_acc` median as 2D, per axis, white taken out |
+| `drift.tau` | 300 s | copied, GUESS |
+| `sky` | as `gps_ublox.yaml` | copied |
+| `multipath.enter`, `leave`, `rate`, `hold`, `settle` | as `gps_ublox.yaml` | copied, GUESS |
+| `multipath.size` | **[1.0, 4.0] m** | `h_acc` worst 2.36 m on the route. GUESS |
+| `dropout` | **`{enter: 2.0, leave: 2.0}`: off** | a fix in every epoch, under a building too; `f` never reaches 2 |
+| `cov_gain` | **1.0** | `h_acc` 95 % ÷ median = 1.6; G1 (b) checks it. GUESS |
 
-`sim_gps`' sigma follows the model, as built. `plain` keeps today's numbers and rate.
-
-**The EKF league (G2).** The same campus routes, `sensor_noise:=measured`, three runs
-each, scored by `tools/score_drive.py` and the localization error against Ravensim's truth:
-
-| Choice | What |
+| Change | Where |
 |---|---|
-| A | `ekf_global` as today |
-| B | `ekf_global_ndt_leads.yaml`: the GPS only while NDT isn't trusted |
-| C | today's EKF with the GPS covariance inflated for its correlation: sigma × sqrt(1 + 2 tau / dt)-style, capped |
+| `virtual.yaml`'s GPS component: `model: neo_m9n`, `rate: 10` | the car file. `GpsComponent::default().rate` stays 5, and `plain` stays 5 Hz |
+| `gps_ublox.yaml` → `zed_f9r.yaml` | its tests stay on it, renamed (W1b) |
 
-The results go into this file and `docs/league.md`. Scores, not gates (Ben, 19 Nov): a
-worse score is written down, not hidden.
+**The league (G2).** Run first: `pixi run campus` (the campus NDT map that B needs).
 
-### 2. The sky (step 2)
+| Choice | Command |
+|---|---|
+| A, today | `pixi run measure controllers --tours campus university --runs 5 --launch sensor_noise:=measured` |
+| B, NDT leads | the same, `--ndt-leads` (`pose_source:=ndt`: the GPS only while NDT isn't trusted) |
+| C, trust the GPS less | the same, `--launch gps_cov_scale:=3` |
+
+**C** is new: `gps_guard` gains the parameter `cov_scale` (default 1.0: what it does today),
+which multiplies each GPS pose's covariance by `cov_scale²`. Its maths goes in
+`gps-guard-core`, with tests. 3 is a GUESS: a 0.48 m drift then reads as 1.4 m, about its
+95 % span. `sim.launch.py` and `car.launch.py` pass `gps_cov_scale:=` on; the car's default
+stays 1.0.
+
+**Scored**, from each run's `results.json`: the global EKF against Ravensim's truth (mean,
+95th percentile, max, seconds over 1 m), and goals reached. Then the winner and A once more
+at tau 60 s and 900 s (`--launch gps_model.drift_tau:=60`), so a wrong tau guess shows.
+
+### 2. W2: one sky
 
 ```text
-   aav_world (when it runs)                 each virtual vehicle's Ravensim
-   ┌───────────────────────────┐  /world/sky  ┌───────────────────────────────────┐
-   │ shared drift: east, north │ ───1 Hz────▶ │ GPS component:                    │
-   │ (Gauss-Markov, one seed)  │  each domain │   shared (interpolated)           │
-   └───────────────────────────┘    61-80     │ + own drift (sqrt(0.3) of sigma)  │
-                                              │ + sky view, multipath, white      │
-                                              └───────────────────────────────────┘
+  the world sim (aav_world)                          each virtual car's Ravensim
+  ┌────────────────────────────┐   /vehicle/sim/sky   ┌─────────────────────────────────┐
+  │ sky.yaml: seed, sigma,     │ ── once, latched ──▶ │ shared = Gauss-Markov on a 1 s  │
+  │ tau, shared 0.7, epoch     │    domains 61-80     │   grid from the epoch, the seed │
+  └────────────────────────────┘    (never 42)        │ + own drift (smaller), white,   │
+                                                      │   sky view, multipath           │
+                                                      └─────────────────────────────────┘
 ```
 
-| Choice | What | Why |
-|---|---|---|
-| message | `/world/sky`, new `aav_interfaces/SkyState`: stamp, `shared_east`, `shared_north` (m), `seed`, `sigma`, `tau` | in `docs/interfaces.yaml` first; `world` is its area |
-| rate | 1 Hz, reliable, transient local; the receiver interpolates between two | the shared drift's tau is minutes: 1 Hz is plenty |
-| where it is drawn | `world-core` (no ROS), a Gauss-Markov stream with its own seed | the same maths as `gps.rs`' drift, one place |
-| no world sim | the Ravensim draws the whole drift itself, as today | a lone virtual car still works |
-| real car's domain (42) | never published there | section 7 |
-| time | the world sim's wall clock; each Ravensim maps its sim time by its own `/clock` start | virtual cars run at real time (`virtual_cars.py`) |
-
-Each place's **sky view** stays the Ravensim's own: its 16 rays against its own copy of
-the scene. The scene is the same campus for everyone, so two cars at one spot see the same
-blocked sky.
-
-### 3. Gravity (step 3)
-
-| Today | After |
+| Part | What |
 |---|---|
-| `world.rs` `GRAVITY` and `World::gravity`; the IMU reads it | the same value, now also handed to the physics plugin; a test changes `World::gravity` and checks the IMU at rest and a falling body both follow |
+| message | new `aav_interfaces/SkySeed`: `seed` (uint64), `sigma` (m, per axis), `tau` (s), `shared` (0-1), `epoch` (wall clock). In `docs/interfaces.yaml` first |
+| topic | `/vehicle/sim/sky`: the simulator's own area, beside `/vehicle/sim/truth`. Reliable, transient local, depth 1. Only the simulator subscribes; the contract says so |
+| its numbers | `aav_description/config/sensors/sky.yaml`: sigma 0.48, tau 300, shared 0.7, seed. The world sim reads it (`--sky`) |
+| the maths | `sim-core` `noise.rs`: `SharedDrift`: steps a Gauss-Markov on a 1 s grid from the epoch with its own stream from the seed, then joins the two grid points either side linearly. Every simulator gets the same value at the same wall-clock second |
+| into the GPS | `sim-node` hands it to `Simulator::set_sky` before the first fix. Shared part: `sigma·√shared`. Own drift: `√(max(0, d² − sigma²·shared))`, `d` the receiver's own `drift.sigma`, so two receiver models can share one sky. The reported sigma stays the total |
+| repeatable | without a sky seed, every stream and its draw order is today's (`measured_gps.rs`' same-seed test unchanged). The shared stream comes from its own seed, never from `Simulator::new`'s forks |
+| no jumps | the sky seed counts only if it arrives before the first fix **and** the simulator runs at real time. Otherwise that car keeps its own full drift for the whole run, and logs it once |
+| the world sim's guard | `world-core`: `Plan::for_kind` gives a virtual domain one publisher, `SKY`; `Plan::watch_only_for_kind` clears publishers (so `aav_web --domains` never inherits it); `world-ros` makes it. `Plan::check` already refuses any publisher on 42 |
+| each car its own noise | `virtual_cars.py` gives car n GPS seed `12 + n` in its car file (G4) |
 
-Small: gravity already lives in the world. This step makes it the **one** place.
+**G3's number.** With per-axis drift `d` = 0.48 m, white 0.08 m and 70 % shared, two
+parked receivers' east errors correlate at 0.7·0.48² / (0.48² + 0.08²) = **0.68**.
 
-### 4. Physics as a plugin (step 4)
-
-| Build | Feature `physics` | Run-time switch |
-|---|---|---|
-| `sim-core`, `sim-node` on a laptop (`pixi run build`) | on | `physics:=false` default |
-| `aav_stands` (the Orin), the car kit | **off**: the code isn't in the binary | none |
-| `tools/test.sh` | both: once without, once with (`sim-core` only) | |
-
-This changes the 6 Dec plan's "compiled into `sim-node` always". Rapier itself (step 5
-there) is unchanged: `rapier3d-f64`, Apache-2.0, `enhanced-determinism`.
-
-### 5. Vehicle kinds (step 5): the door kept open
-
-Nothing that flies is built (WQ4). This step only keeps the words general, so another
-robot (a drone, a partner team's rover) can join later without renaming anything.
-
-```yaml
-# config/cars/<name>.yaml
-name: mppi-1
-kind: virtual          # real or virtual, as today
-vehicle: ground        # new, the default and the only one accepted today
-```
-
-| Where | Change |
-|---|---|
-| `car_file.py`, `parts-core` | read `vehicle:`; anything but `ground` refused: "only ground vehicles so far" |
-| `CarInfo` | a `vehicle` field |
-| the vehicle contract (6 Dec step 6) | a full twist in (all six numbers, ground vehicles use three), poses in 3D |
-
-### 6. The drone (later, when Ben wants it)
-
-A multirotor model in `sim-core` (no Rapier needed): thrust and body rates in, 6-DoF out,
-gravity from the world, the same IMU and GPS components. Not planned now (WQ4).
-
-### 7. Safety
+### 3. Safety
 
 | Rule | How |
 |---|---|
-| The safety locks are never swapped out | unchanged: noise, sky and physics sit below every lock |
-| Domain 42 watch-only | `/world/sky` is published only on 61-80; the world sim's guard (`world-core` `guard.rs`) refuses 42 for any publisher; a test checks |
-| The real car's GPS stays real | a real car file can't name a receiver model; the stands model keeps `plain` (G7) |
-| A drifting GPS pulls the EKF off | step 1's league measures it; the car changes only after Ben's yes and a car check (WQ3) |
-| Another kind of robot | nothing but `ground` is accepted until it is designed and Ben wants it |
+| The safety locks are never swapped out | unchanged: W1 and W2 change only the virtual GPS's numbers |
+| Domain 42 watch-only | `/vehicle/sim/sky` only on 61-80; `Plan::check` refuses publishers on 42; a test (W2c) |
+| The truth stays out of the car's stack | the sky seed is on the simulator's own topic; only the simulator subscribes |
+| The real car unchanged | `cov_scale` 1.0 unless set; `plain` and the stands model bit for bit |
+| A drifting GPS pulls the EKF off | W1's league measures it; the car changes only after Ben's yes and a car check |
+
+### Changes to the 6 Dec design
+
+One line for its step 5 (Rapier), taking WQ5 and the old steps 3 and 4 of this design:
+Rapier comes in behind `sim-core`'s feature `physics`, **off by default**. Only `sim-node`
+(laptops) turns it on, and Rapier reads `World::gravity`. `aav_stands` never turns it on.
 
 ---
 
@@ -272,42 +243,60 @@ gravity from the world, the same IMU and GPS components. Not planned now (WQ4).
 
 | Alternative | Why not |
 |---|---|
-| One process for every vehicle, the sky inside it | the 6 Dec PQ2: one Ravensim per vehicle scales over laptops; only the shared drift needs sharing, and it is two numbers a second |
-| Each Ravensim computes the shared drift from a shared seed and the clock | each Ravensim's clock starts at its own time, so they'd disagree; a topic is simpler to check |
-| Keep `gps_ublox.yaml` and change its numbers | the ZED-F9R's numbers are history worth keeping; a file per receiver says which is which |
-| Gravity as a step of its own | it is one number; the physics and the IMUs read it (the 6 Dec design's view, kept) |
-| Avian (Bevy's physics) | `sim-core` has no Bevy (its rule) |
-| A drone model now | no named drone, no partner team yet; the kind costs little, the model a lot |
+| A 1 Hz `/world/sky` stream (this design's first draft) | it lagged a second, jumped when it started or stopped, wasn't repeatable, and put the truth under `/world`, where the car's stack reads (the review) |
+| The sky seed in the world's own config, no message | simpler, but the world sim, not a file, is the world's state (WQ1) |
+| One process for every vehicle | one Ravensim per vehicle spreads over laptops; only the seed is shared |
+| A file per receiver vs. changing `gps_ublox.yaml` | the ZED-F9R's numbers stay as history |
+| A `vehicle:` key now (this design's first draft) | it would hold one value and change four interfaces; adding it later with a default breaks nothing |
+| Gravity and physics as steps here (the first draft) | gravity is already one field; physics belongs to the 6 Dec Rapier step |
+| Rapier always compiled in (the 6 Dec plan) | the Orin would carry code nobody measured there |
+| Avian (Bevy's physics) | `sim-core` has no Bevy |
 
 ## Risks & Mitigations
 
 | Risk | Mitigation |
 |---|---|
-| `h_acc` isn't the truth: the NEO-M9N may be worse than it says | marked GUESS where it is; a two-receiver or RTK test later; the league shows how sensitive the EKF is |
-| The 70/30 split is wrong | one number in the file; G3's test reads it |
-| `/world/sky` lost or late | interpolate, then hold the last; after 5 s without it, the Ravensim draws its own shared part and logs it once |
-| A feature-gated Rapier rots | `tools/test.sh` builds `sim-core` both ways |
-| A new message type | `aav_interfaces` gains one message; the contract checks it |
+| A sky seed on domain 42 | refused by `Plan::check`; a test |
+| The car's EKF follows the drift | W1's league; the car changes only after a car check |
+| `h_acc` isn't 2D, or isn't the truth | GUESS tags; the league reruns at tau 60 and 900 s; two receivers side by side later |
+| The league favours its own tau guess | the reruns at 60 and 900 s show how much |
+| The shared sky needs the world sim | without it each car keeps its own drift, as today |
+| The world sim's first publisher | only `SKY`, only on 61-80; watch-only plans clear it; tests |
 
 ## Future Improvements
 
-* Two NEO-M9Ns parked side by side for an hour: the real shared and own split, and tau.
-* An RTK base, if the RTK-PI port's setup is found: the drift measured against truth.
-* Satellites by name (elevation, azimuth) in the sky, so a building blocks particular ones.
-* The drone model and a partner team's drone.
+* Two NEO-M9Ns parked side by side for an hour: the real shared fraction, and tau.
+* An RTK base, if the RTK-PI port's setup is found: the drift against truth.
+* Satellites by name, so a building blocks particular ones.
+* The shared sky at other than real time.
+* Other kinds of robot (a drone): a `vehicle:` key, a motion model, the vehicle contract.
 
 ---
 
 ## Detailed Implementation Plan
 
-| Step | Change | Switch | Checks |
-|---|---|---|---|
-| 1 | `neo_m9n.yaml`; `gps_ublox.yaml` → `zed_f9r.yaml`; virtual car files name the receiver; 10 Hz under `measured`; the EKF league A, B, C | `sensor_noise:=measured` (default stays `plain`) | `test_car_file.py`, `gps.rs` tests (fix kept at 14/16, gone at 15/16), plain streams bit for bit; the league table |
-| 2 | `SkyState`, `/world/sky` from the world sim; the GPS component splits shared and own | none: without the topic, today's behaviour | `world-core` and `gps.rs` tests; G3 with two cars; `test_web_guard`-style test that 42 gets nothing |
-| 3 | `World::gravity` handed to physics; tests | none | `sim-core` |
-| 4 | feature `physics` off in `aav_stands` and the car kit | `physics:=` (laptops) | both builds in `tools/test.sh` |
-| 5 | `vehicle: ground` in car files, `CarInfo` and the contract, nothing else accepted yet | `vehicle:` | `test_car_file.py`, `parts-core` |
+### W1: the NEO-M9N, and the league
 
-Every step: its own commit or branch on the fork, `tools/test.sh` and the full `pixi run
-test` green, `docs/features.md` updated, and `plain` and the stands model unchanged
-bit for bit.
+| Step | Change | Checks |
+|---|---|---|
+| W1a | merge `main` into the branch (PR #80's GPS guide) | `tools/test.sh` passes |
+| W1b | rename `gps_ublox.yaml` → `zed_f9r.yaml`, and every place that names it: `sensor_models.py`, `car_file.py`, `test_car_file.py` (lines 209, 294-354), `test_car_file_launch.py` (327-329), `parts-core` `slots.rs` (350), `gps.rs` (18, 165, 404), `measured_gps.rs` (`ublox()` → `zed_f9r()`), `sim.launch.py` (114), `ravensim.launch.py` (98), the `aav_description` and `aav_simulator` READMEs, `docs/features.md` (299) | the same tests pass on `zed_f9r` |
+| W1c | add `neo_m9n.yaml` (section 1); `virtual.yaml`'s GPS: `model: neo_m9n`, `rate: 10`; `test_car_file_launch.py` expects 10 Hz under `measured`; `sim_gps.py`'s docstring says 10 Hz | `measured_gps.rs`: a `neo_m9n()` fixture; the fix kept at `f` = 1 (dropout off); G1 (a) as a test |
+| W1d | `gps_guard`'s `cov_scale` (`gps-guard-core`, the node, its docstring); `gps_cov_scale:=` in `sim.launch.py`, `car.launch.py`, `localization.launch.py`; default 1.0 | `gps-guard-core` tests: 1.0 leaves the message as it was, bit for bit; 3 multiplies the covariance by 9 |
+| W1e | the league: `pixi run campus`, then A, B, C (section 1), 5 runs each; the reruns at tau 60 and 900 s | G1 (b), (c) and G2 read from `results.json`; the table into `docs/league.md` ("GPS drift, NEO-M9N") and this file |
+
+### W2: one sky
+
+| Step | Change | Checks |
+|---|---|---|
+| W2a | `SkySeed.msg`; `/vehicle/sim/sky` in `docs/interfaces.yaml`, then `tools/gen_interfaces_md.py > docs/interfaces.md` | the contract tests |
+| W2b | `sim-core`: `SharedDrift` in `noise.rs`; `Simulator::set_sky`; the own drift's smaller sigma; `sim-node` subscribes and refuses it after the first fix or off real time | G3 as a `sim-core` test; `measured_gps.rs`' same-seed test unchanged; both `plain_streams.rs` |
+| W2c | `world-core` guard: `SKY` for virtual domains only, cleared by `watch_only_for_kind`; `world-ros` makes publishers; `aav_world --sky` reads `sky.yaml` | `world-core` guard tests (`a_watch_only_plan_writes_nothing_anywhere` still passes; a new one: 42 has none); `world-app/tests/real_car_guard.rs` |
+| W2d | `virtual_cars.py`: car n's GPS seed `12 + n` | `tools/tests/test_virtual_cars.py`: two cars' seeds differ |
+
+**Every step:**
+
+- one commit on Ben's fork (`world-systems`);
+- `tools/test.sh` passes, and the full `pixi run test`;
+- both `plain_streams.rs` (`sim-core`, `stands-core`) pass unchanged;
+- `docs/features.md`: W1 updates the GPS noise row; W2 adds one for the shared sky.
