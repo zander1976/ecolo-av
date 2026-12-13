@@ -29,7 +29,6 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/CarInfo.msg"
   "msg/PartSlot.msg"
   "msg/Parts.msg"
-  "msg/SkySeed.msg"
   "srv/SwapPart.srv"
   "action/ScriptedDrive.action"
   "action/DriveToPoint.action"
