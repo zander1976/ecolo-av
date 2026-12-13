@@ -308,6 +308,19 @@ def world_start(world, extra):
     return worlds.campus_spot(spot, place.read_text())
 
 
+def interrupted(signum, frame):
+    """
+    Start the stop once: ignore every later Ctrl-C or SIGTERM, then raise KeyboardInterrupt.
+
+    One Ctrl-C often arrives twice: from the terminal and again from pixi, which passes it
+    on. Ignored only inside stop(), the second one could land first and kill this program
+    while its cars, each in its own session, kept running (13 Dec).
+    """
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
 def stop(processes):
     """
     Stop every car by its own process group: SIGINT, then SIGTERM, then SIGKILL.
@@ -371,10 +384,8 @@ def main(argv=None):
     # Followers, options and name:=value in any order.
     args = parser.parse_intermixed_args(argv)
 
-    def interrupted(signum, frame):
-        raise KeyboardInterrupt
-
-    # A SIGTERM (a terminal closing, a test's runner) stops the cars as Ctrl-C does.
+    # Ctrl-C and SIGTERM (a terminal closing, a test's runner) stop the cars the same way.
+    signal.signal(signal.SIGINT, interrupted)
     signal.signal(signal.SIGTERM, interrupted)
     extra = [f for f in args.followers if ':=' in f]
     followers = [f for f in args.followers if ':=' not in f]

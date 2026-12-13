@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 import re
+import signal
 import sys
 
 import pytest
@@ -203,3 +204,15 @@ def test_each_car_its_own_gps_noise():
     made = yaml.safe_load(vc.car_file_text(template, cars[0]))['slots']['gps']['component']
     assert {k: v for k, v in made.items() if k != 'seed'} == \
         {k: v for k, v in gps.items() if k != 'seed'}
+
+
+def test_a_second_ctrl_c_cannot_cut_the_stop_short():
+    before = signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            vc.interrupted(signal.SIGINT, None)
+        assert signal.getsignal(signal.SIGINT) == signal.SIG_IGN
+        assert signal.getsignal(signal.SIGTERM) == signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, before[0])
+        signal.signal(signal.SIGTERM, before[1])
