@@ -78,7 +78,7 @@ CLOCK_HZ = 200
 MOST = 4                      # the design's limit: the laptop's CPU (Risks)
 # Distinct colours (Sasha Trubetskoy's list), one per car, in order.
 # Car n's GPS seed (its component's `seed`): 12 + n, so each car's own GPS noise is its own
-# (the world-systems design, G4); the shared part comes from the world sim's sky (W2).
+# (the world-systems design, G4).
 GPS_SEED = 12
 COLOURS = ['#3cb44b', '#e6194b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6',
            '#bfef45', '#469990', '#9a6324']

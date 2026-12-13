@@ -5,6 +5,11 @@
   [the review](2026-12-12_world-systems_review.md)) and revised: two steps, not five.
   WQ1, WQ3 and WQ4 are Ben's; the rest marked **Decided-by-recommendation** are flagged for him.
 * **Date:** 2026-12-12
+* **W2 cut, 12 Dec (Ben: "lets cut everythign but idea 1 and maybe 2"):** the shared sky
+  was built (G3 0.746) and then taken out: it added a message, a topic and a world-sim
+  publisher for a small gain. Its code is kept in the git tag `save/shared-sky`. W1 (the
+  NEO-M9N model), `gps_cov_scale` and each virtual car's own GPS seed (12 + n) stay. The W2
+  sections below are the record of what was built.
 * **Builds on:** [physics and sensor parts](2026-12-06_physics-and-sensor-parts.md) (its
   steps 1 and 2 are built: IMU noise with gravity, GPS noise with the sky's rays),
   [the digital twin](2026-12-03_digital-twin.md) (car files, slots, the world sim)
