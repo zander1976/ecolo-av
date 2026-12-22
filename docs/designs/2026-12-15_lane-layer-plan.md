@@ -310,16 +310,51 @@ can't stand in for them yet, so step 11 waits (no `save/lanes-yaml` tag yet):
 
 | Reader | What it takes from `lanes.yaml` | What the lane layer lacks |
 |---|---|---|
-| Ravensim's cameras (`camera-core` `paint.rs`) | the road paint: centre, lane, edge lines, `sides:` (the paint's gaps) | a Rust paint from the lane layer (`lane_data.py`'s `painted_layer` is Python only) |
+| Ravensim's cameras (`camera-core` `paint.rs`) | ~~the road paint: centre, lane, edge lines, `sides:`~~ built 22 Dec (below); still the lots' stall lines (`stalls:`) | the lots' paint: a `stalls` item in the layer, or a lot layer |
 | the public roads round the campus | Bronson Avenue, Riverside Drive, Prince of Wales Drive and their ramps | not in the campus's Lanelet2 map, so not in the layer: no paint, no lane there |
-| the HUD's street map (`map-core` `campus.rs`), the world view (`campus_map.rs`), the web views (`scene.rs`, `cubes.rs`) | each road's centre line, width and way; the paint | a road-level view of the layer, or each drawn from lanes |
+| the HUD's street map (`map-core` `campus.rs`), the browser's MAP (`world-view` `campus_map.rs`) | each road's centre line, width and way | a road-level view of the layer, or each drawn from lanes (below) |
+| the world view and the web views (`world-view` `view.rs`'s `PAINT_FILE`; `aav_web_views` `scene.rs`, `cubes.rs`) | the paint (`camera_core::paint`), and `cubes.rs`'s lane centres with their arrows | nothing: the views fetch `lanemap.yaml` already (`LANES_FILE`); the paint is one call (below) |
 | `tile-layers --stops` (`campus_world.py`) | the tiles' `stops/` layer | stops from the layer's stop lines |
 | `campus_world.py`, `road_world.py` | they write `lanes.yaml` (and `--to-orin` copies it to the car) | |
 | `sim_check.py`, `stand_stills.py`, `lane_score.py`, `showcase_scenes.py` | the road world's stop line, scoring lanes | `--lanemap` exists for `lane_score.py` only |
 | behaviour's `lane_map`/`map_stops`, lane pose's `lane_map`, the corridor's `lane_map` | the fallback where the tiles have no layer | every world and the car with a layer first |
 
-Next: a Rust paint from the layer (the cameras, then the views), the public roads drawn
-into the layer (or left to the lattice), stops from the layer; then step 11.
+Next: the views from the layer (below), the public roads drawn into the layer (or left
+to the lattice), stops from the layer, the lots' stall lines; then step 11.
+
+### The paint from the layer (22 Dec)
+
+| Point | Built |
+|---|---|
+| The paint | `lanelet-map` `paint.rs`, `LaneLayer::road_paint()` (no ROS, no engine): each painted lane's lines (`kind` trunk to tertiary, or none: the road world's). A kerb: a white edge line 0.5 m (`EDGE_INSET`) inside it. A solid or dashed line: yellow where a lane the other way lies beyond it (`oncoming_beside`, halfway along), else white; solid or dashed as drawn. `none`: unpainted. Stop lines across their lanes, facing their traffic. A line drawn twice (the campus's two middles) painted once (0.2 m) |
+| `sides:` | not needed: the layer's lanes stop short of every junction, so the edge lines end before a side road's mouth; service roads, aisles and driveways are lanes with no paint |
+| The cameras | `camera-core` `paint_source.rs`: the world's lane layer (`<world>.lanemap/`, else `chunks/` beside the world), else `lanes.yaml`, said in one `road paint:` line, as `lane_map.lane_layer`; `--paint-from lanes_yaml`, `--lanemap DIR` (refused without a layer). The lots' stall lines still from `lanes.yaml`. `lane_data.py` paints its pictures from the map it labels from (`--paint-from`) |
+| Not plumbed | `sim.launch.py`'s `lane_graph:=lanes_yaml` and a `lanemap:=` typed by hand don't reach the cameras yet (`ravensim.launch.py` → `sim_cameras_command` → `--paint-from`, `--lanemap`); the default is the same folder (`lanemap:=world`) |
+
+On the campus (`camera-core` `tests/campus_paint.rs`; every `lanes.yaml` line sampled each
+0.5 m, the nearest layer line of its colour, 0.3 m tolerance; junctions: 12 m of a road's end):
+
+| Roads | Samples | Within 0.3 m | Away from junctions | Median | p95 | Solid/dashed differs |
+|---|---|---|---|---|---|---|
+| the campus's own (University, Colonel By, Library, Campus Ave, Sunnyside, ...) | 38,963 | 86 % | 96 % | 0.000 m | 0.002 m | 24 % |
+| the public roads (primary, trunk: Bronson, Riverside, Prince of Wales, their ramps) | 49,616 | 0 % | 0 % | | | |
+
+The other way, 99 % of the layer's paint lies on a `lanes.yaml` line. What differs:
+
+| Difference | Why | Fix |
+|---|---|---|
+| no paint on the public roads | not in the campus's Lanelet2 map | the public roads into the layer |
+| two-way centres solid, not dashed (24 % of the lines) | `campus_lanelet.py` draws every middle `solid` | its middle's subtype from `campus_world.py`'s `lane_paint` (`dashed`, `solid`; `double` has no paint word yet), then `pixi run campus` |
+| gaps at junctions longer (the lanes' setback: half the widest road met and 1 m, a side) | the layer's lanes stop short of junctions | none needed: no paint in a junction |
+| five short one-way tertiary pieces near (0, 320) not covered (the unnamed ones) | not in the layer's lanes | look at `campus_site.yaml`'s kinds |
+
+The views, each:
+
+| View | Needs |
+|---|---|
+| the world view, the web views' paint (`view.rs`) | when `LANES_FILE` comes, `LaneLayer::from_yaml` then `road_paint()`, `paint::from_road_paint`; the World panel asks for `LANES_FILE` too; `lanes.yaml` keeps the stalls; which wins when both come, and its tests (about an hour) |
+| `cubes.rs`'s lane arrows (`lane_centres`) | the layer's lanes' centres (`LaneLayer::map()`'s `Lanelet::centre`, the painted ones) in place of `lane_centres_from_yaml` |
+| the HUD's street map (`map-core` `campus.rs`), the browser's MAP (`campus_map.rs`) | roads, not paint: each road's centre line, width and way. From the layer: each lane's polygon (its two lines), drawn filled; or the lanes joined back into roads by `road` name. A design choice, not one call |
 
 ## Self-review (15 Dec)
 

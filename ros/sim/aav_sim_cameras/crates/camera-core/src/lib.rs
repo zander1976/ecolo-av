@@ -27,6 +27,7 @@ pub mod lawn;
 pub mod lens;
 pub mod obj;
 pub mod paint;
+pub mod paint_source;
 pub mod pretty;
 pub mod rig;
 pub mod schedule;

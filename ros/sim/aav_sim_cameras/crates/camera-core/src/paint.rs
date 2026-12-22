@@ -1,5 +1,7 @@
-//! The road paint the pretty pictures draw, from the lane map (`maps/campus/lanes.yaml`,
-//! written by `tools/campus_world.py` from OpenStreetMap): with no engine.
+//! The road paint the pretty pictures draw: with no engine. From the lane layer
+//! ([`from_road_paint`], `lanelet_map::paint`'s lines; which one a world takes:
+//! [`crate::paint_source`]), or the lane map (`maps/campus/lanes.yaml`, written by
+//! `tools/campus_world.py` from OpenStreetMap; [`from_lanes_yaml`]), as this table says.
 //!
 //! | Line | Where | Look |
 //! |---|---|---|
@@ -145,15 +147,65 @@ pub fn from_lanes_yaml(text: &str) -> Result<Vec<Marking>, String> {
         .enumerate()
         .flat_map(|(i, road)| road_paint_among(road, &|p| ways.crosses(i, p)))
         .chain(map.stops.iter().map(stop_line))
-        .chain(map.stalls.iter().flat_map(|&[x0, y0, x1, y1]| {
+        .chain(stall_marks(&map.stalls))
+        .collect())
+}
+
+/// The paint of the lane layer's lines and stop lines ([`lanelet_map::RoadPaint`]): each
+/// line widened to [`LINE_WIDTH`], a dashed one cut [`DASH`]; each stop line as
+/// [`stop_line`] draws `lanes.yaml`'s. No stall lines: the layer has none
+/// ([`stalls_from_lanes_yaml`]).
+#[must_use]
+pub fn from_road_paint(paint: &lanelet_map::RoadPaint) -> Vec<Marking> {
+    let lines = paint.lines.iter().flat_map(|line| {
+        let colour = match line.colour {
+            lanelet_map::LineColour::White => PaintColour::White,
+            lanelet_map::LineColour::Yellow => PaintColour::Yellow,
+        };
+        let pieces = if line.dashed {
+            dashes(&line.points, DASH)
+        } else {
+            vec![line.points.clone()]
+        };
+        pieces
+            .into_iter()
+            .flat_map(move |p| strip(&p, LINE_WIDTH, !line.dashed))
+            .map(move |outline| Marking { outline, colour })
+    });
+    let stops = paint.stops.iter().map(|s| {
+        stop_line(&Stop {
+            x: s.middle[0],
+            y: s.middle[1],
+            heading: s.heading,
+            across: Some(s.across),
+        })
+    });
+    lines.chain(stops).collect()
+}
+
+/// The stall lines alone of a lane map's text (`lanes.yaml`'s `stalls:`): the lots' paint,
+/// which the lane layer doesn't hold.
+///
+/// # Errors
+///
+/// The YAML's own error, in words, if the text isn't a lane map.
+pub fn stalls_from_lanes_yaml(text: &str) -> Result<Vec<Marking>, String> {
+    let map: LaneMap = serde_saphyr::from_str(text).map_err(|e| format!("lanes.yaml: {e}"))?;
+    Ok(stall_marks(&map.stalls))
+}
+
+fn stall_marks(stalls: &[[f64; 4]]) -> Vec<Marking> {
+    stalls
+        .iter()
+        .flat_map(|&[x0, y0, x1, y1]| {
             strip(&[[x0, y0], [x1, y1]], STALL_LINE, false)
                 .into_iter()
                 .map(|outline| Marking {
                     outline,
                     colour: PaintColour::White,
                 })
-        }))
-        .collect())
+        })
+        .collect()
 }
 
 /// m: the cell of [`Carriageways`]' index.

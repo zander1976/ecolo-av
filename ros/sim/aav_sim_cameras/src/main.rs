@@ -9,6 +9,8 @@
 //! sim_cameras --ros                   # publish the car's camera topics (feature `ros`)
 //! sim_cameras --ros --pose truth      # draw where /vehicle/sim/truth says, stamped with its time
 //! sim_cameras --world road.sdf        # an SDF world (the core's reader), not the test copy
+//!                                     # its road paint from its lane layer, else lanes.yaml:
+//!                                     # --paint-from lanes_yaml, --lanemap DIR (paint_source)
 //! sim_cameras --at 49,-71,0          # parked there (m, m, rad), in the map frame
 //! sim_cameras --poses p.csv --save D  # one picture per camera at each x,y,yaw line, then stop
 //!                                     # (tools/lane_data.py: the learned lane finder's data)
@@ -35,6 +37,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use camera_core::paint_source::{world_paint, PaintFrom};
 use camera_core::rig::Hz;
 use camera_core::{world, Cameras, Frame, Pose, Rig, SimWorld};
 use camera_core::{SeasonChoice, SunTime};
@@ -105,6 +108,10 @@ struct Options {
     season: SeasonChoice,
     /// When pretty: the sun over Carleton at this time; None, the world's own sun.
     sun_time: Option<SunTime>,
+    /// The road paint's map with `--world`: the lane layer (else lanes.yaml), or lanes.yaml.
+    paint_from: PaintFrom,
+    /// The lane layer's tiles folder for the paint; None: the world's own.
+    lanemap: Option<PathBuf>,
 }
 
 impl Options {
@@ -131,6 +138,8 @@ impl Options {
             grass: Grass::default(),
             season: SeasonChoice::default(),
             sun_time: None,
+            paint_from: PaintFrom::default(),
+            lanemap: None,
         };
         while let Some(arg) = args.next() {
             let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -224,6 +233,11 @@ impl Options {
                         Some(SunTime::parse_at(&v, now).map_err(|e| format!("{e}"))?)
                     };
                 }
+                "--paint-from" => o.paint_from = value("--paint-from")?.parse()?,
+                "--lanemap" => {
+                    let v = value("--lanemap")?;
+                    o.lanemap = (!v.trim().is_empty()).then(|| PathBuf::from(v));
+                }
                 "-h" | "--help" => return Err(USAGE.to_owned()),
                 other => return Err(format!("unknown option {other}\n{USAGE}")),
             }
@@ -239,7 +253,7 @@ impl Options {
 }
 
 const USAGE: &str = "sim_cameras [--ros] [--pose script|truth|sprung] [--seconds S] \
-[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--camera-rate camera=HZ] [--camera-mount-error camera=x,y,z,roll,pitch,yaw] [--software] [--graphics auto|simple|pretty] [--grass off|full|light] [--season auto|christmas|none] [--sun-time YYYY-MM-DDTHH:MM|HH:MM]";
+[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--camera-rate camera=HZ] [--camera-mount-error camera=x,y,z,roll,pitch,yaw] [--software] [--graphics auto|simple|pretty] [--grass off|full|light] [--season auto|christmas|none] [--sun-time YYYY-MM-DDTHH:MM|HH:MM] [--paint-from lanemap|lanes_yaml] [--lanemap DIR]";
 
 fn number(s: &str) -> Result<f64, String> {
     s.parse().map_err(|e| format!("{s}: {e}"))
@@ -314,7 +328,7 @@ fn run(o: &Options) -> Result<(), String> {
             .map_err(|e| format!("--camera-mount-error: {e}"))?;
     }
     let world = match &o.world {
-        Some(path) => sdf_world(path, &o.models)?,
+        Some(path) => sdf_world(path, &o.models, o.paint_from, o.lanemap.as_deref())?,
         None => test_world(o.plain_sign),
     };
     let world = world.with_car(VEHICLE).map_err(|e| e.to_string())?;
@@ -353,7 +367,12 @@ fn placed_models(placed: &[ros::Placed], dirs: &[PathBuf]) -> Vec<(Vec<camera_co
 
 /// An SDF world, read as the core simulator reads it: `model://` from `models`, then
 /// aav_sim_models's models, then GZ_SIM_RESOURCE_PATH.
-fn sdf_world(path: &Path, models: &[PathBuf]) -> Result<SimWorld, String> {
+fn sdf_world(
+    path: &Path,
+    models: &[PathBuf],
+    paint_from: PaintFrom,
+    lanemap: Option<&Path>,
+) -> Result<SimWorld, String> {
     let dirs = model_dirs(models);
     let start = Instant::now();
     let core = sim_core::world::World::load(path, &dirs, sim_core::world::Surfaces::Visual)
@@ -368,20 +387,12 @@ fn sdf_world(path: &Path, models: &[PathBuf]) -> Result<SimWorld, String> {
         core.shapes.len()
     );
     let mut world = SimWorld::from_core(&core);
-    // The lane map beside the world (maps/campus/lanes.yaml, or the world's own:
-    // worlds/road.lanes.yaml beside road.sdf): the pretty pictures' paint.
-    let own = path
-        .file_stem()
-        .map(|stem| path.with_file_name(format!("{}.lanes.yaml", stem.to_string_lossy())));
-    let lanes = own
-        .filter(|p| p.is_file())
-        .unwrap_or_else(|| path.with_file_name("lanes.yaml"));
-    if let Ok(text) = std::fs::read_to_string(&lanes) {
-        match camera_core::paint::from_lanes_yaml(&text) {
-            Ok(marks) => world.markings = marks,
-            Err(e) => eprintln!("sim_cameras: {}: {e}", lanes.display()),
-        }
-    }
+    // The pretty pictures' road paint: the world's lane layer (the road world's
+    // road.lanemap/, the campus's chunks/), else its lane map (road.lanes.yaml,
+    // maps/campus/lanes.yaml), said in one line (camera_core::paint_source).
+    let paint = world_paint(path, paint_from, lanemap)?;
+    eprintln!("sim_cameras: {}", paint.said);
+    world.markings = paint.marks;
     Ok(world)
 }
 
@@ -696,7 +707,7 @@ fn bench(cameras: &mut Cameras<BevyRenderer>, n: usize) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_poses, Options};
+    use super::{read_poses, Options, PaintFrom, PathBuf};
 
     #[test]
     fn poses_are_read_line_by_line() {
@@ -713,5 +724,19 @@ mod tests {
         let o = Options::parse(args(&["--sun-time", "2026-06-21T17:30"]).into_iter()).unwrap();
         assert_eq!(o.sun_time, Some("2026-06-21T17:30".parse().unwrap()));
         assert!(Options::parse(args(&["--sun-time", "dusk"]).into_iter()).is_err());
+    }
+
+    #[test]
+    fn the_paint_comes_from_the_lane_layer_unless_asked() {
+        let args = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let o = Options::parse(args(&[]).into_iter()).unwrap();
+        assert_eq!((o.paint_from, o.lanemap), (PaintFrom::LaneLayer, None));
+        let o = Options::parse(
+            args(&["--paint-from", "lanes_yaml", "--lanemap", "/t/chunks"]).into_iter(),
+        )
+        .unwrap();
+        assert_eq!(o.paint_from, PaintFrom::LanesYaml);
+        assert_eq!(o.lanemap, Some(PathBuf::from("/t/chunks")));
+        assert!(Options::parse(args(&["--paint-from", "osm"]).into_iter()).is_err());
     }
 }

@@ -28,7 +28,7 @@ no distortion. The chase camera: 70 degrees across.
 
 | File | What it is |
 |---|---|
-| `crates/camera-core/` | no Bevy, no ROS: lenses and camera_info (`lens.rs`), what `graphics:=pretty` adds (`pretty.rs`: surfaces, their grain, the sky; `sky.rs`: which sky for a GPU; `lawn.rs`: where grass blades grow; `season.rs`: Christmas's date, the crowns, their snow caps, the bulbs and their twinkle; `winter.rs`: what each surface wears in winter, the snow-over-grass picture, evergreens, bare trees, snow banks; `paint.rs`: the road paint from `lanes.yaml`; `water.rs`: which shape is the water, and its map (metres from a bank, river, canal or pond); `sun.rs`: where the sun is over Carleton at a `sun_time:=`, a time alone today in Ottawa, how much is night, and the dusk sky's numbers (`dusk`: more ozone and a brighter sun into the air round sunset; `night_glow`); `follow.rs`: the views' chase camera's spring (critically damped, 0.5 s, a jump over 20 m snaps) and the free camera; `stop_sign.rs`: where the world's stop signs are and their sizes, one source for the views and the map's cells; `lamps.rs`: the street lamps (`lamps.yaml`, RavenTiles' `lamps/`), on from the sun 1 degree under, the nearest few for real lights), mounts and topics (`rig.rs`), the shared world type (`world.rs`), the core's world as that type (`core_world.rs`), OBJ meshes, with their corners' colours (`obj.rs`), when each camera is due (`schedule.rs`), pictures (`frame.rs`), the `CameraRenderer` trait and `Cameras` (`lib.rs`) |
+| `crates/camera-core/` | no Bevy, no ROS: lenses and camera_info (`lens.rs`), what `graphics:=pretty` adds (`pretty.rs`: surfaces, their grain, the sky; `sky.rs`: which sky for a GPU; `lawn.rs`: where grass blades grow; `season.rs`: Christmas's date, the crowns, their snow caps, the bulbs and their twinkle; `winter.rs`: what each surface wears in winter, the snow-over-grass picture, evergreens, bare trees, snow banks; `paint.rs`: the road paint from the lane layer or `lanes.yaml`; `paint_source.rs`: which one a world takes; `water.rs`: which shape is the water, and its map (metres from a bank, river, canal or pond); `sun.rs`: where the sun is over Carleton at a `sun_time:=`, a time alone today in Ottawa, how much is night, and the dusk sky's numbers (`dusk`: more ozone and a brighter sun into the air round sunset; `night_glow`); `follow.rs`: the views' chase camera's spring (critically damped, 0.5 s, a jump over 20 m snaps) and the free camera; `stop_sign.rs`: where the world's stop signs are and their sizes, one source for the views and the map's cells; `lamps.rs`: the street lamps (`lamps.yaml`, RavenTiles' `lamps/`), on from the sun 1 degree under, the nearest few for real lights), mounts and topics (`rig.rs`), the shared world type (`world.rs`), the core's world as that type (`core_world.rs`), OBJ meshes, with their corners' colours (`obj.rs`), when each camera is due (`schedule.rs`), pictures (`frame.rs`), the `CameraRenderer` trait and `Cameras` (`lib.rs`) |
 | `crates/sky-look/` | the pretty sky in Bevy (the Atmosphere, or the skybox and fog), shared with the views in a browser (`aav_web_views`); which sky is `camera-core`'s `sky.rs`, from the GPU's abilities |
 | `crates/world-look/` | Ravensim's pretty world in Bevy (materials and pictures, the sun and shadows, ambient, Christmas, grass blades, the water), shared with the views in a browser; it reads no file itself |
 | `src/lib.rs` | `BevyRenderer`: the trait in Bevy, offscreen, stepped by hand |
@@ -55,6 +55,8 @@ pixi run sim-cameras --world maps/campus/campus.sdf --at 49,-71,0 --save /tmp/pi
 pixi run sim-cameras --world W --cameras front_left --poses p.csv --save DIR
                                              # one picture per camera at each x,y,yaw
                                              # line, then stop (tools/lane_data.py)
+pixi run sim-cameras --world W --paint-from lanes_yaml   # the paint from lanes.yaml,
+                                             # not the lane layer (--lanemap DIR: that one)
 pixi run sim-cameras --graphics simple       # the plain look; pretty: grain, sky, haze,
                                              # grass blades, the season
                                              # (auto, the default: pretty on a GPU)
@@ -74,9 +76,22 @@ pixi run sim-cameras --graphics pretty --sun-time 2026-12-21T15:00
 | `--grass` | `full` (pretty only) | - |
 | `--sun-time` (`sun_time:=`) | empty: the world's own sun (pretty only); a time alone (`12:00`) is today in Ottawa | - |
 
-With `--world`, a `lanes.yaml` beside the world file (the campus's) gives the pretty
-pictures their road paint: centre, lane, edge and stop lines in place of the world's own
-paint shapes, a one-way road with no yellow line.
+With `--world`, the pretty pictures paint the road (centre, lane, edge and stop lines) in
+place of the world's own paint shapes, from the world's **lane layer** (22 Dec; the lane
+layer plan, step 11): `<world>.lanemap/` beside the world file (the road world's), else
+`chunks/` beside it (the campus's). With no layer there, from its `lanes.yaml`
+(`<world>.lanes.yaml`, else `lanes.yaml`); the log's one `road paint:` line says which,
+and why. `--paint-from lanes_yaml` (as `lane_graph:=lanes_yaml`) skips the layer;
+`--lanemap DIR` names a tiles folder (refused without a layer, as `lanemap:=`). The lots'
+stall lines still come from `lanes.yaml` (the layer has none).
+
+| Paint | From the lane layer | From `lanes.yaml` |
+|---|---|---|
+| edge lines | each kerb's, 0.5 m inside it | 0.5 m in from each road's edge |
+| centre | yellow where a lane the other way is beyond the line; solid or dashed as the layer draws it | yellow: dashed, solid or double, as `centre:` says |
+| lane lines | white, as drawn | white, dashed |
+| side roads' mouths | no paint: the layer's lanes stop short of every junction | `sides:` break the edge lines |
+| the public roads (Bronson, Riverside, Prince of Wales) | none: not in the campus's layer | painted |
 
 How they look: [Grass blades](../../../docs/own-simulator.md#grass-blades-29-nov),
 [Christmas](../../../docs/own-simulator.md#christmas-seasonchristmas-29-nov).
