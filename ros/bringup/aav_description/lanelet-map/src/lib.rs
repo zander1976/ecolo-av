@@ -408,11 +408,13 @@ pub const TURN_ROUND_SPAN: f64 = 15.0;
 
 mod import;
 mod lane_at;
+pub mod paint;
 mod routing;
 pub mod validate;
 pub mod yaml;
 pub use import::Import;
 pub use lane_at::{LaneAt, EDGE_INSET};
+pub use paint::{LineColour, PaintedLine, RoadPaint, StopMark};
 pub use routing::{Place, Route, LANE_CHANGE_LENGTH};
 pub use validate::{Checks, Level, Problem, Report};
 pub use yaml::{LaneLayer, LayerError, Paint};
