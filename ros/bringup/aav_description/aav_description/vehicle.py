@@ -2132,7 +2132,9 @@ def nav2_tuned(nav2, v, reversing=False, max_speed=None, radar=True, lidar=False
     monitor['observation_sources'] = [name for name, on in (('radar', radar),
                                                             (lidar_source, lidar),
                                                             ('steps', kerbs and lidar),
-                                                            ('camera', camera), ('ghost', ghost),
+                                                            ('camera', camera),
+                                                            ('camera_rear', camera),
+                                                            ('ghost', ghost),
                                                             ('virtual', virtual_things))
                                       if on]
     local = out['local_costmap']['local_costmap']['ros__parameters']

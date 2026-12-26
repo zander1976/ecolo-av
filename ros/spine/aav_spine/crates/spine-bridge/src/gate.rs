@@ -77,6 +77,28 @@ impl FromStr for Target {
     }
 }
 
+/// The one node that may send a bridge its commands and their counter.
+pub const COMMANDER: &str = "output_mux";
+
+/// Who else sends on `topic`, in words; `None` if nobody does, or only the output mux, once.
+///
+/// `names`: every publisher's node name, one for each endpoint: two muxes are two (one
+/// latched at STOP would be hidden by the other). The audit of 23 Dec, 1.9 and 9 gate 7: a
+/// bag played beside the car, or a second stack, could send the bridge old commands.
+#[must_use]
+pub fn stranger(topic: &str, names: &[String]) -> Option<String> {
+    match names {
+        [] => None,
+        [only] if only == COMMANDER => None,
+        [only] => Some(format!("{topic} comes from {only}, not {COMMANDER}")),
+        many => Some(format!(
+            "{topic} has {} publishers ({})",
+            many.len(),
+            many.join(", ")
+        )),
+    }
+}
+
 /// Why the gate counts as shut. Each says what to wait for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GateShut {
@@ -86,6 +108,8 @@ pub enum GateShut {
     Quiet(Duration),
     /// The output mux says WAIT or STOP: its line, with the reason.
     Shut(String),
+    /// Someone else sends this bridge's commands too: who ([`stranger`]).
+    Stranger(String),
     /// An output mux for another target says OPEN: not this bridge's gate.
     OtherTarget {
         /// The mux's line.
@@ -109,6 +133,7 @@ impl fmt::Display for GateShut {
                 age.as_secs_f64()
             ),
             GateShut::Shut(line) => write!(f, "{line}; arm once it says OPEN"),
+            GateShut::Stranger(who) => write!(f, "{who}; stop it, then arm"),
             GateShut::OtherTarget { line, target } => write!(
                 f,
                 "the output mux is for another target ({line}); this bridge needs target {target}"
@@ -125,6 +150,7 @@ pub struct OutputGate {
     target: Target,
     timeout: Duration,
     last: Option<(String, Instant)>,
+    stranger: Option<String>,
 }
 
 impl OutputGate {
@@ -136,6 +162,7 @@ impl OutputGate {
             target,
             timeout,
             last: None,
+            stranger: None,
         }
     }
 
@@ -144,12 +171,27 @@ impl OutputGate {
         self.last = Some((line.into(), at));
     }
 
-    /// Ok if the output mux said OPEN for this bridge's target within the timeout.
+    /// What [`stranger`] says of the bridge's command topics now.
+    pub fn senders(&mut self, stranger: Option<String>) {
+        self.stranger = stranger;
+    }
+
+    /// Who else sends this bridge's commands, if anyone.
+    #[must_use]
+    pub fn stranger(&self) -> Option<&str> {
+        self.stranger.as_deref()
+    }
+
+    /// Ok if the output mux said OPEN for this bridge's target within the timeout, and nobody
+    /// else sends its commands.
     ///
     /// # Errors
     ///
     /// [`GateShut`]: why not.
     pub fn check(&self, now: Instant) -> Result<(), GateShut> {
+        if let Some(who) = &self.stranger {
+            return Err(GateShut::Stranger(who.clone()));
+        }
         let Some((line, at)) = &self.last else {
             return Err(GateShut::NotHeard);
         };

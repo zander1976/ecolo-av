@@ -204,9 +204,12 @@ def test_the_camera_guards_the_stop_zone_only_where_asked():
     # simulator with no people detector would never move: a silent source stops the car).
     costmap_only = whole_file(camera_obstacles='true', radar='true')
     sources = costmap_only['collision_monitor']['ros__parameters']['observation_sources']
-    assert 'camera' not in sources
+    assert not {'camera', 'camera_rear'} & set(sources)
     guarded = whole_file(camera_obstacles='true', camera_guard='true', radar='true')
-    assert 'camera' in guarded['collision_monitor']['ros__parameters']['observation_sources']
+    zone = guarded['collision_monitor']['ros__parameters']
+    assert {'camera', 'camera_rear'} <= set(zone['observation_sources'])
+    # The rear camera's own: silent, it stops the car, whatever the front ones send.
+    assert zone['camera_rear']['topic'] == '/perception/camera_obstacles/rear'
 
 
 # --- the trials (docs/trials.md): tracker:= and amcl:= -----------------------------------
@@ -757,7 +760,7 @@ def test_the_sim_and_the_car_pass_voxels_on():
     assert sent_to_navigation(CAR, machine='all')['voxels'] == 'false'
     assert sent_to_navigation(CAR, machine='all', voxels='true')['voxels'] == 'true'
     # No lidar on the car: no cubes either, rather than a launch that refuses.
-    car = sent_to_navigation(CAR, machine='all', voxels='true', lidar='false')
+    car = sent_to_navigation(CAR, machine='all', voxels='true', lidar='false', stands='true')
     assert car['voxels'] == 'false'
 
 

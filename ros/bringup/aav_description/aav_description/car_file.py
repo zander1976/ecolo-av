@@ -55,7 +55,7 @@ DEFAULT_FILES = {cars.REAL: 'real.yaml', cars.VIRTUAL: 'virtual.yaml'}
 LOCKS = ('sensor_mux', 'output_mux', 'watchdog', 'estop', 'spine_bridge')
 # The switches that turn a lock off or change it: never a slot's switch.
 LOCK_SWITCHES = LOCKS + ('geofence', 'stands', 'sensor_lock', 'geofence_lock', 'watch_hud',
-                         'io_mux_impl', 'watchdog_impl', 'geofence_impl')
+                         'watch_joy', 'io_mux_impl', 'watchdog_impl', 'geofence_impl')
 SLOT_KEYS = ('part', 'allowed', 'switch', 'values', 'launch', 'topics', 'ready_topic',
              'stands', 'component')
 # A sensor component's keys (a virtual car's sensor slot only).

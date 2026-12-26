@@ -4,7 +4,8 @@ The geofence: stops every program before the car's stopping distance reaches the
   ros2 launch aav_safety geofence.launch.py backend:=spine|uart|sim|sim_esp32
       [geofence_impl:=rust]
       [radius:=30.0] [centre_x:=0.0] [centre_y:=0.0] [site:=] [max_speed:=]
-      [gps:=true] [stands:=false] [fix_topic:=/localization/gps/odom] [use_sim_time:=false]
+      [gps:=true] [stands:=false] [off:=false]
+      [fix_topic:=/localization/gps/odom] [use_sim_time:=false]
 
 backend: who drives the car, for its command timeout and whether it brakes to a stop
 (geofence.py motion_from): spine (spine_bridge, the bench, the sim spine:=true), uart
@@ -14,7 +15,8 @@ radius, centre_x, centre_y: a circle round the car's marked start spot (the map 
 car.launch.py's start_x, start_y). site: a polygon in config/geofence.yaml's sites
 instead, checked against navsat.yaml's datum. max_speed: a lower cap than ego.yaml's (m/s,
 empty: ego.yaml's), as the launch gives ego. gps:=false: no GPS to wait for (only with
-stands:=true). stands:=true: the wheels are off the ground, no fence, said loudly.
+stands or off). stands:=true: the wheels are off the ground, no fence, said loudly; front
+wheels that roll roll_limit m say MOVED and hold. off:=true: on the ground, no fence.
 fix_topic: where an absolute fix into the EKF arrives (silent gps_max_age s: LOST); with NDT
 leading (pose_source:=ndt, TODO 210) /localization/pose_check/fix, NDT's or the GPS's.
 twist_mux's geofence lock (aav_command_mux config/twist_mux.yaml) reads its
@@ -61,9 +63,14 @@ def node_parameters(context):
     if not radius > 0.0:
         raise ValueError(f'radius:={radius}: the fence needs a radius > 0 m')
     stands, gps = flag(context, 'stands'), flag(context, 'gps')
-    if not gps and not stands:
-        raise ValueError('gps:=false without stands:=true: with no GPS the fence can never '
-                         'be trusted (every program would stay held). On stands, say so')
+    off = flag(context, 'off')
+    if stands and off:
+        raise ValueError('stands:=true with the geofence off: say one. stands:=true: the '
+                         'wheels are up; geofence:=false: on the ground, with no fence')
+    if not gps and not (stands or off):
+        raise ValueError('gps:=false: with no GPS the fence can never be trusted (every '
+                         'program would stay held). Wheels up: stands:=true. On the ground '
+                         'indoors: geofence:=false')
     own = params('aav_safety', 'geofence.yaml', 'geofence')
     max_speed = arg('max_speed')
     motion, coasting = motion_from(
@@ -75,7 +82,8 @@ def node_parameters(context):
     datum = params('aav_localization', 'navsat.yaml', 'navsat_transform')['datum']
     return {'site': arg('site'), 'radius': radius, 'centre_x': float(arg('centre_x')),
             'centre_y': float(arg('centre_y')), 'datum': [float(d) for d in datum],
-            'stands': stands, 'gps': gps, 'coasting': coasting,
+            'stands': stands, 'off': off, 'roll_limit': float(arg('roll_limit')),
+            'gps': gps, 'coasting': coasting,
             'reaction_time': motion.reaction_time, 'braking': motion.braking,
             'max_accel': motion.max_accel, 'max_speed': motion.max_speed,
             'max_reverse_speed': motion.max_reverse_speed,
@@ -115,6 +123,12 @@ def generate_launch_description():
         DeclareLaunchArgument('gps', default_value='true'),
         DeclareLaunchArgument('stands', default_value='false',
                               description='true: wheels off the ground, no fence (loudly)'),
+        DeclareLaunchArgument('off', default_value='false',
+                              description='true: on the ground with no fence (loudly): '
+                                          'indoors, no GPS; COASTING still holds'),
+        DeclareLaunchArgument('roll_limit', default_value='1.0',
+                              description='m: with stands, front wheels that roll further '
+                                          'say MOVED and hold (0: not checked)'),
         DeclareLaunchArgument('fix_topic', default_value='/localization/gps/odom',
                               description='where a fix into the EKF arrives: '
                                           '/localization/pose_check/fix with NDT leading'),

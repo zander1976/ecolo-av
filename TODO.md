@@ -146,15 +146,20 @@ sim checks it touches.
 | A6 | ✅ 24 Dec | the MPC slows to a stop when the things list goes silent (`things_timeout`, 1 s) |
 | A7 | ✅ 24 Dec | an unsolved MPC answer is never steered on: the last solved steering held, the speed ramped down |
 | A11 | ✅ 24 Dec | the smoother and the stop zone wait 0.5 s, not 1 s; the time budget table in `docs/safety-case.md` |
-| A12 | 🔧 part | done: ego's step never negative, and the car's unit waits for chrony. Left: ego's and the CAN bridge's ages on a steady clock |
+| A5 | ✅ 26 Dec | the watchdog watches the joystick (`/drivers/joy/status`, `watch_joy:=true` on the car): dead, every program is held; its nodes start again by themselves |
+| A10 | ✅ 26 Dec | `stands:=true` means the wheels are up: the front wheels rolling 1 m hold every program (`MOVED`). Indoors on the ground: `geofence:=false` (no fence; the stop zone, the guard and the coasting hold stay). Navigation with no lidar or radar is refused on the ground |
+| A12 | ✅ 26 Dec | ego, the CAN bridge and the watchdog time every age on a steady clock; stamps stay on the wall clock |
 | A15 | ✅ 24 Dec | the output mux keeps a latched STOP in a file on the car, so a restart stays shut |
 | A3 follow-up | ✅ 24 Dec | every reader of the e-stop (point and scripted drivers, behaviour, the panel feed and web page, language_drive) follows the keeper's state, so a clear lets them go |
-| A9 | 🔧 part | done: publishers counted by endpoint (two stacks of one name are two; a doubled interlock latches); only `ego` may send `/ego/actuator_cmd` (anyone else latches STOP: a bag beside the car). Left: the bridges take `/control/car/actuator_cmd` only from `output_mux`; a `pixi run play` that never replays command topics; command and counter in one message; a Cyclone peer list |
+| A9 | ✅ 26 Dec | publishers counted by endpoint; only `ego` may send `/ego/actuator_cmd`; both bridges take the command and its counter only from one `output_mux` (anyone else: disarmed, and not armed until they are gone); `pixi run play` never replays a command. Not done, on purpose: one message for command and counter (the same single sender now sends both); a Cyclone peer list (the laptops' addresses change: Ben to say) |
 | A14 | ✅ 24 Dec | the guard holds the tests slot (60) for an obstacle on the ground; off on stands, where RUN ALL runs today (the lidar sees the garage) |
 | A16 | 🔧 part | done: `--car` moves reach 15 m at most; `/system/source` decides stand-in or car (a `/clock` alone no longer counts). The obstacle stop: the guard (24 Dec) ✅ |
 | A17 | ✅ 24 Dec | a scripted goal ends past twice its ideal time (and 3 s), or when it asks to move and the odometry doesn't; ego's 1 m/s² cap already ramps a released lock |
 | A18 | ✅ 24 Dec | the actuator test restores on SIGTERM and SIGHUP; ego treats a lifted steering rate as a lease (back 5 s after the tests slot goes quiet) |
-| A57 | 🔧 part | the held moves stop for an obstacle (the guard, 24 Dec) ✅; the beat's owner and order not started |
+| A23 | ✅ 26 Dec | the Orin's detector is `device: tensorrt`: that or nothing. Not opened: the watchdog holds the programs, the screens say NO CAMERA or a silent stream |
+| A25 | ✅ 26 Dec | the rear camera is its own stop-zone source (`/perception/camera_obstacles/rear`, an empty cloud when nobody is there): dead, it stops the car |
+| A28 | ✅ 26 Dec | a camera stream with no picture for 2 s is started again |
+| A57 | ✅ 26 Dec | the held moves stop for an obstacle (the guard); one hold at a time, each press its own number, late beats refused (`holds.rs`) |
 | A58 | ✅ 24 Dec | the page's E-STOP is pressed from the request itself and retried until seen, NOT SENT if never |
 | A60 | ✅ 24 Dec | Unknown is the car for the parked rule; car-fit's jobs list behind it; the page starts not parked |
 

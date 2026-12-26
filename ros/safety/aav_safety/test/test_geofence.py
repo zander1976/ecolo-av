@@ -335,3 +335,27 @@ def test_coasting_holds_and_stands_opens_loudly():
     stands = Geofence(CAR, SQUARE, STRAIGHT, stands=True)
     locked, state, why = stands.check(0.0)
     assert (locked, state) == (False, STANDS) and 'NO FENCE' in why
+
+
+def test_stands_with_rolling_front_wheels_is_the_ground():
+    # The audit of 23 Dec, 1.10: nothing checked that the wheels were up.
+    g = Geofence(CAR, SQUARE, STRAIGHT, stands=True, roll_limit=1.0)
+    for i in range(20):
+        g.wheels(i * 0.1, 0.0)
+    assert g.check(2.0)[:2] == (False, STANDS)
+    for i in range(20, 32):
+        g.wheels(i * 0.1, 1.0)
+    locked, state, why = g.check(3.2)
+    assert (locked, state) == (True, 'MOVED') and 'on the ground' in why
+    g.wheels(3.3, 0.0)
+    assert g.check(3.3)[0], 'latched: a person looks first'
+    assert g.clear(3.3)[0] and g.check(3.4)[:2] == (False, STANDS)
+    # Quiet wheels, then one reading: a gap never counts as a long roll.
+    g.wheels(60.0, 1.0)
+    assert g.check(60.0)[:2] == (False, STANDS)
+
+
+def test_no_fence_on_the_ground_still_holds_a_car_that_coasts():
+    assert Geofence(CAR, SQUARE, STRAIGHT, off=True).check(0.0)[:2] == (False, 'OFF')
+    coasts = Geofence(CAR, SQUARE, STRAIGHT, off=True, coasting=True)
+    assert coasts.check(0.0)[:2] == (True, COASTING)

@@ -137,9 +137,12 @@ def test_hallway_limits_follow_the_plan():
     assert safety.hallway_limits(30.0, cap=0.5)[0].top == 0.5
 
 
-def test_the_geofence_may_say_stands_only_in_the_hallway():
-    assert safety.geofence_stop('STANDS: no fence', 0.1, False, True) is not None
-    assert safety.geofence_stop('STANDS: no fence', 0.1, False, True, hallway=True) is None
+def test_the_geofence_may_be_off_only_in_the_hallway():
+    assert safety.geofence_stop('OFF: no fence', 0.1, False, True) is not None
+    assert safety.geofence_stop('OFF: no fence', 0.1, False, True, hallway=True) is None
+    # The hallway is the ground: a car started as on stands is refused (26 Dec).
+    for indoors in (False, True):
+        assert safety.geofence_stop('STANDS: no fence', 0.1, False, True, hallway=indoors)
     assert safety.geofence_stop('NEAR: edge', 0.1, False, True, hallway=True) is not None
     assert safety.geofence_stop(None, None, False, True, hallway=True) is not None
 

@@ -640,12 +640,14 @@ On the car, record a drive: `tools/record.sh parking_lot_test` writes
 `bags/<date>_parking_lot_test/`. Then re-run localization against it on any laptop:
 
 ```bash
-ros2 launch aav_bringup replay.launch.py
-ros2 bag play bags/<the bag> --clock --topics /vehicle/odom /sensors/imu/data_raw /sensors/gps/fix /tf_static
+pixi run tools/ros.sh --local ros2 launch aav_bringup replay.launch.py
+pixi run play bags/<the bag>            # in a second terminal
 ```
 
-A bag from Ravensim carries simulated time. Play its own `/clock` instead of `--clock`:
-`ros2 bag play bags/<the bag> --topics /clock /vehicle/odom /sensors/imu/data_raw /sensors/gps/fix /tf_static`.
+`play` sends only the measurements, on this computer only, with the bag's own `/clock` if it
+has one. **Never play a whole bag with `ros2 bag play` beside a running car**: it holds the old
+commands and the old e-stop under their live names. The bridges refuse them (they take
+commands from one `output_mux` only, and disarm), but `play` never sends them.
 `pixi run tools/ros.sh python3 tools/check_graph.py --profile replay` checks the result.
 
 Change an EKF setting, replay, compare the path. That's how to tune localization without

@@ -973,7 +973,8 @@ def launch_setup(context):
                 arm_when_open_impl=vehicle.check_arm_when_open_impl(
                     arg('arm_when_open_impl')),
                 esp32=arg('esp32'), esp32_loop=arg('esp32_loop'),
-                esp32_arm=arg('esp32_arm'), esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
+                esp32_arm=arg('esp32_arm'), esp32_impl=arg('esp32_impl'),
+                esp32_status_port=arg('esp32_status_port'),
                 legacy_impl=vehicle.check_legacy_impl(arg('legacy_impl')),
                 camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics'),
                 real_time_factor=arg('real_time_factor'), clock_hz=arg('clock_hz'),

@@ -371,7 +371,7 @@ Every card: **an e-stop person**, named before the start, hand on the button the
 **Who:** e-stop person (walks beside), safety driver on the joystick, laptop person, a spotter at each end. **Where:** the hallway, cleared. **How long:** 2 h.
 
 - [ ] Card 2 passed; the car weighed empty
-- [ ] Start indoors: `pixi run car <machine> gps:=false stands:=true`
+- [ ] Start indoors: `pixi run car <machine> gps:=false geofence:=false`
 - [ ] `pixi run car-test --hallway --length <taped>`; three passes of each, turned round between
 - [ ] The boxes still where card 3 put them
 - **Pass:** the trusted numbers' model within 10 % speed and 0.2 m stop. **Save:** `~/aav-tests/<time>-hallway/`. **Feeds:** `vehicle.yaml` (pasted); the sim's car model.

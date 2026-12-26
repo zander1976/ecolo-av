@@ -81,8 +81,8 @@ use ros_env::std_msgs::msg::{Bool, Header, String as StringMsg};
 use ros_env::std_srvs::srv::{SetBool, SetBool_Request, SetBool_Response};
 use spine_bridge::estop::EstopView;
 use spine_bridge::{
-    wheels, Bridge, Command, Drive, Geometry, Motion, Reading, Role, Settings, Status, Target,
-    Update, DRIVE_CMD_ID, ESTOP_CMD_ID,
+    stranger, wheels, Bridge, Command, Drive, Geometry, Motion, Reading, Role, Settings, Status,
+    Target, Update, DRIVE_CMD_ID, ESTOP_CMD_ID,
 };
 
 /// What this node publishes, for /system/source, in role spine.
@@ -99,6 +99,8 @@ const ANNOUNCED_SENSORS: [(&str, &str); 2] =
     [("odometry", "/vehicle/odom"), ("wheels", "/vehicle/wheels")];
 /// How often a repeated warning may be logged.
 const WARN_EVERY: Duration = Duration::from_secs(2);
+/// How often it looks who sends the commands.
+const SENDERS_EVERY: Duration = Duration::from_millis(200);
 /// Covariance of what isn't measured: z, roll and pitch, and the whole pose.
 const UNKNOWN: f64 = 1e3;
 /// (m/s)²: a car doesn't slide sideways.
@@ -139,6 +141,10 @@ fn main() -> Result<()> {
         bridge,
         estop: EstopView::default(),
         started: Instant::now(),
+        timer: match node.get_clock().clock_type() {
+            ClockType::RosTime => node.get_clock(),
+            ClockType::SystemTime | ClockType::SteadyTime => Clock::steady(),
+        },
         clock: node.get_clock(),
         logger: node.logger().clone(),
         variances: [params.speed_variance.get(), params.yaw_rate_variance.get()],
@@ -196,7 +202,7 @@ fn main() -> Result<()> {
     // One worker: its callbacks take turns with the state, as the Python's did.
     let worker = node.create_worker(state);
     // In role sensors, only to sign a wheel that sends a magnitude.
-    let _command = worker.create_subscription(
+    let command = worker.create_subscription(
         source.commands(),
         |s: &mut State, msg: AckermannDriveStamped| {
             let now = s.now();
@@ -216,7 +222,13 @@ fn main() -> Result<()> {
             s.on_frame(&frame)
         })?;
     let _drive_side = if role.sends() {
-        Some(DriveSide::create(&worker, drive_period, estop_period)?)
+        Some(DriveSide::create(
+            &node,
+            command.topic_name(),
+            &worker,
+            drive_period,
+            estop_period,
+        )?)
     } else {
         log_info!(
             node.logger(),
@@ -241,12 +253,15 @@ struct DriveSide {
     _arm: WorkerService<SetBool, State>,
     _drive: WorkerTimer<State>,
     _heartbeat: WorkerTimer<State>,
+    _senders: WorkerTimer<State>,
 }
 
 impl DriveSide {
     /// /safety/estop, /safety/output_mux/state, /spine/arm, and the DRIVE_CMD and
     /// ESTOP_CMD timers.
     fn create(
+        node: &Node,
+        commands: String,
         worker: &Worker<State>,
         drive_period: Duration,
         estop_period: Duration,
@@ -313,6 +328,20 @@ impl DriveSide {
                 let frame = s.bridge.estop_frame();
                 s.send(ESTOP_CMD_ID, &frame.encode());
             })?;
+        // Only the output mux may send the commands (the audit's 1.9).
+        let node = Arc::clone(node);
+        let _senders = worker.create_timer_repeating(SENDERS_EVERY.node_time(), {
+            move |s: &mut State| match node.get_publishers_info_by_topic(&commands) {
+                Ok(infos) => {
+                    let names: Vec<String> = infos.into_iter().map(|i| i.node_name).collect();
+                    let who = stranger(&commands, &names);
+                    if s.bridge.senders(who.clone()) {
+                        log_error!(&s.logger, "DISARMED: {}", who.unwrap_or_default());
+                    }
+                }
+                Err(e) => log_warn!(s.logger.throttle(WARN_EVERY), "the ROS graph: {e}"),
+            }
+        })?;
         Ok(Self {
             _estop,
             _estop_state,
@@ -321,6 +350,7 @@ impl DriveSide {
             _arm,
             _drive,
             _heartbeat,
+            _senders,
         })
     }
 }
@@ -474,6 +504,8 @@ struct State {
     estop: EstopView,
     started: Instant,
     clock: Clock,
+    /// Times ego's command and the wheels: steady, or the simulator's (the audit's 1.12).
+    timer: Clock,
     logger: Logger,
     /// /vehicle/odom's speed and yaw-rate variances.
     variances: [f64; 2],
@@ -495,9 +527,9 @@ impl State {
         }
     }
 
-    /// The node's clock (the simulator's, with use_sim_time), since its zero.
+    /// A steady clock (the simulator's, with use_sim_time), since its zero: for ages.
     fn now(&self) -> Duration {
-        Duration::from_nanos(u64::try_from(self.clock.now().nsec).unwrap_or(0))
+        Duration::from_nanos(u64::try_from(self.timer.now().nsec).unwrap_or(0))
     }
 
     fn stamp(&self) -> Time {

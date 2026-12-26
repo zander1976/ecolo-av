@@ -141,7 +141,8 @@ class SpineBridge(Node):
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.source_pub = self.create_publisher(DataSource, 'system/source', latched)
         # In role sensors, only to sign a wheel that sends a magnitude.
-        self.create_subscription(AckermannDriveStamped, COMMANDS[source], self.on_cmd, 10)
+        self.commands = self.create_subscription(AckermannDriveStamped, COMMANDS[source],
+                                                 self.on_cmd, 10)
         self.create_subscription(Frame, 'can/rx', self.on_frame, 100)
         if self.sends:
             self.to_can = self.create_publisher(Frame, 'can/tx', 50)
@@ -158,6 +159,7 @@ class SpineBridge(Node):
             self.create_service(SetBool, 'spine/arm', self.on_arm)
             self.create_timer(1.0 / drive_hz, self.send_drive)
             self.create_timer(1.0 / estop_hz, self.send_estop)
+            self.create_timer(0.2, self.check_senders)
         else:
             # Only the wheel nodes count: a spine's frames are not this role's.
             self.FROM_BUS = cc.WHEEL_SPEED_IDS
@@ -204,6 +206,15 @@ class SpineBridge(Node):
     def on_gate(self, msg):
         # A steady clock: in the simulator the node's is simulated, and may pause.
         self.gate.heard(msg.data, time.monotonic())
+
+    def check_senders(self):
+        """Disarm if anyone but the output mux sends the commands (the audit's 1.9)."""
+        topic = self.commands.topic_name
+        names = [i.node_name for i in self.get_publishers_info_by_topic(topic)]
+        self.gate.stranger = output_gate.stranger(topic, names)
+        if self.gate.stranger and self.armed:
+            self.armed = False
+            self.get_logger().error(f'DISARMED: {self.gate.stranger}')
 
     def on_self_test(self, msg):
         # The same steady clock as the gate's. Counts only with require_ready.

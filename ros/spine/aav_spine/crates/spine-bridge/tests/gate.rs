@@ -5,8 +5,8 @@
 use std::time::{Duration, Instant};
 
 use spine_bridge::{
-    try_again, ArmError, Arming, Bridge, Command, Drive, GateShut, Geometry, OutputGate, Role,
-    Settings, Target, GATE_SHUT,
+    stranger, try_again, ArmError, Arming, Bridge, Command, Drive, GateShut, Geometry, OutputGate,
+    Role, Settings, Target, GATE_SHUT,
 };
 
 const SETTINGS: Settings = Settings {
@@ -192,4 +192,25 @@ fn the_car_bridge_takes_the_car_on_its_stands() {
     }
     car.heard("WAIT - stands: waiting for the stands interlock", t0);
     assert!(matches!(car.check(t0), Err(GateShut::Shut(_))));
+}
+
+#[test]
+fn a_second_sender_of_the_commands_disarms_and_shuts_the_gate() {
+    // The audit of 23 Dec, 1.9: a bag played beside the car, or a second output mux.
+    let names = |n: &[&str]| n.iter().map(ToString::to_string).collect::<Vec<_>>();
+    assert_eq!(stranger("/c", &[]), None);
+    assert_eq!(stranger("/c", &names(&["output_mux"])), None);
+    let t0 = Instant::now();
+    let mut car = OutputGate::new(Target::Car, secs(1.5));
+    car.heard("OPEN - car: every source REAL", t0);
+    for wrong in [
+        names(&["output_mux", "rosbag2_player"]),
+        names(&["output_mux", "output_mux"]),
+        names(&["rosbag2_player"]),
+    ] {
+        car.senders(stranger("/c", &wrong));
+        assert!(matches!(car.check(t0), Err(GateShut::Stranger(_))));
+    }
+    car.senders(None);
+    assert_eq!(car.check(t0), Ok(()));
 }

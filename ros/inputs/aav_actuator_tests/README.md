@@ -116,7 +116,7 @@ agree on what REAL means.
 - In the hallway (`hall-*`, `--hallway`): the top speed from the measured length, never above
   1.0 m/s; each driving step ends at the brake point (`stop_room`: the car stands still
   before length − margin, by the wheels); past the room the envelope stops it at once.
-  Indoors the geofence says STANDS (no GPS: `pixi run car ... gps:=false stands:=true`):
+  Indoors the geofence says OFF (no GPS: `pixi run car ... gps:=false geofence:=false`):
   only the hallway tests accept that, and NEAR, OUTSIDE, LOST, JUMP still stop them.
 - It prints `vehicle.yaml` lines from trusted numbers only; an untrusted one is commented,
   with why.

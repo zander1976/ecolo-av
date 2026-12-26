@@ -108,6 +108,13 @@ sensor_watchdog:
       # dropout within 5 s of its first beat is forgiven: the window starting up.
       latch: true
       latch_grace: 5.0          # s
+    joy:                       # the joystick, through joy_alive (the audit's 1.5): a dead pad,
+      topic: /drivers/joy/status   # or a dead chain on the Motor Pi, and the program kept
+      kind: status              # driving while the stick did nothing. Watched only where
+      status_name: joy_alive    # the launch expects one (watch_joy). ERROR: not OK
+      min_level: 2
+      max_age: 1.0              # 10 beats
+      stop: true
     steering:                   # the steering asked against the steering measured (TODO 207)
       topic: /vehicle/steering
       kind: actuator

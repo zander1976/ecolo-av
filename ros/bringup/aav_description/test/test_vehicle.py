@@ -154,7 +154,8 @@ def test_the_camera_obstacles_guard_the_stop_zone_too():
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     v = vehicle.load(CONFIG)['vehicle']
     monitor = vehicle.nav2_tuned(nav2, v, lidar=True, camera=True)['collision_monitor']
-    assert monitor['ros__parameters']['observation_sources'] == ['radar', 'lidar', 'camera']
+    assert monitor['ros__parameters']['observation_sources'] == [
+        'radar', 'lidar', 'camera', 'camera_rear']
     assert monitor['ros__parameters']['camera']['topic'] == '/perception/camera_obstacles'
     plain = vehicle.nav2_tuned(nav2, v)['collision_monitor']['ros__parameters']
     assert 'camera' not in plain['observation_sources']

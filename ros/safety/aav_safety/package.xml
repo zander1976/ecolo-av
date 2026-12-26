@@ -28,7 +28,7 @@
 
   <!-- The Python half: the launch file, the config, the maths (no ROS). -->
   <exec_depend>rclpy</exec_depend>
-  <exec_depend>aav_interfaces</exec_depend>
+  <depend>aav_interfaces</depend>
   <!-- the geofence's launch reads their configs: ego's limits, the backends' timeouts, the datum -->
   <exec_depend>aav_ego</exec_depend>
   <exec_depend>aav_spine_py</exec_depend>

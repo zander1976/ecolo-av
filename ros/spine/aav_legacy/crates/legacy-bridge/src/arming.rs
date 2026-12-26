@@ -2,7 +2,7 @@
 //!
 //! ```text
 //!   /spine/arm true ──> gate OPEN? self-test READY? no e-stop? ego fresh? ──> armed
-//!   an e-stop, or a stale command ─────────────────────────────────────────> not armed
+//!   an e-stop, a second sender, or a stale command ─────────────────────────> not armed
 //! ```
 //!
 //! Not armed, every frame is a stop. Before, the car drove off by itself as soon as a stop
@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use spine_bridge::{GateShut, NotReady, OutputGate, ReadyGate};
 
-pub use spine_bridge::Target;
+pub use spine_bridge::{stranger, Target};
 
 /// Not-armed frames sent on every arming, for the ESP32's own latch. It counts only frames
 /// with a new counter, so more than one.
@@ -55,6 +55,8 @@ impl std::error::Error for ArmRefusal {}
 pub enum Disarmed {
     /// The e-stop.
     Estop,
+    /// Someone besides the output mux sends the commands or their counter.
+    Stranger,
     /// Ego's command went stale: ego, the output mux or the network stopped.
     Stale,
 }
@@ -63,6 +65,7 @@ impl fmt::Display for Disarmed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Disarmed::Estop => "the e-stop",
+            Disarmed::Stranger => "a second sender of its commands",
             Disarmed::Stale => "no fresh command from ego and the output mux",
         })
     }
@@ -114,6 +117,12 @@ impl ArmLatch {
         self.gate.heard(line, at);
     }
 
+    /// Who else sends the commands or their counter ([`stranger`]), looked up in the ROS
+    /// graph: anyone, and the next [`ArmLatch::tick`] disarms.
+    pub fn senders(&mut self, stranger: Option<String>) {
+        self.gate.senders(stranger);
+    }
+
     /// `/safety/self_test/status`, heard at `at`.
     pub fn self_test(&mut self, ready: bool, message: &str, at: Instant) {
         if let Some(gate) = self.ready.as_mut() {
@@ -154,6 +163,8 @@ impl ArmLatch {
     pub fn tick(&mut self, estop: bool, fresh: bool) -> Option<Disarmed> {
         let why = if estop {
             Disarmed::Estop
+        } else if self.gate.stranger().is_some() {
+            Disarmed::Stranger
         } else if !fresh {
             Disarmed::Stale
         } else {
@@ -216,6 +227,30 @@ mod tests {
             for _ in 0..100 {
                 assert!(!l.may_drive(), "all well again, and still not armed");
             }
+        }
+    }
+
+    #[test]
+    fn a_second_sender_of_the_commands_disarms_and_keeps_it_so_until_gone() {
+        let now = Instant::now();
+        let mut l = open(now);
+        l.arm(false, true, now).expect("armed");
+        let names = |n: &[&str]| n.iter().map(ToString::to_string).collect::<Vec<_>>();
+        l.senders(stranger("/c", &names(&["output_mux"])));
+        assert_eq!(l.tick(false, true), None);
+        for wrong in [
+            names(&["output_mux", "rosbag2_player"]),
+            names(&["output_mux", "output_mux"]),
+            names(&["rosbag2_player"]),
+        ] {
+            l.senders(stranger("/c", &wrong));
+            assert_eq!(l.tick(false, true), Some(Disarmed::Stranger));
+            assert!(matches!(
+                l.arm(false, true, now),
+                Err(ArmRefusal::GateShut(GateShut::Stranger(_)))
+            ));
+            l.senders(None);
+            assert_eq!(l.arm(false, true, now), Ok(()));
         }
     }
 

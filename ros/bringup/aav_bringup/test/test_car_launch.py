@@ -187,7 +187,7 @@ def test_the_radar_clusters_are_the_rust_node(monkeypatch):
     assert ('aav_radar_clusters', 'radar_clusters') in started_nodes
     # With navigation on the same computer: in the lidar group, through navigation.
     monkeypatch.setattr(CAR, 'load_machine', lambda machine: {
-        'parts': {'radar_clusters': True, 'navigation': True}})
+        'parts': {'radar_clusters': True, 'navigation': True, 'lidar': True}})
     sent = included(started(CAR, machine='orin'))
     assert 'radar_clusters.launch.py' not in sent
     nav = sent['navigation.launch.py']
@@ -227,7 +227,7 @@ def test_the_lidar_runs_where_its_packets_go_and_navigation_reads_it():
     # lidar:=false switches it off everywhere, whatever the machine file says. The lidar is
     # the Orin's only sensor now (imu/gps are on the localization Pi), so sensors.launch.py
     # drops out entirely.
-    off = included(started(CAR, machine='orin', lidar='false'))
+    off = included(started(CAR, machine='orin', lidar='false', stands='true'))
     assert 'sensors.launch.py' not in off
     assert (off['navigation.launch.py']['lidar'],
             off['navigation.launch.py']['stop_zone']) == ('false', 'false')
@@ -243,7 +243,8 @@ def test_the_car_reverses_only_when_asked_and_where_the_lidar_sees_behind():
     off = included(started(CAR, machine='orin', reversing='false'))['navigation.launch.py']
     assert off['reversing'] == 'false'
     # Without the lidar nothing sees behind (the radar faces forward): forward only.
-    blind = included(started(CAR, machine='orin', lidar='false'))['navigation.launch.py']
+    blind = included(started(CAR, machine='orin', lidar='false', stands='true'))[
+        'navigation.launch.py']
     assert blind['reversing'] == 'false'
 
 
@@ -258,13 +259,13 @@ def test_the_rear_camera_sees_behind_only_when_its_detector_reads_it_for_people(
 
 def test_the_watchdog_guards_navigation():
     sent = included(started(CAR, machine='all'))
-    assert sent['watchdog.launch.py']['inputs'] == 'odom,imu,local,global,gps,speed,hud,lidar'
+    assert sent['watchdog.launch.py']['inputs'] == 'odom,imu,local,global,gps,speed,hud,joy,lidar'
     # The speed always (a runaway throttle); the steering only where it is measured: the
     # CAN spine, not today's UART with legacy.yaml's uplink off (audit #1).
     can = included(started(CAR, machine='all', actuators='can'))
     assert {'speed', 'steering'} <= set(can['watchdog.launch.py']['inputs'].split(','))
     # The lidar where this machine runs it (TODO 246's step 5e); lidar:=false, none.
-    no_lidar = included(started(CAR, machine='all', lidar='false'))
+    no_lidar = included(started(CAR, machine='all', lidar='false', stands='true'))
     assert 'lidar' not in no_lidar['watchdog.launch.py']['inputs'].split(',')
     alone = included(started(CAR, machine='motor_pi_alone'))     # no lidar on that Pi
     assert 'lidar' not in alone['watchdog.launch.py']['inputs'].split(',')
@@ -273,6 +274,9 @@ def test_the_watchdog_guards_navigation():
     # The safety drivers rely on the HUD: watched unless the session has no screen.
     no_hud = included(started(CAR, machine='all', watch_hud='false'))
     assert 'hud' not in no_hud['watchdog.launch.py']['inputs'].split(',')
+    # And on the stick: a dead pad holds every program (the audit of 23 Dec, 1.5).
+    no_joy = included(started(CAR, machine='all', watch_joy='false'))
+    assert 'joy' not in no_joy['watchdog.launch.py']['inputs'].split(',')
     # On the ground the wheels' cross check never pauses: no stands topic at all.
     assert 'stands_topic' not in sent['watchdog.launch.py']
     # On its stands (target:=stands) the interlock's heartbeat pauses it, 0.3 s a beat.
@@ -309,12 +313,24 @@ def test_the_geofence_runs_wherever_the_mux_does():
             assert sent['geofence.launch.py'] == {
                 'backend': 'uart', 'radius': '30.0', 'centre_x': '0.0', 'centre_y': '0.0',
                 'site': '', 'max_speed': '', 'gps': 'true', 'stands': 'false',
-                'fix_topic': '/localization/gps/odom',
+                'off': 'false', 'roll_limit': '1.0', 'fix_topic': '/localization/gps/odom',
                 'geofence_impl': 'rust'}, machine
     lot = included(started(CAR, machine='all', geofence_site='bench_road', start_x='5',
                            actuators='can', stands='true'))['geofence.launch.py']
     assert (lot['site'], lot['centre_x'], lot['backend'], lot['stands']) == (
         'bench_road', '5', 'spine', 'true')
+    # Indoors on the ground (26 Dec): no fence, never by claiming the wheels are up.
+    hall = included(started(CAR, machine='all', gps='false', geofence='false'))
+    assert (hall['geofence.launch.py']['off'], hall['geofence.launch.py']['stands']) == (
+        'true', 'false')
+    assert hall['navigation.launch.py']['program_zone'] == 'true'     # the guard stays
+
+
+def test_navigation_on_the_ground_needs_a_sensor_that_looks_ahead():
+    # The audit of 23 Dec, 1.10: lidar:=false started navigation that saw nothing.
+    with pytest.raises(ValueError, match='no forward sensor'):
+        started(CAR, machine='all', lidar='false')
+    started(CAR, machine='all', lidar='false', stands='true')
 
 
 def test_the_safety_nodes_are_rust():
@@ -478,6 +494,9 @@ def test_the_detector_is_named_after_its_machine(monkeypatch, tmp_path):
     # The rest are passed too, at the detector's own defaults: none can leak in.
     assert sent['image'] == '/sensors/camera/front_left/image_raw'
     assert sent['device'] == 'auto'
+    # The Orin's own file: TensorRT or nothing, never the CPU with one log line (the audit
+    # of 23 Dec, 2.6).
+    assert CAR.load_machine('orin')['detector']['device'] == 'tensorrt'
 
 
 def camera_said(actions):
@@ -577,8 +596,9 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
 # port and frame empty, so legacy.yaml's; no car command.
-RUST_LEGACY = {'require_ready': 'true', 'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
-               'port': '', 'frame_version': '', 'full_throttle_speed': '',
+RUST_LEGACY = {'require_ready': 'true', 'legacy_impl': 'rust', 'rc_impl': 'rust',
+               'adaptive_brake': 'false', 'port': '', 'frame_version': '',
+               'full_throttle_speed': '',
                'car_command': 'false'}
 
 
@@ -921,7 +941,8 @@ def test_ndt_ekf_is_on_with_a_map_and_never_needs_one(lot_map):
     missing = included(started(CAR, machine='orin', ndt_map=lot_map + '.gone'))
     assert missing['localization.launch.py']['ndt_ekf'] == 'false'
     assert 'ndt.launch.py' not in missing
-    blind = included(started(CAR, machine='orin', ndt_map=lot_map, lidar='false'))
+    blind = included(started(CAR, machine='orin', ndt_map=lot_map, lidar='false',
+                             stands='true'))
     assert blind['localization.launch.py']['ndt_ekf'] == 'false'
     # By hand: false keeps NDT scored only; true without a map is refused.
     sent = included(started(CAR, machine='orin', ndt='true', ndt_map=lot_map,
@@ -1483,7 +1504,8 @@ def test_the_orin_runs_the_lane_finder_for_the_lane_pose(orin_kit, tmp_path):
 
 
 def test_the_things_wait_for_a_lidar_where_navigation_runs():
-    nav = included(started(CAR, machine='all', lidar='false'))['navigation.launch.py']
+    nav = included(started(CAR, machine='all', lidar='false', stands='true'))[
+        'navigation.launch.py']
     assert nav['things'] == 'false' and nav['behaviour'] == 'true'
 
 

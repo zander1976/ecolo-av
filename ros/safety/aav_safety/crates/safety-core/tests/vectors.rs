@@ -106,6 +106,8 @@ fn geofence_every_event_the_same() {
                 gps: m["gps"].as_bool().expect("gps"),
                 coasting: m["coasting"].as_bool().expect("coasting"),
                 stands: m["stands"].as_bool().expect("stands"),
+                off: m["off"].as_bool().unwrap_or(false),
+                roll_limit: m["roll_limit"].as_f64().unwrap_or(0.0),
             },
         )
         .expect("geofence");
@@ -115,6 +117,7 @@ fn geofence_every_event_the_same() {
             match e["op"].as_str().expect("op") {
                 "pose" => g.update(t, pose(&e["pose"])),
                 "gps" => g.gps_arrived(t),
+                "wheels" => g.wheels(t, f(&e["speed"])),
                 "check" => {
                     let got = g.check(t);
                     let want = (

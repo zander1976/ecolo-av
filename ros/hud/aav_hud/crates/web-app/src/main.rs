@@ -54,6 +54,7 @@ mod drive;
 mod health;
 #[cfg(feature = "ros")]
 mod health_ros;
+mod holds;
 mod lab;
 mod lab_list;
 #[cfg(feature = "ros")]
@@ -1659,6 +1660,9 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         let places = Arc::new(places.map(|(tx, _, _)| tx));
         let courses: Arc<Mutex<Option<(Instant, String)>>> = Arc::default();
         let campus: Arc<Mutex<Option<(Instant, String)>>> = Arc::default();
+        // One held button at a time, whichever tab or phone (holds.rs).
+        let holds_drive: Arc<Mutex<holds::Holds>> = Arc::default();
+        let (holds_lab, holds_places) = (Arc::clone(&holds_drive), Arc::clone(&holds_drive));
         // GET only, but for the Drive tab's one POST (refused without --drive).
         let app = Router::new()
             .route("/", get(move || async move { Html(html.to_string()) }))
@@ -1667,6 +1671,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                 post(move |uri: Uri, headers: HeaderMap| {
                     let drive = Arc::clone(&drive);
                     let estop = Arc::clone(&estop_drive);
+                    let holds = Arc::clone(&holds_drive);
                     async move {
                         if let Some(why) = other_car_write(uri.query(), own) {
                             return (
@@ -1676,12 +1681,20 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                             );
                         }
                         let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
-                        let (code, text) = drive_reply(
-                            drive.as_ref().as_ref(),
-                            uri.query(),
-                            h(header::HOST),
-                            h(header::ORIGIN),
-                        );
+                        let held = holds
+                            .lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .judge(uri.query(), Instant::now());
+                        let (code, text) = match held {
+                            holds::Verdict::Refuse(why) => (409, why),
+                            holds::Verdict::Drop => (200, "{\"ok\":true}"),
+                            holds::Verdict::Pass => drive_reply(
+                                drive.as_ref().as_ref(),
+                                uri.query(),
+                                h(header::HOST),
+                                h(header::ORIGIN),
+                            ),
+                        };
                         press_now(&estop, uri.query(), code);
                         let code = StatusCode::from_u16(code).unwrap_or(StatusCode::FORBIDDEN);
                         (code, [(header::CACHE_CONTROL, "no-store")], text.to_owned())
@@ -1717,6 +1730,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                 post(move |uri: Uri, headers: HeaderMap| {
                     let lab = Arc::clone(&lab);
                     let estop = Arc::clone(&estop_lab);
+                    let holds = Arc::clone(&holds_lab);
                     async move {
                         if let Some(why) = other_car_write(uri.query(), own) {
                             return (
@@ -1726,12 +1740,20 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                             );
                         }
                         let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
-                        let (code, text) = lab_reply(
-                            lab.as_ref().as_ref(),
-                            uri.query(),
-                            h(header::HOST),
-                            h(header::ORIGIN),
-                        );
+                        let held = holds
+                            .lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .judge(uri.query(), Instant::now());
+                        let (code, text) = match held {
+                            holds::Verdict::Refuse(why) => (409, why),
+                            holds::Verdict::Drop => (200, "{\"ok\":true}"),
+                            holds::Verdict::Pass => lab_reply(
+                                lab.as_ref().as_ref(),
+                                uri.query(),
+                                h(header::HOST),
+                                h(header::ORIGIN),
+                            ),
+                        };
                         press_now(&estop, uri.query(), code);
                         let code = StatusCode::from_u16(code).unwrap_or(StatusCode::FORBIDDEN);
                         (code, [(header::CACHE_CONTROL, "no-store")], text.to_owned())
@@ -1743,6 +1765,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                 post(move |uri: Uri, headers: HeaderMap| {
                     let places = Arc::clone(&places);
                     let estop = Arc::clone(&estop_places);
+                    let holds = Arc::clone(&holds_places);
                     async move {
                         if let Some(why) = other_car_write(uri.query(), own) {
                             return (
@@ -1752,12 +1775,20 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                             );
                         }
                         let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
-                        let (code, text) = places_reply(
-                            places.as_ref().as_ref(),
-                            uri.query(),
-                            h(header::HOST),
-                            h(header::ORIGIN),
-                        );
+                        let held = holds
+                            .lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .judge(uri.query(), Instant::now());
+                        let (code, text) = match held {
+                            holds::Verdict::Refuse(why) => (409, why),
+                            holds::Verdict::Drop => (200, "{\"ok\":true}"),
+                            holds::Verdict::Pass => places_reply(
+                                places.as_ref().as_ref(),
+                                uri.query(),
+                                h(header::HOST),
+                                h(header::ORIGIN),
+                            ),
+                        };
                         press_now(&estop, uri.query(), code);
                         let code = StatusCode::from_u16(code).unwrap_or(StatusCode::FORBIDDEN);
                         (code, [(header::CACHE_CONTROL, "no-store")], text.to_owned())
@@ -2752,7 +2783,12 @@ mod tests {
         // /api/ladder/run and stop, the Places tab's Lab to /api/lab, its Hall, Lot and Campus to
         // /api/places, the ESP32's echoes into the Lab's record (/api/lab/esp32), and the
         // E-STOP's retries (pressEstop: only those three routes' do=estop).
-        assert_eq!(page.matches("method: \"POST\"").count(), 7);
+        // And the held buttons' beats (`beat`, holds.rs): the same three routes.
+        assert_eq!(page.matches("method: \"POST\"").count(), 8);
+        assert_eq!(page.matches("beat(\"/api/").count(), 3);
+        for url in ["/api/drive?do=go", "/api/lab?do=", "/api/places?do="] {
+            assert!(page.contains(&format!("beat(\"{url}\"")), "{url}");
+        }
         assert_eq!(page.matches("pressEstop(\"/api/").count(), 3);
         for url in [
             "/api/drive?do=estop",

@@ -56,7 +56,9 @@ MODES = [
     {'gps': True, 'coasting': False, 'stands': False},
     {'gps': False, 'coasting': False, 'stands': False},
     {'gps': True, 'coasting': True, 'stands': False},
-    {'gps': False, 'coasting': False, 'stands': True},
+    {'gps': False, 'coasting': False, 'stands': True, 'roll_limit': 1.0},
+    {'gps': False, 'coasting': False, 'stands': False, 'off': True},
+    {'gps': False, 'coasting': True, 'stands': False, 'off': True},
 ]
 
 
@@ -119,6 +121,11 @@ def run(rng, fence_spec, motion, settings, mode):
         if t >= gps_quiet_until and step % 4 == 0:
             fence.gps_arrived(t)
             events.append({'op': 'gps', 't': t})
+        if step % 5 == 0:
+            # The front wheels, still for a while, then rolling.
+            wheel = rng.choice([speed, float('nan'), 0.0]) if step > 200 else 0.0
+            fence.wheels(t, wheel)
+            events.append({'op': 'wheels', 't': t, 'speed': wheel})
         if step % 2 == 0:
             events.append({'op': 'check', 't': t, 'out': list(fence.check(t))})
         if rng.random() < 0.02 or (fence.latched and rng.random() < 0.05):

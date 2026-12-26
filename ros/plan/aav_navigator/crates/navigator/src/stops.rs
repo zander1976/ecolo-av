@@ -17,7 +17,7 @@ pub enum Source {
 /// The watchdog's latched states (a person clears them).
 const WATCHDOG_LATCHED: [&str; 5] = ["JUMP", "DISAGREE", "STUCK", "OVERSPEED", "LOST"];
 /// The geofence's latched states.
-const GEOFENCE_LATCHED: [&str; 2] = ["OUTSIDE", "JUMP"];
+const GEOFENCE_LATCHED: [&str; 3] = ["OUTSIDE", "JUMP", "MOVED"];
 
 /// The latched fault a line says, or `None` (OK, or one that lets go by itself).
 #[must_use]

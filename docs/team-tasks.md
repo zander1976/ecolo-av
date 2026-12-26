@@ -946,7 +946,7 @@ IMU and the wheels measure the same move, so they check each other.
 
 1. Stands: `pixi run car-test --stands` (phase A). Wheels in the air, e-stop in a hand.
 2. Hallway: measure it with a tape; clear it; a spotter at each end; a safety driver on the
-   joystick. Start indoors: `pixi run car <machine> gps:=false stands:=true`. Then
+   joystick. Start indoors: `pixi run car <machine> gps:=false geofence:=false`. Then
    `pixi run car-test --hallway --length <metres>`. Type each pass's name when asked.
 3. Lot (later): `pixi run actuator-test coast`, then `speed-up`, `brake --speeds 0.5 1.0`.
    Start at walking pace: `--max-speed 0.5`.

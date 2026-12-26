@@ -25,9 +25,10 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 Point = Tuple[float, float]
 
-STARTING, OK, NEAR, OUTSIDE, LOST, JUMP, COASTING, STANDS = (
-    'STARTING', 'OK', 'NEAR', 'OUTSIDE', 'LOST', 'JUMP', 'COASTING', 'STANDS')
-LATCHED = (OUTSIDE, JUMP)
+STARTING, OK, NEAR, OUTSIDE, LOST, JUMP, COASTING, STANDS, MOVED, OFF = (
+    'STARTING', 'OK', 'NEAR', 'OUTSIDE', 'LOST', 'JUMP', 'COASTING', 'STANDS', 'MOVED', 'OFF')
+LATCHED = (OUTSIDE, JUMP, MOVED)
+ROLL_GAP = 0.5      # s: the longest step a wheel speed counts for
 
 # spine-core's own command watchdog (firmware/spine, cmd_timeout_ms): it brakes this long
 # after the last DRIVE_CMD, on top of spine_bridge's cmd_timeout (spine.yaml).
@@ -297,25 +298,40 @@ class Geofence:
     footprint: the car's corners in base_link (aav_description vehicle.footprint_points).
     gps: whether a GPS position must keep reaching the EKF (always, but on stands).
     coasting: the backend can't brake to a stop (`coasts`): every program stays held.
-    stands: the wheels are off the ground: no fence, the lock stays open (said loudly).
+    stands: the wheels are off the ground: no fence, the lock stays open (said loudly),
+        until the front wheels roll `roll_limit` m (0: not checked): then it is on the ground.
+    off: on the ground with no fence asked for (indoors, no GPS); `coasting` still holds.
     Times: any steady clock, in s.
     """
 
     def __init__(self, footprint: Sequence[Point], fence, motion: Motion,
                  settings: Settings = Settings(), gps: bool = True, coasting: bool = False,
-                 stands: bool = False):
+                 stands: bool = False, off: bool = False, roll_limit: float = 0.0):
         self.footprint = [(float(x), float(y)) for x, y in footprint]
         if not self.footprint:
             raise ValueError('the footprint needs corners')
         self.fence, self.motion, self.settings = fence, motion, settings
         self.gps, self.coasting, self.stands = gps, coasting, stands
+        self.off, self.roll_limit = off, roll_limit
+        self.rolled = 0.0                                 # m, by the front wheels, on stands
+        self.wheels_time: Optional[float] = None
         self.pose: Optional[Pose] = None
         self.pose_time: Optional[float] = None
         self.gps_time: Optional[float] = None
         self.good_since: Optional[float] = None
-        self.latched: Optional[Tuple[str, str]] = None    # (OUTSIDE or JUMP, why)
+        self.latched: Optional[Tuple[str, str]] = None    # (a LATCHED state, why)
         self.near_std: Optional[float] = None             # sigma when NEAR began
         self.state, self.why = STARTING, 'no global pose yet'
+
+    def wheels(self, now: float, speed: float) -> None:
+        """Take the front wheels' speed (m/s): on stands they stand still."""
+        last, self.wheels_time = self.wheels_time, now
+        if not self.stands or self.roll_limit <= 0.0 or last is None or not _finite(speed):
+            return
+        self.rolled += speed * min(now - last, ROLL_GAP)
+        if abs(self.rolled) > self.roll_limit and self.latched is None:
+            self.latched = (MOVED, f'stands mode, but the front wheels rolled '
+                                   f'{abs(self.rolled):.1f} m: is the car on the ground?')
 
     def update(self, now: float, pose: Pose) -> None:
         """Take a global pose that arrived at `now`."""
@@ -328,7 +344,9 @@ class Geofence:
         settled = self.good_since is not None and now - self.good_since >= s.settle_time
         if self.good_since is None:
             self.good_since = now
-        if settled and last is not None and last.good(s.max_std) and self.latched is None:
+        fenced = not (self.stands or self.off)      # with no fence a jump holds nobody
+        if (fenced and settled and last is not None and last.good(s.max_std)
+                and self.latched is None):
             step = math.hypot(pose.x - last.x, pose.y - last.y)
             allowed = max(abs(last.speed), abs(pose.speed)) * (now - last_time) + s.jump_margin
             if step > allowed:
@@ -369,6 +387,8 @@ class Geofence:
     def check(self, now: float) -> Tuple[bool, str, str]:
         """Return (locked, state, why) at `now`."""
         s = self.settings
+        if self.stands and self.latched is not None:
+            return self._say(True, MOVED, f'{self.latched[1]} A person looks, then clears it')
         if self.stands:
             return self._say(False, STANDS, 'stands mode: NO FENCE. The wheels must be off '
                                             'the ground')
@@ -376,6 +396,9 @@ class Geofence:
             return self._say(True, COASTING, "the legacy speed loop's stop isn't measured: "
                                              'no program may drive until test 4.3 measures '
                                              'it (vehicle.yaml open_loop_decel, pi_loop_decel)')
+        if self.off:
+            return self._say(False, OFF, 'geofence:=false: NO FENCE, and the car is on the '
+                                         'ground. People stand at its edges')
         pose = self.pose
         if pose is None:
             return self._say(True, STARTING, 'no global pose yet')
@@ -414,6 +437,9 @@ class Geofence:
         """Forget OUTSIDE or JUMP: a person says the car is back in. Refused while not."""
         if self.latched is None:
             return True, 'nothing to clear'
+        if self.stands:
+            self.latched, self.rolled = None, 0.0
+            return True, f'cleared {MOVED}: the wheels must be off the ground'
         pose = self.pose
         if (pose is None or now - self.pose_time > self.settings.max_age
                 or not pose.good(self.settings.max_std)):

@@ -61,7 +61,9 @@ detector:
                                     # onnx, on a laptop). ONNX Runtime builds TensorRT's
                                     # FP16 engine from it the first start (minutes), kept in
                                     # models/rf-detr-nano.cache/
-  # device: auto            # the default: TensorRT, then CUDA, then the CPU, the first that
-                            # opens; the log says which. Or one by name: tensorrt, cuda, cpu
+  device: tensorrt          # that or nothing (26 Dec, the audit's 2.6): auto falls to the CPU
+                            # with one log line, too slow to stop for a sign. If TensorRT
+                            # doesn't open, the node ends, the watchdog says the streams are
+                            # silent, and no program drives. By hand: tensorrt, cuda, cpu, auto
   # labels: stop sign       # the default: stop signs, and with the camera_obstacles part
                             # its road users too

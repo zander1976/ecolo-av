@@ -33,6 +33,19 @@ TIMEOUT = 1.5   # s: the output mux says its state twice a second
 ALSO = {'car': ('stands',)}
 
 
+# The one node that may send a bridge its commands.
+COMMANDER = 'output_mux'
+
+
+def stranger(topic: str, names) -> Optional[str]:
+    """Who else sends on `topic` (every publisher's node name), in words; None if nobody."""
+    if not names or list(names) == [COMMANDER]:
+        return None
+    if len(names) == 1:
+        return f'{topic} comes from {names[0]}, not {COMMANDER}'
+    return f"{topic} has {len(names)} publishers ({', '.join(names)})"
+
+
 class OutputGate:
     """The output mux's last state line, and when it came."""
 
@@ -43,6 +56,7 @@ class OutputGate:
         self.timeout = timeout
         self.line: Optional[str] = None
         self.time = 0.0
+        self.stranger: Optional[str] = None   # who else sends the commands
 
     def heard(self, line: str, now: float) -> None:
         """Keep one line from /safety/output_mux/state, heard at `now` (steady s)."""
@@ -50,7 +64,9 @@ class OutputGate:
 
     def refusal(self, now: float) -> Optional[str]:
         """None if the gate is OPEN for this target and fresh; else why not, for people."""
-        if self.line is None:
+        if self.stranger is not None:
+            why = f'{self.stranger}; stop it, then arm'
+        elif self.line is None:
             why = ('no word from the output mux yet (/safety/output_mux/state); '
                    'arm once it says OPEN')
         elif now - self.time > self.timeout:

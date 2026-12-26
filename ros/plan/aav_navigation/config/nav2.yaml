@@ -565,6 +565,14 @@ collision_monitor:
       min_height: -0.5          # m, in base_link: the points lie on the road (z = 0)
       max_height: 2.0
       enabled: true
+    # The rear camera alone, one cloud a picture, empty ones too: it is what lets the car
+    # reverse, and in `camera` a dead one was hidden by the front ones' newer stamps.
+    camera_rear:
+      type: "pointcloud"
+      topic: /perception/camera_obstacles/rear
+      min_height: -0.5
+      max_height: 2.0
+      enabled: true
     # The ghost (ghost:=true): a pretend person, so the stop zone can be tested with
     # nothing real to hit. It adds points; it never hides the radar's or the lidar's.
     ghost:

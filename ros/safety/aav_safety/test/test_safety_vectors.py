@@ -53,7 +53,7 @@ def test_the_vectors_reach_every_state():
     runs = json.loads(VECTORS.read_text())['geofence']
     states = {e['out'][1] for r in runs for e in r['events'] if e['op'] == 'check'}
     assert states == {'STARTING', 'OK', 'NEAR', 'OUTSIDE', 'LOST', 'JUMP', 'COASTING',
-                      'STANDS'}
+                      'MOVED', 'OFF', 'STANDS'}
     clears = {e['out'][1].split(' ')[0] for r in runs for e in r['events']
               if e['op'] == 'clear'}
     assert {'nothing', 'no', 'cleared', 'the'} <= clears

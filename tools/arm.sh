@@ -15,13 +15,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 on=true
-ros="tools/ros.sh"
+ros=(tools/ros.sh)
 for word in "$@"; do
   case "$word" in
     off) on=false ;;
-    --sim) ros="tools/ros.sh --local" ;;
+    --sim) ros=(tools/ros.sh --local) ;;
     *) echo "usage: pixi run arm [off] [--sim]" >&2; exit 2 ;;
   esac
 done
-# shellcheck disable=SC2086  # ros is a command and maybe --local, on purpose
-exec $ros ros2 service call /spine/arm std_srvs/srv/SetBool "{data: $on}"
+exec "${ros[@]}" ros2 service call /spine/arm std_srvs/srv/SetBool "{data: $on}"

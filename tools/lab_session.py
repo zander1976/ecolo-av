@@ -31,6 +31,7 @@ Only the page's own buttons move the virtual car; nothing here reaches a real on
 """
 
 import argparse
+import itertools
 import json
 import os
 from pathlib import Path
@@ -81,11 +82,15 @@ class Page:
 
     def hold(self, what, seconds):
         """Hold a Lab button: its heartbeat every 50 ms, then let go."""
+        # Each press its own number, each beat one higher, as the page sends them (holds.rs).
+        press, beats = f'session{time.time_ns()}', itertools.count(1)
         end = time.time() + seconds
         while time.time() < end:
-            self.lab(what)
+            if self.lab(f'{what}&hold={press}&n={next(beats)}') != 200:
+                say(f'   {what}: the page let go (a beat over 0.2 s late, or another page holds)')
+                break
             time.sleep(0.05)
-        self.lab('up')
+        self.lab(f'up&hold={press}')
 
     def wait(self, test, timeout, every=1.0):
         """Wait for test(snapshot) to be true; the last snapshot, or None on a timeout."""

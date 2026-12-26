@@ -51,7 +51,7 @@ values beat the YAML in Rust too (`docs/languages.md`).
 
 | Vectors | Count | Matched |
 |---|---|---|
-| geofence runs: poses, fixes, checks, clears; 5 fences (a concave one), 3 motions, 2 settings, 4 modes (gps:=false, coasting, stands) | 17 runs, 17,143 events, every state | lock, state and line, letter for letter |
+| geofence runs: poses, fixes, checks, clears; 5 fences (a concave one), 3 motions, 2 settings, 6 modes (gps:=false, coasting, stands with rolling wheels, no fence) | 19 runs, 21,281 events, every state | lock, state and line, letter for letter |
 | its maths: depth, outlines, stopping distances, arcs, the stopping paths' corners, `hypot` (zeros, subnormals, the largest float, inf, NaN) | 600 depths, 400 stops, 400 arcs, 2,292 corners, 469 `hypot`s | **to the bit** |
 | the fences, settings and motions refused | 34 | the Python's error lines |
 | stop hold: 4 `clear_time`s; refusals (NaN, inf, negative) | 8,419 events | every answer |
@@ -234,6 +234,8 @@ Started next to the mux on the car, in the sim and on the bench. Calls each acti
 | `OUTSIDE`, `JUMP` | on | latched: a person clears it |
 | `COASTING` (the legacy speed loop's stop not measured, in either mode) | on | `vehicle.yaml` `open_loop_decel` or `pi_loop_decel`, for the running mode |
 | `STANDS` (`stands:=true`) | open, logged every 5 s | |
+| `MOVED` (on stands, the front wheels of `/vehicle/wheels` rolled `roll_limit`, 1 m) | on | latched: a person clears it |
+| `OFF` (`off:=true`; `car.launch.py geofence:=false`) | open, logged every 5 s; `COASTING` comes first | |
 
 `launch/geofence.launch.py backend:=spine|uart|sim|sim_esp32 [radius:=30]
 [centre_x:=0] [centre_y:=0] [site:=] [max_speed:=] [gps:=true] [stands:=false]
@@ -257,6 +259,7 @@ it starts the mux; the bench always; Ravensim with `geofence:=true` (the default
 | `camera` | `/sensors/camera/front_left/image_raw` | image | 1.0 s | yes |
 | `front_left_stream`, `front_right_stream` | `/perception/detections` (by `frame_id`) | detections | 1.0 s | yes |
 | `hud` | `/hud/heartbeat` | heartbeat, latched | 1.0 s | yes |
+| `joy` | `/drivers/joy/status` (by `status_name`) | status, FAULT at ERROR (`joy_alive` not OK) | 1.0 s | yes: where the launch expects a stick (`watch_joy`, true on the car) |
 | `steering` | `/vehicle/steering` | actuator (STUCK: 0.15 rad for 1 s) | 1.0 s | yes; the sim only so far (not with `esp32:=true`), the car's uplink has no measured angle |
 | `speed` | `/ego/actuator_cmd`, against `/vehicle/odom`'s speed | speed (0.2 m/s over while not slowing: OVER after 1 s, OVERSPEED after 2 s) | 1.0 s | yes; the sim only so far |
 | `lidar` | `/sensors/lidar/points` | cloud (FROZEN: the same cloud 1 s while moving) | 1.0 s | yes, as the camera (TODO 246). Watched only where a lidar runs |

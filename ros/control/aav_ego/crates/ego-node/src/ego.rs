@@ -138,7 +138,10 @@ struct Ego {
     pub_cmd: Publisher<AckermannDriveStamped>,
     pub_trace: Publisher<Path>,
     pub_stop: Publisher<PoseStamped>,
+    /// Stamps the messages: the node's clock.
     clock: Clock,
+    /// Times every age and step: steady, or the simulator's (the audit's 1.12).
+    timer: Clock,
     logger: Logger,
 }
 
@@ -353,6 +356,7 @@ pub fn start(node: &Node) -> Result<Running> {
         pub_cmd: node.create_publisher("ego/actuator_cmd")?,
         pub_trace: node.create_publisher("ego/trace")?,
         pub_stop: node.create_publisher("ego/stop_point")?,
+        timer: timing_clock(&node.get_clock()),
         clock: node.get_clock(),
         logger: logger.clone(),
     };
@@ -494,6 +498,15 @@ pub fn start(node: &Node) -> Result<Running> {
     Ok(Running { _keep: keep })
 }
 
+/// The clock that times ages: a wall clock can jump (chrony, a GPS fix), and back would keep an
+/// old command alive. Steady, unless the node runs on the simulator's clock (use_sim_time).
+fn timing_clock(node_clock: &Clock) -> Clock {
+    match node_clock.clock_type() {
+        ClockType::RosTime => node_clock.clone(),
+        ClockType::SystemTime | ClockType::SteadyTime => Clock::steady(),
+    }
+}
+
 fn key_of(msg: &TwistStamped) -> CommandKey {
     CommandKey {
         sec: msg.header.stamp.sec,
@@ -524,7 +537,14 @@ pub fn strip_of(msg: &RoadAhead) -> Strip {
 }
 
 impl Ego {
+    /// ns, for ages and steps only: a steady clock that never jumps (the simulator's with
+    /// use_sim_time). Never a stamp: see `wall`.
     fn now(&self) -> i64 {
+        self.timer.now().nsec
+    }
+
+    /// ns, for stamps: the node's clock.
+    fn wall(&self) -> i64 {
         self.clock.now().nsec
     }
 
@@ -602,7 +622,7 @@ impl Ego {
         let now = self.now();
         let t = ns(&msg.header.stamp);
         let last = std::mem::replace(&mut self.last_stamp, t);
-        if clocks_disagree(t, last, now) {
+        if clocks_disagree(t, last, self.wall()) {
             log_warn!(
                 self.logger.throttle(Duration::from_secs(10)),
                 "cmd_vel stamp is more than 0.5 s from this clock: check chrony on every \
@@ -779,7 +799,7 @@ impl Ego {
         }
 
         let mut msg = AckermannDriveStamped::default();
-        msg.header.stamp = stamp(now);
+        msg.header.stamp = stamp(self.wall());
         msg.header.frame_id = self.frame_id.clone();
         msg.drive.speed = out.speed as f32;
         msg.drive.steering_angle = out.steering as f32;
@@ -811,7 +831,8 @@ impl Ego {
             }
         };
         let mut out = Path::default();
-        out.header.stamp = stamp(now);
+        let wall = self.wall();
+        out.header.stamp = stamp(wall);
         out.header.frame_id = self.frame_id.clone();
         out.poses = poses
             .iter()
@@ -819,7 +840,7 @@ impl Ego {
                 let mut ps = PoseStamped::default();
                 ps.header.frame_id = self.frame_id.clone();
                 // rclpy's Duration(seconds=t): whole nanoseconds, cut toward 0.
-                ps.header.stamp = stamp(now + (p.t * 1e9) as i64);
+                ps.header.stamp = stamp(wall + (p.t * 1e9) as i64);
                 ps.pose.position.x = p.x;
                 ps.pose.position.y = p.y;
                 (ps.pose.orientation.z, ps.pose.orientation.w) = quaternion_z_w(p.yaw);
@@ -833,7 +854,7 @@ impl Ego {
             Ok(stop) => {
                 let mut ps = PoseStamped::default();
                 ps.header.frame_id = self.frame_id.clone();
-                ps.header.stamp = stamp(now);
+                ps.header.stamp = stamp(wall);
                 ps.pose.position.x = stop.x;
                 ps.pose.position.y = stop.y;
                 (ps.pose.orientation.z, ps.pose.orientation.w) = quaternion_z_w(stop.yaw);

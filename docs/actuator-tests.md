@@ -677,7 +677,7 @@ the pass's top speed) and the stop within 0.2 m.
 | The hallway **measured with a tape**; the length typed, not guessed | the top speed and the room come from it |
 | **A spotter at each end**, the hallway cleared | people walk there |
 | A safety driver on the joystick (its deadman outranks the test); someone else at the e-stop, walking beside the car | the one sure stop |
-| The car started **indoors**: `pixi run car <machine> gps:=false stands:=true` | no GPS indoors, so the geofence can't fence: it says STANDS. Only the hallway tests accept that; this test's own fence (the wheels' distance) stands in. NEAR, OUTSIDE, LOST, JUMP still stop it |
+| The car started **indoors**: `pixi run car <machine> gps:=false geofence:=false` | no GPS indoors, so the geofence can't fence: it says OFF. Only the hallway tests accept that; this test's own fence (the wheels' distance) stands in. NEAR, OUTSIDE, LOST, JUMP still stop it, and `stands:=true` is refused: the wheels are on the ground |
 | Type `hallway` to start; each pass asks again (its test's name) | a person confirms every move |
 | Before each pass: put the car on the start line, facing the way asked; Enter (`s` skips, `q` stops) | the room counts from the start line |
 | Any pass refused or stopped by a safety rule **ends the session** | as phase A |
@@ -687,7 +687,7 @@ the pass's top speed) and the stop within 0.2 m.
 
 1. Measure the hallway with a tape: start line to the far wall. Mark the start line.
 2. Clear it; a spotter at each end.
-3. Start the car indoors: `pixi run car <machine> gps:=false stands:=true`.
+3. Start the car indoors: `pixi run car <machine> gps:=false geofence:=false`.
 4. Put the car on the start line, pointing straight down the hallway.
 5. `pixi run car-test --hallway` (or `--length 12`); read the top speed it works out.
 6. Check the list out loud; type `hallway`; type each pass's name when asked.

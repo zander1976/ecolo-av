@@ -57,6 +57,11 @@ topics:
     pub: [joy_alive]
     sub: []
     note: One line for people, 10 Hz - OK, WAITING, SILENT or FROZEN, a dash, and why, such as "FROZEN - the same values for over 2 s while driving - a dead pad? Release the deadman to drive again". bench_check.py reads it (the frozen-pad check).
+  /drivers/joy/status:
+    type: diagnostic_msgs/msg/DiagnosticStatus
+    pub: [joy_alive]
+    sub: [sensor_watchdog]
+    note: The same line as /drivers/joy/alive for the sensor watchdog, 10 Hz - level OK, else ERROR (WAITING, SILENT, FROZEN). Where the launch expects a stick (car.launch.py watch_joy, true) an ERROR or 1 s of silence holds navigation and the AI slot (since 26 Dec; the audit of 23 Dec, 1.5) - before, a program drove on while the stick did nothing.
   /drivers/joy/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_joy_node]
@@ -223,7 +228,7 @@ topics:
     pub: [geofence]
     sub: [navigator, actuator_test, behaviour]
     live: [sim, car, bench]
-    note: One line for people, 10 Hz - the state (STARTING, OK, NEAR, OUTSIDE, JUMP, LOST, COASTING, STANDS), a colon, and why, such as "NEAR - a stopping path (1.4 m ahead, 0.9 m back) comes 0.9 m from the edge (needs 1.2 m) at 1.0 m/s". The actuator tests (aav_actuator_tests) stop a test on the ground on NEAR, OUTSIDE, JUMP or LOST, refuse one in STANDS, and on the real car refuse to start while it is silent.
+    note: One line for people, 10 Hz - the state (STARTING, OK, NEAR, OUTSIDE, JUMP, LOST, COASTING, STANDS, MOVED - on stands but the front wheels rolled 1 m, latched - or OFF, geofence:=false), a colon, and why, such as "NEAR - a stopping path (1.4 m ahead, 0.9 m back) comes 0.9 m from the edge (needs 1.2 m) at 1.0 m/s". The actuator tests (aav_actuator_tests) stop a test on the ground on NEAR, OUTSIDE, JUMP, LOST or MOVED, refuse one in STANDS (and in OFF, but in the hallway), and on the real car refuse to start while it is silent.
   /safety/geofence/fence:
     type: geometry_msgs/msg/PolygonStamped
     pub: [geofence]
@@ -825,7 +830,7 @@ topics:
   /vehicle/wheels:
     type: aav_interfaces/msg/WheelSpeeds
     pub: [sim_adapter, spine_bridge]
-    sub: [actuator_test, debug_hud, dev_window, hw_panel, localization_health, web, web_watch, web_views, web_cars, web_monitor]
+    sub: [actuator_test, debug_hud, dev_window, geofence, hw_panel, localization_health, web, web_watch, web_views, web_cars, web_monitor]
     live: [sim, bench]
     note: Each wheel's ground speed (m/s, signed), NaN where not measured or stale. Ravensim gives all four (its wheel joints). spine_bridge gives the front two, from the CAN wheel nodes (0x200, 0x201) at about 100 Hz; their mean, when fresh, is the speed in /vehicle/odom. With today's wiring the front two come from the wheel sensors' Arduino on the Orin's CAN bus (spine_bridge role:=sensors). The 2025-26 car's UDP encoder (aav_legacy encoder_udp, Rust, off since 23 Oct) is read only as /vehicle/odom.
   /vehicle/joint_states:
@@ -1101,6 +1106,11 @@ topics:
     pub: [camera_obstacles]
     sub: [costmap, stop_zone]
     note: Where each detected object stands on the road, in base_link (z = 0) - points 0.1 m apart along its box's bottom edge, out to 12 m from the camera. Each message carries every camera's newest points (those heard in the last max_age, 1 s), so the rear camera's stay while the front one's pictures come in. Only the listed COCO classes (people, cyclists, cars...), never stop signs. The local costmap's camera layer marks them, and with camera_guard (the car, once a detector reads the rear camera for people) the stop zone stops for them, ahead going forward and behind reversing - bench.launch.py camera_obstacles:=true, or the car's camera_obstacles part next to navigation. Off until the cameras are calibrated (Q22).
+  /perception/camera_obstacles/rear:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [camera_obstacles]
+    sub: [stop_zone]
+    note: The rear camera's points alone (as /perception/camera_obstacles), one cloud for each of its pictures, an empty one when nothing is there. The stop zone's own source behind the car, with camera_guard - silent for source_timeout, it stops the car. In the shared cloud a dead rear camera looked like an empty road (26 Dec; the audit of 23 Dec, 9 pose 1).
   /perception/camera_view:
     type: sensor_msgs/msg/PointCloud2
     pub: [camera_obstacles]

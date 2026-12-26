@@ -23,6 +23,8 @@ use std::fmt;
 
 use crate::pyfmt::{cos, f1, fixed, hypot, max, min, repr, sin, sum};
 
+/// s: the longest step a wheel speed counts for.
+const ROLL_GAP: f64 = 0.5;
 /// m between the points checked along each stopping path.
 pub const SAMPLE: f64 = 0.5;
 
@@ -48,6 +50,10 @@ pub enum State {
     Coasting,
     /// Wheels off the ground: no fence.
     Stands,
+    /// Said to be on stands, but the front wheels rolled (latched).
+    Moved,
+    /// On the ground, with no fence asked for.
+    Off,
 }
 
 impl State {
@@ -63,6 +69,8 @@ impl State {
             State::Jump => "JUMP",
             State::Coasting => "COASTING",
             State::Stands => "STANDS",
+            State::Moved => "MOVED",
+            State::Off => "OFF",
         }
     }
 }
@@ -467,7 +475,7 @@ pub struct Verdict {
 }
 
 /// How the geofence runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Mode {
     /// A GPS position must keep reaching the EKF (always, but on stands).
     pub gps: bool,
@@ -475,6 +483,10 @@ pub struct Mode {
     pub coasting: bool,
     /// Wheels off the ground: no fence, the lock stays open (said loudly).
     pub stands: bool,
+    /// On the ground with no fence asked for (indoors, no GPS); `coasting` still holds.
+    pub off: bool,
+    /// m the front wheels may roll in stands mode before it says MOVED (0: not checked).
+    pub roll_limit: f64,
 }
 
 impl Default for Mode {
@@ -483,6 +495,8 @@ impl Default for Mode {
             gps: true,
             coasting: false,
             stands: false,
+            off: false,
+            roll_limit: 0.0,
         }
     }
 }
@@ -500,6 +514,9 @@ pub struct Geofence {
     good_since: Option<f64>,
     latched: Option<(State, String)>,
     near_std: Option<f64>,
+    /// m rolled by the front wheels on stands, and when their speed last came.
+    rolled: f64,
+    wheels_time: Option<f64>,
     state: State,
     why: String,
 }
@@ -530,6 +547,8 @@ impl Geofence {
             good_since: None,
             latched: None,
             near_std: None,
+            rolled: 0.0,
+            wheels_time: None,
             state: State::Starting,
             why: "no global pose yet".to_string(),
         })
@@ -547,6 +566,26 @@ impl Geofence {
         (self.state, &self.why)
     }
 
+    /// Take the front wheels' speed (m/s) at `now`: on stands they stand still.
+    pub fn wheels(&mut self, now: f64, speed: f64) {
+        let last = self.wheels_time.replace(now);
+        let limit = self.mode.roll_limit;
+        let (Some(last), true, true) = (last, self.mode.stands && limit > 0.0, speed.is_finite())
+        else {
+            return;
+        };
+        self.rolled += speed * min(now - last, ROLL_GAP);
+        if self.rolled.abs() > limit && self.latched.is_none() {
+            self.latched = Some((
+                State::Moved,
+                format!(
+                    "stands mode, but the front wheels rolled {} m: is the car on the ground?",
+                    f1(self.rolled.abs())
+                ),
+            ));
+        }
+    }
+
     /// Take a global pose that arrived at `now`.
     pub fn update(&mut self, now: f64, pose: Pose) {
         let s = self.settings;
@@ -562,7 +601,9 @@ impl Geofence {
             self.good_since = Some(now);
         }
         if let Some((last, last_time)) = last {
-            if settled && last.good(s.max_std) && self.latched.is_none() {
+            // With no fence a jump holds nobody.
+            let fenced = !(self.mode.stands || self.mode.off);
+            if fenced && settled && last.good(s.max_std) && self.latched.is_none() {
                 let step = hypot(pose.x - last.x, pose.y - last.y);
                 let allowed =
                     max(last.speed.abs(), pose.speed.abs()) * (now - last_time) + s.jump_margin;
@@ -635,6 +676,10 @@ impl Geofence {
     pub fn check(&mut self, now: f64) -> Verdict {
         let s = self.settings;
         if self.mode.stands {
+            if let Some((_, why)) = self.latched.clone() {
+                let why = format!("{why} A person looks, then clears it");
+                return self.say(true, State::Moved, why);
+            }
             return self.say(
                 false,
                 State::Stands,
@@ -647,6 +692,14 @@ impl Geofence {
                 State::Coasting,
                 "the legacy speed loop's stop isn't measured: no program may drive until test \
                  4.3 measures it (vehicle.yaml open_loop_decel, pi_loop_decel)"
+                    .to_string(),
+            );
+        }
+        if self.mode.off {
+            return self.say(
+                false,
+                State::Off,
+                "geofence:=false: NO FENCE, and the car is on the ground. People stand at its edges"
                     .to_string(),
             );
         }
@@ -763,6 +816,14 @@ impl Geofence {
             return (true, "nothing to clear".to_string());
         };
         let state = *state;
+        if self.mode.stands {
+            self.latched = None;
+            self.rolled = 0.0;
+            return (
+                true,
+                format!("cleared {state}: the wheels must be off the ground"),
+            );
+        }
         let pose = match self.pose {
             Some((pose, t))
                 if (now - t <= self.settings.max_age || (now - t).is_nan())

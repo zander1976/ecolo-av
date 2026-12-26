@@ -1018,11 +1018,16 @@ outranks the page), another at the e-stop, **8 m of hall clear plus 3 m** past i
 
 ```bash
 ~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.5 \
-    gps:=false stands:=true places:=true web_bind:=0.0.0.0
+    gps:=false geofence:=false places:=true web_bind:=0.0.0.0
 ```
 
-(`stands:=true` only opens the geofence, which can't fence without GPS; the hall's own
-fence is the page's 8 m.)
+(`geofence:=false`: there is no GPS to fence with; the hall's own fence is the page's 8 m.
+**Never `stands:=true` here**: the wheels are on the ground, and rolling 1 m would hold every
+program.)
+
+**The held moves (cards 4 and 5) wait for the hallway test first.** Until its stop is measured
+and written in `vehicle.yaml` (`actuators: open_loop_decel`), the geofence says COASTING and
+holds them; the joystick and the RC still drive.
 
 | # | Card | Do | Pass | If not |
 |---|---|---|---|---|
@@ -1039,7 +1044,7 @@ fence is the page's 8 m.)
 
 ```bash
 ~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.5 \
-    gps:=false stands:=true places:=true hall:=true web_bind:=0.0.0.0 \
+    gps:=false geofence:=false places:=true hall:=true web_bind:=0.0.0.0 \
     ndt:=true ndt_map:=~/aav/maps/scenes/hall/ndt/ndt.pcd \
     amcl:=true amcl_map:=~/aav/maps/scenes/hall/ndt/map2d.yaml
 ```

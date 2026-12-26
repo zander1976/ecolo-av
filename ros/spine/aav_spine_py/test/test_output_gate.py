@@ -94,3 +94,16 @@ def test_the_car_bridge_takes_the_car_on_its_stands():
         assert 'another target' in other.refusal(0.0)
     car.heard('WAIT - stands: waiting for the stands interlock (/safety/stands from x)', 0.1)
     assert car.refusal(0.1).startswith(GATE_SHUT)
+
+
+def test_a_second_sender_of_the_commands_shuts_the_gate():
+    # The audit of 23 Dec, 1.9: a bag played beside the car. The Rust twin's words.
+    from aav_spine_py.output_gate import stranger
+    assert stranger('/c', []) is None and stranger('/c', ['output_mux']) is None
+    gate = OutputGate('car')
+    gate.heard('OPEN - car: every source REAL', 0.0)
+    for names in (['output_mux', 'rosbag2_player'], ['output_mux'] * 2, ['rosbag2_player']):
+        gate.stranger = stranger('/c', names)
+        assert gate.refusal(0.0).startswith(GATE_SHUT) and names[-1] in gate.refusal(0.0)
+    gate.stranger = None
+    assert gate.refusal(0.0) is None

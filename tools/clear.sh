@@ -5,7 +5,7 @@
 #
 #   estop     clear the e-stop (pixi run estop sets it)
 #   gate      reopen the output mux after it latched STOP (docs/sources-and-targets.md)
-#   geofence  the car is back inside the geofence: clear its latched OUTSIDE or JUMP
+#   geofence  the car is back inside the geofence: clear its latched OUTSIDE, JUMP or MOVED
 #   watchdog  all is right again: clear the sensor watchdog's latched faults
 #
 #   --sim     a simulator on this computer only (tools/ros.sh --local): the clear can
@@ -20,7 +20,7 @@ usage() {
   echo "usage: pixi run clear <estop|gate|geofence|watchdog> [--sim]" >&2
   echo "  estop     clear the e-stop" >&2
   echo "  gate      reopen the output mux after it latched STOP" >&2
-  echo "  geofence  clear the geofence's latched OUTSIDE or JUMP (car back inside)" >&2
+  echo "  geofence  clear the geofence's latched OUTSIDE, JUMP or MOVED (car back inside)" >&2
   echo "  watchdog  clear the sensor watchdog's latched faults" >&2
   echo "  --sim     a simulator on this computer only: never a car on the network" >&2
   exit 2

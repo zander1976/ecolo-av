@@ -47,6 +47,10 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 import yaml
 
+# The stick's nodes come back by themselves when one dies (the audit's 1.5); until then
+# joy_alive says SILENT, or is silent itself, and the sensor watchdog holds the programs.
+AGAIN = {'respawn': True, 'respawn_delay': 1.0}
+
 
 def joy_alive(context):
     """Return joy_alive, in the language joy_alive_impl picks."""
@@ -58,6 +62,7 @@ def joy_alive(context):
         executable='joy_alive',
         name='joy_alive',
         namespace='/drivers/joy',
+        **AGAIN,
         parameters=[PathJoinSubstitution([config, 'joy_alive.yaml']),
                     {'use_sim_time': LaunchConfiguration('use_sim_time')}],
     )]
@@ -81,6 +86,7 @@ def teleop(context):
         executable=vehicle.JOY_TELEOP_EXECUTABLES[which],
         name='teleop_twist_joy_node',
         namespace='/drivers/joy',
+        **AGAIN,
         parameters=params,
         remappings=[('joy', 'joy_checked')],   # only what joy_alive passes
     )]
@@ -103,6 +109,7 @@ def generate_launch_description():
             executable='joy_node',
             name='joy_node',
             namespace='/drivers/joy',
+            **AGAIN,
             parameters=[PathJoinSubstitution([config, 'joy.yaml']), use_sim_time],
             condition=IfCondition(LaunchConfiguration('joy_device')),
         ),
@@ -117,6 +124,7 @@ def generate_launch_description():
             executable='joy_teleop',
             name='joy_teleop',
             namespace='/drivers/joy',
+            **AGAIN,
             parameters=[PathJoinSubstitution([config, 'estop_button.yaml']), use_sim_time],
             condition=IfCondition(LaunchConfiguration('estop_button')),
         ),

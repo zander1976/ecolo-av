@@ -424,13 +424,14 @@ def test_the_configs_status_inputs_are_good_rules_that_only_warn():
     status = {k: v for k, v in params.items() if isinstance(v, dict) and v['kind'] == 'status'}
     assert set(status) == {'status_costmap_local', 'status_costmap_global', 'status_planner',
                            'status_navigator', 'status_mpc', 'pose_check',
-                           'status_level_body'}
+                           'status_level_body', 'joy'}
     for name, p in status.items():
         rule = Rule(name, p['topic'], 'status', p['max_age'], stop=p['stop'],
                     status_name=p.get('status_name', ''), min_level=p.get('min_level', 2),
                     quiet_ok=p.get('quiet_ok', False))
-        if name == 'pose_check':
-            # Not navigation's: where the car is (TODO 210). HOLD (ERROR) and silence stop.
+        if name in ('pose_check', 'joy'):
+            # Not navigation's: where the car is (TODO 210), and whether a person's stick
+            # works (the audit of 23 Dec, 1.5). ERROR and silence stop.
             assert rule.stop and rule.min_level == 2 and not rule.quiet_ok
         else:
             assert rule.stop is False, f'{name}: warn only (Ben, 18 Nov)'

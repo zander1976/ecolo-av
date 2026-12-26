@@ -12,12 +12,16 @@
 //! Publishes   /perception/camera_obstacles  sensor_msgs/PointCloud2 in base_link: where
 //!                                           each counted box's bottom edge meets the road,
 //!                                           from every camera heard in the last max_age s
+//!             /perception/camera_obstacles/rear  sensor_msgs/PointCloud2 in base_link: the
+//!                                           rear camera's points alone, one cloud for each
+//!                                           of its pictures, empty ones too: the stop
+//!                                           zone's own source for behind the car
 //!             /perception/camera_view       sensor_msgs/PointCloud2 in base_link: the far
 //!                                           edge of what those cameras see, on the road.
 //!                                           The costmap clears its camera layer out to it
 //! Parameters  classes (ground-core's ROAD_USERS), min_score (0.5), max_range (12 m),
 //!             step (0.1 m), view_range (12 m), max_age (1 s), base_frame (base_link),
-//!             camera_info_topics
+//!             camera_info_topics, rear_frame (camera_rear_link)
 //!
 //! No serving, no calls. Every camera's newest points go out together, each time
 //! (ground-core's Recent): so a person behind the car doesn't vanish with every front
@@ -117,12 +121,14 @@ struct Obstacles {
     step: f64,
     view_range: f64,
     base: String,
+    rear_frame: String,
     recent: Recent,
     /// frame_id -> its lens, from each camera's CameraInfo.
     lenses: HashMap<String, Lens>,
     tf: Tree,
     logger: Logger,
     obstacles: Publisher<PointCloud2>,
+    rear: Publisher<PointCloud2>,
     view: Publisher<PointCloud2>,
 }
 
@@ -196,11 +202,16 @@ impl Obstacles {
         // The picture's time, so the costmap places the points where the car was then.
         let now = seconds(&msg.header.stamp);
         let edge = view_edge(&lens, &mount, self.view_range, self.step);
-        self.recent.update(frame, now, points, edge);
         let header = Header {
             stamp: msg.header.stamp.clone(),
             frame_id: self.base.clone(),
         };
+        // Its own cloud: in the shared one a dead rear camera looked like an empty road, as
+        // the front ones kept its stamp fresh (the audit of 23 Dec, 9 pose 1).
+        if *frame == self.rear_frame {
+            self.rear.publish(cloud(&header, &points))?;
+        }
+        self.recent.update(frame, now, points, edge);
         self.obstacles
             .publish(cloud(&header, &self.recent.obstacles(now)))?;
         self.view.publish(cloud(&header, &self.recent.view(now)))
@@ -240,6 +251,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let step = p.number("step", 0.1)?;
     let view_range = p.number("view_range", 12.0)?;
     let base = p.text("base_frame", "base_link")?;
+    let rear_frame = p.text("rear_frame", "camera_rear_link")?;
     let max_age = p.number("max_age", 1.0)?;
     let topics = p.words(
         "camera_info_topics",
@@ -272,11 +284,13 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         step,
         view_range,
         base,
+        rear_frame,
         recent: Recent::new(max_age),
         lenses: HashMap::new(),
         tf: Tree::new(),
         logger,
         obstacles: node.create_publisher("/perception/camera_obstacles".keep_last(10))?,
+        rear: node.create_publisher("/perception/camera_obstacles/rear".keep_last(10))?,
         view: node.create_publisher("/perception/camera_view".keep_last(10))?,
     }));
     let watch = Watch::new(node)?;

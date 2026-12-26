@@ -1035,14 +1035,24 @@ function pressEstop(url) {
   };
   again();
 }
+// A held button's beats (holds.rs): each press a new number, each beat one higher, so beats a
+// stalled WiFi delivers late never drive the car, and one page holds at a time. Refused (409):
+// the button lets go by itself.
+let holdId = "", holdN = 0;
+const newHold = () => { holdId = Math.random().toString(36).slice(2, 12) + "x"; holdN = 0; };
+const beatQuery = () => `&hold=${holdId}&n=${++holdN}`;
+const endQuery = () => `&hold=${holdId}`;
+const beat = (url, up) => { const id = holdId; return fetch(url + ownQuery() + beatQuery(), {method: "POST"})
+  .then(r => { if (r.status === 409 && id === holdId) up(); }).catch(() => null); };
 const act = name => name === "estop" ? pressEstop("/api/drive?do=estop" + ownQuery())
-  : fetch("/api/drive?do=" + name + ownQuery(), {method: "POST"}).catch(() => null);
+  : fetch("/api/drive?do=" + name + ownQuery() + (name === "up" ? endQuery() : ""), {method: "POST"}).catch(() => null);
 let goTimer = null;
 function startGo() {
   if (goTimer || !(last && last.drive && last.drive.enabled && last.car && last.car.own)) return;
   $("go").classList.add("held");
-  act("go");
-  goTimer = setInterval(() => act("go"), 50);
+  newHold();
+  const go1 = () => beat("/api/drive?do=go", stopGo);
+  go1(); goTimer = setInterval(go1, 50);
 }
 function stopGo() {
   if (!goTimer) return;
@@ -1440,14 +1450,15 @@ function pedalDown(b) {
     pedalTimer = setInterval(() => espSay("go"), 50);
     return;
   }
-  labAct(name);
-  pedalTimer = setInterval(() => labAct(name), 50);
+  newHold();
+  const press = () => beat("/api/lab?do=" + name, pedalUp);
+  press(); pedalTimer = setInterval(press, 50);
 }
 function pedalUp() {
   if (!pedalTimer) return;
   clearInterval(pedalTimer); pedalTimer = null;
   if (pedalBtn) pedalBtn.classList.remove("held");
-  if (pedalDirect) espSay("up"); else labAct("up");
+  if (pedalDirect) espSay("up"); else labAct("up" + endQuery());
 }
 for (const name of ["step_left", "step_right"]) {
   const b = document.querySelector(`[data-lab="${name}"]`);
@@ -1825,14 +1836,15 @@ let holdTimer = null, holdBtn = null;
 function holdDown(b) {
   if (holdTimer || !(last && last.places && last.car && last.car.own)) return;
   holdBtn = b; b.classList.add("held");
-  plAct(b.dataset.plhold);
-  holdTimer = setInterval(() => plAct(b.dataset.plhold), 50);
+  newHold();
+  const press = () => beat("/api/places?do=" + b.dataset.plhold, holdUp);
+  press(); holdTimer = setInterval(press, 50);
 }
 function holdUp() {
   if (!holdTimer) return;
   clearInterval(holdTimer); holdTimer = null;
   if (holdBtn) holdBtn.classList.remove("held");
-  plAct("let_go");
+  plAct("let_go" + endQuery());
 }
 document.querySelectorAll("[data-plhold]").forEach(b => {
   b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); holdDown(b); });

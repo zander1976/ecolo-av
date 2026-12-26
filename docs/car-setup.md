@@ -155,7 +155,7 @@ boot. Its own settings, which a kit update keeps:
 | WiFi power saving | off: `wifi-powersave-off.service` (`iw dev wlan0 set power_save off` at boot) | with it on, the Pi stopped answering on the network while it kept running (29 Nov) |
 | The RC (FS-i6X) | End points CH6 low side **80%** (T2 in [car day](car-day.md#the-rc-transmitter)) | at 100% CH6's computer position reads as a lost RC (`faults=0x0100`) |
 
-Not `gps:=false` in `AAV_CAR_ARGS`: without `stands:=true` the launch refuses it. The GPS
+Not `gps:=false` in `AAV_CAR_ARGS`: without `stands:=true` (wheels up) or `geofence:=false` (indoors, on the ground) the launch refuses it. The GPS
 comes from the localization Pi; with no fix the geofence holds programs, never a person.
 
 Check it: `fuser /dev/ttyAMA1` shows the bridge; on the ESP32's USB log, `frames=` climbs

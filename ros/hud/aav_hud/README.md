@@ -360,6 +360,15 @@ with every other page, inside the firmware's rules; the card says the route and 
 connected. Every echo the ESP32 sends goes into `DIR/session.log` (`POST /api/lab/esp32`,
 this page's own origin only). Otherwise, and on today's 2025-26 C++, the ROS route above.
 
+**One hold at a time** (26 Dec, `web-app/src/holds.rs`; GO, the Lab's pedals, the Hall's
+moves): each press has its own number (`hold=`) and each beat counts up (`n=`).
+
+| | |
+|---|---|
+| 0.2 s without a beat, a let-go, an E-STOP | that press is over for good: beats a stalled WiFi delivers late are refused (409), never driven |
+| A second phone pressing while one holds | refused; its button lets go |
+| A let-go from any page | ends the hold: stopping needs no owner |
+
 **The Drive tab** (29 Nov, D1): the hardware panel's buttons, with panel-core's own
 `Buttons` and `gate` (`web-app/src/drive.rs`): SPEED + / −, ◀ ▶, CENTRE, STOP, GO held
 (the browser's heartbeat every 50 ms; none for 0.2 s: let go), E-STOP. Speed only on SIM

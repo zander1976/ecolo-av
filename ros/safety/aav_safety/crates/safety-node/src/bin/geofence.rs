@@ -6,17 +6,21 @@
 //!             /localization/gps/odom     nav_msgs/Odometry: each GPS fix into the EKF;
 //!                                        only its arrival counts (geofence.launch.py's
 //!                                        fix_topic remaps it)
+//!             /vehicle/wheels            aav_interfaces/WheelSpeeds, with stands only: the
+//!                                        front wheels must stand still
 //! Publishes   /safety/geofence/lock      std_msgs/Bool, at rate_hz: twist_mux's geofence
 //!                                        lock (priority 51). True while STARTING, NEAR,
-//!                                        OUTSIDE, JUMP, LOST or COASTING
+//!                                        OUTSIDE, JUMP, LOST, COASTING or MOVED
 //!             /safety/geofence/state     std_msgs/String, at rate_hz: `STATE: why`
 //!             /safety/geofence/fence     geometry_msgs/PolygonStamped, map frame,
 //!                                        transient local, depth 1: the fence
 //! Serves      /safety/geofence/clear     std_srvs/Trigger: a person drove the car back in
-//!                                        after OUTSIDE, or understood a JUMP
+//!                                        after OUTSIDE, or understood a JUMP or a
+//!                                        MOVED
 //!
 //! Parameters  geofence_node.py's, the same names: set by geofence.launch.py (the fence:
-//!             site or centre_x, centre_y, radius; datum, stands, gps, coasting, and the
+//!             site or centre_x, centre_y, radius; datum, stands, off,
+//!             roll_limit, gps, coasting, and the
 //!             stopping numbers, with no defaults) and config/geofence.yaml (margin,
 //!             hysteresis, max_std, max_age, gps_max_age, settle_time, jump_margin,
 //!             rate_hz, sites.<name>.datum and .corners). One more: vehicle_yaml ('':
@@ -32,6 +36,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
 use rclrs::*;
+use ros_env::aav_interfaces::msg::WheelSpeeds;
 use ros_env::geometry_msgs::msg::{Point32, Polygon as Outline, PolygonStamped};
 use ros_env::nav_msgs::msg::Odometry;
 use ros_env::std_msgs::msg::{Bool, Header, String as Text};
@@ -104,7 +109,7 @@ impl Node_ {
             };
             log_error!(&self.logger, "geofence {}: {}{held}", v.state, v.why);
             self.was = Some(v.state);
-        } else if v.state == State::Stands && now - self.reminded > LOUD {
+        } else if matches!(v.state, State::Stands | State::Off) && now - self.reminded > LOUD {
             log_error!(&self.logger, "geofence {}: {}", v.state, v.why);
             self.reminded = now;
         }
@@ -212,6 +217,8 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         gps: p.flag("gps", true)?,
         coasting: p.flag("coasting", false)?,
         stands,
+        off: p.flag("off", false)?,
+        roll_limit: p.number("roll_limit", 0.0)?,
     };
     if rate.is_nan() || rate <= 0.0 {
         bail!("rate_hz:={rate}: a rate must be above 0 Hz");
@@ -233,6 +240,13 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         log_error!(
             &logger,
             "STANDS MODE: no geofence. The wheels must be off the ground"
+        );
+    }
+
+    if mode.off {
+        log_error!(
+            &logger,
+            "geofence:=false: NO FENCE, and the car is on the ground"
         );
     }
 
@@ -281,6 +295,22 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
             n.fence.gps_arrived(now);
         },
     )?));
+    if stands && mode.roll_limit > 0.0 {
+        let m = Arc::clone(&me);
+        keep.push(Box::new(node.create_subscription(
+            "/vehicle/wheels",
+            move |msg: WheelSpeeds| {
+                // The front wheels only: on stands the driven rear ones turn. The one that
+                // is measured, or the mean; neither: NaN, which doesn't count.
+                let speeds = [msg.front_left, msg.front_right].map(f64::from);
+                let heard: Vec<f64> = speeds.into_iter().filter(|v| v.is_finite()).collect();
+                let speed = heard.iter().sum::<f64>() / heard.len() as f64;
+                let mut n = lock(&m);
+                let now = n.now();
+                n.fence.wheels(now, speed);
+            },
+        )?));
+    }
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_service::<Trigger, _>(
         "/safety/geofence/clear",

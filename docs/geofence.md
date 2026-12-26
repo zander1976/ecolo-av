@@ -61,6 +61,8 @@ path, the margin and σ.
 | `JUMP` | **on** | the pose jumped further than speed × time + 2 m | a person: `pixi run clear geofence` |
 | `COASTING` | **on** | the backend can't brake to a stop (below) | when test 4.3 measures it |
 | `STANDS` | open | stands mode: **no fence** (logged every 5 s) | |
+| `MOVED` | **on** | stands mode, but the front wheels rolled 1 m: the car is on the ground | a person looks: `pixi run clear geofence` |
+| `OFF` | open | `geofence:=false`: **no fence**, on the ground (logged every 5 s). `COASTING` still comes first | |
 
 At a standstill near the edge, NEAR holds: a person drives the car back in.
 
@@ -70,7 +72,10 @@ At a standstill near the edge, NEAR holds: a person drives the car back in.
 |---|---|---|
 | the fence | a 30 m circle round `start_x`, `start_y` | `car.launch.py geofence_radius:=` |
 | a site's polygon instead | none yet | `geofence_site:=`, or the machine file's `geofence: site:` |
-| stands mode | off | `car.launch.py stands:=true`; needed with `gps:=false` |
+| stands mode: the wheels are up | off | `car.launch.py stands:=true` |
+| no fence, on the ground indoors | off | `car.launch.py geofence:=false`: the stop zone, the guard and the coasting hold stay |
+
+`gps:=false` needs one of the last two. Say the true one: they keep different things.
 
 **Mark the start spot.** The circle's centre is the start pose you give car.launch.py.
 

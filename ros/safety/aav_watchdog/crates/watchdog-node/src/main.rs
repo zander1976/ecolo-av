@@ -67,6 +67,8 @@ struct Dog {
     diag_every: u64,
     started: Instant,
     clock: Clock,
+    /// Times every age: steady, or the simulator's (the audit's 1.12).
+    timer: Clock,
     logger: Logger,
     /// The stands topic's newest word and when it came (s); its max age (0: latched).
     stands: Option<(bool, f64)>,
@@ -194,6 +196,10 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         ticks: 0,
         diag_every: (rate.round_ties_even() as u64).max(1),
         started: Instant::now(),
+        timer: match node.get_clock().clock_type() {
+            ClockType::RosTime => node.get_clock(),
+            ClockType::SystemTime | ClockType::SteadyTime => Clock::steady(),
+        },
         clock: node.get_clock(),
         logger: logger.clone(),
         stands: None,
@@ -365,9 +371,9 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
 }
 
 impl Dog {
-    /// s, this node's clock (the simulator's with use_sim_time).
+    /// s, for ages: a steady clock that never jumps (the simulator's with use_sim_time).
     fn now(&self) -> f64 {
-        self.clock.now().nsec as f64 * 1e-9
+        self.timer.now().nsec as f64 * 1e-9
     }
 
     /// Our nodes in the ROS graph, by full name.

@@ -201,7 +201,7 @@ LOT_CHECKLIST = (
 
 # aav_safety's geofence states (geofence.py) that stop a test on the ground. The tests'
 # slot (60) is above the geofence's lock (51), so the test stops itself.
-GEOFENCE_STOPS = ('NEAR', 'OUTSIDE', 'LOST', 'JUMP')
+GEOFENCE_STOPS = ('NEAR', 'OUTSIDE', 'LOST', 'JUMP', 'MOVED')
 GEOFENCE_QUIET = 1.0    # s without /safety/geofence/state: it went quiet
 
 
@@ -213,8 +213,8 @@ def geofence_stop(state: Optional[str], age: Optional[float], stands: bool, real
     state: the last /safety/geofence/state ("NEAR: why..."), None if never heard; age: s
     since it arrived. On stands nothing is fenced. On the real car the geofence must be
     heard, and not be in stands mode. starting: also refuse STARTING (the pose not settled).
-    hallway: indoors, no GPS (car.launch.py gps:=false stands:=true), so the geofence says
-    STANDS: the hallway's own fence (its room, by the wheels) stands in for it. It must
+    hallway: indoors, no GPS (car.launch.py gps:=false geofence:=false), so the geofence says
+    OFF: the hallway's own fence (its room, by the wheels) stands in for it. It must
     still be heard, and NEAR, OUTSIDE, LOST or JUMP still stop.
     """
     if stands:
@@ -225,9 +225,12 @@ def geofence_stop(state: Optional[str], age: Optional[float], stands: bool, real
     name = state.split(':', 1)[0].strip()
     if name in GEOFENCE_STOPS or (starting and name == 'STARTING'):
         return f'the geofence says {state}'
-    if name == 'STANDS' and real and not hallway:
+    if name == 'OFF' and real and not hallway:
+        return ('the geofence is off but this test is outdoors: start the car without '
+                'geofence:=false')
+    if name == 'STANDS' and real:
         return ('the geofence is in stands mode (no fence) but this test is on the ground: '
-                'start the car without stands:=true')
+                'start the car without stands:=true (indoors: geofence:=false)')
     return None
 
 
@@ -422,7 +425,7 @@ HALLWAY_CHECKLIST = (
     'The hallway is cleared, with a spotter at EACH end who stops people walking in',
     'A safety driver holds the joystick: its deadman outranks this test',
     'Someone else holds the e-stop (the Kar-Tech button) and walks beside the car',
-    'The car started indoors: pixi run car <machine> gps:=false stands:=true (no GPS, so '
+    'The car started indoors: pixi run car <machine> gps:=false geofence:=false (no GPS, so '
     "the geofence can't fence: this test's own fence, by the wheels, stops it)",
     'The car points straight down the hallway, its rear axle on the start line',
 )

@@ -30,6 +30,7 @@ except ImportError:
 pytestmark = pytest.mark.skipif(rclpy is None, reason='needs ROS sourced: colcon test')
 
 FRAME = 'camera_front_left_link'
+REAR = 'camera_rear_link'
 FX, CX, CY = 343.0, 320.0, 180.0
 
 
@@ -74,6 +75,8 @@ def test_a_person_becomes_points_on_the_road():
         ros = rclpy.create_node('camera_obstacles_test')
         got = []
         ros.create_subscription(PointCloud2, '/perception/camera_obstacles', got.append, 10)
+        rear = []
+        ros.create_subscription(PointCloud2, '/perception/camera_obstacles/rear', rear.append, 10)
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         tf = ros.create_publisher(TFMessage, '/tf_static', latched)
@@ -83,7 +86,11 @@ def test_a_person_becomes_points_on_the_road():
         t.header.frame_id, t.child_frame_id = 'base_link', FRAME
         t.transform.translation.x, t.transform.translation.z = 1.8, 1.2
         t.transform.rotation.w = 1.0
-        tf.publish(TFMessage(transforms=[t]))
+        back = TransformStamped()
+        back.header.frame_id, back.child_frame_id = 'base_link', REAR
+        back.transform.translation.z = 1.2
+        back.transform.rotation.z = 1.0       # it looks behind
+        tf.publish(TFMessage(transforms=[t, back]))
         lens = CameraInfo(width=640, height=360)
         lens.header.frame_id = FRAME
         lens.k = [FX, 0.0, CX, 0.0, FX, CY, 0.0, 0.0, 1.0]
@@ -108,6 +115,18 @@ def test_a_person_becomes_points_on_the_road():
         assert len(found) == 6, found                     # the person only, 0.1 m apart
         assert all(abs(x - 11.8) < 1e-3 for x, _ in found)
         assert abs(found[0][1] - 0.25) < 1e-3 and abs(found[-1][1] + 0.25) < 1e-3
+        # The front camera alone: the rear's own topic stays silent, so the stop zone knows.
+        assert not rear
+        # The rear camera sees nobody: an empty cloud each picture, not silence.
+        empty, lens.header.frame_id = Detection2DArray(), REAR
+        empty.header.frame_id = REAR
+        start = time.monotonic()
+        while time.monotonic() - start < 30 and not rear:
+            info.publish(lens)
+            empty.header.stamp = ros.get_clock().now().to_msg()
+            boxes.publish(empty)
+            rclpy.spin_once(ros, timeout_sec=0.2)
+        assert rear and rear[-1].width == 0
         assert stop(node) == 0
     finally:
         stop(node)

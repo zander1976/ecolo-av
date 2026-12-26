@@ -368,6 +368,15 @@ impl Bridge {
         self.gate.heard(line, at);
     }
 
+    /// Who else sends this bridge's commands ([`crate::stranger`]), looked up in the ROS
+    /// graph. Anyone: disarmed, and not armed again until they are gone. True if that just
+    /// took the arming away.
+    pub fn senders(&mut self, stranger: Option<String>) -> bool {
+        let wrong = stranger.is_some();
+        self.gate.senders(stranger);
+        wrong && std::mem::take(&mut self.armed)
+    }
+
     /// /spine/arm, at `now` (a steady clock, as [`Bridge::output_mux_state`]'s). Refused
     /// during an e-stop, and while the safety gate is shut: the output mux not OPEN for
     /// this bridge's target, or not heard for `gate_timeout`. Disarming always works.

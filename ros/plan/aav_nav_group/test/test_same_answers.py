@@ -15,7 +15,7 @@ map, the car standing at the origin (map = odom), an empty lidar scan, and one g
 | the global and local costmaps (raw, 0-255), from the goal on | the same cells, byte for byte |
 | the first plan (/plan) | the same poses, to the bit (its stamp is each run's clock) |
 | the follower's command (cmd_vel_nav) | the same at each tick both heard, to 1e-6 (*) |
-| the smoother's (/drivers/nav/cmd_vel) | at every tick, within the other run's two ticks each side (**) |
+| the smoother's (/drivers/nav/cmd_vel) | each tick, within the other's two ticks each side (**) |
 
 The clock moves 0.05 s a step and waits for the follower's answer and the smoother's, so
 neither skips a tick on a slow computer. The follower's are matched by their stamp less
@@ -253,7 +253,7 @@ def play(rig, nav_group):
         rig.listening = False
         handle.cancel_goal_async()
         rig.spin(1.0)
-        assert handle.status != GoalStatus.STATUS_ABORTED, 'the goal failed'
+        assert handle.status != GoalStatus.STATUS_ABORTED, f'the goal failed: {tail(log)}'
     finally:
         if proc.poll() is None:
             os.killpg(proc.pid, signal.SIGINT)

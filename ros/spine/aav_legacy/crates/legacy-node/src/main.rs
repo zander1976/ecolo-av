@@ -61,7 +61,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
-use legacy_bridge::arming::{ArmLatch, Target};
+use legacy_bridge::arming::{stranger, ArmLatch, Target};
 use legacy_bridge::estop::EstopView;
 use legacy_bridge::link::frame_fields;
 use legacy_bridge::uplink::{self, UplinkReader};
@@ -87,6 +87,8 @@ use port::Port;
 
 /// How often a repeated error may be logged.
 const ERROR_EVERY: Duration = Duration::from_secs(2);
+/// How often it looks who sends the commands and their counter.
+const SENDERS_EVERY: Duration = Duration::from_millis(200);
 /// s between tries to open the port.
 const REOPEN_AFTER: f64 = 1.0;
 /// s between /vehicle/status messages.
@@ -300,7 +302,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     let mut keep: Keep = Vec::new();
 
     let b = Arc::clone(&bridge);
-    keep.push(Box::new(node.create_subscription(
+    let commands = node.create_subscription(
         "control/car/actuator_cmd",
         move |msg: AckermannDriveStamped| {
             let mut b = lock(&b);
@@ -311,11 +313,31 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
                 now,
             );
         },
-    )?));
+    )?;
     let b = Arc::clone(&bridge);
-    keep.push(Box::new(node.create_subscription(
-        "control/car/heartbeat",
-        move |msg: Heartbeat| lock(&b).relay.heartbeat(msg.counter),
+    let counter = node.create_subscription("control/car/heartbeat", move |msg: Heartbeat| {
+        lock(&b).relay.heartbeat(msg.counter);
+    })?;
+    // Only the output mux may send either (the audit of 23 Dec, 1.9 and 9 gate 7).
+    let topics = [commands.topic_name(), counter.topic_name()];
+    keep.push(Box::new(commands));
+    keep.push(Box::new(counter));
+    let (b, graph) = (Arc::clone(&bridge), Arc::clone(node));
+    keep.push(Box::new(node.create_timer_repeating(
+        SENDERS_EVERY.node_time(),
+        move || {
+            // Looked up before the lock: the frames never wait for the graph.
+            let who = topics.iter().find_map(|topic| {
+                let infos = graph.get_publishers_info_by_topic(topic).ok()?;
+                let names: Vec<String> = infos.into_iter().map(|i| i.node_name).collect();
+                stranger(topic, &names)
+            });
+            let mut b = lock(&b);
+            if let Some(who) = &who {
+                log_error!(b.logger.throttle(ERROR_EVERY), "{who}");
+            }
+            b.latch.senders(who);
+        },
     )?));
     let b = Arc::clone(&bridge);
     keep.push(Box::new(node.create_subscription(

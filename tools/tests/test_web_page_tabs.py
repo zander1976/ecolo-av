@@ -347,3 +347,32 @@ def test_the_monitor_says_cameras_off_plainly(browser):
     assert 'camera OFF' in chips and 'camera NEVER' not in chips
     assert errors == []
     page.close()
+
+
+def test_a_held_button_beats_with_its_own_number_and_lets_go_when_refused(browser):
+    # holds.rs (26 Dec): each press a new `hold`, each beat one higher; a 409 lets go.
+    page, errors = open_page(browser)
+    sent, refuse_after = [], 5
+
+    def drive(route):
+        q = {k: v[0] for k, v in parse_qs(urlparse(route.request.url).query).items()}
+        sent.append(q)
+        beats = [s for s in sent if s['do'] == 'go' and s['hold'] == q.get('hold')]
+        route.fulfill(status=409 if q['do'] == 'go' and len(beats) > refuse_after else 200,
+                      body='{}')
+    page.route('**/api/drive?**', drive)
+    held = 'document.getElementById("go").classList.contains("held")'
+    press = 'last = {drive: {enabled: true}, car: {own: true}}; startGo(); ' + held
+    assert page.evaluate(press)
+    page.wait_for_function('!' + held, timeout=5000)      # refused: it let go by itself
+    page.wait_for_timeout(200)
+    first = list(sent)
+    assert [int(s['n']) for s in first if s['do'] == 'go'][:6] == [1, 2, 3, 4, 5, 6]
+    assert first[-1]['do'] == 'up' and len({s['hold'] for s in first}) == 1
+    assert page.evaluate(press)
+    page.evaluate('stopGo()')
+    page.wait_for_timeout(200)
+    again = sent[len(first):]
+    assert again[0]['n'] == '1' and again[0]['hold'] != first[0]['hold']
+    assert not errors
+    page.close()

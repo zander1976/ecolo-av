@@ -12,6 +12,9 @@
 //!                           more the moment silence trips it
 //!             alive         std_msgs/String (/drivers/joy/alive), at rate_hz: one line for
 //!                           people, OK, WAITING, SILENT or FROZEN, a dash, and why
+//!             status        diagnostic_msgs/DiagnosticStatus (/drivers/joy/status), the
+//!                           same line; level OK, else ERROR: the sensor watchdog holds
+//!                           every program on it (watch_joy; the audit's 1.5)
 //! Parameters  enable_button (0), motion_axes ([1]), motion_threshold (0.05),
 //!             silent_after (s, 0.5), frozen_after (s, 2.0; 0 off), rate_hz (10):
 //!             aav_teleop config/joy_alive.yaml. The rules are the joy-alive-core crate.
@@ -26,6 +29,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context as _, Result};
 use joy_alive_core::{JoyAlive, Settings, OK};
 use rclrs::*;
+use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
 use ros_env::sensor_msgs::msg::Joy;
 use ros_env::std_msgs::msg::{Header, String as Text};
 
@@ -101,6 +105,7 @@ struct Alive {
     logger: Logger,
     out: Publisher<Joy>,
     state: Publisher<Text>,
+    status: Publisher<DiagnosticStatus>,
 }
 
 impl Alive {
@@ -159,6 +164,19 @@ impl Alive {
             self.was = name;
         }
         if publish {
+            let status = DiagnosticStatus {
+                level: if self.was == OK {
+                    DiagnosticStatus::OK
+                } else {
+                    DiagnosticStatus::ERROR
+                },
+                name: "joy_alive".into(),
+                message: line.clone(),
+                ..Default::default()
+            };
+            if let Err(e) = self.status.publish(status) {
+                log_warn!(self.logger.throttle(Duration::from_secs(2)), "status: {e}");
+            }
             if let Err(e) = self.state.publish(Text { data: line }) {
                 log_warn!(self.logger.throttle(Duration::from_secs(2)), "alive: {e}");
             }
@@ -196,6 +214,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         logger: node.logger().clone(),
         out: node.create_publisher("joy_checked")?,
         state: node.create_publisher("alive")?,
+        status: node.create_publisher("status")?,
     }));
     let a = Arc::clone(&alive);
     keep.push(Box::new(

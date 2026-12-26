@@ -230,3 +230,25 @@ def test_a_shut_gate_sends_no_heartbeat(run):
     assert not any(f.armed for f in frames)
     ok, message = run.arm()
     assert not ok and message.startswith('the safety gate is shut'), message
+
+
+def test_a_bag_that_plays_the_commands_beside_the_car_disarms_it(run):
+    # The audit of 23 Dec, 1.9: ros2 bag play of /control/car/* beside a running car.
+    deadline = time.monotonic() + 10.0
+    while not run.state.startswith('OPEN') and time.monotonic() < deadline:
+        run.spin(0.25, drive=True)
+    ok, message = run.arm()
+    assert ok, message
+    assert any(f.armed for f in run.spin(1.0, drive=True))
+    player = rclpy.create_node('rosbag2_player')
+    try:
+        player.create_publisher(Heartbeat, '/control/car/heartbeat', 10)
+        run.spin(2.0, drive=True)
+        assert not any(f.armed for f in run.spin(0.5, drive=True))
+        ok, message = run.arm()
+        assert not ok and 'rosbag2_player' in message, message
+    finally:
+        player.destroy_node()
+    run.spin(2.0, drive=True)
+    ok, message = run.arm()      # gone: a person may arm it again
+    assert ok, message

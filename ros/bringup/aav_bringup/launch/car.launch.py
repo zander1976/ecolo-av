@@ -125,7 +125,7 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            docs/car-day.md)
       [ghost:=false]      (true: a pretend person only navigation sees, where it runs, for
                            stopping tests with nothing real to hit: pixi run ghost ahead 10)
-      [geofence_radius:=30.0] [geofence_site:=] [stands:=false]
+      [geofence_radius:=30.0] [geofence_site:=] [stands:=false] [geofence:=true]
                           (the geofence, beside the mux, always: every program (scripted,
                            replay, point, navigation, AI; never a person) stops before its
                            stopping distance reaches a circle of geofence_radius m round
@@ -136,7 +136,9 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            the team, once its datum is surveyed). With actuators:=uart in
                            speed_loop open the car coasts: every program stays held.
                            stands:=true: the wheels are off the ground, so NO fence, said
-                           loudly; gps:=false needs it. docs/geofence.md)
+                           loudly; the front wheels rolling 1 m hold every program.
+                           geofence:=false: on the ground indoors, no fence, the rest kept.
+                           gps:=false needs one of the two. docs/geofence.md)
       [lab:=]             (the web page's Places tab, Lab: the car on stands, the scene's folder,
                            such as maps/scenes/lab. The web page calibrates the steering,
                            pulses the pedals (with stands:=true), records and bakes the
@@ -1038,6 +1040,7 @@ def launch_setup(context):
                                + ',speed'
                                + (',steering' if steering_measured(role) else '')
                                + (',hud' if flag('watch_hud') else '')
+                               + (',joy' if flag('watch_joy') else '')
                                # The level body's self-check: WARN only (TODO 5c).
                                + (',status_level_body' if flag('level_body') else '')
                                + (',lidar' if on('lidar') else '')
@@ -1065,6 +1068,9 @@ def launch_setup(context):
                                centre_y=arg('start_y'), site=site,
                                max_speed=arg('max_speed'), gps=str(flag('gps')).lower(),
                                stands=str(flag('stands') or stands_twin).lower(),
+                               off=str(not flag('geofence')).lower(),
+                               # The stands model's wheels are the campus's, not the car's.
+                               roll_limit='0.0' if stands_twin else '1.0',
                                fix_topic=('/localization/pose_check/fix' if pose_ndt
                                           else '/localization/gps/odom'),
                                geofence_impl=impls['geofence_impl']))
@@ -1233,6 +1239,10 @@ def launch_setup(context):
                                      rear_camera=rear_camera)
         stop_zone = (on('radar') or on('lidar') or flag('ghost') or rear_camera
                      or flag('virtual_things'))
+        if not (on('radar') or on('lidar') or flag('stands') or stands_twin):
+            raise ValueError('navigation with no forward sensor (lidar and radar both off): '
+                             'nothing would stop it for a person. Start one; with the wheels '
+                             'up, stands:=true')
         if blind:
             get_logger('car.launch.py').warning(f'reversing: {blind}')
             reversing = False
@@ -1566,7 +1576,13 @@ def generate_launch_description():
         DeclareLaunchArgument('stands', default_value='false',
                               description='true: the wheels are off the ground. The '
                                           'geofence opens its lock (no fence), and says so '
-                                          'loudly. Needed with gps:=false'),
+                                          'loudly; front wheels that roll 1 m hold every '
+                                          'program (MOVED). On the ground: never'),
+        DeclareLaunchArgument('geofence', default_value='true',
+                              description='false: on the ground with no fence, '
+                                          'indoors where there is no GPS (gps:=false needs '
+                                          'this or stands). The stop zone and the coasting '
+                                          'hold stay'),
         # The safety drivers rely on the HUD (PLAN T9.8): no heartbeat, no navigation.
         DeclareLaunchArgument('web_bind', default_value='0.0.0.0',
                               description="the web part's address: 0.0.0.0, every laptop on "
@@ -1599,6 +1615,10 @@ def generate_launch_description():
                               description='true: the sensor watchdog stops navigation and the AI '
                                           "slot while the HUD's /hud/heartbeat is missing; "
                                           'false: a session with no HUD screen'),
+        DeclareLaunchArgument('watch_joy', default_value='true',
+                              description='true: the sensor watchdog stops navigation and the AI '
+                                          'slot while the joystick is dead or silent (joy_alive); '
+                                          'false: a session with no joystick'),
         # NDT on the car (TODO 261): off unless asked for or given its map (ndt_ekf).
         DeclareLaunchArgument('ndt', default_value='false',
                               description="true: NDT on ndt_map, the lot's lidar map, where "
