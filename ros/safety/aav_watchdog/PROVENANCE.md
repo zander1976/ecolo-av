@@ -26,3 +26,7 @@ were possible"; tag `save/python-safety-nodes`). The maths modules stay there, s
 `gen_vectors.py` still runs.
 
 **13 Dec 2026 (Ben: "the final cleanup for real"):** moved from `ros/safety/aav_watchdog_rs` to `ros/safety/aav_watchdog` (the folders by the car's parts), and renamed `aav_watchdog_rs` → `aav_watchdog` (the Rust node takes the plain name). No code changed.
+
+**26 Dec 2026:** `wheels.rs` and `wheel_check.py` changed together: the wheels' change in speed
+is its window's first half against its second (the car's wheels read in steps of 0.28 m/s, and
+normal driving latched), the wheels may be late (`wheel_delay`), the turn uses the newer half.

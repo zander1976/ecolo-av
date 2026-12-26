@@ -22,7 +22,12 @@ sensor_watchdog:
       # wheel speed: wheel_check.py. Tuned in Gazebo only: on the car, read the worst_*
       # gaps on /diagnostics after a normal drive, and keep the tolerances well above.
       cross_check: true
-      cross_window: 1.5         # s
+      # Halves of the window, not two instants (26 Dec): the car's wheels give 8 pulses a
+      # turn, steps of 0.28 m/s, and normal driving latched DISAGREE in the simulator once
+      # its wheels read as the car's do.
+      cross_window: 3.0         # s
+      cross_wheel_delay: 0.12   # s: the wheels' speed is late; half of 0.5 s of counting,
+                                # halved again so that exact wheels pass too
       cross_speed_tolerance: 0.3  # m/s: the wheels' change in speed vs the IMU's
       cross_yaw_tolerance: 0.15   # rad/s: the wheels' turn rate vs the gyro's
       cross_persist: 1.0        # s a gap must last

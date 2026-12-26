@@ -6,10 +6,11 @@ steady speed that looks exactly like a car at a steady speed, so the watchdog's 
 check can't tell (docs/history/full-simulation.md, "What's left", 15 Oct). The IMU can, as soon
 as the car's speed or turn changes, and the GPS can once the speed is wrong for a while:
 
-  speed   over the last `window` s, the change in the wheels' speed against the IMU's
+  speed   over the last `window` s, the change in the wheels' speed (its first half's mean
+          to its second's: the car's wheels read in steps of 0.28 m/s) against the IMU's
           forward acceleration, added up over the same time. A frozen speed says 0 while
           the IMU feels the car speed up or brake. Quick, but it sees only changes
-  turn    over the same window, the wheels' mean turn rate against the IMU's gyro
+  turn    over the window's newer half, the wheels' mean turn rate against the IMU's gyro
   gps     over the last `gps_window` s, the speed of a straight line fitted to the GPS
           fixes against the same fitted to where the wheels (and the gyro) say the car
           went. Slower, but it sees a speed that stays wrong: wheels frozen at 0.5 m/s
@@ -49,9 +50,10 @@ GAP = 0.3                   # s without wheels, or IMU: a hole, not to be added 
 class CrossCheck:
     """How hard to look. The numbers are tuned in Gazebo only (docs/simulation.md)."""
 
-    window: float = 1.5             # s of samples compared, wheels against the IMU
+    window: float = 3.0             # s of samples compared, wheels against the IMU
     speed_tolerance: float = 0.3    # m/s: wheels' change vs the IMU's, over the window
-    yaw_tolerance: float = 0.15     # rad/s: mean turn rates, over the window
+    wheel_delay: float = 0.12       # s: how late the wheels' speed is against the IMU's
+    yaw_tolerance: float = 0.15     # rad/s: mean turn rates, over half the window
     persist: float = 1.0            # s a gap must last before it counts
     bias_time: float = 10.0         # s: how fast the IMU's forward offset is learnt
     gps_window: float = 10.0        # s of GPS fixes fitted
@@ -62,8 +64,9 @@ class CrossCheck:
                      'gps_window', 'gps_tolerance'):
             if not getattr(self, name) > 0.0:
                 raise ValueError(f'cross check: {name} must be positive')
-        if self.persist < 0.0:
-            raise ValueError('cross check: persist must not be negative')
+        for name in ('persist', 'wheel_delay'):
+            if getattr(self, name) < 0.0:
+                raise ValueError(f'cross check: {name} must not be negative')
 
 
 def trapezoid(samples, start: float, end: float) -> float:
@@ -171,27 +174,45 @@ class WheelCheck:
 
         None while the window doesn't hold enough of both: the stale checks cover silence.
         """
-        start = now - self.check.window
+        start, delay = now - self.check.window, self.check.wheel_delay
         for q in (self.wheel, self.accel, self.gyro):
-            while len(q) > 2 and q[1][0] <= start:
+            while len(q) > 2 and q[1][0] <= start - (delay if q is self.accel else 0.0):
                 q.popleft()
+        if len(self.accel) < 2 or len(self.gyro) < 1:
+            return None
+        # Only wheels the IMU was already there for.
+        start = max(start, self.accel[0][0] + delay)
         wheel = [w for w in self.wheel if w[0] >= start]
-        if len(wheel) < 2 or len(self.accel) < 2 or len(self.gyro) < 1:
+        if len(wheel) < 2:
             return None
         t0, t1 = wheel[0][0], wheel[-1][0]
         span = t1 - t0
-        if (span < 0.6 * self.check.window or self.accel[0][0] > t0 + 0.1
-                or self.accel[-1][0] < t1 - 0.1 or self.gyro[-1][0] < t1 - 0.1):
+        if (span < 0.25 * self.check.window or self.accel[-1][0] < t1 - 0.1
+                or self.gyro[-1][0] < t1 - 0.1):
             return None
-        felt = trapezoid(self.accel, t0, t1)
+        # The wheels' speed less what the IMU felt by then: level but for the IMU's offset
+        # and the wheels' steps. Its first half's mean against its second's.
+        felt, came, left = 0.0, t0 - delay, []
+        for w in wheel:
+            felt += trapezoid(self.accel, came, w[0] - delay)
+            came = w[0] - delay
+            left.append((w[0], w[1] - felt))
+        half = len(left) // 2
+        (early_t, early_v), (late_t, late_v) = [
+            (sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part))
+            for part in (left[:half], left[half:])]
+        apart = late_t - early_t
+        offset = (early_v - late_v) / apart
         if self.bias is None:
             # The first look: a car standing still shows the IMU's own offset.
             still = all(abs(w[1]) < 0.01 for w in wheel)
-            self.bias = (felt - (wheel[-1][1] - wheel[0][1])) / span if still else 0.0
-        speed_gap = abs((wheel[-1][1] - wheel[0][1]) - (felt - self.bias * span))
-        gyro = [g for t, g in self.gyro if t0 <= t <= t1] or [self.gyro[-1][1]]
-        turn_gap = abs(sum(w[2] for w in wheel) / len(wheel) - sum(gyro) / len(gyro))
-        return speed_gap, turn_gap, (felt - (wheel[-1][1] - wheel[0][1])) / span
+            self.bias = offset if still else 0.0
+        speed_gap = abs((late_v - early_v) + self.bias * apart)
+        # The turn needs no halves: the window's newer half alone, so it is seen as soon.
+        turns = [w for w in wheel if w[0] >= now - 0.5 * self.check.window] or wheel[-1:]
+        gyro = [g for t, g in self.gyro if turns[0][0] <= t <= t1] or [self.gyro[-1][1]]
+        turn_gap = abs(sum(w[2] for w in turns) / len(turns) - sum(gyro) / len(gyro))
+        return speed_gap, turn_gap, offset
 
     def gps_gap(self) -> Optional[Tuple[float, float, float]]:
         """

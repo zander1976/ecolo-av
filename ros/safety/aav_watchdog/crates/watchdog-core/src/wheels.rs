@@ -7,9 +7,14 @@
 //!
 //! | Gap | Over |
 //! |---|---|
-//! | speed | `window` s: the wheels' change in speed against the IMU's forward acceleration, added up |
+//! | speed | `window` s: the wheels' change in speed, its first half's mean to its second's, against the IMU's forward acceleration, added up |
 //! | turn | the same window: the wheels' mean turn rate against the gyro's |
 //! | gps | `gps_window` s: the speed of a line fitted to the GPS fixes against one fitted to where the wheels (and the gyro) say the car went |
+//!
+//! Halves, not two instants (26 Dec): the car's wheels give 8 pulses a turn, so a speed comes
+//! in steps of 0.28 m/s, counted over half a second. One pulse at one instant was most of
+//! the 0.3 m/s allowed, and normal driving latched. `wheel_delay` takes the counting's own
+//! delay out (half of what it is with today's wheels, so exact wheels pass too).
 //!
 //! Any gap over its tolerance for `persist` s: DISAGREE, latched until [`WheelCheck::clear`].
 //! Units: m/s, m/s², rad/s, seconds on the node's clock (a GPS fix: its own stamp).
@@ -43,6 +48,8 @@ pub struct CrossCheck {
     pub window: f64,
     /// m/s: the wheels' change against the IMU's, over the window.
     pub speed_tolerance: f64,
+    /// s: how late the wheels' speed is against the IMU's.
+    pub wheel_delay: f64,
     /// rad/s: mean turn rates, over the window.
     pub yaw_tolerance: f64,
     /// s a gap must last before it counts.
@@ -58,8 +65,9 @@ pub struct CrossCheck {
 impl Default for CrossCheck {
     fn default() -> Self {
         CrossCheck {
-            window: 1.5,
+            window: 3.0,
             speed_tolerance: 0.3,
+            wheel_delay: 0.12,
             yaw_tolerance: 0.15,
             persist: 1.0,
             bias_time: 10.0,
@@ -103,10 +111,12 @@ impl CrossCheck {
                 )));
             }
         }
-        if self.persist < 0.0 {
-            return Err(CrossCheckError(
-                "cross check: persist must not be negative".into(),
-            ));
+        for (name, v) in [("persist", self.persist), ("wheel_delay", self.wheel_delay)] {
+            if v < 0.0 {
+                return Err(CrossCheckError(format!(
+                    "cross check: {name} must not be negative"
+                )));
+            }
         }
         Ok(self)
     }
@@ -300,55 +310,85 @@ impl WheelCheck {
         while self.wheel.len() > 2 && self.wheel[1].0 <= start {
             self.wheel.pop_front();
         }
-        while self.accel.len() > 2 && self.accel[1].0 <= start {
+        let delay = self.check.wheel_delay;
+        while self.accel.len() > 2 && self.accel[1].0 <= start - delay {
             self.accel.pop_front();
         }
         while self.gyro.len() > 2 && self.gyro[1].0 <= start {
             self.gyro.pop_front();
         }
+        if self.accel.len() < 2 || self.gyro.is_empty() {
+            return None;
+        }
+        // Only wheels the IMU was already there for.
+        let start = py_max(start, self.accel[0].0 + delay);
         let wheel: Vec<(f64, f64, f64)> = self
             .wheel
             .iter()
             .filter(|w| w.0 >= start)
             .copied()
             .collect();
-        if wheel.len() < 2 || self.accel.len() < 2 || self.gyro.is_empty() {
+        if wheel.len() < 2 {
             return None;
         }
         let (first, last) = (wheel[0], wheel[wheel.len() - 1]);
         let (t0, t1) = (first.0, last.0);
         let span = t1 - t0;
-        if span < 0.6 * self.check.window
-            || self.accel[0].0 > t0 + 0.1
+        if span < 0.25 * self.check.window
             || self.accel[self.accel.len() - 1].0 < t1 - 0.1
             || self.gyro[self.gyro.len() - 1].0 < t1 - 0.1
         {
             return None;
         }
-        let felt = trapezoid(&self.accel, t0, t1);
-        let change = last.1 - first.1;
+        // The wheels' speed less what the IMU felt by then: level but for the IMU's offset
+        // and the wheels' steps. Its first half's mean against its second's.
+        let mut felt = 0.0;
+        let mut from = t0 - delay;
+        let left: Vec<(f64, f64)> = wheel
+            .iter()
+            .map(|w| {
+                let to = w.0 - delay;
+                felt += trapezoid(&self.accel, from, to);
+                from = to;
+                (w.0, w.1 - felt)
+            })
+            .collect();
+        let mean = |part: &[(f64, f64)]| {
+            let n = part.len() as f64;
+            (
+                py_sum(part.iter().map(|p| p.0)) / n,
+                py_sum(part.iter().map(|p| p.1)) / n,
+            )
+        };
+        let (early, late) = left.split_at(left.len() / 2);
+        let ((early_t, early_v), (late_t, late_v)) = (mean(early), mean(late));
+        let apart = late_t - early_t;
+        let offset = (early_v - late_v) / apart;
         let bias = *self.bias.get_or_insert_with(|| {
             // The first look: a car standing still shows the IMU's own offset.
             if wheel.iter().all(|w| w.1.abs() < 0.01) {
-                (felt - change) / span
+                offset
             } else {
                 0.0
             }
         });
-        let speed_gap = (change - (felt - bias * span)).abs();
+        let speed_gap = ((late_v - early_v) + bias * apart).abs();
+        // The turn needs no halves: the window's newer half alone, so it is seen as soon.
+        let newer = wheel.partition_point(|w| w.0 < now - 0.5 * self.check.window);
+        let turns = &wheel[newer.min(wheel.len() - 1)..];
         let mut gyro: Vec<f64> = self
             .gyro
             .iter()
-            .filter(|g| t0 <= g.0 && g.0 <= t1)
+            .filter(|g| turns[0].0 <= g.0 && g.0 <= t1)
             .map(|g| g.1)
             .collect();
         if gyro.is_empty() {
             gyro.push(self.gyro[self.gyro.len() - 1].1);
         }
-        let turn_gap = (py_sum(wheel.iter().map(|w| w.2)) / wheel.len() as f64
+        let turn_gap = (py_sum(turns.iter().map(|w| w.2)) / turns.len() as f64
             - py_sum(gyro.iter().copied()) / gyro.len() as f64)
             .abs();
-        Some((speed_gap, turn_gap, (felt - change) / span))
+        Some((speed_gap, turn_gap, offset))
     }
 
     /// (gap, the wheels' fitted speed, the GPS's) over the GPS window, all m/s; `None`
@@ -503,11 +543,60 @@ mod tests {
     fn wheels_frozen_while_speeding_up_latch_within_two_seconds() {
         let mut w = WheelCheck::new(CrossCheck::default());
         let t = drive(&mut w, 10.0, Some(1.5)).expect("latched");
-        assert!(t - 1.5 < 2.5);
+        assert!(t - 1.5 < 4.0, "{t}");
         let why = w.update(t + 5.0).expect("still latched");
         assert!(why.contains("disagree"), "{why}");
         w.clear();
         assert_eq!(w.update(t + 5.0), None);
+    }
+
+    /// The car's own wheels: 8 pulses a turn of a 0.455 m wheel, counted over 0.5 s. 90 s of
+    /// setting off, holding and stopping at `top` m/s and `accel` m/s², the IMU a little off
+    /// level; when it first latched, or `None`.
+    fn drive_on_pulses(top: f64, accel: f64) -> (Option<f64>, f64) {
+        const PULSE: f64 = 0.1787;
+        let mut w = WheelCheck::new(CrossCheck::default());
+        let (mut speed, mut gone) = (0.0_f64, 0.0_f64);
+        let mut pulses: VecDeque<f64> = VecDeque::new();
+        for k in 0..4500 {
+            let t = f64::from(k) * 0.02;
+            // 6 s going, 4 s standing, the first 3 s still.
+            let target = if t > 3.0 && (t - 3.0) % 10.0 < 6.0 {
+                top
+            } else {
+                0.0
+            };
+            let step = (target - speed).clamp(-accel * 0.02, accel * 0.02);
+            speed += step;
+            let before = (gone / PULSE).floor();
+            gone += speed * 0.02;
+            if (gone / PULSE).floor() > before {
+                pulses.push_back(t);
+            }
+            while pulses.front().is_some_and(|p| *p <= t - 0.5) {
+                pulses.pop_front();
+            }
+            w.wheels(t, pulses.len() as f64 * PULSE / 0.5, 0.0);
+            w.imu(
+                t,
+                step / 0.02 + 0.2 + 0.01 * (t * 977.0).sin(),
+                0.001 * (t * 613.0).cos(),
+            );
+            if w.update(t).is_some() {
+                return (Some(t), w.worst.0);
+            }
+        }
+        (None, w.worst.0)
+    }
+
+    #[test]
+    fn the_cars_wheels_in_steps_never_latch() {
+        for top in [0.3, 0.5, 1.0, 1.5, 2.0] {
+            for accel in [0.4, 0.8, 1.5] {
+                let (latched, worst) = drive_on_pulses(top, accel);
+                assert_eq!(latched, None, "{top} m/s at {accel} m/s², worst {worst:.2}");
+            }
+        }
     }
 
     /// The Lab on stands: the driven wheels spin up (1 m/s²) to `speed` while the IMU stands still

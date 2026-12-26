@@ -102,6 +102,7 @@ fn read_rule(d: &mut Declarer<'_>, name: &str) -> Result<Rule> {
         Some(CrossCheck {
             window: d.number(&key("cross_window"), c.window)?,
             speed_tolerance: d.number(&key("cross_speed_tolerance"), c.speed_tolerance)?,
+            wheel_delay: d.number(&key("cross_wheel_delay"), c.wheel_delay)?,
             yaw_tolerance: d.number(&key("cross_yaw_tolerance"), c.yaw_tolerance)?,
             persist: d.number(&key("cross_persist"), c.persist)?,
             gps_window: d.number(&key("cross_gps_window"), c.gps_window)?,

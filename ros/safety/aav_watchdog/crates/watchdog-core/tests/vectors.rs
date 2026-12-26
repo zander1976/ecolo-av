@@ -35,6 +35,7 @@ fn rule(d: &Value) -> Rule {
     let cross = d["cross_check"].as_object().map(|c| CrossCheck {
         window: f(&c["window"]),
         speed_tolerance: f(&c["speed_tolerance"]),
+        wheel_delay: f(&c["wheel_delay"]),
         yaw_tolerance: f(&c["yaw_tolerance"]),
         persist: f(&c["persist"]),
         bias_time: f(&c["bias_time"]),
