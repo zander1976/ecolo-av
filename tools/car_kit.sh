@@ -206,11 +206,12 @@ and the map then start at login, full screen, one on each (docs/car-screens.md).
 
 | It does | It doesn't |
 |---|---|
-| fills one folder, ~/aav-jazzy | use sudo |
+| fills one folder, ~/aav-jazzy (recordings: ~/aav) | use sudo |
 | runs on ROS_DOMAIN_ID 42 | touch /opt/ros (Humble), ~/.bashrc or services |
 | works with no internet | start any driver by itself |
 
-Undo everything: `rm -rf ~/aav-jazzy`
+The version before this one: `bash ~/aav-jazzy/aav/tools/car_install.sh --back`
+Undo everything: `rm -rf ~/aav-jazzy` (the recordings stay, in ~/aav)
 
 The whole setup of one computer (back up, upgrade, this install, start at boot):
 `bash car_setup.sh <role>` prints it; docs/car-setup.md is the runbook.

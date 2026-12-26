@@ -318,12 +318,12 @@ import re
 import shutil
 import sys
 
-from aav_description import car_file as car_files, cars, stacks, vehicle, watching
+from aav_description import car_file as car_files, cars, one_stack, stacks, vehicle, watching
 from aav_description.lane_map import DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE, lane_layer
 from aav_spine_py import bridges
 from ament_index_python.packages import (get_package_prefix, get_package_share_directory,
                                          PackageNotFoundError)
-from launch import LaunchDescription
+from launch import Action, LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
                             OpaqueFunction)
 from launch.conditions import evaluate_condition_expression
@@ -789,6 +789,19 @@ STACK_FALLBACK = {'planner': '',
                   'lane_source': DEFAULT_LANE_SOURCE}
 
 
+class OneStack(Action):
+    """Before any node starts: refuse a part that already runs on this computer (5.3)."""
+
+    held = []    # one_stack's locks, open for as long as this launch lives
+
+    def __init__(self, parts, what):
+        super().__init__()
+        self.parts, self.what = parts, what
+
+    def execute(self, context):
+        self.held += one_stack.claim(self.parts, cars.domain_from_env(os.environ), self.what)
+
+
 def flag_of(context, name):
     """Read a true or false argument as IfCondition reads it."""
     return evaluate_condition_expression(context, [LaunchConfiguration(name)])
@@ -1008,6 +1021,7 @@ def launch_setup(context):
     # the safety locks aren't wired, so they ignore it). The detector and the camera
     # streams, processes, read the same switches in their own launch files.
     actions = [SetParameter(name=name, value=True) for name in watched]
+    actions.append(OneStack([name for name in one_stack.PARTS if on(name)], f'car {machine}'))
     if watched:
         get_logger('car.launch.py').info(
             f'watching ROS itself: {":=true ".join(watched)}:=true')
@@ -1430,9 +1444,9 @@ def generate_launch_description():
         DeclareLaunchArgument('stands_publisher', default_value='',
                               description='target:=stands only: the one node trusted on '
                                           '/safety/stands (empty: none, the gate waits)'),
-        DeclareLaunchArgument('max_speed', default_value='',
-                              description='m/s: cap ego below config/ego.yaml (a first drive on '
-                                          'stands: max_speed:=0.3); empty keeps ego.yaml'),
+        DeclareLaunchArgument('max_speed', default_value='0.3',
+                              description="m/s: ego's cap, walking pace unless you say more "
+                                          '(max_speed:=1.0, once the tests say so)'),
         # gps, imu, lidar, ndt_ekf and tracker are a car file's slots: declared empty, so
         # one typed by hand wins over it (CAR_FALLBACK gives the default).
         DeclareLaunchArgument('gps', default_value=car_files.CHOSEN,

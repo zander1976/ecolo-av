@@ -26,6 +26,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_cars test/test_cars.py)
   ament_add_pytest_test(test_car_file test/test_car_file.py)
   ament_add_pytest_test(test_watching test/test_watching.py)
+  ament_add_pytest_test(test_one_stack test/test_one_stack.py)
 endif()
 
 ament_package()

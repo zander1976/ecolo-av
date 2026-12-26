@@ -312,7 +312,7 @@ def test_the_geofence_runs_wherever_the_mux_does():
             # today's backend (the 2025-26 ESP32, which coasts: geofence.py coasts).
             assert sent['geofence.launch.py'] == {
                 'backend': 'uart', 'radius': '30.0', 'centre_x': '0.0', 'centre_y': '0.0',
-                'site': '', 'max_speed': '', 'gps': 'true', 'stands': 'false',
+                'site': '', 'max_speed': '0.3', 'gps': 'true', 'stands': 'false',
                 'off': 'false', 'roll_limit': '1.0', 'fix_topic': '/localization/gps/odom',
                 'geofence_impl': 'rust'}, machine
     lot = included(started(CAR, machine='all', geofence_site='bench_road', start_x='5',
@@ -1540,3 +1540,11 @@ def test_the_level_body_runs_on_the_car_only_when_asked():
     on = started(CAR, machine='all', level_body='true')
     assert level in nodes(on)
     assert 'status_level_body' in included(on)['watchdog.launch.py']['inputs'].split(',')
+
+
+def test_one_stack_on_a_computer_before_any_node():
+    # The audit of 23 Dec, 5.3: the boot service, and a launch by hand beside it.
+    actions = started(CAR, machine='orin')
+    first = next(i for i, a in enumerate(actions) if isinstance(a, CAR.OneStack))
+    assert not any(isinstance(a, (Node, IncludeLaunchDescription)) for a in actions[:first])
+    assert {'mux', 'ego', 'navigation'} <= set(actions[first].parts)

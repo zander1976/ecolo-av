@@ -426,7 +426,7 @@ Record on **the Orin**, beside the lidar: a laptop on WiFi drops the lidar and c
 | `... tools/record.sh --video <session>` | Orin | the cameras' H.264 too | `video/*.ts` play |
 | `~/aav-jazzy/aav.sh tools/record.sh --mapping --name lot` | Orin | a mapping drive: every raw sensor, checked first | `summary.md`: **good** for NDT, SLAM |
 | `pixi run record-drive --check` | laptop | only the checks: disk, rates, clocks, frames | every check OK |
-| `rsync -a <user>@192.168.1.140:aav-jazzy/aav/bags/ ~/aav-bags/jetson/` | Mac | copy home | the folders |
+| `rsync -a <user>@192.168.1.140:aav/bags/ ~/aav-bags/jetson/` | Mac | copy home | the folders |
 
 At home, no car ([Recording](recording.md), [Maps from drives](maps-from-drives.md)):
 

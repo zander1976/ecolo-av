@@ -1173,7 +1173,7 @@ the sensors' real noise (T2.4) and the replay (T2.5). Bags stay out of git.
 | 6 | The camera delay photos, the calibration pictures, the sheet | the phones; `~/aav-calib/` | session 5; Gate 1 |
 | 7 | The ESP32's log during 6c | copy the `espflash` terminal to a file | Gate 2's evidence |
 
-Copy home: `rsync -a <user>@192.168.1.140:aav-jazzy/aav/bags/ ~/aav-bags/jetson/`, and
+Copy home: `rsync -a <user>@192.168.1.140:aav/bags/ ~/aav-bags/jetson/`, and
 `~/aav-bags/` from LOCALIZATION and the Orin the same way.
 
 ## Day B: upgrades and the reflash
@@ -1255,7 +1255,7 @@ reboots into recovery mode and is off for the whole copy. Not possible at the dr
 | ☐ | Ctrl-C all our programs; `sudo ip link set can0 down` |
 | ☐ | The ESP32: the Rust or the C++, as the team decided; `legacy.yaml`'s `frame_version` to match |
 | ☐ | Theirs back the way they were (`aav_serial_bridge`, the camera Pi's file if ours went wrong); check they drive as before |
-| ☐ | `~/aav-jazzy` stays for next time (or `rm -rf ~/aav-jazzy`: that undoes everything) |
+| ☐ | `~/aav-jazzy` stays for next time (or `rm -rf ~/aav-jazzy`: that undoes everything but the recordings, in `~/aav`) |
 | ☐ | The laptop: `rm ~/.config/aav/cyclonedds.xml` (the car file stays as `cyclonedds-car.xml`) |
 
 ## Afterwards, at home

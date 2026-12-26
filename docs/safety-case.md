@@ -116,7 +116,7 @@ command's.
 
 | Layer | What | Where |
 |---|---|---|
-| ego | one top speed for ego and the spine: 1.0 m/s (`max_speed:=0.3` on the Pi alone) | `aav_ego`, `spine-core` |
+| ego | one top speed for ego and the spine: 1.0 m/s at most; the car's launch starts at 0.3 (`max_speed:=`) | `aav_ego`, `spine-core` |
 | Spine overspeed | over 1.25 m/s: throttle 0, brake 0.5; still over after 2 s: full brake, latched | `spine-core` (Arsh's stop rules) |
 | ESP32 throttle cap | DAC at most 700 of 1023; open-loop cap 1.0 / 3.0 (3.0 a guess) | `esp32-umod` |
 | Actuator tests | stop on a speed rising while the command falls (`runaway`) | `aav_actuator_tests` |

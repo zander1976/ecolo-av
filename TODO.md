@@ -159,6 +159,8 @@ sim checks it touches.
 | A23 | ✅ 26 Dec | the Orin's detector is `device: tensorrt`: that or nothing. Not opened: the watchdog holds the programs, the screens say NO CAMERA or a silent stream |
 | A25 | ✅ 26 Dec | the rear camera is its own stop-zone source (`/perception/camera_obstacles/rear`, an empty cloud when nobody is there): dead, it stops the car |
 | A28 | ✅ 26 Dec | a camera stream with no picture for 2 s is started again |
+| A61 | ✅ 26 Dec | each kit installs beside the version in use and changes over only once built; `car_install.sh --back`; recordings and baked scenes in `~/aav`, which the undo keeps. Tried on a pretend car; CI's ARM job installs the real kit |
+| A62 | ✅ 26 Dec | a part that already runs on this computer is refused, with who has it (`one_stack.py`); the car's launch starts at 0.3 m/s |
 | A57 | ✅ 26 Dec | the held moves stop for an obstacle (the guard); one hold at a time, each press its own number, late beats refused (`holds.rs`) |
 | A58 | ✅ 24 Dec | the page's E-STOP is pressed from the request itself and retried until seen, NOT SENT if never |
 | A60 | ✅ 24 Dec | Unknown is the car for the parked rule; car-fit's jobs list behind it; the page starts not parked |

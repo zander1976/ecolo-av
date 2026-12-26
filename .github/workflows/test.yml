@@ -499,7 +499,7 @@ jobs:
           # whose only network is its own loopback. sudo sets PSModulePath again (the
           # runner's /etc/environment): empty, or colcon picks PowerShell, see env above.
           sudo unshare --net -- sh -c "ip link set lo up && exec sudo -u $(id -un) -H env PATH='$PATH' PSModulePath= bash car-kit/car_install.sh --all" 2>&1 | tee car-install.log
-          if grep -q "some packages didn't build" car-install.log; then
+          if grep -q "did not build" car-install.log; then
             grep -E '^(Failed|Aborted) +<<<|^Summary' "$HOME/aav-jazzy/build.log" || true
             exit 1
           fi
@@ -508,7 +508,9 @@ jobs:
         run: |
           log=car-install.log
           [[ -f $log ]] || log=car-kit.log
-          python3 tools/ci_annotate.py "$log" "$HOME/aav-jazzy/aav/build"
+          # A build that failed isn't changed over: its folder is where build.log points.
+          rel=$(dirname "$(readlink "$HOME/aav-jazzy/build.log" || echo .)")
+          python3 tools/ci_annotate.py "$log" "$rel/aav/build"
       - name: The installed stack runs
         if: env.DOCS_ONLY != 'true'
         run: |

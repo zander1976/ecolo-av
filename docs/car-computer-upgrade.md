@@ -49,8 +49,8 @@ Everything goes onto the **encrypted** backup drive: the backups hold passwords 
 | Each Pi's whole SD card, as an image | the card | undo is a card swap |
 | The Orin's home and `/etc` | `/home/<user>/`, `/etc` | the 2025-26 detector and lidar setup live only there |
 | The Orin's full disk image | `l4t_backup_restore.sh`, on the lab desktop ([11b](car-day.md#11b-in-the-lab-the-orins-full-image)) | the only full way back |
-| **Maps** | `maps/` in the stack's folder (`~/aav-jazzy/aav/maps/` from the kit); the Orin's 2025-26 SLAM maps in its home | baked maps take car time to make again |
-| **Recordings** | `bags/` in the stack's folder; any 2025-26 bags in the Orin's home | they can't be made again |
+| **Maps** | `~/aav/maps` (and `~/aav-jazzy/aav/maps/`); the Orin's 2025-26 SLAM maps in its home | baked maps take car time to make again |
+| **Recordings** | `~/aav/bags`; any 2025-26 bags in the Orin's home | they can't be made again |
 | The ESP32's flash, the actuators' settings | [6a](car-day.md#6a-back-up-whats-on-the-board), [Way A](actuator-tests.md#way-a-pololus-utility-over-usb-car-day) | the firmware and its tuning |
 | Each computer's packages, services, addresses | `bash car_setup.sh <role> backup --apply` | to set it up the same again |
 
@@ -168,7 +168,8 @@ Then the car goes on stands: the [first-drive checklist](first-drive-checklist.m
 | a Pi | put the old card back, or write its image to a card (Raspberry Pi Imager → Use custom) | 15 min |
 | the Orin | restore the full image with `l4t_backup_restore.sh` from the lab desktop, in recovery mode (its README in the BSP has the restore command: the BSP must match JetPack 6, R36.4.x) | 1-2 h |
 | the Orin, no image | flash JetPack 6 (R36.4.7) with SDK Manager, then copy the home and `/etc` back | half a day |
-| our kit only | `rm -rf ~/aav-jazzy` ([Undo](car-install.md#undo)); `systemctl --user disable aav-car` | 1 min |
+| our kit, one version | `car_install.sh --back` ([how](car-install.md#go-back-to-the-version-before)) | 1 s |
+| our kit only | `rm -rf ~/aav-jazzy` ([Undo](car-install.md#undo)); `systemctl --user disable aav-car`. The recordings stay in `~/aav` | 1 min |
 
 ---
 

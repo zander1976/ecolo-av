@@ -2,7 +2,7 @@
 
 How to put our ROS 2 Jazzy on the Orin and the Motor-Pi **with no internet**, **without
 sudo**, and **without touching** the 2025-26 Humble software. It all goes in one folder,
-`~/aav-jazzy`. Deleting that folder undoes everything.
+`~/aav-jazzy`. Deleting that folder undoes everything, and keeps the recordings (`~/aav`).
 
 !!! warning "Not on the car yet"
     The kit is made and checked on a Mac, and installed offline on 64-bit ARM Linux by CI
@@ -73,7 +73,7 @@ bash /media/$USER/<stick>/car-kit/car_install.sh --dry-run
 | user | not root: no `sudo` |
 | glibc | 2.28 or newer (Ubuntu 22.04 has 2.35) |
 | kit, checksums | every file there, and copied whole |
-| disk | 13 GB free in your home folder (3 GB when the environment is already there) |
+| disk | 13 GB free in your home folder (4 GB when the environment is already there) |
 | git | optional: without it, the code comes from `aav-src.tar.gz` |
 | memory | under 6 GB (a 4 GB Pi), it builds one package at a time |
 
@@ -85,23 +85,46 @@ bash /media/$USER/<stick>/car-kit/car_install.sh
 
 | Step | What happens | Where |
 |---|---|---|
-| 1 | unpacks ROS 2 Jazzy: 9.0 GB of package contents | `~/aav-jazzy/env` |
-| 2 | clones the code, and links the environment in as Pixi's own | `~/aav-jazzy/aav` |
-| 3 | unpacks the Rust crates, and tells cargo to stay offline | `~/aav-jazzy/cargo` |
-| 4 | writes `aav.sh`, which runs a command inside our Jazzy | `~/aav-jazzy/aav.sh` |
-| 5 | `colcon build`, offline. The HUD (`aav_hud`) only with `--all`; without it, `aav_hud`'s web page alone (`AAV_WEB_ONLY`, for the Orin's `web` part) | `~/aav-jazzy/aav/install` |
+| 1 | unpacks ROS 2 Jazzy: 9.0 GB of package contents | `~/aav-jazzy/envs/<its id>` |
+| 2 | clones the code beside the version in use, and links the environment in as Pixi's own | `~/aav-jazzy/releases/<commit>/aav` |
+| 3 | unpacks the Rust crates, and tells cargo to stay offline | `~/aav-jazzy/crates/<its id>` |
+| 4 | writes this version's `aav.sh`, which runs a command inside our Jazzy | `releases/<commit>/aav.sh` |
+| 5 | `colcon build`, offline. The HUD (`aav_hud`) only with `--all`; without it, `aav_hud`'s web page alone (`AAV_WEB_ONLY`, for the Orin's `web` part) | `releases/<commit>/aav/install` |
+| 6 | **only if everything built**: changes over (`current`), and removes versions older than the one before | `~/aav-jazzy/aav`, `aav.sh` |
 
-- Run it again any time: it skips what is done. A newer kit updates the code, and the
-  environment only if `pixi.lock` changed.
-- A package that fails to build doesn't stop the rest: the end of `~/aav-jazzy/build.log`
-  says which.
+- Run it again any time: it skips what is done. A newer kit unpacks the environment again
+  only if `pixi.lock` changed.
+- **A build that fails changes nothing**: the computer still runs the version it had, and
+  `~/aav-jazzy/build.log` says which package. `--even-if-failed` changes over all the same.
+- An older kit says `this kit is OLDER than the version in use`.
 - On the computer that drives the dash's two screens, add **`--screens`**: it builds the
   HUD and the map, and starts them at login, full screen, one on each screen
   ([The two screens](car-screens.md)).
 
+### Go back to the version before
+
+```bash
+bash ~/aav-jazzy/aav/tools/car_install.sh --back    # and --back again: forward
+bash ~/aav-jazzy/aav/tools/car_install.sh --list    # what is here, which one runs
+systemctl --user restart aav-car                    # or start it again by hand
+```
+
+It takes a second: both versions stay built. What runs already keeps the old one until it is
+started again.
+
+### Where the recordings are
+
+| What | Where | Why |
+|---|---|---|
+| bags | `~/aav/bags` (also seen as `~/aav-jazzy/aav/bags`) | no version owns them, and the undo keeps them |
+| the scenes baked on the car | `~/aav/maps/scenes` | the same |
+
+An install from before 26 Dec: its bags and scenes are moved there, once. It stays for
+`--back` until two newer versions are in.
+
 !!! note "What it never touches"
     `sudo`, `/opt/ros` (Humble), `~/.bashrc`, `~/.cargo`, system services, the network
-    settings. Everything is in `~/aav-jazzy`. Only `--screens` adds files outside it:
+    settings. Everything is in `~/aav-jazzy`, and the recordings in `~/aav`. Only `--screens` adds files outside it:
     two systemd *user* units and an autostart entry in `~/.config`.
 
 ## 4. Look, read-only: car_listen
@@ -139,7 +162,8 @@ theirs never see each other: no mixed Humble and Jazzy messages, no topic clashe
 | any ROS command | `~/aav-jazzy/aav.sh ros2 topic list` |
 | the Motor-Pi's part of the car | `~/aav-jazzy/aav.sh car motor_pi` |
 | the Orin's part | `~/aav-jazzy/aav.sh car orin` |
-| the Orin's part, one switch changed | `~/aav-jazzy/aav.sh car orin -- max_speed:=0.3` (the `--` is needed) |
+| the Orin's part, one switch changed | `~/aav-jazzy/aav.sh car orin -- max_speed:=0.5` (the `--` is needed; 0.3 m/s unless you say more) |
+| if it says `already runs on this computer` | one stack at a time: the one from boot is `systemctl --user stop aav-car` |
 | a rebuild after an edit | `~/aav-jazzy/aav.sh build` |
 
 `aav.sh` runs `pixi run --as-is` in `~/aav-jazzy/aav`, after clearing anything a Humble
@@ -156,7 +180,7 @@ bash ~/aav-jazzy/aav/tools/car_screens_install.sh uninstall   # only after --scr
 rm -rf ~/aav-jazzy
 ```
 
-Nothing else changed, so nothing else needs undoing.
+Nothing else changed, so nothing else needs undoing. The recordings stay in `~/aav`.
 
 ## When there's internet
 
@@ -175,4 +199,5 @@ GitHub, so `git pull` in `~/aav-jazzy/aav` works once the computer has a GitHub 
 | `car_listen.sh` | [[works]] on a Mac (bash 3.2); its Linux parts (sysfs, /proc, `ss`) are [[untested]] |
 | `car-kit`, then `car_install.sh --all` on 64-bit ARM Linux, no network | [[works]] 24 Oct, CI's job `car-kit` (every push): GitHub's ARM runner, Ubuntu 24.04; the kit 1 min, the install and the build of every package, the HUD too, 4.5 min |
 | the install on the localization Pi | by 11 Nov: the first try failed building `aav_bringup` (it depended on the skipped `aav_hud`; PR #28, with a test). 13 Nov: the car drove with this update installed (Ben). No audit or bag records it |
+| versions side by side, a failed build, `--back`, the move from the old layout | [[works]] 26 Dec on a pretend car (`tools/tests/test_car_install.py`: the real script, a pretend kit); on a real computer [[untested]] |
 | the install on the Orin or the Motor Pi | [[untested]] |
