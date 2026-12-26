@@ -15,13 +15,17 @@ map, the car standing at the origin (map = odom), an empty lidar scan, and one g
 | the global and local costmaps (raw, 0-255), from the goal on | the same cells, byte for byte |
 | the first plan (/plan) | the same poses, to the bit (its stamp is each run's clock) |
 | the follower's command (cmd_vel_nav) | the same at each tick both heard, to 1e-6 (*) |
-| the smoother's (/drivers/nav/cmd_vel) | the same at each tick both heard, to 1e-6 |
+| the smoother's (/drivers/nav/cmd_vel) | at every tick, within the other run's two ticks each side (**) |
 
-The commands are matched by their stamp less the goal's: the clock moves 0.05 s a step
-and waits for the follower's answer, but a tick may go unheard, so only the ticks both
-runs heard are compared (most of them, checked).
+The clock moves 0.05 s a step and waits for the follower's answer and the smoother's, so
+neither skips a tick on a slow computer. The follower's are matched by their stamp less
+the goal's, the smoother's by the tick they came out on.
 (*) Each stream lined up by one offset of its own for the whole run: a late first plan
-starts one run's stream a tick or two later, and the smoother keeps its own timer.
+starts one run's stream later.
+(**) The smoother's timer is due on the very tick the follower answers, so whether it has
+that answer yet, or still the one before, is a race the two programs may settle
+differently on any tick. Its command then lies between its neighbours', never outside
+them; a different sum drifts out of that band within a few ticks.
 
 Needs the workspace built and sourced: `colcon test` runs it.
 """
@@ -121,8 +125,16 @@ class Rig:
         t = msg.twist
         # By the time since the goal, in ms: the same tick in both runs.
         since = round((nanos(msg.header.stamp) - self.goal_ns) / 1e6)
+        if which == 'smoother':
+            # Its stamp is the command it smoothed, and two ticks may smooth the same one:
+            # kept by the tick it came out on instead.
+            since = self.since()
         self.cmds[which][since] = (
             t.linear.x, t.linear.y, t.angular.z)
+
+    def since(self):
+        """Return the clock's time since the goal, in ms."""
+        return round((nanos(stamp_of(self.now())) - self.goal_ns) / 1e6)
 
     def tick(self):
         """Move the clock one step; the car stands at the origin."""
@@ -227,9 +239,12 @@ def play(rig, nav_group):
         assert rig.spin(20.0, sent.done) and sent.result().accepted, 'goal refused'
         for _ in range(STEPS):
             rig.tick()
-            stamp = round((nanos(stamp_of(rig.now())) - rig.goal_ns) / 1e6)
-            # The follower's answer to this tick (once it follows a plan).
-            rig.spin(1.0, lambda s=stamp: s in rig.cmds['follower'])
+            stamp = rig.since()
+            # The follower's answer to this tick (once it follows a plan), then the
+            # smoother's (once it has had a command): the clock never outruns either.
+            following = rig.spin(1.0, lambda s=stamp: s in rig.cmds['follower'])
+            if following and rig.cmds['smoother']:
+                rig.spin(1.0, lambda s=stamp: s in rig.cmds['smoother'])
             rig.spin(0.02)
         handle = sent.result()
         # The stop that answers the cancel carries the last tick's stamp: it isn't an
@@ -257,35 +272,17 @@ def same(x, y):
     return all(abs(p - q) <= 1e-6 for p, q in zip(x, y))
 
 
-def shifted(stamp, a, g):
-    """One run's command at `stamp` is the other's up to two ticks before or after."""
-    # Two, not one: on a busy ARM runner (20 Dec) the smoother's own timer slipped two.
-    # Each run's own ticks, not the ones both heard: the tick before may be one only the
-    # other run heard (CI x86, 21 Dec: the group's smoother 104 ticks to 114).
-    def near(keys):
-        i = keys.index(stamp)
-        return [keys[j] for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < len(keys)]
-    return (any(same(g[stamp], a[n]) for n in near(sorted(a)))
-            or any(same(a[stamp], g[n]) for n in near(sorted(g))))
-
-
 def between(stamp, a, g):
     """
     Each run's command at `stamp` lies, part by part, in the other's two ticks each side.
 
-    Its own tick there is left out.
-
-    The smoother ramps on its own timer: a tick that slips catches it part way along a ramp
-    the other run passed through (22 Dec, under load: 1 of 111), so it equals neither
-    neighbour but sits between them, and so does the other run's. A different sum would
-    not, in general.
+    The smoother may smooth this tick's command or the one before (the module docstring's
+    race), so it may be a tick ahead or behind along a ramp, or part way.
     """
     def inside(cmd, other):
         keys = sorted(other)
-        if stamp not in other:
-            return False
         i = keys.index(stamp)
-        near = [other[keys[j]] for j in range(max(0, i - 2), min(len(keys), i + 3)) if j != i]
+        near = [other[k] for k in keys[max(0, i - 2):i + 3]]
         return all(min(n[k] for n in near) - 1e-6 <= cmd[k] <= max(n[k] for n in near) + 1e-6
                    for k in range(len(cmd)))
     return inside(g[stamp], a) and inside(a[stamp], g)
@@ -338,8 +335,8 @@ def test_the_group_answers_as_the_five_programs():
     assert plans_a[0] == plans_g[0], 'the first plans differ'
     for which in ('follower', 'smoother'):
         a, g = cmds_a[which], cmds_g[which]
-        # Each by its own offset for the whole run: the smoother runs on its own timer, so
-        # it can sit a tick off where the follower doesn't (CI x86, 21 Dec: 49 of 84).
+        # Each by its own offset for the whole run: the smoother can sit a tick off where
+        # the follower doesn't (CI x86, 21 Dec: 49 of 84).
         g, shift = aligned(a, g)
         print(f'{which}: the group run lined up {shift} ticks over')
         both = sorted(set(a) & set(g))
@@ -348,15 +345,9 @@ def test_the_group_answers_as_the_five_programs():
         assert any(abs(a[s][0]) > 0.05 for s in both), f'{which}: the car never moves'
         differ = [s for s in both if not same(a[s], g[s])]
         if which == 'smoother':
-            # The smoother runs on its own timer, not the test's tick, so on a slow
-            # computer (CI's ARM, 19 Dec) one of its ticks may fall either side of a new
-            # command: a tick's answer then equals the other run's answer a tick before
-            # or after (two, under load), or lies between them (caught part way along a
-            # ramp). Only that is let through, and only now and then.
-            moved = [s for s in differ if shifted(s, a, g) or between(s, a, g)]
-            assert len(moved) <= 0.05 * len(both), (
-                f'smoother: {len(moved)} of {len(both)} ticks a tick apart')
-            differ = [s for s in differ if s not in moved]
+            print(f'smoother: {len(differ)} ticks not equal, '
+                  f'{len([s for s in differ if not between(s, a, g)])} out of the band')
+            differ = [s for s in differ if not between(s, a, g)]
         assert not differ, (f'{which}: {len(differ)} of {len(both)} commands differ, '
                             f'first {a[differ[0]]} vs {g[differ[0]]}')
 
@@ -371,11 +362,19 @@ def test_a_stream_starting_late_is_lined_up():
     assert all(same(a[s], lined[s]) for s in lined)
 
 
-def test_a_smoother_tick_caught_part_way_along_a_ramp_lies_between():
+def test_a_smoother_tick_part_way_along_a_ramp_is_in_the_band():
     """A slipped tick between the other run's neighbours passes; one outside them doesn't."""
     a = {50 * i: (0.1 * i, 0.0, 0.0) for i in range(10)}
     g = dict(a)
     g[250] = (0.47, 0.0, 0.0)
-    assert not shifted(250, a, g) and between(250, a, g)
+    assert between(250, a, g)
     g[250] = (0.9, 0.0, 0.0)
     assert not between(250, a, g)
+
+
+def test_a_different_ramp_leaves_the_band():
+    """A smoother a tenth slower than the other is caught, lined up as well as can be."""
+    a = {50 * i: (min(1.0, 0.05 * i), 0.0, 0.0) for i in range(60)}
+    g = {50 * i: (min(1.0, 0.045 * i), 0.0, 0.0) for i in range(60)}
+    g, _ = aligned(a, g)
+    assert [s for s in sorted(set(a) & set(g)) if not between(s, a, g)]
