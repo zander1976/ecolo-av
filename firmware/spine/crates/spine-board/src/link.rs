@@ -198,7 +198,7 @@ enum Decoder {
 ///
 /// | Frame | C++ | Here |
 /// |---|---|---|
-/// | accel below -0.05 | brake `\|accel\| * 3500`, DAC cut | the same brake, throttle 0; a stop (the arming edge's first half) |
+/// | accel below -0.05 | brake `\|accel\| * 3500`, DAC cut | the same brake up to 3200 (`safe_max`), throttle 0; a stop (the arming edge's first half) |
 /// | \|speed\| under 0.03 | DAC ramps to 0, brake released | throttle 0, brake released |
 /// | otherwise | DAC ramps to `\|speed\| * 700`, direction from the sign | `\|speed\|` as an effort, the direction from the sign: from the way's start (where the wheels turn) to its cap, so 0.33 is 550 forward (Senura, 1 Dec) |
 /// | a value outside -1..1 | turned down; DAC ramps to 0, the rest stays | the same: the last command with no throttle |
@@ -773,7 +773,8 @@ mod tests {
             // The C++'s 350 turned no wheel; here half way, so the wheels turn.
             ((0.5, 0.5, 0.0), (2725, 400, 588)),
             ((-0.5, -1.0, 0.0), (975, 400, 700)),
-            ((-1.0, 0.0, -1.0), (400, 3500, 0)),
+            // The C++'s 3500: here full is 3200, vehicle.yaml's safe_max.
+            ((-1.0, 0.0, -1.0), (400, 3200, 0)),
             ((0.123, 0.0, -0.3), (2140, 1050, 0)),
         ];
         for ((s, v, a), want) in cases {
@@ -1082,7 +1083,7 @@ mod tests {
             .direct_cmd
             .unwrap();
         assert!(cmd.stop && cmd.throttle == 0.0);
-        assert_eq!(targets(&cmd).1, 3500);
+        assert_eq!(targets(&cmd).1, 3200);
         // Even with throttle in the values.
         let cmd = receive(&mut l, &v2(0.0, 0.8, 0.0, 3, false))
             .direct_cmd

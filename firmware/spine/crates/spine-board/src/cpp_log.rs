@@ -331,7 +331,7 @@ mod tests {
                 "PCA9555 (0x20) ready",
                 "DAC (0x0c) OK",
                 "JRK STEER (0x05) OK - centred (1950)",
-                "JRK BRAKE (0x04) OK - engaged (3500)",
+                "JRK BRAKE (0x04) OK - engaged (3200)",
             ]
         );
         let check = none_answer();

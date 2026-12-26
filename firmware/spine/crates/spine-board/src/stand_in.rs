@@ -31,7 +31,7 @@ const SCALED_FEEDBACK: u8 = GET_VARIABLE_16 + offset::SCALED_FEEDBACK;
 pub struct DeviceTargets {
     /// The steering Jrk's target (400..3500; 1950 is straight ahead).
     pub steering: Option<u16>,
-    /// The brake Jrk's target (400 released, 3500 full).
+    /// The brake Jrk's target (400 released, 3200 full).
     pub brake: Option<u16>,
     /// The throttle DAC's code (0..700 today).
     pub dac: Option<u16>,
@@ -196,7 +196,7 @@ mod tests {
         let mut act = Actuators::new(devices, cal);
         assert_eq!(act.init(), 0);
         let after_init = bus.borrow().devices();
-        assert_eq!(after_init.brake, Some(3500));
+        assert_eq!(after_init.brake, Some(3200));
         assert_eq!(after_init.dac, Some(0));
         assert_eq!(after_init.steering, Some(1950));
         assert_eq!(after_init.expander, Some(0xFFFF)); // forward: P00 high
@@ -214,7 +214,7 @@ mod tests {
         // A stop: the DAC to 0 at once, the brake full.
         assert_eq!(act.apply(&outputs(0.0, 1.0), 1010), 0);
         let stopped = bus.borrow().devices();
-        assert_eq!((stopped.dac, stopped.brake), (Some(0), Some(3500)));
+        assert_eq!((stopped.dac, stopped.brake), (Some(0), Some(3200)));
     }
 
     #[test]

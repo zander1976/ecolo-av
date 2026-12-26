@@ -153,13 +153,20 @@ fn feedback(speed: f32, steer: f32) -> [u8; 8] {
     .encode()
 }
 
+/// A wheel sensor's rolling counter: one that stays is a stuck sensor.
+fn next() -> u8 {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    static COUNTER: AtomicU8 = AtomicU8::new(0);
+    COUNTER.fetch_add(1, Ordering::Relaxed) & 0x0F
+}
+
 fn wheel(side: Wheel, speed: f32) -> (u16, [u8; 8]) {
     let frame = WheelSpeed {
         wheel: side,
         wheel_speed: speed,
         pulse_count: 3,
         direction_known: false,
-        counter: 0,
+        counter: next(),
     };
     (side.id(), frame.encode())
 }

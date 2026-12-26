@@ -24,10 +24,7 @@ ROS (Orin) ──CAN (aav.dbc)── spine board ──I2C── Jrks (steer, br
 
 - **The red button always stops the car.** Firmware only reads a spare contact.
 - Safe after any reset: throttle 0, latched. Disarm, then arm, to drive again.
-- The brake after a reset follows `IDLE_BRAKE`, a team choice (`docs/firmware.md`):
-  - `spine-core` sets it to `0.0`, the proposed setting, so the brake lets go on the
-    first tick after a reset, unless the board program sets its own;
-  - `esp32-umod` sets `1.0` (full on, as the 2025-26 C++ did); `pico2` keeps `0.0`.
+- The brake is full on after a reset, and while nobody drives (`IDLE_BRAKE`, `docs/firmware.md`).
 - A command older than 100 ms means stop and latch.
 - Pins, I2C addresses and calibration live here, never in ROS.
 - `aav.dbc` changes follow the root CLAUDE.md: update `can_codec.py` and `protocol.rs`,

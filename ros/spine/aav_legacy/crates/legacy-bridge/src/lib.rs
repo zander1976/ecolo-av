@@ -19,6 +19,7 @@ pub mod encoder;
 pub mod estop;
 pub mod link;
 pub mod mapping;
+pub mod open;
 pub mod relay;
 pub mod speed;
 pub mod uplink;
@@ -27,6 +28,7 @@ pub use adaptive_brake::{AdaptiveBrake, BrakeLimits, BrakeOut, CarModel, Tuning}
 pub use encoder::{encoder_counts, metres_per_count, EncoderSpeed, PacketError};
 pub use link::{frame_fields, LinkError, LinkFields, LinkReport};
 pub use mapping::{Mapping, Values};
+pub use open::{OpenConfig, OpenLoop};
 pub use relay::{
     programs_locked, CalMode, CalRefusal, CalWhere, FrameVersion, Gear, Relay, RelaySettings,
     SettingError,

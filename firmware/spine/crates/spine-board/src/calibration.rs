@@ -3,7 +3,7 @@
 //! | Spine | Device | Today |
 //! |---|---|---|
 //! | steering, rad (positive left) | steering Jrk target | 1950 centre, 3100 a radian, 400 to 3500 |
-//! | brake, 0 to 1 | brake Jrk target | 400 released to 3500 full |
+//! | brake, 0 to 1 | brake Jrk target | 400 released to 3200 full |
 //! | throttle effort, 0 to 100 % | DAC code | off: 0; above off, from the start (475 forward, 525 back, where the wheels turn) to the cap (700 of 1023) in a straight line; rising at most 600 a second |
 //! | reverse | expander pin P00 | high forward, low reverse |
 //!
@@ -149,9 +149,11 @@ impl Calibration {
         },
         // TODO(Q3): brake travel unconfirmed. The C++ releases at 400 and brakes
         // fully at 3500 (JRK_MIN, JRK_MAX); its ROS path used |accel| * 3500.
+        // "Full" is vehicle.yaml's `safe_max`, 3200, until the end is measured (A42; Ben,
+        // 24 Dec): every stop and every parked minute holds it. test_vehicle.py checks.
         brake: Brake {
             released: 400,
-            full: 3500,
+            full: 3200,
         },
         // TODO(Q4): the throttle cap (DAC_MAX_CAP, "~68% of 1023") and the ramp.
         // The C++ stepped up 6 codes a loop (ACCEL_STEP); its loop rate is unknown,
@@ -180,10 +182,11 @@ impl Calibration {
             forward_high: true,
             other_pins: 0xFFFF,
         },
-        // TODO(Q5): which wheel, and how many counts a turn. 8 spokes and a 0.30 m
-        // wheel (vehicle.yaml, both TODO): pi * 0.30 / 8 = 0.1178 m a count.
+        // TODO(Q5): which wheel, and how many counts a turn. 8 spokes and
+        // vehicle.yaml's 0.455 m wheel: pi * 0.455 / 8 = 0.1787 m a count. test_vehicle.py
+        // checks.
         wheel: Wheel {
-            metres_per_count: 0.1178,
+            metres_per_count: 0.1787,
             timeout_ms: 1000,
         },
         rc: RcMap::TODAY,
@@ -378,11 +381,11 @@ mod tests {
     fn brake_targets() {
         let b = CAL.brake;
         assert_eq!(b.target(0.0), 400);
-        assert_eq!(b.target(1.0), 3500);
-        assert_eq!(b.target(0.5), 1950);
+        assert_eq!(b.target(1.0), 3200);
+        assert_eq!(b.target(0.5), 1800);
         assert_eq!(b.target(-1.0), 400);
-        assert_eq!(b.target(3.0), 3500);
-        assert_eq!(b.target(f32::NAN), 3500);
+        assert_eq!(b.target(3.0), 3200);
+        assert_eq!(b.target(f32::NAN), 3200);
     }
 
     #[test]
@@ -455,7 +458,7 @@ mod tests {
     #[test]
     fn efforts_give_the_same_codes_back() {
         let (b, t) = (CAL.brake, CAL.throttle);
-        for target in 400..=3500 {
+        for target in 400..=3200 {
             assert_eq!(b.target(b.fraction(target)), target);
         }
         for (reverse, start) in [(false, 475), (true, 525)] {

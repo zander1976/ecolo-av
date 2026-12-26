@@ -4,6 +4,7 @@ Check the bridge's DRIVE_CMD stream (the arming edge, going quiet with ego), and
 Needs ROS sourced (rclpy and aav_interfaces): `colcon test` runs it, tools/test.sh skips it.
 """
 
+import itertools
 import math
 import time
 
@@ -112,7 +113,12 @@ def test_stale_command_stops_the_stream(bridge):
     assert armed_flags(bridge, 3) == []
 
 
+COUNTER = itertools.count()
+
+
 def receive(node, can_id, values):
+    if can_id in cc.WHEEL_SPEED_IDS:   # a counter that stays is a stuck sensor
+        values = {'counter': next(COUNTER) % 16, **values}
     data = cc.pack(can_id, values)
     node.on_frame(Frame(id=can_id, dlc=len(data), data=list(data) + [0] * (8 - len(data))))
 

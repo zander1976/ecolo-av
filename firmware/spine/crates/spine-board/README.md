@@ -114,12 +114,12 @@ question.
 | Steering centre, limits | 1950; 400 to 3500 | Q2 |
 | Steering scale | 3100 counts a radian: 1550 counts to full lock, taken as 0.5 rad | Q1, Q2 |
 | Steering sign | turning left raises the target | Q2 |
-| Brake | 400 released, 3500 full | Q3 |
+| Brake | 400 released, 3200 full (`vehicle.yaml`'s `safe_max`) | Q3 |
 | Throttle | an effort (`spine_core::Effort`): 0 is code 0; above it, from the start (475 forward, 525 back, Arsh 27 Nov) to the cap (700 of 1023) in a straight line (`calibration::Throttle`, a `CodeSpan` each way; a reverse cap of its own is allowed) | Q4 |
-| Throttle ramp | up 600 codes a second; down at once | Q4 |
+| Throttle ramp | from 0 straight to the start code, then up 600 codes a second; down at once | Q4 |
 | Direction | expander P00: high forward, low reverse | Q4 |
 | Other expander pins | outputs, high | Q13 |
-| Wheel | 0.1178 m a count (8 spokes, 0.30 m wheel) | Q5 |
+| Wheel | 0.1787 m a count (8 spokes, 0.455 m wheel) | Q5 |
 | Wheel timeout | no count for 1000 ms: the car counts as stopped | |
 | RC | `ibus::RcMap::TODAY`; silent after 100 ms | Q7 |
 | E-stop input | releases after 50 ms closed | Q6 |
@@ -183,13 +183,13 @@ Changed on purpose:
 |---|---|---|
 | Start-up order | expander, DAC, steering, brake | DAC 0, brake, expander, steering: the order of every tick |
 | A Jrk missing at start-up | never commanded again, and the car still drives | tried every tick; its fault stops the car |
-| Jrk errors, I2C errors | printed, then ignored | fault bits: the car stops |
+| Jrk errors, I2C errors | printed, then ignored; the errors cleared every loop | fault bits: the car stops. Read without clearing; only a person clears them (`Actuators::clear_errors`, 26 Dec) |
 | Throttle ramp down | 12 codes a loop, except when braking | at once |
-| Throttle ramp up | 6 codes a loop | 600 codes a second: 6 a tick at 100 Hz |
+| Throttle ramp up | 6 codes a loop from 0: about 0.8 s before the wheels turned | from the start code (475, 525), then 600 codes a second (26 Dec) |
 | Throttle scale (29 Nov) | `fabsf(speed) * DAC_MAX_CAP`, from 0 | spine-core's effort, from where the wheels start (475, 525) to 700; a UART frame's `\|speed\|` is read as the effort itself (Senura, 1 Dec), so the Pi's open mode turns the wheels |
-| Brake scale | `\|accel\| * 3500`, clamped: nothing below 11 % | straight from 400 to 3500 |
+| Brake scale | `\|accel\| * 3500`, clamped: nothing below 11 % | straight from 400 to 3200 |
 | Changing direction | pin, 1 ms, then the ramped throttle: it could reverse with the throttle on | only with the DAC at 0, and no throttle that tick |
 | Throttle with the brake on | RC "brake" ramped the throttle down with the brake full on | the throttle is 0 whenever the brake is on |
 | Throttle and brake both asked for | can't happen in spine-core | `debug_assert!` in tests; on the car the brake wins, since a panic would leave the DAC at its last code |
 | Steering on an e-stop | centred (`jrkSafeStop()`) | spine-core's `ESTOP_STEERING`: held where it was (proposed), or `Centre` |
-| Brake with nobody driving | on (3500) from start-up | spine-core's `IDLE_BRAKE` (0.0): released once the e-stop input clears (proposed; 1.0 keeps it on) |
+| Brake with nobody driving | on (3500) from start-up | on (3200): spine-core's `IDLE_BRAKE` |

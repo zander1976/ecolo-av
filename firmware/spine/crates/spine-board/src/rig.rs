@@ -72,8 +72,14 @@ impl I2c for FakeBus {
                             .iter()
                             .find(|m| m.0 == a)
                             .map_or(1, |m| u16::from(m.1)),
-                        (a, Some(0xB3)) => {
+                        (a, Some(0xE5)) => {
                             s.jrk_errors.iter().find(|e| e.0 == a).map_or(0, |e| e.1)
+                        }
+                        // Reads, and clears what is latched.
+                        (a, Some(0xB3)) => {
+                            let was = s.jrk_errors.iter().find(|e| e.0 == a).map_or(0, |e| e.1);
+                            s.jrk_errors.retain(|e| e.0 != a);
+                            was
                         }
                         _ => 0,
                     };

@@ -118,6 +118,8 @@ command's.
 |---|---|---|
 | ego | one top speed for ego and the spine: 1.0 m/s at most; the car's launch starts at 0.3 (`max_speed:=`) | `aav_ego`, `spine-core` |
 | Spine overspeed | over 1.25 m/s: throttle 0, brake 0.5; still over after 2 s: full brake, latched | `spine-core` (Arsh's stop rules) |
+| Open mode's brake | today's open loop brakes while the car is faster than asked, up to 0.5 (26 Dec; the level is a guess until test 4.3) | `aav_legacy` `open.rs` |
+| The ESP32's own speed limit | the wheel speed goes to it in frame version 4: past 1.25 m/s, throttle off and brake (26 Dec; needs the flash) | `spine-core`, `car.launch.py` |
 | ESP32 throttle cap | DAC at most 700 of 1023; open-loop cap 1.0 / 3.0 (3.0 a guess) | `esp32-umod` |
 | Actuator tests | stop on a speed rising while the command falls (`runaway`) | `aav_actuator_tests` |
 | Watchdog (OVERSPEED) | the wheels over ego's speed by 0.2 m/s while not slowing (under 0.3 m/s²): OVER (a warning) after 1 s, OVERSPEED after 2 s, latched, holds the programs (TODO 207). Only fresh numbers count: a wheel speed older than the input's `max_age` (1 s), or a command after a gap longer than that, is no check; quiet wheels are odometry's own fault, STALE (16 Nov) | `aav_safety` `watchdog.py`, input `speed`; the sim, and the car's launch since 12 Dec (untested on the car) |

@@ -205,6 +205,9 @@ impl<B: Board, I2C: I2c, U: Read + ReadReady, L: CommandLink> SpineBoard<B, I2C,
         inputs.driver_faults = readings.faults | self.write_faults | self.can_fault;
 
         let out = self.spine.step(&inputs);
+        if self.spine.clears_driver_errors() {
+            self.actuators.clear_errors();
+        }
         let steering = self.link.steering(&inputs, &out, &readings.positions);
         self.write_faults = self.actuators.apply_with(&out, now, steering);
         self.send_frames(now, &inputs, wheel.count, &out);
@@ -377,7 +380,7 @@ mod loop_tests {
     fn init_cuts_the_throttle_then_brakes_then_sets_up() {
         let w = Rig::new().writes();
         assert_eq!(w[0], (DAC, vec![0x00, 0x00]));
-        assert_eq!(w[1], (BRAKE, set_target(3500).to_vec()));
+        assert_eq!(w[1], (BRAKE, set_target(3200).to_vec()));
         assert_eq!(w[2], (EXPANDER, vec![0x04, 0x00, 0x00]));
         assert_eq!(w[3], (EXPANDER, vec![0x02, 0xFF, 0xFF]));
         assert_eq!(w[4], (EXPANDER, vec![0x06, 0x00, 0x00]));
@@ -389,7 +392,7 @@ mod loop_tests {
         let mut rig = Rig::new();
         assert!(rig.sb.last_report().is_none());
         assert_eq!(rig.sb.actuators().steering_counts(), Some(1950));
-        assert_eq!(rig.sb.actuators().brake_counts(), Some(3500));
+        assert_eq!(rig.sb.actuators().brake_counts(), Some(3200));
         assert!(rig.sb.rc_channels().is_none());
         rig.rc(false, 1500, 1600);
         let out = rig.tick();
@@ -417,7 +420,11 @@ mod loop_tests {
         assert_eq!(out.mode, Mode::Computer);
         let codes = rig.dac_codes();
         assert!(*codes.last().unwrap() > 0);
-        assert!(codes.windows(2).all(|w| w[1] <= w[0] + 6), "{codes:?}");
+        // Straight to where the wheels start (475), then 6 codes a tick.
+        assert!(
+            codes.windows(2).all(|w| w[1] <= w[0].max(475) + 6),
+            "{codes:?}"
+        );
     }
 
     /// Arm, drive until the throttle is on, and forget the writes so far.
@@ -438,7 +445,7 @@ mod loop_tests {
         let out = rig.tick();
         assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         let throttle_off = rig.position(DAC, 0).unwrap();
-        let brake_on = rig.position(BRAKE, 3500).unwrap();
+        let brake_on = rig.position(BRAKE, 3200).unwrap();
         assert!(throttle_off < brake_on);
     }
 
@@ -449,7 +456,7 @@ mod loop_tests {
         rig.estop_frame(true);
         let out = rig.tick();
         assert!(out.estop_active);
-        assert!(rig.position(DAC, 0).unwrap() < rig.position(BRAKE, 3500).unwrap());
+        assert!(rig.position(DAC, 0).unwrap() < rig.position(BRAKE, 3200).unwrap());
     }
 
     #[test]
@@ -559,6 +566,15 @@ mod loop_tests {
         let out = rig.tick();
         assert_ne!(out.faults & faults::BRAKE_DRIVER, 0);
         assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
+        // The Jrk keeps its error, armed frames or not: nothing un-stops it by itself.
+        let out = rig.drive_for(1.0, true, 50);
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
+        assert_eq!(rig.bus.borrow().jrk_errors.len(), 1);
+        // A person arms: the errors are cleared once, and the car drives again.
+        rig.arm();
+        let out = rig.drive_for(1.0, true, 30);
+        assert_eq!(out.mode, Mode::Computer);
+        assert!(rig.bus.borrow().jrk_errors.is_empty());
     }
 
     #[test]
@@ -810,7 +826,7 @@ mod legacy_loop_tests {
         assert_eq!(rig.dac(), 0);
         // The bridge sends stop frames whenever ego is stale, so this comes first anyway.
         rig.arm();
-        assert_eq!(rig.last(BRAKE), Some(set_target(3500).to_vec()));
+        assert_eq!(rig.last(BRAKE), Some(set_target(3200).to_vec()));
         let out = rig.frames(100, 0.0, 0.9, 0.0);
         assert_eq!(out.mode, Mode::Computer);
         // The C++'s code for speed 0.9 is 630; the spine caps it at MAX_SPEED's effort (1.0
@@ -854,7 +870,7 @@ mod legacy_loop_tests {
         assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         assert_eq!(rig.dac(), 0);
-        assert_eq!(rig.last(BRAKE), Some(set_target(3500).to_vec()));
+        assert_eq!(rig.last(BRAKE), Some(set_target(3200).to_vec()));
     }
 
     #[test]
@@ -966,7 +982,7 @@ mod legacy_loop_tests {
         // 100 ms after the last new counter, at the next 20 ms tick.
         assert_eq!(braked_after, Some(120));
         assert_eq!(rig.dac(), 0);
-        assert_eq!(rig.last(BRAKE), Some(set_target(3500).to_vec()));
+        assert_eq!(rig.last(BRAKE), Some(set_target(3200).to_vec()));
         // The 15, and the very first frame after boot, which only set the counter.
         assert_eq!(rig.sb.link().stats().repeats, 16);
     }

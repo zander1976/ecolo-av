@@ -162,11 +162,6 @@ const FULL_THROTTLE_SPEED: f32 = 0.9;
 /// copies `ego.yaml`'s `max_steering_rate`, which still limits the computer upstream.
 const STEER_RATE: f32 = 2.2;
 
-/// The brake while nobody drives, from boot on. The C++ kept it full on (3500), and this
-/// board has no e-stop input yet to hold it, so it does the same until the team settles
-/// spine-core's `IDLE_BRAKE` (proposed 0.0: released). TODO(Ben): decide.
-const IDLE_BRAKE: f32 = 1.0;
-
 /// The status line on the USB cable, as often as the C++'s `publishStatus()`.
 const STATUS_EVERY_TICKS: u32 = 20;
 
@@ -559,7 +554,6 @@ async fn main(spawner: Spawner) -> ! {
         speed_feedback: SpeedFeedback::None {
             full_throttle_speed: FULL_THROTTLE_SPEED,
         },
-        idle_brake: IDLE_BRAKE,
         max_steer_rate: STEER_RATE,
         // The RC receiver is on GPIO 32: in normal mode too, losing the RC is a hard stop
         // (Arsh, 21 Nov).

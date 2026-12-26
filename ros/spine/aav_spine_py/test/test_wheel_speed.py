@@ -1,5 +1,6 @@
 """Check the front wheel speeds: pairing, freshness, the sign, and the rear-axle speed."""
 
+import itertools
 import math
 
 from aav_spine_py import can_codec as cc
@@ -9,8 +10,12 @@ import pytest
 L, R = cc.WHEEL_SPEED_L_ID, cc.WHEEL_SPEED_R_ID
 
 
-def frame(speed, pulses=0, known=False):
-    return {'wheel_speed': speed, 'pulse_count': pulses, 'direction_known': int(known)}
+COUNTER = itertools.count()
+
+
+def frame(speed, pulses=0, known=False, counter=None):
+    return {'wheel_speed': speed, 'pulse_count': pulses, 'direction_known': int(known),
+            'counter': next(COUNTER) % 16 if counter is None else counter}
 
 
 def test_publishes_once_per_pair():
@@ -29,6 +34,16 @@ def test_a_silent_wheel_does_not_stop_the_other():
     assert w.update(L, frame(1.0), 0.5)            # right is stale: publish now
     reading = w.reading(0.5, 1.0)
     assert reading.left_fresh and not reading.right_fresh
+    assert reading.mean() is None
+
+
+def test_a_repeated_counter_is_a_stuck_sensor_and_goes_stale():
+    w = ws.FrontWheels(timeout=0.1)
+    for i in range(20):
+        w.update(L, frame(0.0, counter=5), i * 0.01)
+        w.update(R, frame(1.0, counter=i % 16), i * 0.01)
+    reading = w.reading(0.19, 1.0)
+    assert not reading.left_fresh and reading.right_fresh
     assert reading.mean() is None
 
 

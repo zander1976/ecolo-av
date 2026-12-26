@@ -56,8 +56,6 @@ use report::{Reporter, Snapshot};
 /// The open loop's speed at full throttle (m/s): the simulated car's, as `legacy.yaml`'s. The
 /// real car's board says 0.9 (esp32-umod `FULL_THROTTLE_SPEED`).
 pub const FULL_THROTTLE_SPEED: f32 = 3.0;
-/// The brake with nobody driving: the board program's (full on, as the 2025-26 C++).
-pub const IDLE_BRAKE: f32 = 1.0;
 /// The recording's length: the longest test (6 s) at 100 Hz, and room to spare.
 pub const TRACE_SAMPLES: usize = 640;
 /// The graphs' ring: 30 s at 20 a second.
@@ -245,7 +243,6 @@ impl VirtualEsp32 {
                     full_throttle_speed: FULL_THROTTLE_SPEED,
                 }
             },
-            idle_brake: IDLE_BRAKE,
             rc_fitted: false,
             max_speed: settings
                 .sim_max_speed

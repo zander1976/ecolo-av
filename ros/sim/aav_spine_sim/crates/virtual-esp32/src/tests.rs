@@ -4,6 +4,7 @@ use super::*;
 use bench_core::calibration::{CalPress, Mode as CalMode};
 use bench_core::controls::{Refused, Zeroed, SPEED_STEP, STEER_STEP};
 use legacy_link::{Flags, Frame, FrameV2};
+use spine_board::calibration::Brake;
 use spine_core::protocol::Mode;
 use spine_core::{TEST_MAX_SPEED, TEST_MAX_THROTTLE};
 
@@ -769,6 +770,12 @@ fn a_pulse_off_the_stands_is_refused_in_the_echo() {
     );
 }
 
+/// The brake's travel as the 2025-26 C++ and the Python stand-in had it (JRK_MIN, JRK_MAX).
+const CPP_BRAKE: Brake = Brake {
+    released: 400,
+    full: 3500,
+};
+
 /// The Python stand-in's outputs at the end of each hold (`cpp_vectors.txt`, written from
 /// tag `save/sim-esp32-py-2026-12-17` by `gen_cpp_vectors.py`): the bridge's frames for
 /// legacy.yaml's `steering_sign` -1, at its 50 a second. The courses passed with it.
@@ -805,7 +812,13 @@ fn it_drives_as_the_cpp_stand_in_did() {
             (d.steering - want[0]).abs() < 2e-3,
             "{what}: steering {d:?}"
         );
-        assert!((d.brake - want[1]).abs() < 2e-3, "{what}: brake {d:?}");
+        // The brake: the same Jrk target. The stand-in's 1.0 was the C++'s 3500; the
+        // board's is `full` (3200), and it goes no further.
+        let brake = CPP_BRAKE.target(want[1]).min(Calibration::TODAY.brake.full);
+        assert!(
+            Calibration::TODAY.brake.target(d.brake).abs_diff(brake) <= 6,
+            "{what}: brake {d:?}, want the target {brake}"
+        );
         // The direction pin changes only with throttle: at a standstill it doesn't count.
         if want[3] > 0.0 {
             assert_eq!(d.reverse, want[2] > 0.5, "{what}: direction {d:?}");

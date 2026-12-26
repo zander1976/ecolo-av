@@ -104,8 +104,8 @@ pub mod faults {
     }
 }
 
-// Three choices still open with the team (docs/firmware.md, "Still to decide"). Each is one
-// constant, set to what the docs propose. `SpineConfig::default()` uses them, so the board
+// Choices of the team's (docs/firmware.md, "The team's choices"). Each is one
+// constant. `SpineConfig::default()` uses them, so the board
 // program and the bench both follow a change here.
 
 /// The steering on an e-stop, and on every other stop the spine makes by itself: a driver
@@ -113,9 +113,20 @@ pub mod faults {
 /// The 2025-26 firmware centred it (`jrkSafeStop()`).
 pub const ESTOP_STEERING: EstopSteering = EstopSteering::Hold;
 
-/// The brake while nobody drives, from boot on (0 to 1). Proposed: 0, so the brake lets go
-/// once the e-stop input clears. The 2025-26 firmware kept it full on (1.0).
-pub const IDLE_BRAKE: f32 = 0.0;
+/// The brake while nobody drives, from boot on (0 to 1): full (Ben, 24 Dec), as the 2025-26
+/// firmware, so a parked car never rolls. "Full" is the board's calibration's: at most
+/// `vehicle.yaml`'s `safe_max`.
+pub const IDLE_BRAKE: f32 = 1.0;
+
+/// The brake with the RC's left stick in its middle (0 to 1): light (Ben, 24 Dec), so the
+/// car slows gently and holds on a slope. GUESS, the same as `legacy.yaml`'s `hold_brake`.
+pub const RC_HOLD_BRAKE: f32 = 0.3;
+
+/// The computer's throttle at or over this effort for [`STUCK_MS`], and the wheel still
+/// reads 0: the sensor is dead (a fallen wire), or the car is stuck. A hard stop, latched.
+pub const STUCK_THROTTLE: f32 = 0.5;
+/// How long [`STUCK_THROTTLE`] may last with the wheel at 0 (ms).
+pub const STUCK_MS: u32 = 3000;
 
 /// The fastest the car may go forward (m/s), whoever drives, the RC transmitter too. The
 /// same as `ros/control/aav_ego/config/ego.yaml`'s `max_speed` (Arsh, 6 Nov, T3.6): raise them
@@ -192,6 +203,8 @@ pub struct SpineConfig {
     pub stop_brake: f32,
     /// The brake while nobody drives (0..1): [`IDLE_BRAKE`].
     pub idle_brake: f32,
+    /// The brake with the RC's left stick in its middle (0..1): [`RC_HOLD_BRAKE`].
+    pub rc_hold_brake: f32,
     /// The steering on a stop: [`ESTOP_STEERING`].
     pub estop_steering: EstopSteering,
     /// The closed speed loop's law and gains.
@@ -216,6 +229,7 @@ impl Default for SpineConfig {
             rc_fitted: false,
             stop_brake: 1.0,
             idle_brake: IDLE_BRAKE,
+            rc_hold_brake: RC_HOLD_BRAKE,
             estop_steering: ESTOP_STEERING,
             speed_loop: SpeedLoopConfig::default(),
             speed_feedback: SpeedFeedback::Wheel,
@@ -485,6 +499,12 @@ pub struct Spine {
     speed_setpoint: f32,
     steering_setpoint: f32,
     last_ms: Option<u32>,
+    /// Since when the throttle has pushed with the wheel at 0 ([`STUCK_THROTTLE`]; ms).
+    stuck_since_ms: Option<u32>,
+    /// This tick a person asked for a fresh start ([`Spine::clears_driver_errors`]).
+    clear_driver_errors: bool,
+    /// The right stick was down last tick.
+    rc_was_stop: bool,
     frame_faults: u16,
     feedback_counter: u8,
     status_counter: u8,
@@ -524,6 +544,9 @@ impl Spine {
             speed_setpoint: 0.0,
             steering_setpoint: 0.0,
             last_ms: None,
+            stuck_since_ms: None,
+            clear_driver_errors: false,
+            rc_was_stop: false,
             frame_faults: 0,
             feedback_counter: 0,
             status_counter: 0,
@@ -615,6 +638,13 @@ impl Spine {
             self.frame_faults |= faults::BAD_CHECKSUM;
         }
 
+        let was_disarmed = self.last_cmd.is_some_and(|cmd| !cmd.armed());
+        // A person armed on the last tick with a driver fault on: the board has cleared the
+        // drivers' errors since, so that arming counts, if the fault is gone.
+        if core::mem::take(&mut self.clear_driver_errors) && !self.latch.seen_disarm {
+            self.latch.seen_disarm = self.last_cmd.is_some_and(|cmd| cmd.armed());
+        }
+
         // New frames. A repeated counter means a stuck sender: it doesn't
         // count as a fresh command.
         if let Some(e) = i.estop_cmd {
@@ -640,8 +670,11 @@ impl Spine {
                 self.latch.seen_disarm = true;
             }
         }
+        self.clear_driver_errors = was_disarmed && self.last_cmd.is_some_and(|cmd| cmd.armed());
         // The test mode's requests: each one keeps it fresh.
         if let Some(req) = i.test_cmd {
+            self.clear_driver_errors |=
+                req == TestRequest::Exit && self.test_request != Some(TestRequest::Exit);
             self.test_watchdog.feed(i.now_ms);
             self.test_request = Some(req);
             if req == TestRequest::Exit {
@@ -662,6 +695,8 @@ impl Spine {
         // holds the car until it moves (Arsh, 21 Nov).
         let pedal = i.rc.map(|rc| rc.pedal());
         let rc_stop = i.rc.is_some_and(|rc| rc.right == RightStick::Stop);
+        self.clear_driver_errors |= rc_stop && !self.rc_was_stop;
+        self.rc_was_stop = rc_stop;
         let mut switch_moved = false;
         if let Some(rc) = i.rc {
             switch_moved = rc.switch != self.rc_switch;
@@ -744,6 +779,11 @@ impl Spine {
             }
         }
         let rc_owns = normal && self.owner.is_rc();
+        // While the RC has the car the computer is latched: given back, the car stands until
+        // a person arms it, whatever the computer kept asking meanwhile (24 Dec).
+        if rc_direct || rc_owns {
+            self.latch.trip();
+        }
         // The RC has the car but asks nothing: held, or the left stick in its middle. The
         // test mode may start, and beats it.
         let rc_idle =
@@ -932,6 +972,19 @@ impl Spine {
                 .speed_loop
                 .open_loop(self.speed_setpoint, full_throttle_speed),
         };
+        // The wheel reads 0 against a real push: stop from the next tick, latched.
+        let stuck = self.authority == Authority::Drive
+            && c.speed_feedback == SpeedFeedback::Wheel
+            && drive.throttle.get() >= STUCK_THROTTLE
+            && i.measured_speed.abs() < STANDSTILL_SPEED;
+        self.stuck_since_ms = stuck.then(|| self.stuck_since_ms.unwrap_or(i.now_ms));
+        if self
+            .stuck_since_ms
+            .is_some_and(|t| i.now_ms.wrapping_sub(t) >= STUCK_MS)
+        {
+            self.stuck_since_ms = None;
+            self.latch.trip_speed_lost();
+        }
         out(
             drive.throttle,
             drive.brake,
@@ -941,13 +994,22 @@ impl Spine {
         )
     }
 
+    /// This tick a person asked for a fresh start: the computer's arming (its armed bit
+    /// going 0 to 1), the RC's right stick pulled down, or the test mode's `Exit`. Only then
+    /// may the board clear the drivers' own latched errors: a Jrk that stopped itself for a
+    /// flaky wire stays stopped until somebody has looked (24 Dec).
+    #[must_use]
+    pub fn clears_driver_errors(&self) -> bool {
+        self.clear_driver_errors
+    }
+
     /// The RC driving (Arsh and Ben, 21 Nov): the left stick says which way, at a fixed
-    /// speed; its middle lets the motor slow the car; the right stick down brakes hard.
+    /// speed; its middle brakes lightly ([`RC_HOLD_BRAKE`]); the right stick down brakes hard.
     ///
     /// | The left stick | Car going the same way, or known stopped | Car going the other way |
     /// |---|---|---|
     /// | Up or back | drive at the [`DriveMode`]'s speed (Eco 0.5 m/s, 0.3 back; Sport `max_speed`, `max_reverse_speed` back), ramped at its accel | throttle off; past 88 % the hard brake too. Then the new way, once stopped |
-    /// | Middle | throttle off | throttle off |
+    /// | Middle | throttle off, the light brake | the same |
     ///
     /// Stopped: under [`STANDSTILL_SPEED`] for [`RC_STOPPED_MS`], with a speed known.
     /// With none, the hard brake held for [`RC_BRAKE_MS`] counts instead.
@@ -1003,7 +1065,7 @@ impl Spine {
                 self.hard_brake_since_ms = None;
                 coasting(self);
                 RcDrive::Pedals {
-                    brake: 0.0,
+                    brake: c.rc_hold_brake,
                     reverse: self.rc_reverse.unwrap_or(false),
                 }
             }
@@ -1494,6 +1556,7 @@ mod tests {
         let rc = Some(band(RcSwitch::Computer));
         car.drive_with_rc(0.0, false, rc, 2);
         car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
+        car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         assert_eq!(car.drive_with_rc(1.0, true, rc, 50).mode, Mode::Computer);
         let out = car.drive_with_rc(1.0, true, None, 20);
         assert_eq!(out.mode, Mode::Computer);
@@ -1512,6 +1575,7 @@ mod tests {
         // At power-up the RC has the car, until the right stick gives it.
         car.drive_with_rc(0.0, false, rc, 2);
         car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
+        car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         let out = car.drive_with_rc(1.0, true, rc, 100);
         assert_eq!(out.mode, Mode::Computer);
         assert!(out.throttle > 0.0);
@@ -1581,6 +1645,7 @@ mod tests {
         let mut car = with_receiver();
         car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
+        car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Centre), 50);
         assert_eq!(out.mode, Mode::Computer);
         assert!(out.throttle > 0.0);
@@ -1601,8 +1666,13 @@ mod tests {
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 50);
         assert_eq!(out.mode, Mode::Rc);
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 1);
-        assert_eq!(out.mode, Mode::Computer);
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
+        // Given back, the car stands, whatever the computer kept asking, until it is armed.
+        let out = car.drive_with_rc(1.0, true, normal(RightStick::Centre), 100);
+        assert_eq!((out.mode, out.brake), (Mode::Manual, IDLE_BRAKE));
+        car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Centre), 20);
+        assert_eq!(out.mode, Mode::Computer);
         assert!(out.throttle > 0.0);
     }
 
@@ -1657,8 +1727,9 @@ mod tests {
         car.drive_with_rc(1.0, true, normal(RightStick::Centre), 1);
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 50);
         assert_eq!(out.mode, Mode::Rc);
+        // The whole half second again: the RC no longer has it (the computer re-arms).
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 1);
-        assert_eq!(out.mode, Mode::Computer);
+        assert_eq!(out.mode, Mode::Manual);
     }
 
     #[test]
@@ -1866,7 +1937,7 @@ mod tests {
     fn the_open_choices_are_what_the_docs_propose() {
         // docs/firmware.md, "Still to decide". Change them only with the team.
         assert_eq!(ESTOP_STEERING, EstopSteering::Hold);
-        assert_eq!(IDLE_BRAKE, 0.0);
+        assert_eq!(IDLE_BRAKE, 1.0);
         let c = SpineConfig::default();
         assert_eq!(c.estop_steering, ESTOP_STEERING);
         assert_eq!(c.idle_brake, IDLE_BRAKE);
@@ -1913,15 +1984,16 @@ mod tests {
 
     #[test]
     fn the_idle_brake_after_boot() {
-        // Nobody drives straight after boot: the brake is released...
+        // Nobody drives straight after boot: the brake is full on, as the 2025-26 firmware
+        // kept it...
         let out = Car::new().tick(Inputs::default());
-        assert_eq!((out.mode, out.brake), (Mode::Manual, 0.0));
-        // ...or full on, as the 2025-26 firmware kept it.
+        assert_eq!((out.mode, out.brake), (Mode::Manual, 1.0));
+        // ...unless a board asks for less.
         let cfg = SpineConfig {
-            idle_brake: 1.0,
+            idle_brake: 0.0,
             ..SpineConfig::default()
         };
-        assert_eq!(Car::with_config(cfg).tick(Inputs::default()).brake, 1.0);
+        assert_eq!(Car::with_config(cfg).tick(Inputs::default()).brake, 0.0);
     }
 
     #[test]
@@ -2617,6 +2689,7 @@ mod tests {
         let computer = Some(band(RcSwitch::Computer));
         car.drive_with_rc(0.0, false, computer, 2);
         car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
+        car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         assert_eq!(
             car.drive_with_rc(1.0, true, computer, 10).mode,
             Mode::Computer
@@ -2636,7 +2709,6 @@ mod tests {
         // has the car (the mode switch moved); given back, the computer is latched.
         let out = car.drive_with_rc(1.0, true, computer, 5);
         assert_eq!(out.throttle.get(), 0.0);
-        assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         let out = car.drive_with_rc(1.0, true, computer, 100);
         assert_eq!(
             (out.mode, out.throttle.get(), out.brake),
@@ -3042,7 +3114,7 @@ mod tests {
     }
 
     #[test]
-    fn the_middle_is_throttle_off_with_no_brake_and_still_steers() {
+    fn the_middle_is_throttle_off_with_the_light_brake_and_still_steers() {
         let mut car = Car::new();
         car.clear_rc(RcSwitch::Direct);
         rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 200);
@@ -3054,7 +3126,7 @@ mod tests {
             let out = rc_ticks(&mut car, middle, 0.8, 1);
             assert_eq!(
                 (out.mode, out.throttle.get(), out.brake),
-                (Mode::Rc, 0.0, 0.0)
+                (Mode::Rc, 0.0, RC_HOLD_BRAKE)
             );
         }
         assert!(rc_ticks(&mut car, middle, 0.8, 1).steering_target > 0.0);
@@ -3106,12 +3178,91 @@ mod tests {
     }
 
     #[test]
+    fn a_wheel_that_reads_0_against_a_real_push_is_a_latched_stop() {
+        // A fallen wire that still sends 0: the loop would hold full throttle for ever.
+        let mut car = Car::new();
+        car.arm();
+        let zero = Inputs::default();
+        let mut stopped_after = None;
+        for n in 0..1000 {
+            let cmd = car.cmd(1.0, 0.0, true);
+            let out = car.tick(Inputs {
+                drive_cmd: Some(cmd),
+                ..zero
+            });
+            if n > 100 && out.throttle.is_off() {
+                stopped_after = Some(n);
+                assert_eq!(out.brake, 1.0);
+                assert_ne!(out.faults & faults::WHEEL_ENCODER, 0);
+                break;
+            }
+        }
+        let ticks = stopped_after.expect("it stops");
+        assert!((300..700).contains(&ticks), "{ticks}");
+        // Latched: only a disarm, then an arm, drives again.
+        assert_eq!(car.drive(1.0, 0.0, true, 50).throttle, Effort::OFF);
+        car.arm();
+        assert!(car.drive(1.0, 0.0, true, 50).throttle > 0.0);
+    }
+
+    #[test]
+    fn only_a_person_clears_the_drivers_own_errors() {
+        let mut car = Car::new();
+        car.arm();
+        car.drive(1.0, 0.0, true, 1);
+        assert!(car.spine.clears_driver_errors(), "arming asks for it once");
+        car.drive(1.0, 0.0, true, 20);
+        assert!(!car.spine.clears_driver_errors());
+        // A Jrk stops itself. Its error stays, and so does the car, armed frames or not.
+        let fault = |car: &mut Car, armed| {
+            let cmd = car.cmd(1.0, 0.0, armed);
+            car.tick(Inputs {
+                drive_cmd: Some(cmd),
+                driver_faults: faults::STEERING_DRIVER,
+                ..Default::default()
+            })
+        };
+        for _ in 0..50 {
+            assert_eq!(fault(&mut car, true).brake, 1.0);
+            assert!(!car.spine.clears_driver_errors());
+        }
+        // A person arms: one clear. The fault gone after it, that arming drives.
+        fault(&mut car, false);
+        fault(&mut car, true);
+        assert!(car.spine.clears_driver_errors());
+        assert_eq!(car.drive(1.0, 0.0, true, 10).mode, Mode::Computer);
+        // The RC has no arming: its right stick pulled down is the same word.
+        let stop = rc_with(RcSwitch::Direct, Pedal::Middle, false, RightStick::Stop);
+        rc_ticks(&mut car, stop, 0.0, 1);
+        assert!(car.spine.clears_driver_errors());
+        rc_ticks(&mut car, stop, 0.0, 1);
+        assert!(!car.spine.clears_driver_errors());
+    }
+
+    #[test]
+    fn a_fault_still_there_after_the_clear_stays_latched() {
+        let mut car = Car::new();
+        car.arm();
+        for _ in 0..100 {
+            let cmd = car.cmd(1.0, 0.0, true);
+            let out = car.tick(Inputs {
+                drive_cmd: Some(cmd),
+                driver_faults: faults::BRAKE_DRIVER,
+                ..Default::default()
+            });
+            assert_eq!((out.throttle, out.brake), (Effort::OFF, 1.0));
+        }
+        // It goes away by itself later: still nothing until a person arms again.
+        assert_eq!(car.drive(1.0, 0.0, true, 50).mode, Mode::Manual);
+    }
+
+    #[test]
     fn the_same_way_again_drives_at_once() {
         let mut car = Car::with_config(open_loop_config());
         car.clear_rc(RcSwitch::Direct);
         rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 100);
         let out = rc_ticks(&mut car, rc_direct(Pedal::Middle, false), 0.0, 30);
-        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, RC_HOLD_BRAKE));
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 20);
         assert!(out.throttle > 0.0 && !out.reverse, "{out:?}");
     }
@@ -3143,9 +3294,9 @@ mod tests {
         // Let go with the left stick still up: braked, however long.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 300);
         assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
-        // To the middle: the brake lets go (throttle still off); then up drives.
+        // To the middle: only the light brake stays (throttle still off); then up drives.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Middle, false), 0.0, 1);
-        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, RC_HOLD_BRAKE));
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 20);
         assert!(out.throttle > 0.0);
     }

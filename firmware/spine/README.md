@@ -21,7 +21,7 @@ is tested on a laptop, without a board. The board programs are in `boards/`:
 
 | Crate | What it is | Tests |
 |---|---|---|
-| [`spine-core`](./crates/spine-core/README.md) | the spine's logic: modes, arming, the 100 ms watchdog, the speed loop (closed, or open with no wheel speed), the encoder, the CAN frames, open-loop commands, the state machine and the hardware test mode (`fsm`), normal mode's RC owner (`RcOwner`) and the RC's hold after a stop (`RcHold`), and the two choices still open (below) | 142 |
+| [`spine-core`](./crates/spine-core/README.md) | the spine's logic: modes, arming, the 100 ms watchdog, the speed loop (closed, or open with no wheel speed), the encoder, the CAN frames, open-loop commands, the state machine and the hardware test mode (`fsm`), normal mode's RC owner (`RcOwner`) and the RC's hold after a stop (`RcHold`), and the team's choices (below) | 142 |
 | [`adaptive-brake`](./crates/adaptive-brake/README.md) (19 Nov) | the adaptive brake (TODO 258): harder when the car slows less than the model says, never above the brake's safe max; `aav_description`'s `adaptive_brake.py` in Rust, for `legacy_uart_bridge`'s pi loop. Uses `libm` | 6 |
 | [`wheel-core`](./crates/wheel-core/README.md) | the front wheel nodes' logic: Hall sensor pulses to speed, and the WHEEL_SPEED frame | 9 |
 | [`legacy-link`](./crates/legacy-link/README.md) | the 2025-26 UART link: the Motor-Pi's 13-byte frames, and the targets the C++ set for them; versions 2 and 3 (the heartbeat; the steering calibration's rules, `SteerCal`) and the uplink | 121 |
@@ -51,15 +51,15 @@ WHEEL_SPEED frames, in Arduino C++.
 | `wheel-encoder-pico2` | [boards/wheel-encoder-pico2](./boards/wheel-encoder-pico2/README.md) |
 | `sentinel-pico2` | [boards/sentinel-pico2](./boards/sentinel-pico2/README.md) |
 
-## Two choices still open
+## The team's choices
 
-Each is one constant in `spine-core` (`src/spine.rs`), set to what `docs/firmware.md`
-proposes. Change one only with the team; the board program and the bench both follow.
+Each is one constant in `spine-core` (`src/spine.rs`); why: `docs/firmware.md`. Change one only with the team; the board program and the bench both follow.
 
 | Constant | Set to | The 2025-26 firmware |
 |---|---|---|
 | `ESTOP_STEERING` | `Hold`: on any stop the spine makes, the wheels stay where they are | centred them (`Centre`) |
-| `IDLE_BRAKE` | `0.0`: with nobody driving, after boot too, the brake lets go once the e-stop input clears | kept it full on (`1.0`) |
+| `IDLE_BRAKE` | `1.0`: full brake while nobody drives, after boot too (Ben, 24 Dec) | the same |
+| `RC_HOLD_BRAKE` | `0.3`: the RC's left stick in its middle (Ben, 24 Dec) | full |
 
 The RC gear switch's brake (`RC_GEAR_BRAKE`) went on 21 Nov: the gear switch (SwC) is no
 longer read, and the right stick pulled down is the RC's hard stop (`docs/firmware.md`,

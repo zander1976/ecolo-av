@@ -54,9 +54,17 @@ legacy_uart_bridge:
     stop_speed: 0.05
     hold_brake: 0.3
     stop_brake: 1.0
+    # open mode's brake while it slows (26 Dec): before, a stop asked at 1 m/s only coasted.
+    # Too fast by brake_band (m/s), or asked to stop: throttle off and slow_brake (0..1).
+    # The speed is /vehicle/odom's while the wheels turn, else a guess falling at
+    # coast_decel (m/s^2). GUESSES: test 4.3 says what stops the car within 1 m from 1 m/s
+    open.slow_brake: 0.5
+    open.brake_band: 0.25
+    open.release: 0.05
+    open.coast_decel: 0.7
     # How ego's speed becomes throttle and brake (docs/designs/2026-10-27_control-plan.md):
-    #   open  the 2025-26 mapping above: speed / full_throttle_speed, the brake only
-    #         below stop_speed. The car's setting until pi is proven on the ground
+    #   open  the 2025-26 mapping above: speed / full_throttle_speed, open.*'s
+    #         brake while it slows, hold_brake below stop_speed. The car's setting until pi is proven on the ground
     #   pi    speed_control: feed-forward from ego's speed profile plus PI on the wheel
     #         speed (/vehicle/odom), out as throttle OR brake. The model's max_accel,
     #         max_brake and drag come from vehicle.yaml's actuators: (legacy.launch.py)

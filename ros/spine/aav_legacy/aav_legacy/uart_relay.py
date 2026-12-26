@@ -10,7 +10,8 @@ A fresh command and no e-stop: ego's values, armed. Otherwise the stale-stop val
 bridge's speed_loop.mode: pi), ego's speed goes through it first, closed on the wheel speed
 (/vehicle/odom), and its throttle or brake fills the frame (legacy_protocol.from_pedals;
 backwards, the loop runs mirrored and the speed number goes out negative, 4 Dec);
-without one, to_legacy's open-loop mapping, as the 2025-26 team drove. Version 2 frames
+without one, to_legacy's open-loop mapping, as the 2025-26 team drove, and open_loop's
+brake while the car must slow (26 Dec). Version 2 frames
 carry the Orin's counter as it last came, and the e-stop flag. The relay never makes a
 counter up: when the Orin goes quiet the counter stays where it was, however many frames
 still go out, and the ESP32 brakes 100 ms later (TODO 50). Version 1 is the 2025-26 13-byte frame,
@@ -53,6 +54,7 @@ from aav_legacy.legacy_protocol import (CAL_MODE_JOG, CAL_MODE_LIMP, CAL_MODE_OF
                                         from_pedals, LegacyMapping, pack_frame, pack_frame_v2,
                                         pack_frame_v3, pack_frame_v4, stop_command,
                                         to_legacy)
+from aav_legacy.open_loop import OpenConfig, OpenLoop
 from aav_legacy.speed_control import Pedals, SpeedControl
 
 if TYPE_CHECKING:   # the bridge passes one in; the relay only calls it
@@ -106,7 +108,8 @@ class Relay:
     def __init__(self, mapping: LegacyMapping, cmd_timeout: float, version: int = 2,
                  speed_loop: Optional[SpeedControl] = None, odom_timeout: float = 0.3,
                  calibration: str = 'none',
-                 adaptive_brake: Optional['AdaptiveBrake'] = None):
+                 adaptive_brake: Optional['AdaptiveBrake'] = None,
+                 open_config: Optional[OpenConfig] = None):
         if version not in VERSIONS:
             raise ValueError(f'frame_version {version}: {VERSIONS_TEXT}')
         if calibration not in CAL_WHERE:
@@ -125,6 +128,7 @@ class Relay:
         self.estop = False
         self.last_steering = 0.0
         self.loop = speed_loop
+        self.open = OpenLoop(open_config or OpenConfig())   # without a speed loop
         self.odom_timeout = odom_timeout
         self.measured: Optional[Tuple[float, float]] = None   # (speed m/s, time s)
         self.last_tick: Optional[float] = None
@@ -221,7 +225,7 @@ class Relay:
                                  estop=self.estop, cal_mode=mode, jog_target=target)
         armed = self.fresh(now) and not self.estop
         if armed:
-            values = self.drive(now) if self.loop else to_legacy(*self.cmd, self.mapping)
+            values = self.drive(now) if self.loop else self.drive_open(now)
             self.last_steering = values[0]
         else:
             self.forget_loop()
@@ -236,13 +240,24 @@ class Relay:
 
     def forget_loop(self) -> None:
         """Forget the loop, and this stop's adaptive brake: a stop the loop didn't make."""
+        self.open.reset()
+        self.last_tick = None
         if self.loop:
             self.loop.reset()
-            self.last_tick = None
             self.pedals = None
         if self.adaptive:
             self.adaptive.reset_stop()   # the effectiveness stays: a load stays aboard
             self.brake_out = None
+
+    def drive_open(self, now: float) -> Tuple[float, float, float]:
+        """Return the open mapping's values, or the brake while the car must slow."""
+        dt = now - self.last_tick if self.last_tick is not None else 0.02
+        self.last_tick = now
+        speed, steering = self.cmd
+        if self.open.update(speed, self.sent_speed(now), max(dt, 1e-3),
+                            self.mapping.stop_speed):
+            return from_pedals(steering, 0.0, self.open.cfg.slow_brake, self.mapping)
+        return to_legacy(speed, steering, self.mapping)
 
     def drive(self, now: float) -> Tuple[float, float, float]:
         """Run the speed loop one tick; return the frame's values."""

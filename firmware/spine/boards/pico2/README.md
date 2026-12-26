@@ -58,10 +58,8 @@ The pin map, how to build and flash, and what is still untested are in
   only reads a spare contact and tells ROS. No output is in its path.
 - **Safe after any reset:** `SpineBoard::init` puts the throttle at 0; `spine-core`
   boots latched, and drives only once ROS disarms, then arms.
-- **The brake after a reset:** `init` puts it on, but this board uses
-  `SpineConfig::default()`, whose `IDLE_BRAKE` is `0.0` (the setting `docs/firmware.md`
-  proposes). So the brake lets go on the first tick. `esp32-umod` sets `1.0` instead.
-- The tick is 10 ms and the watchdog 100 ms: `spine-core` expects them.
+- **The brake after a reset:** it stays full on: `IDLE_BRAKE` is `1.0` for every board.
+- **Bench only.** The watchdog pauses while a debug probe has the chip.
 - The CAN IDs and bitrate are `firmware/can/aav.dbc`'s (`spine_core::protocol`).
 - The spine works without CAN: the RC still drives. A chip that doesn't answer is tried
   again every second; one that reset itself is set up again.

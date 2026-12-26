@@ -13,7 +13,7 @@ The interim backend for the 2025-26 hardware, until the CAN spine drives the car
 /control/car/actuator_cmd ─┐
 /control/car/heartbeat ────┼─> legacy_uart_bridge ──frames (v1-v4)──> ESP32 (UART)
 /safety/estop ─────────────┤          │  │
-/vehicle/odom (pi, or v4) ─┘          │  ▲
+/vehicle/odom ─────────────┘          │  ▲
                                       │  └── uplink frames (uplink: true)
             /vehicle/status, /vehicle/rc, /vehicle/steering, ... <─┘
             /safety/legacy_uart_bridge/lock, /control/car/link_frame, /system/source
@@ -28,7 +28,8 @@ The interim backend for the 2025-26 hardware, until the CAN spine drives the car
 **One source of truth for the bytes**: every frame is packed and decoded by the
 firmware's own crate, `firmware/spine/crates/legacy-link`, the code the Rust ESP32 runs.
 
-**Read docs/firmware.md before driving.** `frame_version: 2` is the default (12 Dec):
+**Read docs/firmware.md before driving.** `frame_version: 2` is this package's default
+(12 Dec); the car's launch asks for 4 (26 Dec). With either
 the Rust ESP32 firmware brakes 100 ms after the Orin's counter stops. The 2025-26 C++
 firmware has no command timeout: if the bridge dies, the last throttle stays on. So with
 `frame_version: 1` (the C++ only) the bridge locks the programs out (the no-timeout lock,
@@ -38,8 +39,19 @@ below).
 
 | Mode | Throttle | Brake |
 |---|---|---|
-| `open` (default) | ego's speed ÷ `full_throttle_speed`, open loop | only below `stop_speed`: `hold_brake` |
+| `open` (default) | ego's speed ÷ `full_throttle_speed`, open loop | while the car is faster than asked (26 Dec, below), and below `stop_speed`: `hold_brake` |
 | `pi` | feed-forward (the slope of ego's speed) + PI on `/vehicle/odom`, inverted through the car model; backwards the same loop mirrored, the speed number negative | the same loop, whenever it asks to slow faster than coasting does |
+
+**`open` brakes when it slows** (26 Dec, the audit's A38; `open.rs`). It compares ego's
+speed with the wheels' (`/vehicle/odom`), or with a guess when they are silent: a car that
+coasts down at `coast_decel`.
+
+| Parameter | Value | Is |
+|---|---|---|
+| `open.slow_brake` | 0.5 (waits for test 4.3) | the most brake it uses to slow |
+| `open.brake_band` | 0.25 m/s | this much too fast is all of it |
+| `open.release` | 0.05 m/s | less than this too fast: no brake |
+| `open.coast_decel` | 0.7 m/s² | how fast the guessed car slows by itself |
 
 `pi` never sends throttle and brake together, and with no fresh wheel speed it runs on
 feed-forward alone. Its PI compares the car with ego's speed delayed by `response_lag`
@@ -100,7 +112,7 @@ audit of 23 Dec, row 1.4). The gates and the words are the CAN spine's (`spine-b
 |---|---|
 | Armed by | `pixi run arm`, the Lab page's ARM |
 | Refused | an e-stop; the output mux not OPEN; the self-test not READY (`require_ready`, the car); no fresh command from ego |
-| Disarmed by | an e-stop, a command older than `cmd_timeout`, a second sender of the command or its counter (a bag beside the car, another stack), `pixi run arm off` |
+| Disarmed by | `pi`, on the ground, 3 s of throttle with the wheels at 0 (a dead wheel sensor, or a car that is stuck; 26 Dec); an e-stop, a command older than `cmd_timeout`, a second sender of the command or its counter (a bag beside the car, another stack), `pixi run arm off` |
 | The edge | five not-armed frames on every arming: the ESP32's own latch lets go only on its armed bit going 0 to 1 |
 | In Ravensim | `arm_by: itself` (`esp32_arm:=person` for the car's way). Refused with `source: real` |
 | Not in the Python yardstick | it has no arming: a relay not held gives its frames, byte for byte |
@@ -133,7 +145,7 @@ front wheel sensors ─CAN─> Orin (/vehicle/odom) ─ROS─> Motor Pi bridge �
 | When it is unknown (NaN) | never heard, or older than `speed_loop.odom_timeout` (0.3 s) |
 | What the firmware does | past 1.25 m/s (0.75 back): throttle off, brake; a known speed then silent for 300 ms: a hard stop, latched |
 | Which firmware | the Rust one only. The C++ reads only version 1 |
-| Not on the car yet | the default is `frame_version: 2` |
+| On the car | `car.launch.py` asks for it since 26 Dec (`frame_version:=4`): flash the ESP32's Rust firmware first ([car day](../../../docs/car-day.md)). Not yet run there |
 
 | Caveat | So |
 |---|---|
@@ -185,7 +197,7 @@ ros2 run aav_hud steering_limits --left 3420 --centre 1890 --right 480 --left-de
 | sub | `/control/car/actuator_cmd` | ackermann_msgs/AckermannDriveStamped |
 | sub | `/control/car/heartbeat` | aav_interfaces/Heartbeat |
 | sub | `/safety/estop` | std_msgs/Bool |
-| sub, `speed_loop.mode: pi` or `frame_version: 4` only | `/vehicle/odom` | nav_msgs/Odometry: the wheel speed it closes on, and sends to the ESP32 in version 4 |
+| sub | `/vehicle/odom` | nav_msgs/Odometry: the wheel speed `pi` closes on and `open` brakes by, sent to the ESP32 in version 4 |
 | sub | `/safety/output_mux/state`, `/safety/self_test/status` | the gates for `/spine/arm` |
 | srv | `/spine/arm` | std_srvs/SetBool |
 | pub | `/system/source` (latched, REAL) | aav_interfaces/DataSource |
@@ -238,6 +250,7 @@ Never run it where the `spine` part runs: two `/vehicle/odom` publishers stop th
 | bridge | `steering_sign` | -1.0 (TODO check) | |
 | bridge | `full_throttle_speed`, `stop_speed` | 3.0, 0.05 | m/s |
 | bridge | `hold_brake`, `stop_brake` | 0.3, 1.0 | 0..1 |
+| bridge | `open.slow_brake`, `brake_band`, `release`, `coast_decel` | 0.5, 0.25, 0.05, 0.7 (guesses) | 0..1, m/s, m/s, m/s² |
 | bridge | `speed_loop.mode` | `open` (the 2025-26 mapping; the car's, for now) or `pi` | |
 | bridge | `speed_loop.kp`, `speed_loop.ki` | 2.0, 0.5 (guesses) | m/s² per m/s, per m/s·s |
 | bridge | `speed_loop.max_accel`, `max_brake`, `drag` | from `vehicle.yaml` `actuators:` | m/s², m/s², 1/s |
@@ -285,6 +298,8 @@ colcon builds it through `CMakeLists.txt` (`cargo build --release --locked`), in
 | `mapping` | `Mapping`, `to_legacy`, `from_pedals`, `stop_command`, `clamp1` | `legacy_protocol.py` |
 | `relay` | `Relay` (each tick's frame), `FrameVersion`, `CalWhere`, `CalMode`, `CalRefusal`, `programs_locked` | `uart_relay.py` |
 | `speed` | `SpeedControl`, `SpeedConfig`, `Pedals`, `Stance` (on the ground, or on stands: the free wheels' model) | `speed_control.py` |
+| `open` | `OpenConfig`, `OpenLoop`: `open` mode's brake while it slows | `open_loop.py` |
+| `arming` | `ArmLatch`, `Disarmed`: a person arms it | none (Rust only) |
 | `uplink` | `UplinkParser`, `UplinkReader`, `status`, `rc`, `raw`, `calibration_line`, `Health` | `legacy_protocol.py`, `uplink_reader.py` |
 | `link` | `LinkReport`, `frame_fields` | `link_report.py` |
 | `encoder` | `encoder_counts`, `metres_per_count`, `EncoderSpeed`, `twist_covariance` (checked with `firmware/udp/wheel_encoder_vectors.txt`) | `legacy_protocol.py`, `encoder_udp.py` (removed 17 Dec) |
@@ -296,6 +311,7 @@ colcon builds it through `CMakeLists.txt` (`cargo build --release --locked`), in
 | `legacy_protocol.py` | the frames: `pack_frame` (v1, 13 bytes), `pack_frame_v2` (17 bytes), `pack_frame_v3` (20 bytes), `pack_frame_v4` (24 bytes), `unpack_uplink` (35 or 40 bytes), `UplinkParser`, `to_legacy`, `from_pedals`, `stop_command` |
 | `uart_relay.py` | `Relay`: what to write each tick; `programs_locked`: the no-timeout lock |
 | `speed_control.py` | `SpeedControl`: feed-forward from ego's speed profile plus PI on the wheel speed, out as throttle or brake; the smooth stop |
+| `open_loop.py` | `OpenLoop`: `open` mode's brake while it slows |
 | `uplink_reader.py` | `UplinkReader`, `status_fields`, `steering_state`, `throttle_state`, `brake_state`, `rc_fields`, `raw_fields`, `calibration_line`, `health_fields` |
 | `link_report.py` | `LinkReport`: counts every frame written, and when a sample is due; `frame_fields`: a written frame's values, decoded from its bytes |
 

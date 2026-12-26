@@ -13,7 +13,8 @@
 //! | 4 | DAC | if the throttle is rising: last, and only if the brake write worked |
 //! | 5 | steering Jrk | always |
 //!
-//! The throttle rises at most `rise_per_s`, and falls at once. It stays at 0 while
+//! The throttle leaves 0 at the way's start code (where the wheels begin to turn), then
+//! rises at most `rise_per_s`; it falls at once. It stays at 0 while
 //! the brake is on, while the direction changes, and while the expander isn't set up.
 //!
 //! Each tick it also reads both Jrks: their errors, and where each motor is (their
@@ -137,17 +138,28 @@ impl<I2C: I2c> Actuators<I2C> {
 
     /// Power-up, as the C++ `setup()` did, but in the same order as every tick: the
     /// throttle to 0, the brake full on, the expander's pins to outputs (forward),
-    /// the steering to the centre. Returns the fault bits.
+    /// the steering to the centre. Then the errors from before power-up are cleared, once.
+    /// Returns the fault bits.
     pub fn init(&mut self) -> u16 {
-        self.write_throttle(0)
+        let bits = self.write_throttle(0)
             | self.write_brake(1.0)
             | self.write_direction(false)
-            | self.write_steering(0.0)
+            | self.write_steering(0.0);
+        self.clear_errors();
+        bits
     }
 
-    /// Read both Jrks: where each motor is, and their errors. The error read clears
-    /// the Jrk's latched errors, as the C++ did; `spine-core` keeps the car stopped
-    /// until the computer arms again. A failed position read is the Jrk's fault bit.
+    /// Clear both Jrks' own latched errors (0xB3): a person asked for a fresh start
+    /// (`Spine::clears_driver_errors`). An error whose cause is still there comes back at
+    /// once. A failed clear is the next read's fault.
+    pub fn clear_errors(&mut self) {
+        let _ = self.dev.steering.take_error_flags();
+        let _ = self.dev.brake.take_error_flags();
+    }
+
+    /// Read both Jrks: where each motor is, and their errors. Nothing is cleared: a Jrk
+    /// that stopped itself stays stopped until [`Actuators::clear_errors`] (the C++, and
+    /// this until 26 Dec, un-stopped it every tick). A failed position read is the Jrk's fault bit.
     pub fn read(&mut self) -> Readings {
         let mut bits = 0;
         let steering_counts = match position(&mut self.dev.steering, &mut self.steering_feedback) {
@@ -161,7 +173,7 @@ impl<I2C: I2c> Actuators<I2C> {
         if let Some(angle) = steering {
             self.steering = angle;
         }
-        let flags = self.dev.steering.take_error_flags().ok();
+        let flags = self.dev.steering.error_flags().ok();
         self.steering_errors = flags;
         bits |= jrk_fault(flags, faults::STEERING_DRIVER);
         let brake_counts = match position(&mut self.dev.brake, &mut self.brake_feedback) {
@@ -172,7 +184,7 @@ impl<I2C: I2c> Actuators<I2C> {
             }
         };
         let brake = brake_counts.map(|t| self.cal.brake.fraction(t));
-        let flags = self.dev.brake.take_error_flags().ok();
+        let flags = self.dev.brake.error_flags().ok();
         self.brake_errors = flags;
         bits |= jrk_fault(flags, faults::BRAKE_DRIVER);
         Readings {
@@ -211,7 +223,11 @@ impl<I2C: I2c> Actuators<I2C> {
             want = 0;
         }
         let rise = self.cal.throttle.max_rise(dt_ms);
-        let want = want.min(self.throttle_code.saturating_add(rise));
+        // From off, straight to where the wheels start: the codes under it only cost time.
+        let from = self
+            .throttle_code
+            .max(self.cal.throttle.span(out.reverse).start);
+        let want = want.min(from.saturating_add(rise));
         let rising = want > self.throttle_code;
 
         let mut bits = 0;
@@ -253,8 +269,7 @@ impl<I2C: I2c> Actuators<I2C> {
         self.brake_counts
     }
 
-    /// The steering and brake Jrks' error flags, as this tick's read took them (and so
-    /// cleared them: the C++'s `getErrorFlagsHalting()` after each target). `None`: that
+    /// The steering and brake Jrks' error flags, as this tick's read found them. `None`: that
     /// read failed. For the log: nothing more is read for it.
     pub fn jrk_errors(&self) -> (Option<ErrorFlags>, Option<ErrorFlags>) {
         (self.steering_errors, self.brake_errors)
@@ -407,6 +422,10 @@ mod tests {
     fn expander(levels: u16) -> T {
         T::write(EXP, vec![0x02, levels as u8, (levels >> 8) as u8])
     }
+    /// Power-up's, or a person's, clear of a Jrk's latched errors.
+    fn cleared(addr: u8) -> T {
+        T::write_read(addr, vec![0xB3], vec![0, 0])
+    }
     fn expander_setup() -> Vec<T> {
         vec![
             T::write(EXP, vec![0x04, 0x00, 0x00]),
@@ -417,9 +436,10 @@ mod tests {
 
     /// The init sequence, which every test starts with.
     fn init() -> Vec<T> {
-        let mut t = vec![dac(0), jrk(BRAKE, 3500)];
+        let mut t = vec![dac(0), jrk(BRAKE, 3200)];
         t.extend(expander_setup());
         t.push(jrk(STEER, 1950));
+        t.extend([cleared(STEER), cleared(BRAKE)]);
         t
     }
 
@@ -468,8 +488,10 @@ mod tests {
     fn with_the_dac_silent_the_expander_is_left_alone() {
         let mut t = vec![
             dac(0).with_error(ErrorKind::Other),
-            jrk(BRAKE, 3500),
+            jrk(BRAKE, 3200),
             jrk(STEER, 1950),
+            cleared(STEER),
+            cleared(BRAKE),
         ];
         // The DAC answers next tick: then the expander is set up.
         t.extend([dac(0), jrk(BRAKE, 400)]);
@@ -482,12 +504,17 @@ mod tests {
     }
 
     #[test]
-    fn the_throttle_rises_at_most_6_codes_a_tick() {
+    fn the_throttle_starts_where_the_wheels_do_then_rises_6_codes_a_tick() {
         let mut t = init();
-        // The first tick has no time to rise. After that: the brake off first, then
-        // forward, then the throttle, then the steering.
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 1950)]);
-        for code in [6, 12] {
+        // The first tick has no time to rise: the start code itself. Each tick: the brake
+        // off first, then forward, then the throttle, then the steering.
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 1950),
+        ]);
+        for code in [481, 487] {
             t.extend([
                 jrk(BRAKE, 400),
                 expander(0xFFFF),
@@ -500,15 +527,20 @@ mod tests {
         for (i, now) in [0, 10, 20].into_iter().enumerate() {
             assert_eq!(a.apply(&out(1.0, 0.0, false, 0.0), now), 0, "tick {i}");
         }
-        assert_eq!(a.throttle_code(), 12);
+        assert_eq!(a.throttle_code(), 487);
         bus.done();
     }
 
     #[test]
     fn an_estop_cuts_the_throttle_before_the_brake_comes_on() {
         let mut t = init();
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 2260)]);
-        for code in [6, 12] {
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 2260),
+        ]);
+        for code in [481, 487] {
             t.extend([
                 jrk(BRAKE, 400),
                 expander(0xFFFF),
@@ -517,7 +549,7 @@ mod tests {
             ]);
         }
         // The e-stop tick: DAC to 0, then the brake, then the rest.
-        t.extend([dac(0), jrk(BRAKE, 3500), expander(0xFFFF), jrk(STEER, 2260)]);
+        t.extend([dac(0), jrk(BRAKE, 3200), expander(0xFFFF), jrk(STEER, 2260)]);
         let (mut a, mut bus) = actuators(&t);
         a.init();
         for now in [0, 10, 20] {
@@ -535,13 +567,28 @@ mod tests {
     #[test]
     fn reversing_waits_for_the_throttle_to_reach_0() {
         let mut t = init();
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 1950)]);
-        t.extend([jrk(BRAKE, 400), expander(0xFFFF), dac(6), jrk(STEER, 1950)]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 1950),
+        ]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(481),
+            jrk(STEER, 1950),
+        ]);
         // Reverse with throttle: the DAC goes to 0 first, then P00 goes low, and the
         // throttle stays at 0 this tick.
         t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFE), jrk(STEER, 1950)]);
-        // Next tick it rises again, in reverse.
-        t.extend([jrk(BRAKE, 400), expander(0xFFFE), dac(6), jrk(STEER, 1950)]);
+        // Next tick it rises again, from where reverse starts (525).
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFE),
+            dac(531),
+            jrk(STEER, 1950),
+        ]);
         let (mut a, mut bus) = actuators(&t);
         a.init();
         a.apply(&out(1.0, 0.0, false, 0.0), 0);
@@ -555,8 +602,18 @@ mod tests {
     #[test]
     fn a_failed_dac_write_holds_the_direction() {
         let mut t = init();
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 1950)]);
-        t.extend([jrk(BRAKE, 400), expander(0xFFFF), dac(6), jrk(STEER, 1950)]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 1950),
+        ]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(481),
+            jrk(STEER, 1950),
+        ]);
         // Reverse, but the DAC doesn't take the 0: P00 stays high (forward).
         t.extend([
             dac(0).with_error(ErrorKind::Other),
@@ -570,18 +627,23 @@ mod tests {
         a.apply(&out(1.0, 0.0, false, 0.0), 10);
         assert_eq!(a.apply(&out(1.0, 0.0, true, 0.0), 20), faults::THROTTLE_DAC);
         assert!(!a.reverse());
-        assert_eq!(a.throttle_code(), 6); // it may still hold 6
+        assert_eq!(a.throttle_code(), 481); // it may still hold 481
         bus.done();
     }
 
     #[test]
     fn a_failed_brake_release_keeps_the_throttle_down() {
         let mut t = init();
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 1950)]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 1950),
+        ]);
         t.extend([
             jrk(BRAKE, 400).with_error(ErrorKind::Other),
             expander(0xFFFF),
-            dac(0),
+            dac(475),
             jrk(STEER, 1950),
         ]);
         let (mut a, mut bus) = actuators(&t);
@@ -591,18 +653,23 @@ mod tests {
             a.apply(&out(1.0, 0.0, false, 0.0), 10),
             faults::BRAKE_DRIVER
         );
-        assert_eq!(a.throttle_code(), 0);
+        assert_eq!(a.throttle_code(), 475); // no higher; the fault stops it next tick
         bus.done();
     }
 
     #[test]
     fn an_expander_error_stops_the_throttle_until_it_is_set_up_again() {
         let mut t = init();
-        t.extend([dac(0), jrk(BRAKE, 400), expander(0xFFFF), jrk(STEER, 1950)]);
+        t.extend([
+            jrk(BRAKE, 400),
+            expander(0xFFFF),
+            dac(475),
+            jrk(STEER, 1950),
+        ]);
         t.extend([
             jrk(BRAKE, 400),
             expander(0xFFFF).with_error(ErrorKind::Other),
-            dac(0),
+            dac(475),
             jrk(STEER, 1950),
         ]);
         // Next tick: no throttle, and the expander is set up again.
@@ -646,21 +713,21 @@ mod tests {
         T::write_read(addr, vec![0xA7], value.to_le_bytes().to_vec())
     }
     fn errors(addr: u8, flags: u16) -> T {
-        T::write_read(addr, vec![0xB3], flags.to_le_bytes().to_vec())
+        T::write_read(addr, vec![0xE5, 0x12], flags.to_le_bytes().to_vec())
     }
 
     #[test]
     fn read_gives_the_positions_and_the_jrk_faults() {
         let mut t = init();
         // First read: each Jrk says its feedback is analog (1), once. 2260 is 0.1 rad
-        // left; 1950 is half the brake. Steering: only "awaiting command"; brake: no
+        // left; 1800 is half the brake. Steering: only "awaiting command"; brake: no
         // power.
         t.extend([
             mode(STEER, 1),
             scaled(STEER, 2260),
             errors(STEER, 0x0001),
             mode(BRAKE, 1),
-            scaled(BRAKE, 1950),
+            scaled(BRAKE, 1800),
             errors(BRAKE, 0x0002),
         ]);
         // Then the steering's read fails: the last good angle stays, the position is
@@ -668,7 +735,7 @@ mod tests {
         t.extend([
             scaled(STEER, 0).with_error(ErrorKind::Other),
             errors(STEER, 0),
-            scaled(BRAKE, 3500),
+            scaled(BRAKE, 3200),
             errors(BRAKE, 0),
         ]);
         let (mut a, mut bus) = actuators(&t);

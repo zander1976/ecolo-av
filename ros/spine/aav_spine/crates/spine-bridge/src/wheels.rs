@@ -156,7 +156,16 @@ impl FrontWheels {
     /// Stores one wheel's frame. Returns true when it's time to publish: once both wheels
     /// have sent since the last publish, or at once if the other wheel has gone quiet.
     /// About 100 Hz either way.
+    ///
+    /// A frame whose counter didn't move is a stuck sender's, and says nothing: that wheel
+    /// goes stale, as if silent (the audit of 23 Dec, 9 fw 3).
     pub fn update(&mut self, frame: WheelSpeed, now: Duration) -> bool {
+        if self
+            .sample(frame.wheel)
+            .is_some_and(|s| s.frame.counter == frame.counter)
+        {
+            return false;
+        }
         let sample = Some(Sample { frame, time: now });
         match frame.wheel {
             Wheel::Left => self.left = sample,
@@ -231,8 +240,32 @@ mod tests {
             wheel_speed: speed,
             pulse_count: pulses,
             direction_known: known,
-            counter: 0,
+            counter: next(),
         }
+    }
+
+    /// A sender's rolling counter.
+    fn next() -> u8 {
+        use std::sync::atomic::{AtomicU8, Ordering};
+        static COUNTER: AtomicU8 = AtomicU8::new(0);
+        COUNTER.fetch_add(1, Ordering::Relaxed) & 0x0F
+    }
+
+    #[test]
+    fn a_repeated_counter_is_a_stuck_sensor_and_goes_stale() {
+        let mut w = FrontWheels::new(TIMEOUT);
+        for i in 0..20_u8 {
+            let at = ms(u64::from(i) * 10);
+            let sent = |wheel, counter| WheelSpeed {
+                counter,
+                ..frame(wheel, 1.0, 0, false)
+            };
+            w.update(sent(Wheel::Left, 5), at);
+            w.update(sent(Wheel::Right, i % 16), at);
+        }
+        let reading = w.reading(ms(190), Direction::Forward);
+        assert!(!reading.left.fresh && reading.right.fresh);
+        assert_eq!(reading.mean(), None);
     }
 
     fn left(speed: f32) -> WheelSpeed {

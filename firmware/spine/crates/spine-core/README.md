@@ -33,10 +33,10 @@ the computer dead.
 | When | Then |
 |---|---|
 | The right stick down (`RightStick::Stop`) | the hard brake while held; in normal mode the RC takes the car |
-| The right stick up, steering centred (`RightStick::Give`), for `RC_GIVE_MS` (0.5 s) | normal mode: the computer has the car (it still needs arming). Manual: nothing |
+| The right stick up, steering centred (`RightStick::Give`), for `RC_GIVE_MS` (0.5 s) | normal mode: the computer has the car, and needs arming (it is latched while the RC has it, 26 Dec). Manual: nothing |
 | After the stop, any other stop, at power-up, after the mode switch moves | the RC holds the car braked at least `RC_BRAKE_MS` (1 s), until the left stick leaves the zone it was in (`RcHold`); in normal mode the RC has the car |
 | The left stick up or back (`Pedal`) | drive that way at the `DriveMode`'s speed (CH5): `Eco` 0.5 m/s (0.3 back) ramped at 0.3 m/s², the default; `Sport` `max_speed` (1.0 m/s) or `max_reverse_speed` (0.5) ramped at 1.0 m/s² |
-| The left stick in its middle | throttle off, no brake: the motor's own braking |
+| The left stick in its middle | throttle off, the light brake (`RC_HOLD_BRAKE`): it holds on a slope |
 | The left stick the other way while the car moves | throttle off; past 88 % (`RcInput::full`) the stop brake too. The new way once stopped: under `STANDSTILL_SPEED` for `RC_STOPPED_MS` (0.5 s); with no speed, the stop brake held `RC_BRAKE_MS` |
 | Normal mode, the left stick alone | never takes the car from the computer |
 | The RC has the car and asks nothing (held, or the left stick in its middle) | the test mode may start |
@@ -81,6 +81,7 @@ The speed is one more input; the state machine decides what it means.
 | Lost RC (silent, or the failsafe's CH6 under 1050), in either RC position, and in normal with `rc_fitted` | hard stop, latched |
 | The RC changing between forward and reverse | throttle off until the car has stopped; past 88 % the stop brake too |
 | Lost wheel speed (300 ms, once a link has sent one) | hard stop, latched; `WHEEL_ENCODER` |
+| The computer's throttle at `STUCK_THROTTLE` (0.5) for `STUCK_MS` (3 s) with the wheel at 0 (closed loop) | the same: a dead sensor, or a stuck car |
 | Past the trip speed: 1.25 m/s, or 0.75 backwards | throttle off and `overspeed_brake` (0.5) until under the limit, then it drives on; `OVERSPEED` |
 | Still over the limit `OVERSPEED_WINDOW_MS` (2 s) after tripping, speeding up or steady | hard stop, latched |
 
@@ -101,6 +102,7 @@ rules: on `SpeedFeedback::None` the throttle stays open loop. `0.5` is a guess, 
 |---|---|---|
 | `spine` | `Spine::new(cfg)`, `step(&inputs)` | the decisions, one call per tick |
 | | `feedback_frame(...)`, `status_frame(&outputs)` | VEHICLE_FEEDBACK (send at 50 Hz), VEHICLE_STATUS (10 Hz) |
+| | `clears_driver_errors()` | this tick a person asked for a fresh start (armed, the right stick down, the test mode's `Exit`): only then may the board clear the Jrks' errors |
 | | `mode()`, `state()`, `speed_setpoint()` | who drives; the five regions; the rate-limited speed the loop chases (m/s) |
 | | `Inputs`, `Outputs` | what the board read; what it writes |
 | | `SpineConfig` (and `default()`) | timeout 100 ms, `MAX_SPEED` (1.0 m/s), accel 1.5, decel 2.5 m/s², steering 0.6 rad/s... |
@@ -142,15 +144,16 @@ rules: on `SpeedFeedback::None` the throttle stays open loop. `0.5` is a guess, 
 Also used outside this workspace: `ros/spine/aav_spine` and
 `ros/sim/aav_spine_sim` (bench mode, `pixi run bench`).
 
-## Two choices still open
+## The team's choices
 
-Each is one constant in `src/spine.rs`, set to what `docs/firmware.md` proposes.
+Each is one constant in `src/spine.rs`.
 Change one only with the team.
 
 | Constant | Set to | The 2025-26 firmware |
 |---|---|---|
 | `ESTOP_STEERING` | `Hold`: on any stop, the wheels stay where they are | `Centre` |
-| `IDLE_BRAKE` | `0.0`: the brake lets go once the e-stop input clears | `1.0` |
+| `IDLE_BRAKE` | `1.0`: full brake while nobody drives (Ben, 24 Dec) | the same |
+| `RC_HOLD_BRAKE` | `0.3`: the light brake with the RC's left stick in its middle (Ben, 24 Dec) | full |
 
 `RC_GEAR_BRAKE` went on 21 Nov, with the gear switch: the right stick's stop is the RC's hard stop (22 Nov).
 

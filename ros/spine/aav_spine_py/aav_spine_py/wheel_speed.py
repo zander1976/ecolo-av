@@ -29,6 +29,7 @@ class Wheel:
     pulses: int
     direction_known: bool
     time: float           # s, when it arrived
+    counter: int = 0      # 4 bits: a frame that repeats it is a stuck sender's
 
 
 @dataclass
@@ -87,10 +88,16 @@ class FrontWheels:
 
         That is once both wheels have sent since the last publish, or at once if the
         other wheel has gone quiet: about 100 Hz either way.
+
+        A frame whose counter didn't move is a stuck sender's, and says nothing: that
+        wheel goes stale, as if silent (the audit of 23 Dec, 9 fw 3).
         """
         side = SIDES[can_id]
+        counter = int(values['counter'])
+        if side in self.wheels and self.wheels[side].counter == counter:
+            return False
         self.wheels[side] = Wheel(values['wheel_speed'], int(values['pulse_count']),
-                                  bool(values['direction_known']), now)
+                                  bool(values['direction_known']), now, counter)
         self.unpublished.add(side)
         other = 'right' if side == 'left' else 'left'
         if other in self.unpublished or not self.fresh(other, now):

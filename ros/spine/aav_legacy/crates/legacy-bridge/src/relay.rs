@@ -23,6 +23,7 @@ use adaptive_brake::{AdaptiveBrake, BrakeOut};
 use legacy_link::{CalRequest, Flags, Frame, FrameV2, FrameV3, FrameV4, WheelSpeed, COUNTS_MAX};
 
 use crate::mapping::{from_pedals, stop_command, to_legacy, Mapping, Values};
+use crate::open::{OpenConfig, OpenLoop};
 use crate::speed::{Pedals, SpeedControl, Stance};
 use crate::within;
 
@@ -30,6 +31,10 @@ use crate::within;
 pub const CAL_REQUEST_TIMEOUT: f64 = 0.5;
 /// m/s: a faster wheel speed is a moving car.
 pub const STANDSTILL: f64 = 0.05;
+/// 0..1: the pi loop at or over this throttle pushes hard enough to move the car.
+const STUCK_THROTTLE: f64 = 0.5;
+/// s: how long it may, with the wheels at 0.
+pub const STUCK_AFTER: f64 = 3.0;
 /// s: the speed loop's first step, before there is a last tick.
 const FIRST_STEP: f64 = 0.02;
 /// s: the shortest step the speed loop is given.
@@ -287,6 +292,10 @@ pub struct Relay {
     estop: bool,
     last_steering: f64,
     speed_loop: Option<SpeedControl>,
+    /// Without a speed loop: the open mode's brake.
+    open: OpenLoop,
+    /// Since when the pi loop has pushed hard with the wheels at 0 (s).
+    pushing_since: Option<f64>,
     measured: Option<(f64, f64)>,
     last_tick: Option<f64>,
     pedals: Option<Pedals>,
@@ -309,6 +318,8 @@ impl Relay {
             estop: false,
             last_steering: 0.0,
             speed_loop,
+            open: OpenLoop::new(OpenConfig::default()),
+            pushing_since: None,
             measured: None,
             last_tick: None,
             pedals: None,
@@ -341,6 +352,21 @@ impl Relay {
     pub fn with_adaptive_brake(mut self, brake: AdaptiveBrake) -> Self {
         self.adaptive = Some(brake);
         self
+    }
+
+    /// The same relay with the open mode's brake as `cfg` says.
+    #[must_use]
+    pub fn with_open_brake(mut self, cfg: OpenConfig) -> Self {
+        self.open = OpenLoop::new(cfg);
+        self
+    }
+
+    /// The pi loop has pushed hard for [`STUCK_AFTER`] and the wheels still read 0, the car
+    /// on the ground: a dead sensor (a fallen wire that still sends 0), or a stuck car. The
+    /// bridge disarms.
+    #[must_use]
+    pub fn wheels_dead(&self, now: f64) -> bool {
+        self.pushing_since.is_some_and(|at| now - at >= STUCK_AFTER)
     }
 
     /// The adaptive brake's last answer, if it runs and has run since the last stop.
@@ -529,7 +555,7 @@ impl Relay {
                 let values = if self.speed_loop.is_some() {
                     self.drive(cmd, now)
                 } else {
-                    to_legacy(cmd.speed, cmd.steering, &self.settings.mapping)
+                    self.drive_open(cmd, now)
                 };
                 self.last_steering = values.steering;
                 values
@@ -566,9 +592,11 @@ impl Relay {
     }
 
     fn forget_loop(&mut self) {
+        self.open.reset();
+        self.last_tick = None;
+        self.pushing_since = None;
         if let Some(l) = self.speed_loop.as_mut() {
             l.reset();
-            self.last_tick = None;
             self.pedals = None;
         }
         // A stop it didn't make: forget this stop, keep the effectiveness (a load stays).
@@ -576,6 +604,26 @@ impl Relay {
             b.reset_stop();
         }
         self.brake_out = None;
+    }
+
+    /// The open mapping's values, or the brake while the car must slow.
+    fn drive_open(&mut self, cmd: Command, now: f64) -> Values {
+        let dt = self.last_tick.map_or(FIRST_STEP, |last| now - last);
+        self.last_tick = Some(now);
+        let mapping = self.settings.mapping;
+        let measured = self
+            .measured
+            .filter(|(_, at)| within(now, *at, self.settings.odom_timeout))
+            .map(|(speed, _)| speed);
+        let step = crate::py_max(dt, MIN_STEP);
+        if self
+            .open
+            .update(cmd.speed, measured, step, mapping.stop_speed)
+        {
+            from_pedals(cmd.steering, 0.0, self.open.config().slow_brake, &mapping)
+        } else {
+            to_legacy(cmd.speed, cmd.steering, &mapping)
+        }
     }
 
     /// Runs the speed loop one tick; the frame's values.
@@ -617,6 +665,10 @@ impl Relay {
         match speed_loop.update(target, measured, crate::py_max(dt, MIN_STEP)) {
             Ok(p) => {
                 self.pedals = Some(p);
+                let pushing = p.throttle >= STUCK_THROTTLE
+                    && measured.is_some_and(|m| m.abs() < STANDSTILL)
+                    && speed_loop.stance() == Stance::OnGround;
+                self.pushing_since = pushing.then(|| self.pushing_since.unwrap_or(now));
                 // The adaptive brake: never weaker than asked, never above the safe max. If
                 // it can't run this tick (a dead time too long for dt), the asked brake.
                 let step = crate::py_max(dt, MIN_STEP);

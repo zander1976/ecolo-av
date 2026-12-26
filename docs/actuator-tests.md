@@ -296,13 +296,13 @@ them a little differently.
 
 ### Way B: the hardware panel (Rust firmware)
 
-**Not on car day.** Car day runs link version 2 throughout
+**Not on car day.** Car day runs link version 4 throughout, with no calibration
 ([one link version on the car](car-day.md#one-link-version-on-the-car)). Way B comes later,
 once the Rust firmware with the uplink is flashed and H9 says the wire is there. Then the
 Motor Pi's `legacy.yaml`, for this session only, with the hardware lead's say-so:
 
 ```yaml
-frame_version: 3
+frame_version: 4
 uplink: true
 steering_calibration: stands     # back to none afterwards
 ```

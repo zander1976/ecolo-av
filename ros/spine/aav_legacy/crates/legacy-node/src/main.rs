@@ -13,7 +13,7 @@
 //!             safety/output_mux/state  std_msgs/String: the safety gate, for /spine/arm
 //!             safety/self_test/status  diagnostic_msgs/DiagnosticStatus: the boot
 //!                               self-test, for /spine/arm (only with require_ready)
-//!             vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi or
+//!             vehicle/odom      nav_msgs/Odometry: the open mode's brake, the pi loop and
 //!                               frame_version 4: the wheel speed the pi loop closes on, and
 //!                               version 4 sends on to the ESP32 (NaN when stale)
 //! Publishes   system/source     aav_interfaces/DataSource, latched: the actuators REAL (or SIM)
@@ -67,7 +67,8 @@ use legacy_bridge::link::frame_fields;
 use legacy_bridge::uplink::{self, UplinkReader};
 use legacy_bridge::{
     programs_locked, AdaptiveBrake, BrakeLimits, CalMode, CalWhere, CarModel, FrameVersion,
-    LinkReport, Mapping, Relay, RelaySettings, SpeedConfig, SpeedControl, Stance, Tuning,
+    LinkReport, Mapping, OpenConfig, Relay, RelaySettings, SpeedConfig, SpeedControl, Stance,
+    Tuning,
 };
 use legacy_link::{CalState, Uplink};
 use rclrs::*;
@@ -145,6 +146,13 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         "open" => false,
         "pi" => true,
         other => bail!("speed_loop.mode '{other}': use open (the 2025-26 mapping) or pi"),
+    };
+    let open_default = OpenConfig::default();
+    let open = OpenConfig {
+        slow_brake: d.number("open.slow_brake", open_default.slow_brake)?,
+        brake_band: d.number("open.brake_band", open_default.brake_band)?,
+        release: d.number("open.release", open_default.release)?,
+        coast_decel: d.number("open.coast_decel", open_default.coast_decel)?,
     };
     let odom_timeout = d.number("speed_loop.odom_timeout", 0.3)?;
     let on_stands = d.live_flag("speed_loop.on_stands", false)?;
@@ -276,7 +284,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
                 );
                 Relay::new(settings, speed_loop).with_adaptive_brake(brake)
             }
-            None => Relay::new(settings, speed_loop),
+            None => Relay::new(settings, speed_loop).with_open_brake(open),
         },
         estop: EstopView::default(),
         latch,
@@ -383,17 +391,15 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         "spine/arm",
         move |request: SetBool_Request| lock(&b).arm(request.data),
     )?));
-    if pi || version == FrameVersion::V4 {
-        let b = Arc::clone(&bridge);
-        keep.push(Box::new(node.create_subscription(
-            "vehicle/odom",
-            move |msg: Odometry| {
-                let mut b = lock(&b);
-                let now = b.now();
-                b.relay.wheel_speed(msg.twist.twist.linear.x, now);
-            },
-        )?));
-    }
+    let b = Arc::clone(&bridge);
+    keep.push(Box::new(node.create_subscription(
+        "vehicle/odom",
+        move |msg: Odometry| {
+            let mut b = lock(&b);
+            let now = b.now();
+            b.relay.wheel_speed(msg.twist.twist.linear.x, now);
+        },
+    )?));
     let b = Arc::clone(&bridge);
     keep.push(Box::new(node.create_timer_repeating(
         Duration::from_secs_f64(1.0 / rate).node_time(),
@@ -676,7 +682,11 @@ impl Bridge {
             }
             return;
         };
-        if let Some(why) = self.latch.tick(self.relay.estop(), self.relay.fresh(now)) {
+        let mut lost = self.latch.tick(self.relay.estop(), self.relay.fresh(now));
+        if self.relay.wheels_dead(now) {
+            lost = lost.or(self.latch.wheels_dead());
+        }
+        if let Some(why) = lost {
             log_warn!(
                 &self.logger,
                 "DISARMED by {why}: a person arms it (/spine/arm)"

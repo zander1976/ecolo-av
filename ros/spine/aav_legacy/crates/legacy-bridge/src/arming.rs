@@ -59,6 +59,8 @@ pub enum Disarmed {
     Stranger,
     /// Ego's command went stale: ego, the output mux or the network stopped.
     Stale,
+    /// Throttle, and the wheels read 0 ([`crate::Relay::wheels_dead`]).
+    WheelsDead,
 }
 
 impl fmt::Display for Disarmed {
@@ -66,6 +68,9 @@ impl fmt::Display for Disarmed {
         f.write_str(match self {
             Disarmed::Estop => "the e-stop",
             Disarmed::Stranger => "a second sender of its commands",
+            Disarmed::WheelsDead => {
+                "throttle for 3 s and the wheels still read 0 (a wheel sensor?)"
+            }
             Disarmed::Stale => "no fresh command from ego and the output mux",
         })
     }
@@ -171,6 +176,11 @@ impl ArmLatch {
             return None;
         };
         (self.by_person && std::mem::take(&mut self.armed)).then_some(why)
+    }
+
+    /// The throttle pushes and the wheels read 0: disarm. Some: it was armed.
+    pub fn wheels_dead(&mut self) -> Option<Disarmed> {
+        (self.by_person && std::mem::take(&mut self.armed)).then_some(Disarmed::WheelsDead)
     }
 
     /// True if this tick's frame may drive. Call it once a frame: it counts the edge.

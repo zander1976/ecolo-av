@@ -29,5 +29,5 @@ pub use fsm::{
 pub use spine::{
     faults, DirectCmd, EstopSteering, Inputs, Outputs, RcInput, RcSwitch, SpeedFeedback,
     SpeedReport, Spine, SpineConfig, ESTOP_STEERING, IDLE_BRAKE, MAX_REVERSE_SPEED, MAX_SPEED,
-    MAX_STEERING_ANGLE,
+    MAX_STEERING_ANGLE, RC_HOLD_BRAKE, STUCK_MS, STUCK_THROTTLE,
 };
