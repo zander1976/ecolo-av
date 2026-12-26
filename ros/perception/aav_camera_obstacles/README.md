@@ -51,7 +51,8 @@ The port of `aav_detector_py`'s Python node (17 Dec, TODO 2a; the Python: tag
 
 - Stop signs never become obstacles (they lock twist_mux instead).
 - Every camera's newest points go out together, each time.
-- No point beyond `max_range`, none above the horizon.
+- No point beyond `max_range`, none above the horizon. What reads up to 1.5 times too far
+  is put at `max_range` (26 Dec): the nose dips as the car brakes.
 - The maths lives in `ground-core`, with no ROS, and its own tests.
 
 ## Side Effects

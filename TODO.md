@@ -178,6 +178,21 @@ sim checks it touches.
 | A52 | ✅ 26 Dec | process tests for the stop zone, the navigator and the MPC, each with a silent or stale input (the CAN bridge had one) |
 | A54 | ✅ 26 Dec | clearances to where the mover really is; "in the lane" by the body's corners; "reached" also by the truth (1.5 m) |
 | 5b, 5e, 5f | ✅ 26 Dec | rclrs's spin was fixed at its source on 20 Dec; the obstacle check takes either stop; the results page has samply's hot functions (0.9 row 1, step 7) |
+| A22 | 🔧 off | `split_gap` lets a person-sized piece out of a wall-sized group; off until it is tried on a real cloud |
+| A24 | ✅ 26 Dec | a stop sign needs 3 pictures within 1.5 s |
+| A27 | ✅ 26 Dec | a camera point read a little past its range (a bump) is kept, at the range's end |
+| A29 | ✅ 26 Dec | a radar frame is cut by its own length and stamped when its first bytes came |
+| A30 | ⏸ decided | no passing on the real car (`go_round:=false`) until it can tell how far it sees and can give a pass up ([stopping](docs/stopping.md)) |
+| A31 | ✅ 26 Dec | the costmap keeps a low thing the lidar can no longer see under its lowest beam |
+| A32 | ✅ 26 Dec | after its stop the car waits for a gap in the crossing traffic |
+| A33 | ✅ 26 Dec | a pass is held when it isn't sure what is coming |
+| A34 | ✅ 26 Dec | the smoothed path is checked with the car's whole outline |
+| A35 | ✅ 26 Dec | a creeping car counts as traffic; a new thing shaped like a person is a person at once |
+| A47 | ✅ 26 Dec | `AAV_HIDDEN_CAR=draw`: the simulator's car is not the one the stack was told about |
+| A48 | ✅ 26 Dec | `sim-check --esp32 open` drives through the ESP32 stand-in in open mode |
+| A55 | 🔧 part | `odometry:=car`: speed from the front wheels, as the car has it. Left: slopes, sensor delay |
+| wheel check | ✅ 26 Dec | found by the measured noise: the wheels' 0.28 m/s steps latched DISAGREE in normal driving; now compared half window to half window |
+| A50, A53, A56 | ⬜ | a simulator run in CI (needs a runner: Arsh), mutation tests, people in every sim run |
 | A57 | ✅ 26 Dec | the held moves stop for an obstacle (the guard); one hold at a time, each press its own number, late beats refused (`holds.rs`) |
 | A58 | ✅ 24 Dec | the page's E-STOP is pressed from the request itself and retried until seen, NOT SENT if never |
 | A60 | ✅ 24 Dec | Unknown is the car for the parked rule; car-fit's jobs list behind it; the page starts not parked |

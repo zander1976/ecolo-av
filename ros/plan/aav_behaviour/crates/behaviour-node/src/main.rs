@@ -125,8 +125,8 @@ use behaviour_core::machine::{
 };
 use behaviour_core::paths::{
     active_plan, along_until, as_oncoming, kerb_ahead, lane_ahead, moving_ahead, moving_near,
-    oncoming_near, path_left, Car, Crossing, HoldPatience, Lane, MovingFor, Nearby, Oncoming,
-    Point, Seen, Whose, MOVING, ONCOMING_KEEP, REACH,
+    oncoming_near, path_left, road_heading, Car, Coming, Crossing, CrossingGap, HoldPatience, Lane,
+    MovingFor, Nearby, Oncoming, Point, Seen, Whose, MOVING, ONCOMING_KEEP, REACH, SETTLED_CLOUDS,
 };
 use behaviour_core::people::{self, Braking, Person, Reach, SafeSpeed, Seconds, Speed, Who};
 use behaviour_core::py_min;
@@ -256,6 +256,8 @@ struct BehaviourNode {
     people: People,
     /// rad: the map's heading less odom's, smoothed (TODO 0.8 5e).
     map_yaw: Option<f64>,
+    /// Nothing seen would be on the crossing before the car is off it (`CrossingGap`).
+    crossing_free: bool,
     /// m along the plan where it runs in the oncoming lane (from, to), any planner.
     plan_pass: Option<(f64, f64)>,
     /// An episode of holds by something moving: the gap rule once it has lasted.
@@ -627,6 +629,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         road_line: Vec::new(),
         near_moving: f64::INFINITY,
         near_oncoming: f64::INFINITY,
+        crossing_free: false,
         oncoming_seen: std::collections::HashMap::new(),
         person: f64::INFINITY,
         moving_for: MovingFor::new(moving_settle, nearby.moving),
@@ -947,32 +950,34 @@ impl BehaviourNode {
             .map(|(t, s)| (t.id, t.coasting, *s))
             .collect();
         let sure = self.moving_for.update(now, &tracked);
+        let road = self.road_here();
         // The oncoming check also counts what it is unsure of: a thing starting towards the
         // car, or one seen too briefly for its speed (Ben: "unsure = wait"; 21 Dec).
-        let for_oncoming: Vec<Seen> = msg
+        let for_oncoming: Vec<Coming> = msg
             .things
             .iter()
             .zip(&seen)
             .filter_map(|(t, s)| {
-                let check = Oncoming::default();
+                let heading = road_heading(&road, car, s.x, s.y);
                 let recent = self
                     .oncoming_seen
                     .get(&t.id)
                     .is_some_and(|&at| now - at < ONCOMING_KEEP);
                 // Counted for itself (not only kept): its time starts again.
-                if as_oncoming(s, false, t.seen, false, car.2, &check).is_some() {
+                if as_oncoming(s, false, t.seen, false, heading).is_some() {
                     self.oncoming_seen.insert(t.id, now);
                 }
-                as_oncoming(
-                    s,
-                    self.moving_for.is_sure(t.id),
-                    t.seen,
-                    recent,
-                    car.2,
-                    &check,
-                )
+                as_oncoming(s, self.moving_for.is_sure(t.id), t.seen, recent, heading)
             })
             .collect();
+        self.crossing_free = CrossingGap::default().free(
+            &sure,
+            car,
+            self.p.front,
+            &road,
+            self.p.half_width,
+            self.p.base_speed,
+        );
         self.oncoming_seen.retain(|_, at| now - *at < ONCOMING_KEEP);
         self.moving = moving_ahead(
             &sure,
@@ -987,12 +992,21 @@ impl BehaviourNode {
             Some(Crossing::default()),
         );
         (self.traffic, self.departure) = self.traffic_answer(msg, car);
-        let road = self.road_here();
-        // Who is a person (29 Nov): named so, or unnamed and moving long enough.
+        // Who is a person (29 Nov): named so, or unnamed and moving long enough; or a
+        // person's shape, unnamed, until it is known to stand (26 Dec).
+        let shape = self.p.traffic.unwrap_or_default();
         let who: Vec<Option<Who>> = msg
             .things
             .iter()
-            .map(|t| Who::of(&t.kind, self.moving_for.is_sure(t.id)))
+            .zip(&seen)
+            .map(|(t, s)| {
+                let unsettled = t.seen < SETTLED_CLOUDS || s.vx.hypot(s.vy) > MOVING;
+                let person_shaped = shape.person_shaped(s.length, s.width, t.height.into());
+                Who::of(
+                    &t.kind,
+                    self.moving_for.is_sure(t.id) || (unsettled && person_shaped),
+                )
+            })
             .collect();
         self.person = match &self.p.people {
             Some(reach) => {
@@ -1102,7 +1116,12 @@ impl BehaviourNode {
                         &road,
                         stretch,
                         speed,
-                        Oncoming::default(),
+                        // Never quicker through the pass than the car may drive: at the
+                        // real car's 0.3 m/s it takes three times as long as at 1.
+                        Oncoming {
+                            pass_speed: Oncoming::default().pass_speed.min(self.p.base_speed),
+                            ..Oncoming::default()
+                        },
                     ),
                     _ => f64::INFINITY,
                 }
@@ -1529,17 +1548,21 @@ impl BehaviourNode {
     fn tick(&mut self) {
         let now = self.now();
         let plan = self.driving(now).0.to_vec();
+        // Until the way across is free, a line isn't served: the car stands at it. Things gone
+        // quiet are not a free way.
+        let free = !self.p.things
+            || (now - self.things_time <= self.p.things_timeout && self.crossing_free);
         // Standing for the seen sign: its line (the map's) is served too, one stop not two.
         if let (Some(car), true, true) = (
             self.pose,
             self.locks.get(&Lock::StopSign).copied().unwrap_or(false),
-            self.speed.is_some_and(|v| v.abs() < 0.05),
+            free && self.speed.is_some_and(|v| v.abs() < 0.05),
         ) {
             self.stop_lines.serve_near(&plan, car, self.p.front);
         }
-        self.line_lefts = self
-            .stop_lines
-            .update(now, &plan, self.pose, self.speed, self.p.front);
+        self.line_lefts =
+            self.stop_lines
+                .update(now, &plan, self.pose, self.speed, self.p.front, free);
         let world = World {
             now,
             speed: self.speed,

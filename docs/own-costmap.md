@@ -62,6 +62,7 @@ and global ([page](own-navigator.md)), and the costmap forgets every mark.
   transform), not by Nav2's brushfire. The costs are the same.
 - **Not ported:** Nav2's 3D voxel layer, range sensors, filters. `nav2.yaml` uses none.
 - **One addition (15 Nov): the radar's view clears.** See below.
+- **One more (26 Dec): low things stay** under the lidar's lowest beam. See below.
 - **A challenger (15 Nov): the lanes layer** (`lane_costs:=true`), off by default. See below.
 - **One more (29 Nov): the painted layer**, off until a test paints. See below.
 
@@ -88,6 +89,32 @@ the radar's block in `nav2.yaml`, 120° (the TI radar's, and the simulator's sta
 - A real radar's sparse frames: a thing it misses in both frames of 0.2 s is cleared, and
   marked again at the next frame that sees it. the stop zone still reads the radar
   itself, not the costmap.
+
+## Low things stay (26 Dec)
+
+**The problem** (the audit of 23 Dec). The roof lidar's lowest beam points 15° down. From
+4.5 m in, it passes over a 0.6 m box. The scan then says "nothing there", its flat rays
+clear the box's mark, and the next plan runs through it.
+
+```
+  lidar ●───______
+        │         ───______  the lowest beam
+        │     ▪ box         ───______      under it: the mark stays
+  ══════╧═════╧══════════════════════───   road
+```
+
+**The fix.** Each mark remembers how high its thing was seen (`lidar_scan` sends it in the
+scan's `intensities`). A ray clears a mark only if the lidar could still see something that
+high from here.
+
+| The thing | Walks or is taken away | The car drives closer |
+|---|---|---|
+| a person, 1.7 m | cleared by the next scan, down to 0.4 m | still seen |
+| a box, 0.6 m, 8 m off | cleared by the next scan | - |
+| a box, 0.6 m, under 4.5 m | **stays**, until the car passes it or the recovery clears | stays |
+
+Settings, on a source: `lowest_beam` (rad), `eye` (where the beams start);
+`vehicle.costmap_params` gives both for the lidar. Without them: Nav2's rule.
 
 ## The lanes layer (15 Nov, TODO 148, a challenger)
 

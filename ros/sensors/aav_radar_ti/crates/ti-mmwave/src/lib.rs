@@ -8,7 +8,7 @@
 //! |---|---|
 //! | [`RadarCfg::parse`] | the lines to send, out-of-box or tracking mode, the frame period |
 //! | [`Roi::parse`] | the `roi` parameter, `xl_xu;yl_yu;zl_zu` |
-//! | [`FrameSplitter`] | finds whole frames between two magic words in the data port's bytes |
+//! | [`FrameSplitter`] | finds whole frames in the data port's bytes, by the header's length, and when each began |
 //! | [`parse_frame`] | one frame to its points (and, in tracking mode, its targets) |
 //! | [`points_bytes`], [`targets_bytes`] | the `PointCloud2` data, little-endian `f32` |
 //! | [`mock_points`] | the pretend radar's clusters (`mock_radar_publisher`) |
@@ -393,34 +393,94 @@ fn tracking(r: &mut Reader<'_>, num_points: u32) -> Result<Frame, Error> {
     Ok(Frame { points, targets })
 }
 
-/// Finds whole frames in the data port's bytes: from one magic word to the next.
-#[derive(Debug, Default, Clone)]
-pub struct FrameSplitter {
+/// Finds whole frames in the data port's bytes: each as long as its header says, or, where
+/// that can't be right, from one magic word to the next.
+///
+/// Differs (26 Dec): the Python, and this until then, cut a frame only when the next one
+/// began, so every frame went out a frame (100 ms) late. `T`: when bytes arrived (an
+/// `Instant` in the node); each frame comes with its first bytes' time.
+#[derive(Debug, Clone)]
+pub struct FrameSplitter<T> {
     buf: Vec<u8>,
+    /// (Where each push's bytes begin in `buf`, when they came), oldest first.
+    arrivals: Vec<(usize, T)>,
 }
 
-impl FrameSplitter {
-    /// The most kept while no second magic word comes, so noise can't grow it forever.
-    pub const MAX_BUFFER: usize = 1 << 20;
-
-    /// Adds bytes from the port.
-    pub fn push(&mut self, bytes: &[u8]) {
-        self.buf.extend_from_slice(bytes);
-        if self.buf.len() > Self::MAX_BUFFER {
-            let cut = self.buf.len() - Self::MAX_BUFFER;
-            self.buf.drain(..cut);
+impl<T> Default for FrameSplitter<T> {
+    fn default() -> Self {
+        Self {
+            buf: Vec::new(),
+            arrivals: Vec::new(),
         }
     }
+}
 
-    /// The next whole frame, if two magic words are in. Differs: the bytes after the
+/// Where the header holds the whole frame's length in bytes, padding included.
+const LENGTH_AT: usize = 12;
+
+impl<T: Copy> FrameSplitter<T> {
+    /// The most kept while no whole frame comes, so noise can't grow it forever.
+    pub const MAX_BUFFER: usize = 1 << 20;
+    /// The longest frame the header's length is believed for: the radar's own is a few kB
+    /// (heat maps: 32 kB).
+    pub const MAX_FRAME: usize = 1 << 16;
+
+    /// Adds bytes from the port, read `at`.
+    pub fn push(&mut self, bytes: &[u8], at: T) {
+        if bytes.is_empty() {
+            return;
+        }
+        self.arrivals.push((self.buf.len(), at));
+        self.buf.extend_from_slice(bytes);
+        self.drop_front(self.buf.len().saturating_sub(Self::MAX_BUFFER));
+    }
+
+    /// The next whole frame and when its first bytes came. Differs: the bytes after the
     /// frame stay, so the next frame isn't lost (the Python emptied its buffer, and lost
     /// every other frame when a read held more than one).
-    pub fn next_frame(&mut self) -> Option<Vec<u8>> {
+    pub fn next_frame(&mut self) -> Option<(Vec<u8>, T)> {
         let start = find(&self.buf, 0)?;
-        let end = find(&self.buf, start + 1)?;
-        let frame = self.buf[start..end].to_vec();
-        self.buf.drain(..end);
-        Some(frame)
+        let next = find(&self.buf, start + 1);
+        let end = match self.length_at(start) {
+            // A frame whose bytes were lost runs into the next one: cut there.
+            Some(length) => next.map_or(start + length, |n| n.min(start + length)),
+            None => next?,
+        };
+        let frame = self.buf.get(start..end)?.to_vec();
+        let at = self
+            .arrivals
+            .iter()
+            .rev()
+            .find(|(from, _)| *from <= start)?
+            .1;
+        self.drop_front(end);
+        Some((frame, at))
+    }
+
+    /// The length the header at `start` gives, if it is in and could be one.
+    fn length_at(&self, start: usize) -> Option<usize> {
+        let at = start + LENGTH_AT;
+        let word = <[u8; 4]>::try_from(self.buf.get(at..at + 4)?).ok()?;
+        usize::try_from(u32::from_le_bytes(word))
+            .ok()
+            .filter(|n| (HEADER_LEN..=Self::MAX_FRAME).contains(n))
+    }
+
+    /// Forgets the first `n` bytes.
+    fn drop_front(&mut self, n: usize) {
+        if n == 0 {
+            return;
+        }
+        self.buf.drain(..n);
+        // The push that holds the new first byte is the oldest one kept.
+        let keep = self.arrivals.iter().rposition(|(from, _)| *from <= n);
+        self.arrivals.drain(..keep.unwrap_or(0));
+        for (from, _) in &mut self.arrivals {
+            *from = from.saturating_sub(n);
+        }
+        if self.buf.is_empty() {
+            self.arrivals.clear();
+        }
     }
 }
 

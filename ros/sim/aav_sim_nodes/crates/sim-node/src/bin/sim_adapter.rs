@@ -35,7 +35,8 @@
 //!             system/source              aav_interfaces/DataSource, latched, once: all of
 //!                                        the above and Ravensim's sensors are SIM (STANDS
 //!                                        with source stands)
-//! Parameters  wheelbase (1.57 m), speed_variance (0.01), wheel_radius (0.15 m),
+//! Parameters  wheelbase (1.57 m), odometry (exact; car: the front wheels, no sign and
+//!             no turn rate, as today's car), speed_variance (0.01), wheel_radius (0.15 m),
 //!             cmd_timeout (0.2 s: then speed 0, as the spine's watchdog), rate_hz (50),
 //!             actuators ('': "throttle_lag=0.3,drag=0.2", the car's own numbers over
 //!             vehicle.yaml's), lag_scale (1.0), spine (false), esp32 (false),
@@ -80,6 +81,7 @@ use sim_parts::car_model::{ActuatorConfig, SpeedLoopProfile};
 use sim_parts::fault::{
     Actuator, ActuatorFaults, ActuatorMode, Change, Fault, Mode, Pedals, Sensor,
 };
+use sim_parts::odometry::{self, front_wheels};
 use sim_parts::sources::{simulated, World};
 use watch_rclrs::Watch;
 
@@ -122,6 +124,18 @@ struct Car {
 }
 
 impl Car {
+    /// The wheels' angle (rad), and the way the car was last told to go (+ forward), which
+    /// is all the sign the real car's wheel sensors have.
+    fn wheels_told(&self) -> (f64, f64) {
+        let steering = self.state.as_ref().map_or(0.0, |s| s.steering);
+        let told = match self.cmd {
+            Some((Cmd::Ego { speed, .. }, _)) => speed,
+            Some((Cmd::Firmware { pedals, .. }, _)) if pedals.reverse => -1.0,
+            _ => 1.0,
+        };
+        (steering, told)
+    }
+
     /// Put `load` on the modelled car: its payload, free wheels on stands, the adaptive
     /// brake on or off. Returns what to log.
     fn set_load(&mut self, load: Load) -> Option<String> {
@@ -218,6 +232,9 @@ fn main() -> Result<()> {
     };
     let wheelbase = number("wheelbase", 1.57)?;
     let speed_variance = number("speed_variance", 0.01)?;
+    let odometry: odometry::Odometry = text("odometry", "exact")?
+        .parse()
+        .map_err(anyhow::Error::msg)?;
     let lidar = flag("lidar", false)?;
     let wheel_radius = number("wheel_radius", 0.15)?;
     let cmd_timeout = number("cmd_timeout", 0.2)?;
@@ -630,7 +647,17 @@ fn main() -> Result<()> {
             let Some((odom_pub, status_pub)) = &odom_pubs else {
                 return;
             };
-            let speed = msg.twist.twist.linear.x;
+            let stamp = msg.header.stamp.clone();
+            let mut speed = msg.twist.twist.linear.x;
+            let mut turn = msg.twist.twist.angular.z;
+            let mut covariance = twist_covariance(speed, speed_variance);
+            if odometry == odometry::Odometry::Car {
+                let (steering, told) = odom_car.lock().map_or((0.0, 0.0), |c| c.wheels_told());
+                speed = front_wheels(speed, steering, told);
+                turn = 0.0;
+                covariance = twist_covariance(speed, speed_variance);
+                covariance[35] = odometry::NO_TURN_RATE;
+            }
             let mut odom = Odometry {
                 header: msg.header.clone(),
                 child_frame_id: "base_link".into(),
@@ -638,13 +665,12 @@ fn main() -> Result<()> {
             };
             odom.header.frame_id = "odom".into();
             odom.twist.twist.linear.x = speed;
-            odom.twist.twist.angular.z = msg.twist.twist.angular.z;
+            odom.twist.twist.angular.z = turn;
             // Wheels that read nothing: the car stands, exactly.
-            odom.twist.covariance = twist_covariance(speed, speed_variance);
+            odom.twist.covariance = covariance;
             for i in [0, 7, 14, 21, 28, 35] {
                 odom.pose.covariance[i] = 1e3;
             }
-            let stamp = msg.header.stamp.clone();
             let faulty = odom_fault
                 .lock()
                 .ok()

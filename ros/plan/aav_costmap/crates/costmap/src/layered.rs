@@ -259,9 +259,7 @@ impl Costmap {
         let all = everything(&master);
         copy_shared(&mut master, &self.master, all);
         for layer in &mut self.layers {
-            let mut g = master.like(layer.default);
-            copy_shared(&mut g, &layer.grid, all);
-            layer.grid = g;
+            layer.reshape(&master, |new, old| copy_shared(new, old, all));
         }
         self.master = master;
         c.window = Some(window);
@@ -481,7 +479,7 @@ impl Costmap {
     /// back with the next update; the sensors' marks only as they see them again.
     pub fn clear(&mut self) {
         for layer in &mut self.layers {
-            layer.grid.data.fill(layer.default);
+            layer.forget();
         }
         self.master.data.fill(default(&self.settings));
         self.whole = true;
@@ -489,7 +487,7 @@ impl Costmap {
 
     fn resize_layers(&mut self) {
         for layer in &mut self.layers {
-            layer.grid = self.master.like(layer.default);
+            layer.reshape(&self.master, |_, _| {});
         }
     }
 
@@ -517,7 +515,7 @@ impl Costmap {
             let (x, y) = (robot.x - w / 2.0, robot.y - h / 2.0);
             self.master.move_origin(x, y, default(&self.settings));
             for layer in &mut self.layers {
-                layer.grid.move_origin(x, y, layer.default);
+                layer.move_origin(x, y);
             }
         }
         let outline = footprint::placed(&self.settings.footprint, robot);
@@ -770,6 +768,7 @@ mod tests {
         Observation {
             origin: [pose.x, pose.y, 0.0],
             points,
+            ..Observation::default()
         }
     }
 

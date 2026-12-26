@@ -24,7 +24,7 @@ builtin_interfaces/Time last_seen   # when the lidar last saw it
 uint32 seen                 # how many clouds it was seen in
 bool radar                  # its speed came from the radar too
 bool coasting               # not seen in the last cloud: moved on its speed (the blind zone)
-bool moved                  # it really moved at least once: its speed sure and over 0.8 m/s for 1 s, 2 m on (not tracker jitter; TODO 0.8 5e)
+bool moved                  # it really moved at least once: its speed sure and over 0.8 m/s for 1 s, 2 m on (not tracker jitter; TODO 0.8 5e); one named a vehicle: 0.3 m/s, 1 m on
 float32 still_for           # s it has stood still: since its last real move, or since first seen if it never moved
 float32 moved_x             # m: where it was last seen moving (NaN: never)
 float32 moved_y             # m

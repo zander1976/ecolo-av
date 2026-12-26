@@ -44,6 +44,9 @@ fn rule(v: &Value) -> StopRule {
         min_score: f(&v["min_score"]),
         hold_s: f(&v["hold_s"]),
         ignore_s: f(&v["ignore_s"]),
+        // The Python stopped at the first picture.
+        needed: 1,
+        within_s: 1.5,
     }
 }
 

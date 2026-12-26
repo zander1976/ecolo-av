@@ -20,7 +20,8 @@
 //!             lidar_gate_m (3.0)
 //!
 //! twist_mux's stop_sign lock (priority 30) holds navigation, the point driver and the AI
-//! slot; never a person or a test. It never expires on silence. It only ever stops the
+//! slot; never a person or a test. It goes on once a close sign was in 3 pictures within
+//! 1.5 s (26 Dec: one bad picture braked the car). It never expires on silence. It only ever stops the
 //! car. The rules are the stop-sign-core crate (no ROS).
 //!
 //! Watching itself (aav_watch): parameters watch, trace, trace_dir, all off by default;
@@ -294,6 +295,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         min_score: p.number("min_score", d.min_score)?,
         hold_s: p.number("hold_s", d.hold_s)?,
         ignore_s: p.number("ignore_s", d.ignore_s)?,
+        ..d
     };
     let forward = p.words("forward_words", &["front", "left", "right"])?;
     let backward = p.words("backward_words", &["rear"])?;

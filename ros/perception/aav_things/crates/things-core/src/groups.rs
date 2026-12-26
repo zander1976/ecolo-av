@@ -10,7 +10,8 @@
 //! ```
 //!
 //! A group with too few cubes is noise; one larger than `max_size` across is a wall or a
-//! building, which the map holds, not the list of things.
+//! building, which the map holds, not the list of things. With `split_gap`, a person beside
+//! it stays a thing ([`GroupShape::split_gap`]; a challenger, off by default).
 //!
 //! Far off, `gap` reaches further along the line of sight (TODO 0.8 row 5a, 19 Dec). The
 //! lidar's beams are `beam_step` apart round; on a surface seen at a glancing angle `g`
@@ -54,6 +55,9 @@ pub struct GroupShape {
     pub graze: f64,
     /// m: the most the gap may reach along the line of sight.
     pub max_reach: f64,
+    /// m: a group too big to be one thing is joined again with this gap, and what stands
+    /// apart from it by more, a person's size, is a thing (0: the whole group is a wall).
+    pub split_gap: f64,
 }
 
 impl Default for GroupShape {
@@ -66,6 +70,7 @@ impl Default for GroupShape {
             beam_step: 0.2_f64.to_radians(),
             graze: 3.5_f64.to_radians(),
             max_reach: 2.0,
+            split_gap: 0.0,
         }
     }
 }
@@ -173,37 +178,65 @@ pub fn group(points: &[[f64; 3]], shape: &GroupShape) -> Vec<Group> {
     }
     groups
         .iter()
-        .filter_map(|members| {
-            let rows: Vec<&[f64; 3]> = members
+        .flat_map(|members| {
+            let rows: Vec<[f64; 3]> = members
                 .iter()
-                .flat_map(|&c| cells[c].1.iter().map(|&i| &points[i]))
+                .flat_map(|&c| cells[c].1.iter().map(|&i| points[i]))
                 .collect();
             if rows.len() < shape.min_cubes {
-                return None;
+                return Vec::new();
             }
-            let fold = |init: f64, pick: fn(f64, f64) -> f64, axis: usize| {
-                rows.iter().map(|p| p[axis]).fold(init, pick)
-            };
-            let low = [
-                fold(f64::INFINITY, f64::min, 0),
-                fold(f64::INFINITY, f64::min, 1),
-            ];
-            let high = [
-                fold(f64::NEG_INFINITY, f64::max, 0),
-                fold(f64::NEG_INFINITY, f64::max, 1),
-            ];
-            let (length, width) = (high[0] - low[0] + shape.size, high[1] - low[1] + shape.size);
-            if length.max(width) > shape.max_size {
-                return None;
+            let whole = outline(&rows, shape);
+            if whole.length.max(whole.width) <= shape.max_size {
+                return vec![whole];
             }
-            Some(Group {
-                x: (low[0] + high[0]) / 2.0,
-                y: (low[1] + high[1]) / 2.0,
-                length,
-                width,
-                height: fold(f64::NEG_INFINITY, f64::max, 2) + shape.size / 2.0,
-                cubes: rows.len(),
-            })
+            if shape.split_gap <= 0.0 {
+                return Vec::new();
+            }
+            small_pieces(&rows, shape)
+        })
+        .collect()
+}
+
+/// The box round `rows` (at least one cube).
+fn outline(rows: &[[f64; 3]], shape: &GroupShape) -> Group {
+    let fold = |init: f64, pick: fn(f64, f64) -> f64, axis: usize| {
+        rows.iter().map(|p| p[axis]).fold(init, pick)
+    };
+    let low = |axis| fold(f64::INFINITY, f64::min, axis);
+    let high = |axis| fold(f64::NEG_INFINITY, f64::max, axis);
+    Group {
+        x: (low(0) + high(0)) / 2.0,
+        y: (low(1) + high(1)) / 2.0,
+        length: high(0) - low(0) + shape.size,
+        width: high(1) - low(1) + shape.size,
+        height: high(2) + shape.size / 2.0,
+        cubes: rows.len(),
+    }
+}
+
+/// A person's size: what is let out of a group too big to be one thing.
+const PERSON_WIDE: f64 = 1.2;
+/// m: and as tall.
+const PERSON_TALL: (f64, f64) = (1.0, 2.25);
+
+/// The person-sized pieces of a group too big to be one thing (a wall, a hedge, a row of
+/// cars), joined again by `split_gap` alone: someone standing beside it (audit 23 Dec: they
+/// went out with the wall). The rest, and every piece of any other size, stays the wall's.
+fn small_pieces(rows: &[[f64; 3]], shape: &GroupShape) -> Vec<Group> {
+    let closer = GroupShape {
+        gap: shape.split_gap,
+        // No longer reach along the sight: a wall seen at a graze would fall to pieces.
+        max_reach: shape.split_gap,
+        max_size: f64::INFINITY,
+        split_gap: 0.0,
+        ..*shape
+    };
+    group(rows, &closer)
+        .into_iter()
+        .filter(|g| {
+            g.length.max(g.width) <= PERSON_WIDE
+                && (PERSON_TALL.0..=PERSON_TALL.1).contains(&g.height)
         })
         .collect()
 }
@@ -275,4 +308,45 @@ pub fn to_frame(groups: &[Group], pose: Pose2) -> Vec<Group> {
             ..*g
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A box of cubes' centres, 0.25 m apart.
+    fn cubes(x: (f64, f64), y: (f64, f64), top: f64) -> Vec<[f64; 3]> {
+        let steps = |(from, to): (f64, f64)| {
+            let n = ((to - from) / 0.25).round() as usize;
+            (0..=n).map(move |i| from + 0.25 * i as f64)
+        };
+        steps(x)
+            .flat_map(|x| steps(y).map(move |y| (x, y)))
+            .flat_map(|(x, y)| steps((0.375, top - 0.125)).map(move |z| [x, y, z]))
+            .collect()
+    }
+
+    #[test]
+    fn a_person_beside_a_long_wall_is_a_thing() {
+        // A 12 m hedge 3 m to the left, someone 0.5 m from it.
+        let mut points = cubes((4.0, 16.0), (3.0, 3.25), 1.5);
+        points.extend(cubes((9.0, 9.25), (2.25, 2.5), 1.75));
+        let shape = GroupShape::default();
+        assert!(
+            group(&points, &shape).is_empty(),
+            "today: gone with the hedge"
+        );
+        let split = GroupShape {
+            split_gap: 0.4,
+            ..shape
+        };
+        let found = group(&points, &split);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!((found[0].x - 9.125).abs() < 1e-9 && (found[0].y - 2.375).abs() < 1e-9);
+        // The hedge alone, or something low beside it: still a wall.
+        assert!(group(&cubes((4.0, 16.0), (3.0, 3.25), 1.5), &split).is_empty());
+        let mut bin = cubes((4.0, 16.0), (3.0, 3.25), 1.5);
+        bin.extend(cubes((9.0, 9.25), (2.25, 2.5), 0.75));
+        assert!(group(&bin, &split).is_empty());
+    }
 }

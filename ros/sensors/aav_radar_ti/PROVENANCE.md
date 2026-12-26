@@ -135,6 +135,7 @@ Where it differs, on purpose:
 | A short point list | its missing points published as zeros | the frame dropped |
 | A bad `roi` | warned (wrong count) or crashed (bad number) | an error at start |
 | Ports | 115200 and 921600, fixed | `command_baud`, `data_baud` (the same defaults); 0 leaves the speed alone, for a pseudo-terminal |
+| A frame's end (26 Dec) | the next frame's magic word: every frame a frame late, stamped "now" | the header's length; the stamp is its first bytes' time |
 
 Kept as it was: the mode test (`'tracking'` before the path's first `.`), tracking mode's
 TI axes (x right, y forward), stopping after 5 s with no frame or more than 20 bad frames

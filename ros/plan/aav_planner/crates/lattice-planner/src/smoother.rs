@@ -4,6 +4,11 @@
 //! pulled straighter (each point towards its neighbours, held to where it was), and its
 //! ends are replaced by the shortest Dubins curve that joins the true start or goal pose,
 //! if one is clear. Smoothing stops as soon as a point would land on an obstacle.
+//!
+//! Differs (26 Dec): Nav2 looks only at the cell under each smoothed point, the rear axle,
+//! and the bumper is 1.7 m ahead of it. Here the whole car is checked at every pose of the
+//! smoothed piece; where it no longer fits, the piece is smoothed again held closer to the
+//! search's path, and if that doesn't fit either it stays as the search found it.
 
 use std::time::Instant;
 
@@ -52,18 +57,26 @@ fn cost_at(grid: &Grid, x: f64, y: f64) -> u8 {
 }
 
 /// Smooth `path` (world poses, m) in place, within `budget` seconds. `radius`: the
-/// turning radius, m. True if every piece converged.
+/// turning radius, m. `fits`: the car fits at a pose (the search's own check). True if
+/// every piece converged, and the car fits along it.
 pub fn smooth(
     path: &mut [Pose],
     grid: &Grid,
     radius: f64,
     settings: &SmootherSettings,
     budget: f64,
+    fits: &dyn Fn(&Pose) -> bool,
 ) -> bool {
     if settings.max_iterations == 0 || path.len() < 3 {
         return false;
     }
     let started = Instant::now();
+    let closer = SmootherSettings {
+        w_data: settings.w_data.max(CLOSER.0),
+        w_smooth: settings.w_smooth.min(CLOSER.1),
+        do_refinement: false,
+        ..*settings
+    };
     let mut ok = true;
     for (start, end) in segments(path) {
         if end - start <= 10 {
@@ -71,17 +84,32 @@ pub fn smooth(
         }
         let piece = &mut path[start..=end];
         let (first, last) = (piece[0], piece[piece.len() - 1]);
-        let left = budget - started.elapsed().as_secs_f64();
-        let mut refinements = 0;
-        let (done, reversing) = smooth_piece(piece, grid, settings, left, &mut refinements);
-        ok &= done;
-        if done {
-            start_boundary(&first, piece, grid, radius, reversing);
-            end_boundary(&last, piece, grid, radius, reversing);
+        let searched = piece.to_vec();
+        // A start in a tight spot may not fit itself: no worse than the search's path.
+        let misfits = |poses: &[Pose]| poses.iter().filter(|p| !fits(p)).count();
+        let allowed = misfits(&searched);
+        let mut good = false;
+        for s in [settings, &closer] {
+            let left = budget - started.elapsed().as_secs_f64();
+            let mut refinements = 0;
+            let (done, reversing) = smooth_piece(piece, grid, s, left, &mut refinements);
+            if done {
+                start_boundary(&first, piece, grid, radius, reversing);
+                end_boundary(&last, piece, grid, radius, reversing);
+            }
+            if misfits(piece) <= allowed {
+                good = done;
+                break;
+            }
+            piece.copy_from_slice(&searched);
         }
+        ok &= good;
     }
     ok
 }
+
+/// The second try's (least `w_data`, most `w_smooth`): held close to the search's path.
+const CLOSER: (f64, f64) = (0.6, 0.1);
 
 /// The path's pieces between changes of direction (index ranges, ends shared).
 fn segments(path: &[Pose]) -> Vec<(usize, usize)> {

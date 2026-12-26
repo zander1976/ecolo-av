@@ -1389,3 +1389,19 @@ def test_ndt_ekf_given_by_hand_wins():
     assert not vehicle.check_ndt_ekf('False', 'm.pcd', True, 'world:=test_lot')[0]
     with pytest.raises(ValueError, match='ndt_ekf:=maybe'):
         vehicle.check_ndt_ekf('maybe', 'm.pcd', True, 'world:=test_lot')
+
+
+def test_our_costmap_knows_where_the_roof_lidar_looks_from():
+    """A low box keeps its mark under the lowest beam: only the roof lidar's own sources."""
+    car = vehicle.load(CONFIG)
+    v, xyz = car['vehicle'], car['sensors']['lidar_link']['xyz']
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    tuned = vehicle.nav2_tuned(nav2, v, radar=True, lidar=True)
+    p = vehicle.costmap_params(tuned, v, radar=True, lidar_xyz=xyz)['local']
+    found = {s['topic']: s for layer in p['layers'] for s in layer['sources']}
+    scan = found['/sensors/lidar/scan']
+    assert scan['eye'] == [float(a) for a in xyz]
+    assert math.isclose(scan['lowest_beam'], math.radians(15.0))
+    assert 'lowest_beam' not in found['/sensors/radar/points']
+    bare = vehicle.costmap_params(tuned, v, radar=True)['local']
+    assert not any('eye' in s for layer in bare['layers'] for s in layer['sources'])

@@ -1627,7 +1627,13 @@ GLOBAL_COSTMAP_TOPICS = {
 }
 
 
-def costmap_params(tuned, v, radar=False, camera=False):
+# The sources that see from the roof lidar: a low thing under its lowest beam keeps its mark
+# (aav_costmap `lowest_beam`). Not the voxel map's cubes: that map does its own clearing.
+ROOF_LIDAR_TOPICS = ('/sensors/lidar/scan', '/perception/voxels/cubes',
+                     '/perception/voxels/ground')
+
+
+def costmap_params(tuned, v, radar=False, camera=False, lidar_xyz=None):
     """
     Return aav_costmap's two blocks, {'local': {...}, 'global': {...}}, from nav2.yaml.
 
@@ -1636,7 +1642,8 @@ def costmap_params(tuned, v, radar=False, camera=False):
     camera_layer, as the launch file's rewrites do for Nav2. Each block holds only what
     our costmap reads, in plain types, with Nav2's defaults filled in: the frame, the
     window, the rates, the car's outline (vehicle.yaml's) and padding, the static map,
-    the inflation, and each enabled obstacle layer with its sources.
+    the inflation, and each enabled obstacle layer with its sources. lidar_xyz: the roof
+    lidar's place (sensors.lidar_link.xyz), for what its lowest beam passes over.
     """
     enabled = {'obstacle_layer': radar, 'camera_layer': camera}
     out = {}
@@ -1680,6 +1687,9 @@ def costmap_params(tuned, v, radar=False, camera=False):
                                         'obstacle_min_range', 'obstacle_max_range',
                                         'raytrace_min_range', 'raytrace_max_range',
                                         'observation_persistence', 'view_angle')}})
+                    if lidar_xyz is not None and s['topic'] in ROOF_LIDAR_TOPICS:
+                        sources[-1].update(lowest_beam=LIDAR_LOWEST_BEAM,
+                                           eye=[float(a) for a in lidar_xyz])
                 spec['layers'].append({
                     'name': plugin,
                     'min_obstacle_height': float(layer.get('min_obstacle_height', 0.0)),

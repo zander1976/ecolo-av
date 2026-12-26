@@ -1,6 +1,18 @@
 //! Nav2's `ObstacleLayer`: each sensor's points mark lethal cells, and each ray from the
 //! sensor to a point clears the cells it passes. The layer keeps its own grid, so a mark
 //! stays until a later ray clears it.
+//!
+//! Differs (26 Dec): with [`Source::lowest_beam`] a ray leaves the mark of something too low
+//! for the lidar to see from here. The roof lidar's lowest beam is 15 degrees down, so it
+//! passes over a 0.6 m box from 4.5 m in; the flat rays then erased the box as the car
+//! closed on it, and the next plan ran through it (audit 23 Dec).
+//!
+//! ```text
+//!   lidar ●───______
+//!         │         ───______  the lowest beam
+//!         │     ▪ box         ───______      under it: the mark stays
+//!   ══════╧═════╧══════════════════════───   road
+//! ```
 
 use crate::cost::{FREE, LETHAL, NO_INFORMATION};
 use crate::footprint;
@@ -29,6 +41,9 @@ pub struct Source {
     pub raytrace_max_range: f64,
     /// A scan's inf means "nothing out to its range": clear the whole ray.
     pub inf_is_valid: bool,
+    /// rad under level: the sensor's lowest beam. A mark whose top is under it from here is
+    /// not cleared. `None` (Nav2's): every ray clears every mark.
+    pub lowest_beam: Option<f64>,
 }
 
 impl Source {
@@ -46,6 +61,7 @@ impl Source {
             raytrace_min_range: 0.0,
             raytrace_max_range: 3.0,
             inf_is_valid: false,
+            lowest_beam: None,
         }
     }
 }
@@ -57,7 +73,19 @@ pub struct Observation {
     pub origin: [f64; 3],
     /// m: its points.
     pub points: Vec<[f64; 3]>,
+    /// m over the road: how high the thing at each point was seen, point by point. Empty:
+    /// not known.
+    pub tops: Vec<f64>,
+    /// m: where its beams start, if not at `origin` (the flat scan's origin is `base_link`,
+    /// its lidar on the roof).
+    pub eye: Option<[f64; 3]>,
 }
+
+/// m a unit of [`ObstacleLayer`]'s tops grid: a byte holds up to 5.1 m.
+const TOP_UNIT: f64 = 0.02;
+/// m a thing's top must stand over the lowest beam before "no return" says it is gone: the
+/// beams' own spacing at the edge, and the body's sway.
+const TOP_MARGIN: f64 = 0.1;
 
 /// A laser scan's points in its own frame, as Nav2 gets them: with `inf_is_valid` an inf
 /// range becomes a point just short of `range_max` (clears, never marks past the marking
@@ -139,6 +167,9 @@ pub struct ObstacleLayer {
     pub grid: Grid,
     /// FREE, or NO_INFORMATION with `track_unknown_space`.
     pub default: u8,
+    /// How high each marked cell's thing was seen ([`TOP_UNIT`]s; 0: not known), where a
+    /// source has a lowest beam.
+    tops: Option<Grid>,
 }
 
 impl ObstacleLayer {
@@ -146,6 +177,7 @@ impl ObstacleLayer {
     #[must_use]
     pub fn new(name: &str, sources: Vec<Source>, like: &Grid, track_unknown: bool) -> Self {
         let default = if track_unknown { NO_INFORMATION } else { FREE };
+        let low = sources.iter().any(|s| s.lowest_beam.is_some());
         Self {
             name: name.to_owned(),
             sources,
@@ -154,7 +186,36 @@ impl ObstacleLayer {
             footprint_clearing: true,
             grid: like.like(default),
             default,
+            tops: low.then(|| like.like(0)),
         }
+    }
+
+    /// The window moves to a corner near (x, y) ([`Grid::move_origin`]).
+    pub fn move_origin(&mut self, x: f64, y: f64) {
+        self.grid.move_origin(x, y, self.default);
+        if let Some(tops) = &mut self.tops {
+            tops.move_origin(x, y, 0);
+        }
+    }
+
+    /// Forget every mark.
+    pub fn forget(&mut self) {
+        self.grid.data.fill(self.default);
+        if let Some(tops) = &mut self.tops {
+            tops.data.fill(0);
+        }
+    }
+
+    /// Onto a grid shaped as `like`, `keep` carrying over what the old and the new share
+    /// (new, old).
+    pub fn reshape(&mut self, like: &Grid, keep: impl Fn(&mut Grid, &Grid)) {
+        let onto = |old: &Grid, fill| {
+            let mut new = like.like(fill);
+            keep(&mut new, old);
+            new
+        };
+        self.grid = onto(&self.grid, self.default);
+        self.tops = self.tops.as_ref().map(|t| onto(t, 0));
     }
 
     /// Take what the sensors saw: `observations[i]` is source i's (its newest, or those
@@ -177,12 +238,20 @@ impl ObstacleLayer {
                 .flat_map(|(s, list)| list.iter().map(move |o| (s, *o)))
         };
         let clears: Vec<_> = seen().filter(|(s, _)| s.clearing).collect();
+        let mut gone = Vec::new();
         for (source, obs) in clears {
-            touched = grid::union(touched, raytrace_free(&mut self.grid, source, obs));
+            let tops = self.tops.as_ref();
+            touched = grid::union(
+                touched,
+                raytrace_free(&mut self.grid, tops, source, obs, &mut gone),
+            );
         }
         let marks: Vec<_> = seen().filter(|(s, _)| s.marking).collect();
         for (source, obs) in marks {
-            for p in obs.points.iter().filter(|p| keeps(source, p)) {
+            for (k, p) in obs.points.iter().enumerate() {
+                if !keeps(source, p) {
+                    continue;
+                }
                 if p[2] > self.max_obstacle_height || p[2] < self.min_obstacle_height {
                     continue;
                 }
@@ -195,7 +264,21 @@ impl ObstacleLayer {
                 }
                 if let Some((cx, cy)) = self.grid.cell(p[0], p[1]) {
                     self.grid.set(cx, cy, LETHAL);
+                    if let (Some(tops), Some(&top)) = (&mut self.tops, obs.tops.get(k)) {
+                        // The highest it was ever seen: close by, the beams meet only a part.
+                        let units = (top / TOP_UNIT).clamp(0.0, 255.0) as u8;
+                        let i = tops.index(cx, cy);
+                        tops.data[i] = tops.data[i].max(units);
+                    }
                     touched = grid::union(touched, Some(Bounds::cell(cx, cy)));
+                }
+            }
+        }
+        // What was cleared and not seen again is gone, its height too.
+        if let Some(tops) = &mut self.tops {
+            for i in gone {
+                if self.grid.data[i] != LETHAL {
+                    tops.data[i] = 0;
                 }
             }
         }
@@ -240,8 +323,15 @@ fn keeps(source: &Source, p: &[f64; 3]) -> bool {
 }
 
 /// Nav2's `raytraceFreespace`: each ray from the sensor, cut at the grid's edge, clears.
-/// Returns the cells it cleared.
-fn raytrace_free(grid: &mut Grid, source: &Source, obs: &Observation) -> Option<Bounds> {
+/// Returns the cells it cleared; the marks among them go in `gone`. A mark too low to be
+/// seen from here (`tops`, [`Source::lowest_beam`]) stays.
+fn raytrace_free(
+    grid: &mut Grid,
+    tops: Option<&Grid>,
+    source: &Source,
+    obs: &Observation,
+    gone: &mut Vec<usize>,
+) -> Option<Bounds> {
     let (ox, oy) = (obs.origin[0], obs.origin[1]);
     let start = grid.cell(ox, oy)?;
     let (gx, gy) = (grid.origin_x, grid.origin_y);
@@ -276,7 +366,22 @@ fn raytrace_free(grid: &mut Grid, source: &Source, obs: &Observation) -> Option<
             grid.raytrace(start, end, max_cells, min_cells, |i| cleared.push(i));
         }
     }
+    if let (Some(tops), Some(beam)) = (tops, source.lowest_beam) {
+        let eye = obs.eye.unwrap_or(obs.origin);
+        cleared.retain(|&i| {
+            let top = f64::from(tops.data[i]) * TOP_UNIT;
+            if grid.data[i] != LETHAL || top == 0.0 {
+                return true;
+            }
+            let (x, y) = grid.centre(i % grid.width, i / grid.width);
+            let away = (x - eye[0]).hypot(y - eye[1]);
+            top > eye[2] - away * beam.tan() + TOP_MARGIN
+        });
+    }
     for &i in &cleared {
+        if grid.data[i] == LETHAL {
+            gone.push(i);
+        }
         grid.data[i] = FREE;
     }
     Bounds::of_indices(cleared, grid.width)
@@ -308,9 +413,54 @@ mod tests {
 
     fn seen(points: Vec<[f64; 3]>) -> Observation {
         Observation {
-            origin: [0.0; 3],
             points,
+            ..Observation::default()
         }
+    }
+
+    /// The scan's view from the roof lidar, 1.8 m up, of a thing `top` m high.
+    fn from_the_roof(points: Vec<[f64; 3]>, top: f64) -> Observation {
+        Observation {
+            tops: vec![top; points.len()],
+            points,
+            eye: Some([0.0, 0.0, 1.8]),
+            ..Observation::default()
+        }
+    }
+
+    #[test]
+    fn a_low_box_stays_marked_under_the_lowest_beam() {
+        let g = Grid::new((-10.0, -10.0), 0.1, 200, 200, FREE);
+        let source = Source {
+            lowest_beam: Some(15.0_f64.to_radians()),
+            ..lidar()
+        };
+        let mut l = ObstacleLayer::new("lidar_layer", vec![source], &g, false);
+        let at = |l: &ObstacleLayer, x: f64| l.grid.cost_at(x + 0.05, 0.05, 0);
+        let empty = from_the_roof(vec![[14.9, 0.0, 0.0]], 0.0);
+        // A 0.6 m box 3 m off: every beam passes over it, so nothing there says nothing.
+        l.update(&[vec![&from_the_roof(vec![[3.0, 0.0, 0.0]], 0.6)]], &[]);
+        l.update(&[vec![&empty]], &[]);
+        assert_eq!(at(&l, 3.0), LETHAL);
+        // The window moves: its height goes with it.
+        l.move_origin(-9.0, -10.0);
+        l.update(&[vec![&empty]], &[]);
+        assert_eq!(at(&l, 3.0), LETHAL);
+        // A person's height there would be seen: gone, they walked on.
+        l.update(&[vec![&from_the_roof(vec![[3.0, 0.0, 0.0]], 1.7)]], &[]);
+        l.update(&[vec![&empty]], &[]);
+        assert_eq!(at(&l, 3.0), FREE);
+        // And the height went with them: a low thing next, then nothing.
+        l.update(&[vec![&from_the_roof(vec![[3.0, 0.0, 0.0]], 0.6)]], &[]);
+        l.update(&[vec![&empty]], &[]);
+        assert_eq!(at(&l, 3.0), LETHAL);
+        // The low box 8 m off is in the beams: taken away, it is gone.
+        l.update(&[vec![&from_the_roof(vec![[8.0, 0.0, 0.0]], 0.6)]], &[]);
+        l.update(&[vec![&empty]], &[]);
+        assert_eq!(at(&l, 8.0), FREE);
+        // Asked to forget (the navigator's recovery): it does.
+        l.forget();
+        assert_eq!(at(&l, 3.0), FREE);
     }
 
     #[test]

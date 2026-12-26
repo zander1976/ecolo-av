@@ -93,7 +93,7 @@ that renders sensors (road, test_lot, campus). Gazebo's old topic names are in
 |---|---|---|---|---|
 | IMU | `/sensors/imu/data_raw` (then the filter: `/sensors/imu/data`) | 50 Hz | gyro 0.02 rad/s, accel 0.2 m/s² | all |
 | GPS | `/sensors/gps/fix` | 5 Hz | 0.5 m across, 1 m up | all |
-| Wheel speed | `/vehicle/odom` (speed only, like the spine's) | 50 Hz | none | all |
+| Wheel speed | `/vehicle/odom` (speed only, like the spine's; `odometry:=car`: as today's car reads it) | 50 Hz | none; `sensor_noise:=measured`: whole pulses, 0.28 m/s apart | all |
 | Car status | `/vehicle/status` (computer mode, armed) | 50 Hz | none | all |
 | Front camera | `/sensors/camera/front_left/image_raw`, `.../camera_info` | 10 Hz | none | road |
 | Front right camera | `/sensors/camera/front_right/image_raw`, `.../camera_info` | 10 Hz | none | road |
@@ -424,6 +424,18 @@ pixi run sim-check --spine                        # and the spine in the loop: i
 It starts the road world without a window, on a private ROS domain,
 on this computer only. The launch log goes to `/tmp/aav-sim-check.log`.
 
+#### An honest car (26 Dec)
+
+A test on perfect sensors, with the very car the stack was told about, proves little. So a
+scored run is harder than `virtualcar`:
+
+| What | How | Default |
+|---|---|---|
+| **The sensors' noise** | as measured; a new seed each launch, printed. `AAV_NOISE_SEED=<seed>`: that run again. `AAV_SENSOR_NOISE=plain`: as the older scores | on |
+| **A car nobody was told about** | `AAV_HIDDEN_CAR=draw`: its throttle, brake and steering drawn round `vehicle.yaml`'s; a seed instead of `draw`: that car again | off |
+| **Today's car in the loop** | `--esp32 open` (or `pi`): the ESP32's own code, stood in for | off |
+| **Its odometry** | `--launch odometry:=car`: the front wheels' mean, no turn rate | off |
+
 Its runs in Gazebo, 15-24 Oct (every check passing by 24 Oct, three times out of three):
 [the log](history/simulation-log.md#sim-checks-runs-15-24-oct-gazebo).
 
@@ -525,9 +537,15 @@ speed that looks like a car at a steady speed. `wheel_check.py` cross-checks the
 
 | Against | How | Catches |
 |---|---|---|
-| The IMU's acceleration | over 1.5 s: the wheels' change in speed vs the forward acceleration, added up | a frozen speed while the car speeds up or brakes |
-| The IMU's gyro | over 1.5 s: the mean turn rates | a frozen turn rate while the car steers |
+| The IMU's acceleration | over 3 s: the wheels' change in speed, its first half's mean to its second's, vs the forward acceleration, added up | a frozen speed while the car speeds up or brakes |
+| The IMU's gyro | over the newest 1.5 s: the mean turn rates | a frozen turn rate while the car steers |
 | The GPS | over 10 s: the speed of a line fitted to the fixes vs one fitted to where the wheels say the car went | a speed that **stays** wrong |
+
+**Why halves (26 Dec):** the car's wheels give 8 pulses a turn, so their speed moves in
+steps of 0.28 m/s. The check used to compare two instants, 1.5 s apart, with a limit of
+0.3 m/s. With the simulator's wheels read the same way (`sensor_noise:=measured`), normal
+driving latched DISAGREE, and the car would have done the same. Now the steps average out;
+a wheel that freezes as the car changes speed is caught in up to 2.5 s instead of about 1.4 s.
 
 Any gap over its limit (0.3 m/s, 0.15 rad/s, 0.15 m/s) for 1 s is **DISAGREE**, latched
 until `pixi run sim-fault clear`. Wheels frozen at a speed the car really keeps are still

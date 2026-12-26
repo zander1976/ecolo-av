@@ -177,7 +177,9 @@ impl StopLines {
         }
     }
 
-    /// The unserved lines' `left`s (m from the car to its stop), nearest first.
+    /// The unserved lines' `left`s (m from the car to its stop), nearest first. `free`: the
+    /// way across is free for as long as the crossing takes (`paths::CrossingGap`); until
+    /// it is, the line isn't served and the car stands at it.
     pub fn update(
         &mut self,
         now: f64,
@@ -185,6 +187,7 @@ impl StopLines {
         car: Option<Point>,
         speed: Option<f64>,
         front: f64,
+        free: bool,
     ) -> Vec<f64> {
         let s = self.s;
         let Some((x, y)) = car.filter(|_| plan.len() >= 2) else {
@@ -222,7 +225,7 @@ impl StopLines {
         match nearest {
             Some((k, left)) if left.abs() <= s.near && speed.is_some_and(|v| v.abs() < s.still) => {
                 let since = *self.still_since.get_or_insert(now);
-                if now - since >= s.dwell {
+                if now - since >= s.dwell && free {
                     self.served.push(ahead[k].1);
                     self.still_since = None;
                     ahead.remove(k);
@@ -247,34 +250,59 @@ mod tests {
         // One on the way at x = 20, one 10 m off it.
         lines.set_lines(vec![(20.0, 0.5), (40.0, 10.0)]);
         let front = 2.0;
-        let lefts = lines.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front);
+        let lefts = lines.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front, true);
         assert_eq!(lefts.len(), 1);
         assert!((lefts[0] - 13.0).abs() < 1e-9, "{lefts:?}");
         // At the line, standing: still there until 2 s have passed, then gone.
         let at = Some((17.8, 0.0));
-        assert_eq!(lines.update(1.0, &plan, at, Some(0.0), front).len(), 1);
-        assert_eq!(lines.update(2.9, &plan, at, Some(0.0), front).len(), 1);
-        assert!(lines.update(3.0, &plan, at, Some(0.0), front).is_empty());
+        assert_eq!(
+            lines.update(1.0, &plan, at, Some(0.0), front, true).len(),
+            1
+        );
+        assert_eq!(
+            lines.update(2.9, &plan, at, Some(0.0), front, true).len(),
+            1
+        );
+        assert!(lines
+            .update(3.0, &plan, at, Some(0.0), front, true)
+            .is_empty());
         // Driving off: still served, then forgotten 30 m on (the line behind is off the
         // plan's end there, so not a stop).
         assert!(lines
-            .update(4.0, &plan, Some((25.0, 0.0)), Some(2.0), front)
+            .update(4.0, &plan, Some((25.0, 0.0)), Some(2.0), front, true)
             .is_empty());
         assert!(lines
-            .update(9.0, &plan, Some((52.0, 0.0)), Some(2.0), front)
+            .update(9.0, &plan, Some((52.0, 0.0)), Some(2.0), front, true)
             .is_empty());
         // A creep that never stands still is never served.
         let mut creep = StopLines::new(StopLineSettings::default());
         creep.set_lines(vec![(20.0, 0.0)]);
         for i in 0..100 {
-            let got = creep.update(f64::from(i) * 0.1, &plan, at, Some(0.2), front);
+            let got = creep.update(f64::from(i) * 0.1, &plan, at, Some(0.2), front, true);
             assert_eq!(got.len(), 1);
         }
         // No plan or no pose: nothing.
         assert!(creep
-            .update(11.0, &plan[..1], at, Some(0.0), front)
+            .update(11.0, &plan[..1], at, Some(0.0), front, true)
             .is_empty());
-        assert!(creep.update(11.0, &plan, None, Some(0.0), front).is_empty());
+        assert!(creep
+            .update(11.0, &plan, None, Some(0.0), front, true)
+            .is_empty());
+    }
+
+    #[test]
+    fn the_car_stands_at_its_line_until_the_way_across_is_free() {
+        let plan: Vec<Point> = (0..=60).map(|i| (f64::from(i), 0.0)).collect();
+        let mut lines = StopLines::new(StopLineSettings::default());
+        lines.set_lines(vec![(20.0, 0.0)]);
+        let mut at = |now, free| {
+            let car = Some((17.8, 0.0));
+            lines.update(now, &plan, car, Some(0.0), 2.0, free).len()
+        };
+        assert_eq!(at(0.0, false), 1);
+        assert_eq!(at(9.0, false), 1);
+        assert_eq!(at(9.1, true), 0);
+        assert_eq!(at(9.2, false), 0, "served: it is on its way");
     }
 
     #[test]
@@ -298,13 +326,18 @@ mod tests {
             },
         ]);
         let front = 2.0;
-        let lefts = lines.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front);
+        let lefts = lines.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front, true);
         assert_eq!(lefts.len(), 1, "{lefts:?}");
         assert!((lefts[0] - 13.0).abs() < 1e-9, "{lefts:?}");
         // Stood at it 2 s: served, as a route line is.
         let at = Some((17.8, 0.0));
-        assert_eq!(lines.update(1.0, &plan, at, Some(0.0), front).len(), 1);
-        assert!(lines.update(3.0, &plan, at, Some(0.0), front).is_empty());
+        assert_eq!(
+            lines.update(1.0, &plan, at, Some(0.0), front, true).len(),
+            1
+        );
+        assert!(lines
+            .update(3.0, &plan, at, Some(0.0), front, true)
+            .is_empty());
         // The same line from the route and the map is one line.
         let mut both = StopLines::new(StopLineSettings::default());
         both.set_lines(vec![(20.0, -1.5)]);
@@ -313,7 +346,7 @@ mod tests {
             heading: 0.0,
         }]);
         assert_eq!(
-            both.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front)
+            both.update(0.0, &plan, Some((5.0, 0.0)), Some(2.0), front, true)
                 .len(),
             1
         );
@@ -337,7 +370,7 @@ mod tests {
         // The camera stopped the car 3.5 m short of the first line: it is served, the next
         // (18 m on) is not.
         lines.serve_near(&plan, (14.5, 0.0), front);
-        let lefts = lines.update(0.0, &plan, Some((14.5, 0.0)), Some(0.0), front);
+        let lefts = lines.update(0.0, &plan, Some((14.5, 0.0)), Some(0.0), front, true);
         assert_eq!(lefts.len(), 1, "{lefts:?}");
         assert!((lefts[0] - 23.5).abs() < 1e-9, "{lefts:?}");
     }

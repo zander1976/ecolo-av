@@ -12,6 +12,7 @@
 //! | [`imu`] | `sim_imu`'s covariances (a sensor model file's too), the acceleration from the odometry | `imu.py`, `aav_description/sensor_models.py` (the IMU's half) |
 //! | [`sources`] | what `/system/source` announces | `sources.py` |
 //! | [`car`] | `sim_adapter`'s car: the actuator model (`Actuators`, `Ideal`), the overrides, free wheels, the wheels, the odometry's covariance | `sim_adapter.py`, `jacks.py`, `wheels.py`, `actuator_overrides.py`, `car_model.py`'s `Actuators` |
+//! | [`odometry`] | the real car's wheel odometry: the front wheels, no sign, no turn rate | new (26 Dec) |
 //! | [`battery`] | the bench's battery: a steady drain | `aav_bench/models.py` `battery_voltage` |
 //!
 //! Units: m, m/s, rad, s.
@@ -22,6 +23,7 @@ pub mod car;
 pub mod fault;
 pub mod gps;
 pub mod imu;
+pub mod odometry;
 pub mod radar;
 pub mod sources;
 

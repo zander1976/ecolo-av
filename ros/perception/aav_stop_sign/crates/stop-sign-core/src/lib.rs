@@ -1,8 +1,9 @@
 //! When to stop for a stop sign, from the detector's boxes. No ROS here. The Rust twin of
 //! `stop_sign.py` (`aav_stop_sign/` here, with `labels.py`'s `normal_label`, `is_optical`).
 //!
-//! A sign counts once it is close enough and its score good enough. How close comes from
-//! its box's height and the camera's lens, a pinhole camera:
+//! A sign counts once it is close enough and its score good enough, in `needed` pictures
+//! within `within_s`: one bad picture is no reason to brake (audit 23 Dec). How close comes
+//! from its box's height and the camera's lens, a pinhole camera:
 //!
 //! ```text
 //! distance = focal_px x sign_height_m / box_height_px
@@ -60,6 +61,10 @@ pub struct StopRule {
     pub hold_s: f64,
     /// s of signs ignored after, to drive past it.
     pub ignore_s: f64,
+    /// The pictures a close sign must be in...
+    pub needed: usize,
+    /// s: ... within this long. From any front camera: often only one of them sees it.
+    pub within_s: f64,
 }
 
 impl Default for StopRule {
@@ -71,6 +76,8 @@ impl Default for StopRule {
             min_score: 0.5,
             hold_s: 4.0,
             ignore_s: 10.0,
+            needed: 3,
+            within_s: 1.5,
         }
     }
 }
@@ -128,6 +135,8 @@ pub struct StopSignWatcher {
     pub rule: StopRule,
     state: State,
     since: Option<f64>,
+    /// s: the pictures a close sign was in, the last `within_s`.
+    close: Vec<f64>,
 }
 
 impl StopSignWatcher {
@@ -138,6 +147,7 @@ impl StopSignWatcher {
             rule,
             state: State::Clear,
             since: None,
+            close: Vec::new(),
         }
     }
 
@@ -163,8 +173,14 @@ impl StopSignWatcher {
     /// stopped.
     pub fn update(&mut self, boxes: &[Sighting<'_>], now: f64, focal_px: Option<f64>) -> bool {
         let since = self.since.unwrap_or(now);
+        // A clock that went back (a bag played again) forgets them too.
+        let within = self.rule.within_s;
+        self.close.retain(|t| (0.0..=within).contains(&(now - t)));
+        if self.close_sign(boxes, focal_px) {
+            self.close.push(now);
+        }
         match self.state {
-            State::Clear if self.close_sign(boxes, focal_px) => {
+            State::Clear if self.close.len() >= self.rule.needed.max(1) => {
                 self.state = State::Stopping;
                 self.since = Some(now);
             }
@@ -175,6 +191,7 @@ impl StopSignWatcher {
             State::Passing if now - since >= self.rule.ignore_s => {
                 self.state = State::Clear;
                 self.since = None;
+                self.close.clear();
             }
             _ => {}
         }
@@ -281,6 +298,7 @@ mod tests {
     fn holds_then_lets_go_and_ignores_the_same_sign() {
         let rule = StopRule {
             stop_distance_m: 3.5,
+            needed: 1,
             ..StopRule::default()
         };
         let mut w = StopSignWatcher::new(rule);
@@ -303,6 +321,34 @@ mod tests {
         let (fwd, back) = (words(&["front", "left", "right"]), words(&["rear"]));
         assert!(facing_forward("camera_front_left_link", &fwd, &back));
         assert!(!facing_forward("camera_rear_left_link", &fwd, &back));
+    }
+
+    #[test]
+    fn one_picture_of_a_sign_doesnt_stop_the_car_and_three_do() {
+        let sign = [Sighting {
+            label: "stop sign",
+            score: 0.9,
+            height: 80.0,
+            centre: 320.0,
+        }];
+        let mut w = StopSignWatcher::new(StopRule::default());
+        assert!(!w.update(&sign, 0.0, None));
+        // The other front camera's pictures, with no sign, between them.
+        assert!(!w.update(&[], 0.05, None));
+        assert!(!w.update(&sign, 0.1, None));
+        assert!(!w.tick(0.15));
+        assert!(w.update(&sign, 0.2, None));
+        // Two, and a third too late.
+        let mut w = StopSignWatcher::new(StopRule::default());
+        for (t, stops) in [
+            (0.0, false),
+            (0.1, false),
+            (2.0, false),
+            (2.1, false),
+            (2.2, true),
+        ] {
+            assert_eq!(w.update(&sign, t, None), stops, "{t}");
+        }
     }
 
     #[test]

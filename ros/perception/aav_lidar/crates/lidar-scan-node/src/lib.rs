@@ -8,7 +8,7 @@ use std::{sync::Arc, time::Duration};
 use anyhow::{bail, Context as _, Result};
 use lidar_scan::{
     cloud::{self, CloudView, Field},
-    flatten, Body, Mount, Point, ScanShape,
+    flatten, tops, Body, Mount, Point, ScanShape,
 };
 use rclrs::*;
 use ros_env::sensor_msgs::msg::{LaserScan, PointCloud2};
@@ -78,6 +78,9 @@ impl LidarScan {
         };
         let base: Vec<Point> = points.iter().map(|p| self.mount.to_base(p)).collect();
         let s = &self.shape;
+        let ranges = flatten(&base, s);
+        // How high each direction's thing stands (m), in the field a laser has no use for here.
+        let heights = tops(&base, s, &ranges);
         // LaserScan's numbers are float32, as the Python's message makes them.
         let scan = LaserScan {
             header: Header {
@@ -91,8 +94,8 @@ impl LidarScan {
             scan_time: self.scan_time as f32,
             range_min: s.range_min as f32,
             range_max: s.range_max as f32,
-            ranges: flatten(&base, s).into_iter().map(|r| r as f32).collect(),
-            intensities: Vec::new(),
+            ranges: ranges.into_iter().map(|r| r as f32).collect(),
+            intensities: heights.into_iter().map(|h| h as f32).collect(),
         };
         if let Err(e) = self.scan.publish(scan) {
             log_warn!(self.logger.throttle(WARN_EVERY), "/sensors/lidar/scan: {e}");

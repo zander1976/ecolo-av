@@ -206,6 +206,15 @@ impl Default for TrafficSettings {
     }
 }
 
+impl TrafficSettings {
+    /// Whether a thing this big (m) has a person's shape: narrow, and as tall as one.
+    #[must_use]
+    pub fn person_shaped(&self, length: f64, width: f64, height: f64) -> bool {
+        length.max(width) <= self.person_width
+            && (self.person_height.0..=self.person_height.1).contains(&height)
+    }
+}
+
 /// One thing that stands (not the moving hold's), in base_link.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Standing {
@@ -250,12 +259,7 @@ impl Standing {
     fn seen_as(&self, s: &TrafficSettings) -> Kind {
         let side = self.length.max(self.width);
         match self.kind {
-            Kind::Unknown
-                if side <= s.person_width
-                    && (s.person_height.0..=s.person_height.1).contains(&self.height) =>
-            {
-                Kind::Person
-            }
+            Kind::Unknown if s.person_shaped(self.length, self.width, self.height) => Kind::Person,
             Kind::Unknown if side >= s.maybe_vehicle => Kind::Vehicle,
             kind => kind,
         }

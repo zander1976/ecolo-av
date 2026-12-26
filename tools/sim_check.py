@@ -362,6 +362,7 @@ from aav_sim_models.faults import ACTUATOR_NODE, NODES as FAULT_NODES  # noqa: E
 from ackermann_msgs.msg import AckermannDriveStamped  # noqa: E402
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus  # noqa: E402
 from geometry_msgs.msg import PoseStamped, TwistStamped  # noqa: E402
+import hidden_car  # noqa: E402
 from nav2_msgs.action import NavigateToPose  # noqa: E402
 from nav2_msgs.msg import CollisionMonitorState  # noqa: E402
 from nav_msgs.msg import OccupancyGrid, Odometry, Path  # noqa: E402
@@ -2670,7 +2671,8 @@ CAMERAS = True        # --no-cameras: none drawn (Ravensim on a computer with no
 
 # Launch arguments every session adds: plain pictures and no season, the same whatever
 # the date (29 Nov); then --speed-loop's, --simulator's.
-EVERY_RUN = ['graphics:=simple', 'season:=none', *run_noise.launch_args()]
+EVERY_RUN = ['graphics:=simple', 'season:=none', *run_noise.launch_args(),
+             *hidden_car.launch_args(vehicle.load()['actuators'])]
 SIMULATOR = None      # --simulator ravensim (the only one); sim.launch.py's default (main)
 # What runs: sim.launch.py's default stack (ours, stacks.DEFAULT), or --stack's, with any
 # --navigator, --costmap, --planner or --tracker on top (main works it out again).

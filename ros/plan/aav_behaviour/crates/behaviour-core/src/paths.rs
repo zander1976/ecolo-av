@@ -553,6 +553,68 @@ pub fn moving_near(
     nearest
 }
 
+/// The gap a car stopped at a stop line waits for before it crosses (audit 23 Dec: it looked
+/// 3 s ahead, and at 0.3 m/s an 8 m junction takes it 30). m, m/s, s.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CrossingGap {
+    /// m from the line until the car is out of the junction, its own length included.
+    pub length: f64,
+    /// s more than the crossing takes.
+    pub margin: f64,
+    /// s: it never looks further ahead than this; a straight guess is worth nothing there.
+    pub longest: f64,
+    /// m/s: only what moves faster than a walk counts this far ahead. People are the
+    /// person stop's, and anything slower the moving hold's.
+    pub fastest_walk: f64,
+}
+
+impl Default for CrossingGap {
+    fn default() -> Self {
+        CrossingGap {
+            length: 10.0,
+            margin: 2.0,
+            longest: 30.0,
+            fastest_walk: 2.0,
+        }
+    }
+}
+
+impl CrossingGap {
+    /// s: how long the way must stay free for a car that crosses at `speed` (m/s).
+    #[must_use]
+    pub fn time(&self, speed: f64) -> f64 {
+        py_min(self.length / py_max(speed, 0.1) + self.margin, self.longest)
+    }
+
+    /// Whether nothing now in `things` (odom) would be on the road's next `length` m
+    /// before a car crossing at `speed` is off them. The lidar sees about 30 m: a fast car
+    /// from further is not in `things`, so at a crawl this alone is no reason to go.
+    #[must_use]
+    pub fn free(
+        &self,
+        things: &[Seen],
+        car: Car,
+        front: f64,
+        road: &[Point],
+        half_width: f64,
+        speed: f64,
+    ) -> bool {
+        let fast: Vec<Seen> = things
+            .iter()
+            .filter(|t| hypot(t.vx, t.vy) > self.fastest_walk)
+            .copied()
+            .collect();
+        let look = Nearby {
+            radius: 0.0,
+            within: self.time(speed),
+            ahead: front + self.length,
+            across: f64::INFINITY,
+            ..Nearby::default()
+        };
+        moving_near(&fast, car, front, road, half_width, look).is_infinite()
+    }
+}
+
 /// How the oncoming lane is checked before a pass (`oncoming_near`). m/s, s, m.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Oncoming {
@@ -612,6 +674,15 @@ pub const SETTLED_CLOUDS: u32 = 20;
 /// s a thing once counted as oncoming stays counted (`as_oncoming`'s `recent`).
 pub const ONCOMING_KEEP: f64 = 5.0;
 
+/// One thing the oncoming check counts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Coming {
+    /// Surely moving: met or missed by its own speed.
+    Sure(Seen),
+    /// Not known yet: it may be coming at any speed, so a pass into its lane waits.
+    Unsure(Seen),
+}
+
 /// One thing as the oncoming check takes it (Ben, 19 Dec: "unsure = wait"), or none.
 ///
 /// A pass must not begin before the car knows what the oncoming lane holds: the moving
@@ -621,39 +692,45 @@ pub const ONCOMING_KEEP: f64 = 5.0;
 ///
 /// | the thing | taken as |
 /// |---|---|
-/// | sure to be moving | itself |
-/// | coming towards the car faster than [`MOVING`], not yet sure | coming at `moving` at least |
-/// | seen in fewer than [`SETTLED_CLOUDS`] clouds (its speed not settled) | coming at `moving` |
-/// | counted in the last [`ONCOMING_KEEP`] s (`recent`) | coming at `moving` |
+/// | sure to be moving | sure: its own speed |
+/// | coming towards the car faster than [`MOVING`], not yet sure | unsure |
+/// | seen in fewer than [`SETTLED_CLOUDS`] clouds (its speed not settled) | unsure |
+/// | counted in the last [`ONCOMING_KEEP`] s (`recent`) | unsure |
 /// | anything else (parked, going away) | none |
+///
+/// Until 26 Dec an unsure one was given `Oncoming::moving` (1 m/s): a car first seen 28 m
+/// on, doing 6 m/s, was "missed" for its first 2 s (audit 23 Dec).
 ///
 /// `recent` keeps a thing counted through a dip in the tracker's speed: one dip let the
 /// hold go for 3 s and the car crept 1.01 m out (21 Dec, Ravensim).
-/// `yaw`: the car's heading (odom), "towards" is against it. `seen`: the clouds it was in.
+/// `heading`: the road's where the thing is (odom, [`road_heading`]); "towards" is against
+/// it. `seen`: the clouds it was in.
 #[must_use]
-pub fn as_oncoming(
-    t: &Seen,
-    sure: bool,
-    seen: u32,
-    recent: bool,
-    yaw: f64,
-    check: &Oncoming,
-) -> Option<Seen> {
+pub fn as_oncoming(t: &Seen, sure: bool, seen: u32, recent: bool, heading: f64) -> Option<Coming> {
     if sure {
-        return Some(*t);
+        return Some(Coming::Sure(*t));
     }
-    let (c, s) = (yaw.cos(), yaw.sin());
+    let (s, c) = heading.sin_cos();
     let towards = -(c * t.vx + s * t.vy);
-    if towards <= MOVING && seen >= SETTLED_CLOUDS && !recent {
-        return None;
+    (towards > MOVING || seen < SETTLED_CLOUDS || recent).then_some(Coming::Unsure(*t))
+}
+
+/// rad, odom: the way the road runs where it passes nearest (x, y) (odom). `road`: its line
+/// in base_link; with none, the car's own heading. Round a bend "towards us" is against
+/// this, not against the car's heading: 70 degrees round, that read a third of an oncoming
+/// car's speed, and past 78 none (audit 23 Dec).
+#[must_use]
+pub fn road_heading(road: &[Point], car: Car, x: f64, y: f64) -> f64 {
+    let (cx, cy, yaw) = car;
+    if road.len() < 2 {
+        return yaw;
     }
-    // Coming at the slowest speed the check counts, or faster if it already is.
-    let speed = py_max(towards, check.moving);
-    Some(Seen {
-        vx: -c * speed,
-        vy: -s * speed,
-        ..*t
-    })
+    let (s, c) = yaw.sin_cos();
+    let (dx, dy) = (x - cx, y - cy);
+    let (px, py) = (c * dx + s * dy, -s * dx + c * dy);
+    let total = path_left(road, road[0].0, road[0].1).0;
+    let (_, _, hx, hy) = point_at(road, total - path_left(road, px, py).0);
+    yaw + hy.atan2(hx)
 }
 
 /// The metres to the nearest oncoming thing that a pass would meet, or infinity
@@ -661,14 +738,15 @@ pub fn as_oncoming(
 ///
 /// `car`: (x, y, yaw) in odom, as the things are. `road`: the road ahead's line in
 /// base_link, from the car; `stretch`: (m along it) where it is in the oncoming lane
-/// (`lanes::pass_stretch`). A thing coming towards the car at least `moving` m/s, beside
-/// the line (`left`, `right`; past its end, `reach` m more of it straight on) and no nearer
+/// (`lanes::pass_stretch`). A thing coming along the road at least `moving` m/s (against
+/// the road's heading where it is), beside the line (`left`, `right`; past its end, `reach` m more of it straight on) and no nearer
 /// than where the pass starts, is met if it would reach
 /// the pass's end before the car is back in its lane there and `margin` s more: the car
-/// drives the pass at its speed, at least `pass_speed`.
+/// drives the pass at its speed, at least `pass_speed`. An unsure one there is always met:
+/// the pass waits until it is known.
 #[must_use]
 pub fn oncoming_near(
-    things: &[Seen],
+    things: &[Coming],
     car: Car,
     road: &[Point],
     stretch: (f64, f64),
@@ -691,13 +769,13 @@ pub fn oncoming_near(
     let (c, s) = (yaw.cos(), yaw.sin());
     let clear = s1 / py_max(speed, check.pass_speed) + check.margin;
     let mut nearest = f64::INFINITY;
-    for t in things {
+    for thing in things {
+        let (t, sure) = match thing {
+            Coming::Sure(t) => (t, true),
+            Coming::Unsure(t) => (t, false),
+        };
         let (dx, dy) = (t.x - cx, t.y - cy);
         let (px, py) = (c * dx + s * dy, -s * dx + c * dy);
-        let vx = c * t.vx + s * t.vy;
-        if vx > -check.moving {
-            continue;
-        }
         let along = total - path_left(&line, px, py).0;
         // m left of the line (- right): across its heading at the thing's foot.
         let (fx, fy, hx, hy) = point_at(&line, along);
@@ -706,7 +784,11 @@ pub fn oncoming_near(
         if left > check.left + size || left < -check.right - size || along < s0 || along >= total {
             continue;
         }
-        if py_max(0.0, along - s1) / -vx < clear {
+        // Along the road where it is, not along the car.
+        let (vx, vy) = (c * t.vx + s * t.vy, -s * t.vx + c * t.vy);
+        let towards = -(vx * hx + vy * hy);
+        let met = towards >= check.moving && py_max(0.0, along - s1) / towards < clear;
+        if !sure || met {
             nearest = py_min(nearest, along);
         }
     }
@@ -1030,39 +1112,74 @@ mod tests {
         let check = Oncoming::default();
         // The pass ends 20 m on: standing, 20 s at 1 m/s + 2 s. A car 50 m on at 5 m/s
         // reaches its end in 6 s: met. At 200 m on it would take 36 s: missed.
-        let met = oncoming_near(&[at(50.0, -5.0)], car, &road, (8.0, 20.0), 0.0, check);
+        let met = oncoming_near(
+            &[Coming::Sure(at(50.0, -5.0))],
+            car,
+            &road,
+            (8.0, 20.0),
+            0.0,
+            check,
+        );
         assert!((met - 50.0).abs() < 1e-9, "{met}");
-        let far = oncoming_near(&[at(200.0, -5.0)], car, &road, (8.0, 20.0), 0.0, check);
+        let far = oncoming_near(
+            &[Coming::Sure(at(200.0, -5.0))],
+            car,
+            &road,
+            (8.0, 20.0),
+            0.0,
+            check,
+        );
         assert!(far.is_infinite());
         // Going the car's way, standing, or behind where the pass starts: never met.
         for t in [at(30.0, 5.0), at(30.0, 0.0), at(5.0, -5.0)] {
-            assert!(oncoming_near(&[t], car, &road, (8.0, 20.0), 0.0, check).is_infinite());
+            assert!(
+                oncoming_near(&[Coming::Sure(t)], car, &road, (8.0, 20.0), 0.0, check)
+                    .is_infinite()
+            );
         }
         // Off to the side (another road): not in the lane.
         let side = Seen {
             y: 9.0,
             ..at(30.0, -5.0)
         };
-        assert!(oncoming_near(&[side], car, &road, (8.0, 20.0), 0.0, check).is_infinite());
+        assert!(
+            oncoming_near(&[Coming::Sure(side)], car, &road, (8.0, 20.0), 0.0, check).is_infinite()
+        );
         // Faster through the pass, the gap is enough: 20 m at 4 m/s = 5 s + 2 s < 30 m / 4.
-        let gap = oncoming_near(&[at(50.0, -1.0)], car, &road, (8.0, 20.0), 4.0, check);
+        let gap = oncoming_near(
+            &[Coming::Sure(at(50.0, -1.0))],
+            car,
+            &road,
+            (8.0, 20.0),
+            4.0,
+            check,
+        );
         assert!(gap.is_infinite());
         // Past the line's end (a goal near), it runs on straight: still met. To the right
         // (the car's own side's verge): not the oncoming lane.
         let short: Vec<Point> = (0..=30).map(|i| (f64::from(i), 0.0)).collect();
-        let met = oncoming_near(&[at(50.0, -5.0)], car, &short, (8.0, 20.0), 0.0, check);
+        let met = oncoming_near(
+            &[Coming::Sure(at(50.0, -5.0))],
+            car,
+            &short,
+            (8.0, 20.0),
+            0.0,
+            check,
+        );
         assert!((met - 50.0).abs() < 1e-9, "{met}");
         let right = Seen {
             y: -3.0,
             ..at(50.0, -5.0)
         };
-        assert!(oncoming_near(&[right], car, &short, (8.0, 20.0), 0.0, check).is_infinite());
+        assert!(
+            oncoming_near(&[Coming::Sure(right)], car, &short, (8.0, 20.0), 0.0, check)
+                .is_infinite()
+        );
     }
 
     #[test]
-    fn what_the_oncoming_check_is_unsure_of_counts_as_coming() {
+    fn what_the_oncoming_check_is_unsure_of_holds_the_pass() {
         // The car heads +x; the oncoming lane's things come in -x.
-        let check = Oncoming::default();
         let t = |vx: f64| Seen {
             x: 37.0,
             y: 3.5,
@@ -1071,48 +1188,101 @@ mod tests {
             length: 1.0,
             width: 1.0,
         };
+        let unsure = |vx: f64| Some(Coming::Unsure(t(vx)));
         // Sure to be moving: itself.
         assert_eq!(
-            as_oncoming(&t(-0.5), true, 50, false, 0.0, &check),
-            Some(t(-0.5))
+            as_oncoming(&t(-0.5), true, 50, false, 0.0),
+            Some(Coming::Sure(t(-0.5)))
         );
-        // Starting towards the car (0.5 m/s in the tracker, under `moving`), not yet
-        // sure: coming at `moving` (21 Dec, Ravensim: the box set off with the goal).
-        let starting = as_oncoming(&t(-0.5), false, 50, false, 0.0, &check).expect("counted");
-        assert!((starting.vx + check.moving).abs() < 1e-9, "{starting:?}");
-        // Already faster: its own speed.
-        let fast = as_oncoming(&t(-3.0), false, 50, false, 0.0, &check).expect("counted");
-        assert!((fast.vx + 3.0).abs() < 1e-9);
-        // Seen only briefly, standing: its speed not settled, so coming at `moving`.
-        let young = as_oncoming(&t(0.0), false, SETTLED_CLOUDS - 1, false, 0.0, &check);
-        assert!(young.is_some_and(|s| (s.vx + check.moving).abs() < 1e-9));
+        // Starting towards the car (0.5 m/s in the tracker, under `moving`), not yet sure
+        // (21 Dec, Ravensim: the box set off with the goal).
+        assert_eq!(as_oncoming(&t(-0.5), false, 50, false, 0.0), unsure(-0.5));
+        // Seen only briefly, standing: its speed not settled.
+        assert_eq!(
+            as_oncoming(&t(0.0), false, SETTLED_CLOUDS - 1, false, 0.0),
+            unsure(0.0)
+        );
         // Settled and standing, or going the car's way: none.
         assert_eq!(
-            as_oncoming(&t(0.0), false, SETTLED_CLOUDS, false, 0.0, &check),
+            as_oncoming(&t(0.0), false, SETTLED_CLOUDS, false, 0.0),
             None
         );
-        assert_eq!(as_oncoming(&t(2.0), false, 50, false, 0.0, &check), None);
-        // Counted a moment ago, its speed now dipped: still coming at `moving`.
-        let kept = as_oncoming(&t(0.0), false, 50, true, 0.0, &check);
-        assert!(kept.is_some_and(|s| (s.vx + check.moving).abs() < 1e-9));
-        // The car heading +y: "towards" is -y.
-        let turned = Seen {
-            vx: 0.0,
-            vy: -0.5,
-            ..t(0.0)
-        };
-        let s = as_oncoming(
-            &turned,
-            false,
-            50,
-            false,
-            std::f64::consts::FRAC_PI_2,
-            &check,
-        );
-        assert!(s.is_some_and(|s| (s.vy + check.moving).abs() < 1e-9 && s.vx.abs() < 1e-9));
-        // And the pass then waits: the starting box 37 m on meets a pass ending 28 m on.
+        assert_eq!(as_oncoming(&t(2.0), false, 50, false, 0.0), None);
+        // Counted a moment ago, its speed now dipped: still.
+        assert_eq!(as_oncoming(&t(0.0), false, 50, true, 0.0), unsure(0.0));
+        // And the pass then waits, however far off and slow it looks; not for one to the
+        // side of the road.
         let road: Vec<Point> = (0..=40).map(|i| (f64::from(i), 0.0)).collect();
-        let met = oncoming_near(&[starting], (0.0, 0.0, 0.0), &road, (8.0, 28.0), 0.0, check);
-        assert!(met.is_finite(), "{met}");
+        let near = |thing| {
+            let check = Oncoming::default();
+            oncoming_near(&[thing], (0.0, 0.0, 0.0), &road, (8.0, 28.0), 4.0, check)
+        };
+        let far = Seen { x: 85.0, ..t(0.0) };
+        assert!(near(Coming::Unsure(far)).is_finite());
+        assert!(near(Coming::Unsure(Seen { y: 12.0, ..far })).is_infinite());
+    }
+
+    #[test]
+    fn a_junction_is_crossed_only_in_a_gap_as_long_as_the_crossing() {
+        let gap = CrossingGap::default();
+        assert!(close(gap.time(1.0), 12.0) && close(gap.time(2.0), 7.0));
+        assert!(close(gap.time(0.3), 30.0), "never further than `longest`");
+        let road: Vec<Point> = (0..=30).map(|i| (f64::from(i), 0.0)).collect();
+        // From the right on the cross road, 6 m past the bumper.
+        let cross = |y: f64, vy: f64| Seen {
+            x: 8.0,
+            y,
+            vx: 0.0,
+            vy,
+            length: 1.8,
+            width: 4.0,
+        };
+        let free = |t, speed| gap.free(&[t], (0.0, 0.0, 0.0), 2.0, &road, 0.7, speed);
+        // 28 m off at 4 m/s: there in about 7 s, past the old 3 s look.
+        assert!(!free(cross(-28.0, 4.0), 1.0));
+        // At 5 m/s the car is across in 4 s: gone before it comes.
+        assert!(free(cross(-28.0, 4.0), 5.0));
+        // Driving away, standing, or a person's pace: not this rule's.
+        assert!(free(cross(-28.0, -4.0), 1.0));
+        assert!(free(cross(-6.0, 0.0), 1.0));
+        assert!(free(cross(-6.0, 1.4), 1.0));
+        // Across the road behind the junction: not on the crossing.
+        assert!(free(
+            Seen {
+                x: 25.0,
+                ..cross(-28.0, 4.0)
+            },
+            1.0
+        ));
+    }
+
+    #[test]
+    fn round_a_bend_towards_us_is_against_the_road() {
+        // 10 m ahead, then a left bend to 90 degrees: the road runs +y from (10, 0).
+        let mut road: Vec<Point> = (0..=10).map(|i| (f64::from(i), 0.0)).collect();
+        road.extend((1..=40).map(|i| (10.0, f64::from(i))));
+        let car = (0.0, 0.0, 0.0);
+        let coming = Seen {
+            x: 9.5,
+            y: 30.0,
+            vx: 0.0,
+            vy: -5.0,
+            length: 1.8,
+            width: 4.0,
+        };
+        let heading = road_heading(&road, car, coming.x, coming.y);
+        assert!(close(heading, std::f64::consts::FRAC_PI_2), "{heading}");
+        assert!(as_oncoming(&coming, false, 50, false, heading).is_some());
+        assert_eq!(as_oncoming(&coming, false, 50, false, 0.0), None);
+        let near = |t| {
+            let check = Oncoming::default();
+            oncoming_near(&[Coming::Sure(t)], car, &road, (8.0, 20.0), 1.0, check)
+        };
+        assert!(close(near(coming), 40.0));
+        // Driving away round the bend: not met.
+        assert!(near(Seen { vy: 5.0, ..coming }).is_infinite());
+        // The car itself turned in odom: the same.
+        assert!(close(road_heading(&road, (0.0, 0.0, 1.0), 0.0, 0.0), 1.0));
+        assert!(close(road_heading(&[], (0.0, 0.0, 1.0), 5.0, 5.0), 1.0));
     }
 }

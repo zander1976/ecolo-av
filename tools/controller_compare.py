@@ -144,6 +144,7 @@ import drive_metrics  # noqa: E402
 import frames_ready  # noqa: E402
 from geographic_msgs.msg import GeoPose  # noqa: E402
 from geometry_msgs.msg import PoseWithCovarianceStamped, TwistStamped  # noqa: E402
+import hidden_car  # noqa: E402
 from nav2_msgs.action import ComputePathToPose, FollowGPSWaypoints, NavigateToPose  # noqa: E402
 from nav2_msgs.msg import CollisionMonitorState  # noqa: E402
 from nav_msgs.msg import Odometry, Path  # noqa: E402
@@ -1172,6 +1173,7 @@ def session(tour, follower, args, out_dir, body, used, run=1):
     # Plain pictures, no season: the same pictures whatever the date (29 Nov).
     command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
                'graphics:=simple', 'season:=none', *run_noise.launch_args(),
+               *hidden_car.launch_args(vehicle.load()['actuators']),
                f'world:={plan.get("world", "test_lot")}',
                # Every run on the champions' stack (best), then the piece under test on
                # top: each column differs from the next only in what it names. Until 17 Nov

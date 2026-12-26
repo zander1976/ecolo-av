@@ -45,6 +45,28 @@ fn a_post_ahead_is_its_nearest_point_from_base_link() {
 }
 
 #[test]
+fn a_direction_says_how_high_its_nearest_thing_is() {
+    let shape = ScanShape::default();
+    // A box 0.7 m high, a wall 1.5 m high 2 m behind it, a post to the left.
+    let points = [
+        [5.0, 0.0, -1.4],
+        [5.0, 0.0, -1.1],
+        [7.0, 0.0, -0.3],
+        [0.0, 3.0, -0.2],
+    ];
+    let points = to_base(&roof(), &points);
+    let ranges = flatten(&points, &shape);
+    let tops = tops(&points, &shape, &ranges);
+    assert!(close(tops[direction(&shape, 0.0)], 0.7, 1e-9));
+    assert!(close(
+        tops[direction(&shape, 3.0_f64.atan2(0.9))],
+        1.6,
+        1e-9
+    ));
+    assert_eq!(tops.iter().filter(|t| **t > 0.0).count(), 2);
+}
+
+#[test]
 fn the_road_and_what_is_overhead_are_not_obstacles() {
     let points = [
         [8.0, 1.0, -1.75],  // the road, 0.05 m up

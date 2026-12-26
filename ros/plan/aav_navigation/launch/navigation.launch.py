@@ -710,7 +710,8 @@ def nodes(context):
         # so it publishes at 1 Hz, as until 17 Dec (vehicle.WHOLE_MAP_HZ); the planner's
         # costmap timeout follows (both read `tuned`).
         vehicle.with_global_rate(tuned, vehicle.WHOLE_MAP_HZ)
-    blocks = vehicle.costmap_params(tuned, v, radar, camera)
+    blocks = vehicle.costmap_params(tuned, v, radar, camera,
+                                    cfg['sensors']['lidar_link']['xyz'])
     if lane_costs or lane_source != 'map':
         blocks['global']['lanes'] = lane_map.lanes_block(
             lane_map.load(lane_costs) if lane_costs and not lanemap else None, lane_source,

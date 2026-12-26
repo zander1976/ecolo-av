@@ -11,6 +11,7 @@
 //! | Field | Means |
 //! |---|---|
 //! | `moved` | a real move: its speed told apart from standing still and over `move_speed` for `move_time` s on end, and `move_distance` m from where that move began. Tracker jitter (a piece sliding under a second, a box growing into view) is not one |
+//! | | a thing named a vehicle: over `creep_speed` and `creep_distance` are enough. A queue that crawls up and stops is traffic (audit 23 Dec) |
 //! | `still_since` | s: when its last real move ended (or when it was first seen, never moved) |
 //! | `moved_at` | where it was last seen moving (a real move), `None` never |
 //! | `named` | the last name the cameras gave it, kept while it is followed ([`crate::UNKNOWN`]: none yet) |
@@ -21,6 +22,7 @@
 
 use ego_core::hypot;
 
+use crate::looks::VEHICLES;
 use crate::UNKNOWN;
 
 /// When a move counts, and when a new thing takes a lost one's memory.
@@ -32,6 +34,10 @@ pub struct MemoryShape {
     pub move_time: f64,
     /// m ... and this far from where the move began: a real move.
     pub move_distance: f64,
+    /// m/s: the same, for a thing the cameras named a vehicle.
+    pub creep_speed: f64,
+    /// m: and this far.
+    pub creep_distance: f64,
     /// m: a new thing this near a lost (or unseen) one's last place takes its memory.
     pub inherit_gate: f64,
     /// s: ... if that one was lost at most this long ago.
@@ -47,6 +53,8 @@ impl Default for MemoryShape {
             move_speed: 0.8,
             move_time: 1.0,
             move_distance: 2.0,
+            creep_speed: 0.3,
+            creep_distance: 1.0,
             inherit_gate: 2.5,
             inherit_for: 5.0,
             inherit_across: 1.0,
@@ -105,7 +113,12 @@ impl Memory {
         sure: bool,
         shape: &MemoryShape,
     ) {
-        let fast = sure && hypot(velocity[0], velocity[1]) >= shape.move_speed;
+        let (least_speed, least_distance) = if VEHICLES.contains(&self.named.as_str()) {
+            (shape.creep_speed, shape.creep_distance)
+        } else {
+            (shape.move_speed, shape.move_distance)
+        };
+        let fast = sure && hypot(velocity[0], velocity[1]) >= least_speed;
         if !fast {
             self.moving = None;
             return;
@@ -116,7 +129,7 @@ impl Memory {
         }
         // Long enough on end: it is moving now, so it is not standing.
         self.still_since = now;
-        if self.moved || hypot(at[0] - from[0], at[1] - from[1]) >= shape.move_distance {
+        if self.moved || hypot(at[0] - from[0], at[1] - from[1]) >= least_distance {
             self.moved = true;
             self.moved_at = Some(at);
         }
@@ -247,6 +260,19 @@ mod tests {
             m.look(t, [t * 2.0, 0.0], [2.0, 0.0], false, &shape);
         }
         assert!(!m.moved);
+    }
+
+    #[test]
+    fn a_car_in_a_crawling_queue_has_moved_and_a_box_creeping_has_not() {
+        let mut car = Memory::new(0.0);
+        car.name("car");
+        let x = drive(&mut car, 0.0, 3.0, 0.4, 0.0);
+        assert!(car.moved, "1.2 m at 0.4 m/s");
+        drive(&mut car, 3.0, 8.0, 0.0, x);
+        assert!(car.moved && car.still_for(8.0) > 4.5);
+        let mut unnamed = Memory::new(0.0);
+        drive(&mut unnamed, 0.0, 3.0, 0.4, 0.0);
+        assert!(!unnamed.moved);
     }
 
     #[test]

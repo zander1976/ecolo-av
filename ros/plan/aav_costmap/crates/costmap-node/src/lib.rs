@@ -276,6 +276,8 @@ struct Input {
     persistence: f64,
     /// A scan's inf rays count (its source's `inf_is_valid`).
     inf_is_valid: bool,
+    /// m, in the source's frame: where its beams start, if not at the frame's origin.
+    eye: Option<[f64; 3]>,
     /// rad: a cloud's horizontal view (ours, `view_angle`; 0: none). Where none of its
     /// points lies, nothing is there: those rays clear (obstacle::view_points).
     view_angle: f64,
@@ -288,6 +290,9 @@ struct Raw {
     stamp: f64,
     frame: String,
     points: Vec<[f64; 3]>,
+    /// m over the road: each point's thing's top, from a scan that says (its
+    /// `intensities`: lidar_scan's); empty: not known.
+    tops: Vec<f64>,
     /// A scan's inf rays, as points just short of its range; none for a cloud.
     inf_points: Vec<[f64; 3]>,
 }
@@ -323,6 +328,12 @@ fn num(v: &Value, key: &str) -> Result<f64> {
     v[key]
         .as_f64()
         .ok_or_else(|| anyhow!("{key}: a number is needed"))
+}
+
+/// [x, y, z], m; `None` for anything else.
+fn point3(v: &Value) -> Option<[f64; 3]> {
+    let list = v.as_array().filter(|a| a.len() == 3)?;
+    Some([list[0].as_f64()?, list[1].as_f64()?, list[2].as_f64()?])
 }
 
 fn flag(v: &Value, key: &str) -> Result<bool> {
@@ -486,6 +497,7 @@ impl Spec {
                     kind,
                     persistence: num(s, "observation_persistence")?,
                     inf_is_valid: flag(s, "inf_is_valid")?,
+                    eye: point3(&s["eye"]),
                     view_angle: num(s, "view_angle")?,
                     view_range: num(s, "obstacle_max_range")?.max(num(s, "raytrace_max_range")?)
                         + 0.1,
@@ -501,6 +513,7 @@ impl Spec {
                     raytrace_min_range: num(s, "raytrace_min_range")?,
                     raytrace_max_range: num(s, "raytrace_max_range")?,
                     inf_is_valid: flag(s, "inf_is_valid")?,
+                    lowest_beam: s["lowest_beam"].as_f64(),
                 });
             }
             let mut layer = ObstacleLayer::new(
@@ -1290,10 +1303,23 @@ impl Core {
             .iter()
             .map(|&r| if r == f32::INFINITY { r } else { f32::NAN })
             .collect();
+        // The points' tops, in the points' own order (scan_points drops what isn't a return).
+        let (low, high) = (msg.range_min, msg.range_max);
+        let tops = if msg.intensities.len() == msg.ranges.len() {
+            let returns = |r: &f32| r.is_finite() && *r >= low && *r < high;
+            let pairs = msg.ranges.iter().zip(&msg.intensities);
+            pairs
+                .filter(|(r, _)| returns(r))
+                .map(|(_, &top)| f64::from(top))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let raw = Raw {
             stamp: seconds(&msg.header.stamp),
             frame: msg.header.frame_id.clone(),
             points: points(&msg.ranges, false),
+            tops,
             inf_points: points(&infs, true),
         };
         self.keep_raw(topic, raw);
@@ -1336,6 +1362,7 @@ impl Core {
             stamp: seconds(&msg.header.stamp),
             frame: msg.header.frame_id.clone(),
             points,
+            tops: Vec::new(),
             inf_points: Vec::new(),
         };
         self.keep_raw(topic, raw);
@@ -1452,16 +1479,24 @@ impl Core {
             } else {
                 Vec::new()
             };
-            let points = raw
+            let points: Vec<[f64; 3]> = raw
                 .points
                 .iter()
                 .chain(infs)
                 .chain(&view)
                 .map(|&p| whole.apply(p))
                 .collect();
+            // A cloud's points are high themselves; a flat scan says how high beside them.
+            let tops = match input.kind {
+                Kind::Cloud if input.eye.is_some() => points.iter().map(|p| p[2]).collect(),
+                Kind::Cloud => Vec::new(),
+                Kind::Scan => raw.tops.clone(),
+            };
             out.push(Observation {
                 origin: whole.translation,
                 points,
+                tops,
+                eye: input.eye.map(|e| whole.apply(e)),
             });
         }
         out

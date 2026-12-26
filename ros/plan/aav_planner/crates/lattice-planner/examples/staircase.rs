@@ -141,7 +141,14 @@ fn main() {
             Ok(plan) => {
                 // Did the smoother finish (and so join the true start and goal)?
                 let mut again = plan.raw.clone();
-                let done = smooth(&mut again, &grid, planner.turning_radius(), &smoother, 5.0);
+                let done = smooth(
+                    &mut again,
+                    &grid,
+                    planner.turning_radius(),
+                    &smoother,
+                    5.0,
+                    &|_| true,
+                );
                 for (what, poses) in [("searched", &plan.raw), ("smoothed", &plan.poses)] {
                     let (swing, sway, off) = score(poses, angle, speed);
                     println!(
@@ -165,7 +172,14 @@ fn main() {
         match planner.plan(&lot, &from, &to, &|| false) {
             Ok(plan) => {
                 let mut again = plan.raw.clone();
-                let done = smooth(&mut again, &lot, planner.turning_radius(), &smoother, 5.0);
+                let done = smooth(
+                    &mut again,
+                    &lot,
+                    planner.turning_radius(),
+                    &smoother,
+                    5.0,
+                    &|_| true,
+                );
                 let worst = plan
                     .poses
                     .iter()

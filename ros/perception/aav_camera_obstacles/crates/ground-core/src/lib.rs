@@ -118,6 +118,17 @@ impl Mount {
         turn(&self.rotation, lens.ray(u, v, self.optical))
     }
 
+    /// `p`, or, read up to [`DIP`] times too far, the point on its bearing at `max_range`.
+    fn within(&self, p: Point, max_range: f64) -> Option<Point> {
+        let range = self.ground_range(p);
+        if range <= max_range {
+            return Some(p);
+        }
+        let (ox, oy) = (self.position[0], self.position[1]);
+        let k = max_range / range;
+        (range <= DIP * max_range).then_some((ox + k * (p.0 - ox), oy + k * (p.1 - oy)))
+    }
+
     /// How far a point on the road is from the spot under the camera.
     fn ground_range(&self, p: Point) -> f64 {
         (p.0 - self.position[0]).hypot(p.1 - self.position[1])
@@ -189,12 +200,21 @@ pub struct PixelBox {
     pub height: f64,
 }
 
+/// How much farther than it is a thing at `max_range` may read with the nose dipped: 12 m
+/// reads 18 m at 1.9 degrees, 1.2 m up.
+pub const DIP: f64 = 1.5;
+
 /// Points on the road along a box's bottom edge, `step` m apart.
 ///
 /// The bottom edge is where the object stands; a box cut off by the bottom of the picture
 /// gives the nearest road the camera sees, so the object is at least that close. Nothing
-/// above the horizon, or farther than `max_range` from the camera: the road's distance
-/// grows quickly with any error in the camera's tilt.
+/// above the horizon, or read farther than [`DIP`] times `max_range` from the camera: the
+/// road's distance grows quickly with any error in the camera's tilt.
+///
+/// What reads between `max_range` and that is put at `max_range`, on its own bearing: the
+/// nose dips 2 degrees as the car brakes, a person 10 m off then reads 14 m, and was
+/// dropped just as the car braked for them (audit 23 Dec). What really is that far shows a
+/// few metres near, and only slows the car early.
 pub fn box_points(
     lens: &Lens,
     mount: &Mount,
@@ -212,7 +232,7 @@ pub fn box_points(
     );
     match (left, right) {
         (Some(l), Some(r)) => along(l, r, step)
-            .filter(|&p| mount.ground_range(p) <= max_range)
+            .filter_map(|p| mount.within(p, max_range))
             .collect(),
         _ => Vec::new(),
     }
@@ -411,6 +431,34 @@ mod tests {
     fn the_horizon_and_above_never_meet_the_road() {
         assert_eq!(on_road(&LENS, &CAMERA, LENS.cx, LENS.cy), None);
         assert_eq!(on_road(&LENS, &CAMERA, LENS.cx, LENS.cy - 50.0), None);
+    }
+
+    #[test]
+    fn a_person_stays_in_the_points_as_the_nose_dips() {
+        // 10 m ahead, seen by a camera whose nose dips while TF says level.
+        let seen = |d: f64, dip: f64| {
+            let row = LENS.cy + LENS.fy * ((1.2_f64 / d).atan() - dip).tan();
+            let b = PixelBox {
+                cx: 420.0,
+                cy: row - 40.0,
+                width: 20.0,
+                height: 80.0,
+            };
+            box_points(&LENS, &CAMERA, b, 0.2, 12.0)
+        };
+        for dip in [0.0, 1.0_f64.to_radians(), 2.0_f64.to_radians()] {
+            let points = seen(10.0, dip);
+            assert!(!points.is_empty(), "{dip}");
+            // Never past the range, and on their own bearing: to the right.
+            for p in points {
+                let range = (p.0 - 1.8).hypot(p.1);
+                assert!(range > 9.0 && range <= 12.0 + EPS && p.1 < 0.0, "{p:?}");
+            }
+        }
+        assert!(
+            seen(25.0, 0.0).is_empty(),
+            "really far: not an obstacle yet"
+        );
     }
 
     #[test]

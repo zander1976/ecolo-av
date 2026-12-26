@@ -60,6 +60,7 @@ fn main() {
         let obs = Observation {
             origin: [pose.x, pose.y, 0.0],
             points: points.iter().map(|&[x, y, z]| [x + pose.x, y, z]).collect(),
+            ..Observation::default()
         };
         local.update(&pose, None, &[vec![vec![&obs]]]);
     }
@@ -115,6 +116,7 @@ fn main() {
         let obs = Observation {
             origin: [pose.x, pose.y, 0.0],
             points: points.iter().map(|&[x, y, z]| [x + pose.x, y, z]).collect(),
+            ..Observation::default()
         };
         sensed.update(&pose, None, &[vec![vec![&obs]]]);
     }

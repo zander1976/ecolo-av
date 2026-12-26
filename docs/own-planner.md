@@ -69,7 +69,11 @@ start ─▶ A* over the moves ─▶ now and then: one curve straight to the go
 - a node's pose changes only when a move makes it cheaper (Nav2 can mix two moves);
 - each move is checked for collisions on its own (Nav2 remembers the first move's
   answer for every later one). Safer, but more checks: part of why ours is slower;
-- the car's outline is checked where the path puts it (Nav2's is half a cell off).
+- the car's outline is checked where the path puts it (Nav2's is half a cell off);
+- **the smoothed path is checked too** (26 Dec): Nav2 looks only at the cell under the rear
+  axle, and rounding a corner can swing the bumper, 1.7 m ahead, into it. On 120 paths
+  through cluttered maps, 8 would have hit something. A stretch where the car no longer
+  fits is smoothed again more gently, or left as the search found it.
 
 ## Try it
 

@@ -83,6 +83,7 @@ fn seen_from(pose: &Pose2, points: Vec<[f64; 3]>) -> Observation {
                 [ox, oy, z]
             })
             .collect(),
+        ..Observation::default()
     }
 }
 

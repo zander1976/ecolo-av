@@ -159,10 +159,38 @@ pub fn body_box(corners: &[[f64; 2]]) -> Body {
 /// is the first direction again.
 #[must_use]
 pub fn flatten(points: &[Point], shape: &ScanShape) -> Vec<f64> {
+    let mut ranges = vec![f64::INFINITY; shape.count()];
+    for (i, flat, _) in returns(points, shape) {
+        ranges[i] = ranges[i].min(flat);
+    }
+    ranges
+}
+
+/// m past a direction's nearest point: still the same thing (a leaning back, a car's roof).
+const SAME_THING: f64 = 0.5;
+
+/// m over the road: the highest point of what each of `ranges` ([`flatten`]'s, the same
+/// points) met; 0 where nothing is. The costmap needs it: from close by, every beam passes
+/// over a low thing, and only its height tells "gone" from "under the beams".
+#[must_use]
+pub fn tops(points: &[Point], shape: &ScanShape, ranges: &[f64]) -> Vec<f64> {
+    let mut tops = vec![0.0_f64; ranges.len()];
+    for (i, flat, z) in returns(points, shape) {
+        if flat <= ranges[i] + SAME_THING {
+            tops[i] = tops[i].max(z);
+        }
+    }
+    tops
+}
+
+/// The points that count, each as (its direction, m flat from `base_link`, m up).
+fn returns<'a>(
+    points: &'a [Point],
+    shape: &'a ScanShape,
+) -> impl Iterator<Item = (usize, f64, f64)> + 'a {
     let count = shape.count();
-    let mut ranges = vec![f64::INFINITY; count];
     let full = shape.full_circle();
-    for p in points {
+    points.iter().filter_map(move |p| {
         let flat = p.flat();
         let keep = flat.is_finite()
             && p.z.is_finite()
@@ -172,7 +200,7 @@ pub fn flatten(points: &[Point], shape: &ScanShape) -> Vec<f64> {
             && flat <= shape.range_max
             && !shape.body.contains(p);
         if !keep {
-            continue;
+            return None;
         }
         let step = ((p.y.atan2(p.x) - shape.angle_min) / shape.angle_increment).round_ties_even();
         // As numpy's astype(int) and %: a whole number, wrapped to 0..count all round.
@@ -180,13 +208,9 @@ pub fn flatten(points: &[Point], shape: &ScanShape) -> Vec<f64> {
         if full {
             index = index.rem_euclid(count as i64);
         }
-        if let Some(r) = usize::try_from(index).ok().and_then(|i| ranges.get_mut(i)) {
-            if flat < *r {
-                *r = flat;
-            }
-        }
-    }
-    ranges
+        let i = usize::try_from(index).ok().filter(|&i| i < count)?;
+        Some((i, flat, p.z))
+    })
 }
 
 #[cfg(test)]

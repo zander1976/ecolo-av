@@ -69,6 +69,8 @@ Parameters: `topic` (`/ti_radar_0/ti_mmwave_0`), `frame_id` (`radar_link`),
 - Only out-of-box mode gives REP-103 axes. Use it (`base.cfg`) for anything that feeds a
   costmap.
 - The cloud is best effort: subscribers must match it.
+- A frame is as long as its header says, and goes out when its last byte is in, stamped
+  when its first bytes came (26 Dec). A length that can't be right: up to the next frame.
 - The radar's fields (x, y, z, intensity, velocity) are what `aav_bench`'s `mock_radar`
   and `aav_sim_models`'s `sim_radar` copy.
 - The driver never changes port permissions: a port it can't open is an error that points

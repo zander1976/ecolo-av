@@ -4,6 +4,7 @@
 
 use costmap::cost::LETHAL;
 use costmap::footprint;
+use lattice_planner::smoother::smooth;
 use lattice_planner::{
     cusps, length, scenes, tightest_turn, PlanError, Planner, Pose, Settings, SmootherSettings,
 };
@@ -275,4 +276,58 @@ fn a_priced_change_of_gear_turns_in_a_street_with_few_cusps() {
         let n = lattice_planner::cusps(&plan.poses);
         assert!(n <= most, "{name}: {n} cusps");
     }
+}
+
+/// 40 m x 20 m with 0.75 m blocks strewn over it, the same for the same `seed`; the two
+/// ends kept free.
+fn strewn(seed: u64) -> costmap::Grid {
+    let r = scenes::RESOLUTION;
+    let mut grid = costmap::Grid::new((0.0, 0.0), r, (40.0 / r) as usize, (20.0 / r) as usize, 0);
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = |below: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % below as u64) as usize
+    };
+    for _ in 0..28 {
+        let (cx, cy) = (next(104) + 28, next(77));
+        for (dx, dy) in (0..3).flat_map(|dx| (0..3).map(move |dy| (dx, dy))) {
+            grid.set(cx + dx, cy + dy, LETHAL);
+        }
+    }
+    scenes::inflation().apply(&mut grid);
+    grid
+}
+
+/// The path that goes out, not only the search's: the whole car fits at every pose of it
+/// (audit 23 Dec: only the cell under the rear axle was looked at, and rounding a corner
+/// swung the bumper into it).
+#[test]
+fn the_smoothed_path_keeps_the_whole_car_clear() {
+    let (mut plans, mut would_hit) = (0, 0);
+    for make in [scenes::planner, scenes::hybrid_planner] {
+        let planner = make(false);
+        for seed in 1..=60 {
+            let grid = strewn(seed);
+            let (start, goal) = (Pose::new(3.0, 10.0, 0.0), Pose::new(36.0, 10.0, 0.0));
+            let Ok(plan) = planner.plan(&grid, &start, &goal, &|| false) else {
+                continue;
+            };
+            plans += 1;
+            let misfits = |poses: &[Pose]| {
+                let hits = |p: &&Pose| !planner.fits(&grid, p).expect("the same cells");
+                poses.iter().filter(hits).count()
+            };
+            let searched = misfits(&plan.raw);
+            assert!(misfits(&plan.poses) <= searched, "strewn map {seed}: hits");
+            let mut unchecked = plan.raw.clone();
+            let settings = SmootherSettings::default();
+            let radius = planner.turning_radius();
+            smooth(&mut unchecked, &grid, radius, &settings, 5.0, &|_| true);
+            would_hit += usize::from(misfits(&unchecked) > searched);
+        }
+    }
+    println!("{plans} plans; {would_hit} would hit without the check");
+    assert!(plans > 40 && would_hit > 0, "the maps no longer test it");
 }

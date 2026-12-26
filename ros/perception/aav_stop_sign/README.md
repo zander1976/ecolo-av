@@ -15,7 +15,9 @@ CameraInfo (each lens) ───────────────────
 ```
 
 A sign counts once its box says it is `stop_distance_m` (4.7 m) away or closer
-(`focal_px x sign_height_m / box height`, each camera's own lens). Then the lock holds
+(`focal_px x sign_height_m / box height`, each camera's own lens), in 3 pictures within
+1.5 s (26 Dec; the Python stopped at the first). A camera with no calibration is judged with
+`focal_px`: with a longer real lens the car stops early. Then the lock holds
 navigation, the point driver and the AI slot for `hold_s`, and the sign is ignored for
 `ignore_s` so the car can drive past. The rules: `aav_stop_sign/stop_sign.py`.
 

@@ -726,6 +726,13 @@ impl Planner {
                 tables.lattice.turning_radius,
                 &self.settings.smoother,
                 left,
+                &|p| {
+                    let (x, y) = to_cells(p);
+                    matches!(
+                        tables.checker.fit(grid, x, y, p.yaw),
+                        collision::Fit::Free(_)
+                    )
+                },
             );
         }
         Ok(Plan {

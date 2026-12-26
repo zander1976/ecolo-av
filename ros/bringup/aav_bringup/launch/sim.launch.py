@@ -401,6 +401,8 @@ bench's argument names:
   actuators:="throttle_lag=0.3,drag=0.2"  the simulated car's own actuator numbers, over
                       vehicle.yaml's, while every driver still reads vehicle.yaml: a known
                       car for the hallway fits to find (car-test --hallway --sim, TODO 248)
+  odometry:=car       the wheels as today's car reads them: the front ones' mean, no sign of
+                      their own, no turn rate (with sensor_noise:=measured, in pulses too)
   wheel_noise:=0.05 wheel_slip:=0.02 noise_seed:=1  noisy, slipping wheels (Ravensim's;
                       0: off)
   body_springs:=true  the body on springs (vehicle.yaml's body_springs:): braking, speeding
@@ -962,6 +964,7 @@ def launch_setup(context):
                 payload=arg('payload'), adaptive_brake=arg('adaptive_brake'),
                 lag_scale=arg('lag_scale'), actuators=arg('actuators'),
                 wheel_noise=arg('wheel_noise'), wheel_slip=arg('wheel_slip'),
+                odometry=arg('odometry'),
                 body_springs=arg('body_springs'),
                 on_stands=arg('on_stands'), speed_wheels=arg('speed_wheels'),
                 stands_twin=str(stands_twin).lower(),
@@ -1522,6 +1525,9 @@ def generate_launch_description():
                               description="the simulated car's own actuator numbers over "
                                           'vehicle.yaml\'s ("throttle_lag=0.3,drag=0.2"); the '
                                           'drivers keep vehicle.yaml (TODO 248)'),
+        DeclareLaunchArgument('odometry', default_value='exact',
+                              description="exact, or car: the front wheels' mean, no sign, "
+                                          'no turn rate (its pulses: sensor_noise:=measured)'),
         DeclareLaunchArgument('wheel_noise', default_value='0',
                               description='m/s of noise on each wheel speed (0: off)'),
         DeclareLaunchArgument('wheel_slip', default_value='0',

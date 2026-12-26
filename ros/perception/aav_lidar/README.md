@@ -20,7 +20,7 @@ The default since 17 Nov, in the simulator and on the car. The Python node was r
 
 | Crate | Is | ROS? |
 |---|---|---|
-| `crates/lidar-scan` | `ScanShape`, `body_box`, `flatten`; `ground` (the body-roll sums) | no: `cargo test` on any laptop |
+| `crates/lidar-scan` | `ScanShape`, `body_box`, `flatten`, `tops`; `ground` (the body-roll sums) | no: `cargo test` on any laptop |
 | `crates/lidar-scan-node` | the node, binary `lidar_scan` | yes (rclrs 0.8, `ros-env` 0.3) |
 
 It reuses `aav_voxels`'s `voxels` crate: `Point`, `Body`, the lidar's `Mount` and the
@@ -31,7 +31,7 @@ It reuses `aav_voxels`'s `voxels` crate: `Point`, `Body`, the lidar's `Mount` an
 | In / out | Topic | Type |
 |---|---|---|
 | in | `/sensors/lidar/points` | `sensor_msgs/PointCloud2`, reliable, depth 1 |
-| out | `/sensors/lidar/scan` | `sensor_msgs/LaserScan`, best effort, `base_link`, the cloud's stamp |
+| out | `/sensors/lidar/scan` | `sensor_msgs/LaserScan`, best effort, `base_link`, the cloud's stamp; `intensities`: how high (m) the thing at each range stands (26 Dec), 0 where nothing is |
 
 | Parameter | Default | Means |
 |---|---|---|

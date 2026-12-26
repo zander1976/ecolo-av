@@ -39,15 +39,15 @@ fn a_short_frame_is_an_error_and_splitting_goes_on() {
         [MAGIC.as_slice(), &[0; 4], &MAGIC].concat(),
         [MAGIC.as_slice(), &[0; 2], &MAGIC].concat(),
     ] {
-        s.push(&chunk);
+        s.push(&chunk, ());
     }
     let first = s
         .next_frame()
-        .map(|f| parse_frame(&f, Mode::OutOfBox, None));
+        .map(|(f, ())| parse_frame(&f, Mode::OutOfBox, None));
     assert_eq!(first, Some(Err(Error::Short)));
     let second = s
         .next_frame()
-        .map(|f| parse_frame(&f, Mode::OutOfBox, None));
+        .map(|(f, ())| parse_frame(&f, Mode::OutOfBox, None));
     assert_eq!(second, Some(Err(Error::Short)));
 }
 
@@ -188,13 +188,65 @@ fn tracking_without_targets_keeps_the_points() {
 fn the_splitter_keeps_the_next_frame() {
     let mut s = FrameSplitter::default();
     let frame = one_point_frame();
-    s.push(&[b"noise".as_slice(), &frame, &frame, &frame[..10]].concat());
-    assert_eq!(s.next_frame(), Some(frame.clone()));
-    assert_eq!(s.next_frame(), Some(frame.clone()));
+    s.push(
+        &[b"noise".as_slice(), &frame, &frame, &frame[..10]].concat(),
+        1,
+    );
+    assert_eq!(s.next_frame(), Some((frame.clone(), 1)));
+    assert_eq!(s.next_frame(), Some((frame.clone(), 1)));
     assert_eq!(s.next_frame(), None);
-    s.push(&frame[10..]);
-    s.push(&MAGIC);
-    assert_eq!(s.next_frame(), Some(frame));
+    // Its first bytes came with the first push.
+    s.push(&frame[10..], 2);
+    s.push(&MAGIC, 3);
+    assert_eq!(s.next_frame(), Some((frame, 1)));
+}
+
+/// `one_point_frame`, its header's length filled in and padded as TI's are.
+fn with_length() -> Vec<u8> {
+    let mut f = one_point_frame();
+    f.resize(f.len().next_multiple_of(32), 0);
+    let length = u32::try_from(f.len()).expect("short").to_le_bytes();
+    f[12..16].copy_from_slice(&length);
+    f
+}
+
+#[test]
+fn a_frame_goes_out_when_its_last_byte_is_in() {
+    // Audit 23 Dec: it waited for the next frame's magic word, 100 ms on.
+    let mut s = FrameSplitter::default();
+    let frame = with_length();
+    let (head, tail) = frame.split_at(20);
+    s.push(head, 10);
+    assert_eq!(s.next_frame(), None);
+    s.push(&tail[..tail.len() - 1], 20);
+    assert_eq!(s.next_frame(), None);
+    s.push(&tail[tail.len() - 1..], 30);
+    assert_eq!(s.next_frame(), Some((frame.clone(), 10)));
+    // The next one's time is its own.
+    s.push(&frame, 40);
+    assert_eq!(s.next_frame(), Some((frame, 40)));
+    assert_eq!(s.next_frame(), None);
+}
+
+#[test]
+fn a_frame_that_lost_bytes_doesnt_take_the_next_one_with_it() {
+    let mut s = FrameSplitter::default();
+    let frame = with_length();
+    s.push(&frame[..frame.len() - 9], 1);
+    s.push(&frame, 2);
+    assert_eq!(s.next_frame(), Some((frame[..frame.len() - 9].to_vec(), 1)));
+    assert_eq!(s.next_frame(), Some((frame, 2)));
+}
+
+#[test]
+fn a_length_that_cant_be_one_falls_back_to_the_magic_words() {
+    let mut s = FrameSplitter::default();
+    let mut frame = with_length();
+    frame[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+    s.push(&frame, 1);
+    assert_eq!(s.next_frame(), None);
+    s.push(&MAGIC, 2);
+    assert_eq!(s.next_frame(), Some((frame, 1)));
 }
 
 #[test]

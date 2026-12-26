@@ -60,11 +60,11 @@ fn cloud(
     data: Vec<u8>,
     width: usize,
     frame_id: &str,
-    node: &Node,
+    stamp: &Time,
     dense: bool,
 ) -> PointCloud2 {
     let mut msg = PointCloud2::default();
-    msg.header.stamp = node.get_clock().now().to_ros_msg().unwrap_or_default();
+    msg.header.stamp = stamp.to_ros_msg().unwrap_or_default();
     msg.header.frame_id = frame_id.to_owned();
     msg.height = 1;
     msg.width = u32::try_from(width).unwrap_or(u32::MAX);
@@ -227,14 +227,16 @@ fn main() -> Result<()> {
         let node = Arc::clone(&node);
         let running = Arc::clone(&running);
         thread::spawn(move || {
-            let mut publish = |frame: ti_mmwave::Frame| -> Result<(), RclrsError> {
+            // `came`: when the frame's first bytes did, which is when the radar looked.
+            let mut publish = |frame: ti_mmwave::Frame, came: Instant| -> Result<(), RclrsError> {
+                let stamp = node.get_clock().now() - came.elapsed();
                 let n = frame.points.len();
                 points.publish(cloud(
                     &POINT_FIELDS,
                     points_bytes(&frame.points),
                     n,
                     &frame_id,
-                    &node,
+                    &stamp,
                     n > 0,
                 ))?;
                 sent.published(&topic);
@@ -245,7 +247,7 @@ fn main() -> Result<()> {
                         targets_bytes(&frame.targets),
                         t,
                         &frame_id,
-                        &node,
+                        &stamp,
                         true,
                     ))?;
                 }
@@ -286,7 +288,7 @@ fn read_loop(
     cfg: &RadarCfg,
     roi: Option<&Roi>,
     running: &AtomicBool,
-    publish: &mut dyn FnMut(ti_mmwave::Frame) -> Result<(), RclrsError>,
+    publish: &mut dyn FnMut(ti_mmwave::Frame, Instant) -> Result<(), RclrsError>,
 ) -> Result<()> {
     let mut splitter = FrameSplitter::default();
     let mut buf = [0u8; 4096];
@@ -298,16 +300,16 @@ fn read_loop(
         }
         match port.read(&mut buf) {
             Ok(0) => thread::sleep(Duration::from_secs_f64(cfg.ms_per_frame / 1000.0)),
-            Ok(n) => splitter.push(&buf[..n]),
+            Ok(n) => splitter.push(&buf[..n], Instant::now()),
             Err(e) if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::Interrupted) => continue,
             Err(e) => return Err(e).context("reading the radar's data port"),
         }
-        while let Some(bytes) = splitter.next_frame() {
+        while let Some((bytes, came)) = splitter.next_frame() {
             last_frame = Instant::now();
             match parse_frame(&bytes, cfg.mode, roi) {
                 Ok(frame) => {
                     bad = 0;
-                    publish(frame)?;
+                    publish(frame, came)?;
                 }
                 Err(e) => {
                     bad += 1;

@@ -47,6 +47,7 @@ fn seen(points: &[[f64; 3]], pose: &Pose2) -> Observation {
     Observation {
         origin: [pose.x, pose.y, 0.0],
         points: points.iter().map(|&[x, y, z]| [x + pose.x, y, z]).collect(),
+        ..Observation::default()
     }
 }
 

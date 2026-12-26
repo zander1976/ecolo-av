@@ -537,7 +537,7 @@ fn the_stop_lines_are_the_pythons() {
             lines.set_lines(points(&t["lines"]));
             let car = (!t["car"].is_null()).then(|| (f(&t["car"][0]), f(&t["car"][1])));
             let speed = (!t["speed"].is_null()).then(|| f(&t["speed"]));
-            let got = lines.update(f(&t["now"]), &plan, car, speed, front);
+            let got = lines.update(f(&t["now"]), &plan, car, speed, front, true);
             let want = fs_(&t["lefts"]);
             assert_eq!(got.len(), want.len(), "stop lines {r}, tick {i}");
             worst.all(&got, &want, &format!("stop lines {r}, tick {i}"));

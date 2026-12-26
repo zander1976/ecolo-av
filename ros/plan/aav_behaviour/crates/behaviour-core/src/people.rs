@@ -60,7 +60,8 @@ pub enum Who {
 
 impl Who {
     /// Who a thing of `kind` (its camera name) is; `moving`: it has moved long enough to
-    /// count (`paths::MovingFor`). `None`: not a person (a named car, a sign, a parked box).
+    /// count (`paths::MovingFor`), or it is a person's shape and not yet known to stand: a
+    /// person walks 2-3 m while the tracker makes sure (audit 23 Dec). `None`: not a person (a named car, a sign, a parked box).
     #[must_use]
     pub fn of(kind: &str, moving: bool) -> Option<Who> {
         match kind {

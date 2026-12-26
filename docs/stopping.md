@@ -199,7 +199,7 @@ for `moving`. It goes 1 s (`release_hold`) after the gap is clear.
 Ben's rule (19 Dec): if unsure, wait. Step 4 counted only things *sure* to be moving
 (1.5 s at 1 m/s). A box that set off as the car did was sure only once the car was
 already pulling out: 1.38 m out in 1 run of 10 (Ravensim, scene 6). Now step 4 also
-counts, as coming at 1 m/s:
+counts what it is unsure of, and a pass into that lane **waits until it knows**:
 
 | Thing | Why it counts |
 |---|---|
@@ -208,6 +208,17 @@ counts, as coming at 1 m/s:
 | counted in the last 5 s | the tracker's speed dips: one dip let the hold go for 3 s |
 
 Parked things, and things going the car's way, still don't count.
+
+**Two changes on 26 Dec** (the audit of 23 Dec):
+
+| Was | Now |
+|---|---|
+| an unsure thing counted as coming at 1 m/s: a car first seen 28 m on, doing 6 m/s, was "missed" for 2 s | it holds the pass, whatever its speed |
+| "towards us" was measured against the car's heading: round a 78° bend, an oncoming car didn't count | against the **road's** heading where the thing is |
+
+The pass itself is off on the real car (`go_round:=false`): it sees 30 m, too little for a
+car coming at 5 m/s, and it has no way to break off. It stays off until both are solved.
+
 Code: `paths::as_oncoming` (`SETTLED_CLOUDS`, `ONCOMING_KEEP`).
 
 | Scene 6, Ravensim, cameras on | Before (21 Dec) | Now |
@@ -226,6 +237,24 @@ coming the other way 2.5 m left at 1.5 m/s.
 
 The check passes when the goal is reached, the car never pulls out while the other one is
 ahead, and the stop zone never has to fire: the behaviour held it first.
+
+### Crossing at a stop line (26 Dec)
+
+After its 2 s stand, the car used to go unless something would be on the road within 3 s. At
+0.3 m/s an 8 m junction takes 30 s. Now the car stays at the line until the way is free for
+as long as **its own crossing** takes:
+
+| Number | Value |
+|---|---|
+| how long it looks ahead | 10 m ÷ the car's top speed + 2 s: 12 s at 1 m/s; never over 30 s |
+| what counts | things surely moving, faster than 2 m/s, that would be on the next 10 m |
+| slower ones | people: the stop for people; the rest: the moving hold |
+| the things went silent | not free: it stays |
+
+**What it can't do:** the lidar sees 30 m. A car coming at 8 m/s is in view for 4 s. So at
+walking pace the car must not cross a road with traffic without a person watching.
+
+Code: `paths::CrossingGap`, `StopLines::update` (`free`).
 
 ### Pass or wait behind it (19 Dec)
 

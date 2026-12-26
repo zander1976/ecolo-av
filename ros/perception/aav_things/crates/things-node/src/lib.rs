@@ -74,6 +74,7 @@ fn settings(d: &mut Declarer<'_>) -> Result<Settings> {
         beam_step: d.number("beam_step", g.beam_step)?,
         graze: d.number("graze", g.graze)?,
         max_reach: d.number("max_reach", g.max_reach)?,
+        split_gap: d.number("split_gap", g.split_gap)?,
     };
     let tracker = TrackerShape {
         gate: d.number("gate", t.gate)?,
@@ -101,6 +102,8 @@ fn settings(d: &mut Declarer<'_>) -> Result<Settings> {
             move_speed: d.number("move_speed", t.memory.move_speed)?,
             move_time: d.number("move_time", t.memory.move_time)?,
             move_distance: d.number("move_distance", t.memory.move_distance)?,
+            creep_speed: d.number("creep_speed", t.memory.creep_speed)?,
+            creep_distance: d.number("creep_distance", t.memory.creep_distance)?,
             inherit_gate: d.number("inherit_gate", t.memory.inherit_gate)?,
             inherit_for: d.number("inherit_for", t.memory.inherit_for)?,
             inherit_across: d.number("inherit_across", t.memory.inherit_across)?,

@@ -470,6 +470,7 @@ def launch_setup(context):
                           'lag_scale': float(LaunchConfiguration('lag_scale').perform(context)),
                           'free_wheel_mass': float(
                               LaunchConfiguration('free_wheel_mass').perform(context)),
+                          'odometry': LaunchConfiguration('odometry').perform(context),
                           'actuators': LaunchConfiguration('actuators').perform(context),
                           'spine': spine, 'esp32': esp32,
                           'source': 'stands' if stands else 'sim'}, sim_time],
@@ -660,6 +661,9 @@ def generate_launch_description():
                               description='true: the adaptive brake after the actuator '
                                           "model's speed loop (docs/stopping.md); not with "
                                           'spine or esp32'),
+        DeclareLaunchArgument('odometry', default_value='exact',
+                              description="exact, or car: the front wheels' mean, no sign, "
+                                          'no turn rate'),
         DeclareLaunchArgument('actuators', default_value='',
                               description="the car's own actuator numbers over vehicle.yaml's"
                                           ', "throttle_lag=0.3,drag=0.2": a known car to '
