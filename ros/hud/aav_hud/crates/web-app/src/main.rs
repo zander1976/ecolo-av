@@ -2370,6 +2370,7 @@ mod feed {
             places.start_preroll(Instant::now(), &stamp);
         }
         let monitor: Arc<std::sync::Mutex<Monitor>> = Arc::default();
+        let (arm_tx, arm_rx) = std::sync::mpsc::channel::<bool>();
         let (cloud_tx, clouds) = std::sync::mpsc::sync_channel::<lab_ros::Cloud>(2);
         let _lab_thread = if opts.lab.is_some() || opts.places.is_some() {
             Some(lab_ros::start(
@@ -2378,6 +2379,7 @@ mod feed {
                 Arc::clone(&places_news),
                 opts.places.is_some().then_some(amcl_rx),
                 opts.places.is_some().then_some(mark_rx),
+                opts.lab.is_some().then_some(arm_rx),
                 opts.places.is_some().then(|| Arc::clone(&watch)),
                 Arc::clone(&stop),
             )?)
@@ -2492,7 +2494,7 @@ mod feed {
                 if lab.is_enabled() {
                     for (input, at) in lab_inputs.try_iter() {
                         // ⑤ Process on the real car: the pedals are refused meanwhile.
-                        if processing && matches!(input, lab::Input::Pedal(_)) {
+                        if processing && matches!(input, lab::Input::Pedal(_) | lab::Input::Arm) {
                             continue;
                         }
                         match (input, checklist.as_mut()) {
@@ -2523,6 +2525,9 @@ mod feed {
                     }
                     if lab.take_estop() {
                         ros.press_estop();
+                    }
+                    if let Some(on) = lab.take_arming() {
+                        let _ = arm_tx.send(on);
                     }
                     let lines = lab.take_record();
                     if let (false, Some(path)) = (lines.is_empty(), &session) {
@@ -2606,6 +2611,15 @@ mod feed {
                         lab: lab.is_enabled().then(|| {
                             let mut v = lab.view(now, &lab_seen);
                             v.checklist = checklist.as_ref().map(crate::lab_list::Checklist::view);
+                            let m = monitor.lock().unwrap_or_else(|p| p.into_inner());
+                            v.arm_said.clone_from(&m.arm_said);
+                            v.armed = m
+                                .armed
+                                .filter(|(_, at)| {
+                                    now.saturating_duration_since(*at) <= lab::ARMED_FRESH
+                                })
+                                .map(|(armed, _)| armed);
+                            drop(m);
                             v
                         }),
                         monitor: (lab.is_enabled() || places.is_enabled())

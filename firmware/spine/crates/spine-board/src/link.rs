@@ -215,7 +215,7 @@ enum Decoder {
 /// |---|---|
 /// | the counter changed | a command, as above |
 /// | the counter didn't change | ignored: no command, the watchdog isn't fed |
-/// | `armed` clear | a stop: throttle 0, the frame's brake |
+/// | `armed` clear | a stop: throttle 0, the frame's brake; the first half of a re-arm (only this is, not a speed of 0) |
 /// | `estop` set | an e-stop at once, whatever the counter; released only by a frame with a new counter and `estop` clear |
 /// | a bad CRC, version or flag | ignored; a bad-frame fault bit |
 ///
@@ -426,6 +426,7 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
             brake: self.cal.brake.fraction(t.brake),
             steering_angle: self.cal.steering.angle(t.steering),
             stop,
+            disarm: stop,
         }
     }
 
@@ -444,7 +445,8 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
         }
     }
 
-    /// The tick's command: a stop in any frame this tick wins, so an arming edge isn't lost.
+    /// The tick's command: a stop in any frame this tick wins, and a disarm over a plain
+    /// stop, so an arming edge isn't lost.
     fn give(&mut self, mut cmd: DirectCmd, inputs: &mut Inputs) {
         if let Some(ramp) = &mut self.ramp {
             let turning = self.last.is_some_and(|last| last.reverse != cmd.reverse);
@@ -459,7 +461,10 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
             cmd.throttle = self.cal.throttle.effort(code, cmd.reverse);
         }
         self.last = Some(cmd);
-        if inputs.direct_cmd.is_none_or(|old| !old.stop) {
+        if inputs
+            .direct_cmd
+            .is_none_or(|old| !old.stop || (cmd.disarm && !old.disarm))
+        {
             inputs.direct_cmd = Some(cmd);
         }
     }
@@ -589,6 +594,8 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
             cmd.throttle = Effort::OFF;
             cmd.stop = true;
         }
+        // Only the armed bit makes the edge: a speed of 0 is ordinary driving.
+        cmd.disarm = !frame.flags.armed;
         self.give(cmd, inputs);
     }
 }

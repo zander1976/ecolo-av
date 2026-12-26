@@ -28,6 +28,7 @@
 //! | fails closed | ACCELERATE needs a fresh `/vehicle/throttle`: no reading, no pulse |
 //! | rest | [`REST`] after each throttle pulse before the next |
 //! | one driver | the Drive tab's GO held: the pedals refuse, and a held pedal stops |
+//! | armed | ARM (`/spine/arm`, needs WHEELS IN THE AIR): until then the bridge sends only stops; an e-stop or a stale command disarms. DISARM always works, and withdrawing WHEELS IN THE AIR disarms |
 //! | E-STOP | the page's own, always there with the Lab (`/safety/estop` true, five times) |
 //! | refused | an e-stop; someone else driving (twist_mux passing another command for [`TAKEOVER`]); the throttle the car reports over [`THROTTLE_CAP`] (a speed loop pushing past it): 0 at once |
 //! | after | let go: 0.5 s of zeros, then nothing (twist_mux, ego and the output gate stand behind it as always) |
@@ -126,6 +127,10 @@ pub enum Input {
     WheelsUp,
     /// E-STOP: `/safety/estop` true, as the Drive tab's (always on with the Lab).
     Estop,
+    /// ARM: a person lets the car drive (`/spine/arm` true); needs WHEELS IN THE AIR.
+    Arm,
+    /// DISARM: every frame to the actuators is a stop again. Always works.
+    Disarm,
     /// The checklist: a person's tick (`do=tick&step=<name>&done=1|0`); the feed's, not
     /// the Lab's ([`crate::lab_list`]).
     Tick(crate::lab_list::StepId, bool),
@@ -135,7 +140,7 @@ pub enum Input {
 
 impl Input {
     /// Every input, for the tables and tests.
-    pub const ALL: [Input; 22] = [
+    pub const ALL: [Input; 24] = [
         Input::Cal(CalPress::Limp),
         Input::Cal(CalPress::Hold),
         Input::Cal(CalPress::StepLeft),
@@ -158,6 +163,8 @@ impl Input {
         Input::Again,
         Input::WheelsUp,
         Input::Estop,
+        Input::Arm,
+        Input::Disarm,
     ];
 
     /// Its name, as the page sends it.
@@ -188,6 +195,8 @@ impl Input {
             Input::Again => "again",
             Input::WheelsUp => "wheels_up",
             Input::Estop => "estop",
+            Input::Arm => "arm",
+            Input::Disarm => "disarm",
         }
     }
 
@@ -437,6 +446,8 @@ pub struct Lab {
     wheels_up: bool,
     /// E-STOP presses not yet sent.
     estops: u32,
+    /// ARM or DISARM pressed, not yet asked of the bridge: the last press wins.
+    arming: Option<bool>,
     /// m: `vehicle.yaml`'s wheelbase (panel-core's built-in copy), for the steering
     /// steps' turn rate.
     wheelbase: f64,
@@ -495,6 +506,10 @@ pub struct LabView {
     pub baked: Option<(usize, usize, String)>,
     /// Said about the last room press.
     pub room_said: Option<String>,
+    /// The bridge says the car is armed, as heard lately (the feed fills it in).
+    pub armed: Option<bool>,
+    /// The bridge's answer to the last ARM or DISARM (the feed fills it in).
+    pub arm_said: Option<String>,
     /// The session's checklist (the feed fills it in).
     pub checklist: Option<crate::lab_list::ChecklistView>,
 }
@@ -515,6 +530,7 @@ impl Lab {
             record: VecDeque::new(),
             wheels_up: false,
             estops: 0,
+            arming: None,
             wheelbase: panel_core::vehicle::Vehicle::default().wheelbase,
             steer_events: (false, false),
         }
@@ -569,6 +585,11 @@ impl Lab {
         pressed
     }
 
+    /// ARM (true) or DISARM was pressed since the last call: the node asks the bridge.
+    pub fn take_arming(&mut self) -> Option<bool> {
+        self.arming.take()
+    }
+
     /// The record's new lines, to write.
     pub fn take_record(&mut self) -> Vec<String> {
         self.record.drain(..).collect()
@@ -608,6 +629,7 @@ impl Lab {
                 self.wheels_up = !self.wheels_up;
                 if !self.wheels_up {
                     self.stop_pedal("WHEELS IN THE AIR withdrawn", now);
+                    self.arming = Some(false);
                 }
                 self.note(format!("{stamp} wheels in the air: {}", self.wheels_up));
             }
@@ -615,6 +637,18 @@ impl Lab {
                 self.estops += 1;
                 self.stop_pedal("E-STOP pressed", now);
                 self.note(format!("{stamp} E-STOP pressed on the Lab page"));
+            }
+            Input::Arm if self.wheels_up => {
+                self.arming = Some(true);
+                self.note(format!("{stamp} ARM pressed"));
+            }
+            Input::Arm => self.note(format!(
+                "{stamp} ARM refused: press WHEELS IN THE AIR first"
+            )),
+            Input::Disarm => {
+                self.stop_pedal("DISARM pressed", now);
+                self.arming = Some(false);
+                self.note(format!("{stamp} DISARM pressed"));
             }
             // The checklist's: the feed keeps the list.
             Input::Tick(..) | Input::NewSession => {}
@@ -1081,6 +1115,8 @@ impl Lab {
             passes: self.room.passes.len(),
             baked: self.room.baked.clone(),
             room_said: self.room.said.clone(),
+            armed: None,
+            arm_said: None,
             checklist: None,
         }
     }
@@ -1116,7 +1152,14 @@ pub struct Monitor {
     /// The voxel map's newest level-of-detail squares from above (`/perception/voxel_map/lod`,
     /// base_link): see [`voxel_map_from_above`].
     pub voxel_map: Vec<[f32; 5]>,
+    /// The armed bit of `/control/car/link_frame`, and when it came.
+    pub armed: Option<(bool, Instant)>,
+    /// The bridge's answer to the last ARM or DISARM.
+    pub arm_said: Option<String>,
 }
+
+/// The armed bit older than this is no news.
+pub const ARMED_FRESH: Duration = Duration::from_secs(1);
 
 /// m: the cubes' cell on the Monitor.
 pub const CUBE_CELL: f64 = 0.25;
@@ -1643,6 +1686,21 @@ mod tests {
     }
 
     #[test]
+    fn arm_needs_the_wheels_word_and_withdrawing_it_disarms() {
+        let (t, s) = (Instant::now(), seen(Kind::Real));
+        let mut l = Lab::new(true, true, dir("arm"), settings());
+        l.input(Input::Arm, t, &s, "t");
+        assert_eq!(l.take_arming(), None, "nobody said the wheels are up");
+        l.input(Input::WheelsUp, t, &s, "t");
+        l.input(Input::Arm, t, &s, "t");
+        assert_eq!((l.take_arming(), l.take_arming()), (Some(true), None));
+        l.input(Input::WheelsUp, t, &s, "t");
+        assert_eq!(l.take_arming(), Some(false));
+        l.input(Input::Disarm, t, &s, "t");
+        assert_eq!(l.take_arming(), Some(false), "DISARM always works");
+    }
+
+    #[test]
     fn wheels_up_drive_and_estop() {
         let s = seen(Kind::Stands);
         let t = Instant::now();
@@ -1865,6 +1923,7 @@ mod tests {
             cubes: Vec::new(),
             voxel_map: Vec::new(),
             behaviour: None,
+            ..Monitor::default()
         };
         let v = m.view();
         assert_eq!(v.pills.len(), 2);

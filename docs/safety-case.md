@@ -352,6 +352,17 @@ Someone walking beside the car the same way, within 10 m, holds it for as long a
 walk. The things' speeds come from the lidar's cubes: a still thing whose shape changes as
 the car passes can look like it moves.
 
+## Who lets the car go again (26 Dec)
+
+| After | It moves again when |
+|---|---|
+| A normal stop: a stop sign, a person crossing, traffic | the way is clear, by itself (Ben, 24 Dec) |
+| An e-stop | a person clears it (`pixi run clear estop`), then arms the car (`pixi run arm`) |
+| Commands lost for 0.3 s, or the ESP32's own latch | a person arms the car |
+| A latched gate, watchdog or geofence | a person clears it; the car was disarmed too if its commands stopped |
+
+[How arming works](esp32-safety.md#a-person-arms-the-car).
+
 ## The time budget: from silent to braking (24 Dec)
 
 The audit (23 Dec, row 1.11): the timeouts added up, so a dead follower kept the car going

@@ -335,10 +335,14 @@ pub struct DirectCmd {
     pub brake: f32,
     /// rad, positive left.
     pub steering_angle: f32,
-    /// This command is a stop: no throttle. A stop is the first half of the arming edge,
-    /// like `armed = 0` in a DRIVE_CMD; any command after it is the second half. Unlike
-    /// `armed = 0`, a stop still drives the actuators: its brake is applied.
+    /// This command is a stop: no throttle. It still drives the actuators: its brake is
+    /// applied.
     pub stop: bool,
+    /// The first half of the arming edge, like `armed = 0` in a DRIVE_CMD; any command
+    /// after it is the second half. A link with an armed bit (versions 2 to 4) says it only
+    /// when that bit is clear, so a car standing still never re-arms itself (the audit of
+    /// 23 Dec, row 1.4); version 1 has no such bit, and every stop of its is one.
+    pub disarm: bool,
 }
 
 /// The computer's latest command, of either kind.
@@ -352,8 +356,8 @@ impl Command {
     fn armed(&self) -> bool {
         match self {
             Command::Speed(cmd) => cmd.armed,
-            // Every command of this kind counts as armed: the link has no arming bit.
-            // Only its stops make the edge (below).
+            // Every command of this kind counts as armed: one with its armed bit clear is
+            // a stop, whose brake must still be applied. Its `disarm` makes the edge (below).
             Command::Direct(_) => true,
         }
     }
@@ -632,7 +636,7 @@ impl Spine {
         if let Some(cmd) = i.direct_cmd {
             self.watchdog.feed(i.now_ms);
             self.last_cmd = Some(Command::Direct(cmd));
-            if cmd.stop {
+            if cmd.disarm {
                 self.latch.seen_disarm = true;
             }
         }
@@ -1967,6 +1971,7 @@ mod tests {
             brake,
             steering_angle: steering,
             stop: brake > 0.0,
+            disarm: brake > 0.0,
         }
     }
 
@@ -2135,6 +2140,7 @@ mod tests {
             brake: 0.0,
             steering_angle: 0.0,
             stop,
+            disarm: stop,
         };
         for (t, stop) in [(0, true), (10, false)] {
             spine.step(&Inputs {

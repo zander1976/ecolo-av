@@ -269,6 +269,7 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | Command | What it does |
 |---|---|
 | `estop` | block every driver (the car brakes) |
+| `arm` | a person lets the car drive: it starts not armed, and every frame to the pedals is a stop until then. `arm off` disarms. An e-stop, or the commands stopping, disarms too; `--sim`: a simulator on this computer only |
 | `clear` | a person clears a latch: `clear estop`, `clear gate` (the output mux's STOP), `clear geofence` (car back inside), `clear watchdog` (the sensor watchdog's faults); `--sim` after any of them: a simulator on this computer only |
 | `calibrate-camera` | calibrate a streamed camera: `calibrate-camera board` prints the checkerboard |
 | `doctor` | can this computer join the car's ROS network? Says what to fix |

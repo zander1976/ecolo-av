@@ -17,6 +17,8 @@
 //! | sub | `/world/road_ahead` (its state and reason only) | aav_interfaces/RoadAhead |
 //! | sub | `/localization/ndt/status` (the Hall: level, message, score_per_point, x, y, yaw, stamp) | diagnostic_msgs/DiagnosticStatus |
 //! | sub | `/localization/amcl/pose` (the Hall's check) | geometry_msgs/PoseWithCovarianceStamped |
+//! | sub | `/control/car/link_frame` (its armed bit) | aav_interfaces/LinkFrame |
+//! | calls | `/spine/arm` (`--lab` only: ARM, DISARM) | std_srvs/SetBool |
 //! | pub | `/localization/amcl/initial_pose` (`--places` only: AMCL FROM NDT) | geometry_msgs/PoseWithCovarianceStamped |
 //! | sub | `--places` only, for ② Watch: `/localization/level_body/status` (the Body panel), `/control/cmd_vel` (the speed asked), `/ego/actuator_cmd` (the steering and acceleration asked), `/vehicle/steering` (the steering measured); the speed and turn rate from `/localization/odom/local` | DiagnosticStatus, TwistStamped, AckermannDriveStamped, ActuatorState |
 //! | pub | `/system/record/mark` (`--places` only: the record strip's MARK, its words) | std_msgs/String |
@@ -35,13 +37,14 @@ use anyhow::Result;
 use cloud_view::{CloudView, Field};
 use rclrs::*;
 use ros_env::{
-    aav_interfaces::msg::{ActuatorState, RoadAhead, Things},
+    aav_interfaces::msg::{ActuatorState, LinkFrame, RoadAhead, Things},
     ackermann_msgs::msg::AckermannDriveStamped,
     diagnostic_msgs::msg::DiagnosticStatus,
     geometry_msgs::msg::PoseWithCovarianceStamped,
     geometry_msgs::msg::TwistStamped,
     nav_msgs::msg::Odometry,
     sensor_msgs::msg::PointCloud2,
+    std_srvs::srv::{SetBool, SetBool_Request, SetBool_Response},
 };
 
 use crate::{
@@ -117,6 +120,7 @@ pub fn start(
     news: Arc<Mutex<places::News>>,
     amcl_starts: Option<Receiver<Pose>>,
     marks: Option<Receiver<String>>,
+    arms: Option<Receiver<bool>>,
     watch: Option<Arc<Mutex<Watch>>>,
     stop: Arc<AtomicBool>,
 ) -> Result<JoinHandle<()>> {
@@ -286,6 +290,19 @@ pub fn start(
         )?),
         None => None,
     };
+    // Only with --lab: ARM and DISARM, a person's press, and what the bridge then sends.
+    let arm = match &arms {
+        Some(_) => Some(node.create_client::<SetBool>("/spine/arm")?),
+        None => None,
+    };
+    let m = Arc::clone(&monitor);
+    let link = node.create_subscription(
+        "/control/car/link_frame".qos(QoSProfile::sensor_data_default()),
+        move |msg: LinkFrame| {
+            m.lock().unwrap_or_else(PoisonError::into_inner).armed =
+                Some((msg.armed, Instant::now()));
+        },
+    )?;
     let m = Arc::clone(&monitor);
     let road = node.create_subscription(
         "/world/road_ahead".qos(QoSProfile::topics_default().keep_last(1)),
@@ -295,12 +312,19 @@ pub fn start(
         },
     )?;
     Ok(thread::Builder::new().name("lab".into()).spawn(move || {
-        let _keep = (cubes, voxel_map, things, odom, road, ndt, amcl, watch_subs);
+        let _keep = (
+            cubes, voxel_map, things, odom, road, ndt, amcl, watch_subs, link,
+        );
         while !stop.load(Ordering::SeqCst) {
             let _ = executor.spin(SpinOptions::default().timeout(SPIN));
             if let (Some(rx), Some(publisher)) = (&marks, &mark_out) {
                 for text in rx.try_iter() {
                     let _ = publisher.publish(ros_env::std_msgs::msg::String { data: text });
+                }
+            }
+            if let (Some(rx), Some(arm)) = (&arms, &arm) {
+                for on in rx.try_iter() {
+                    ask_arm(arm, on, &monitor);
                 }
             }
             let (Some(rx), Some(publisher)) = (&amcl_starts, &amcl_start) else {
@@ -321,4 +345,27 @@ pub fn start(
             }
         }
     })?)
+}
+
+/// ARM or DISARM: asks the bridge, its answer into the Monitor.
+fn ask_arm(arm: &Client<SetBool>, on: bool, monitor: &Arc<Mutex<Monitor>>) {
+    let said = |line: String| {
+        monitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .arm_said = Some(line);
+    };
+    if !arm.service_is_ready().unwrap_or(false) {
+        said("NOT SENT: no bridge answers on /spine/arm".into());
+        return;
+    }
+    let m = Arc::clone(monitor);
+    let sent = arm.call_then(&SetBool_Request { data: on }, move |r: SetBool_Response| {
+        let word = if r.success { "done" } else { "REFUSED" };
+        m.lock().unwrap_or_else(PoisonError::into_inner).arm_said =
+            Some(format!("{word}: {}", r.message));
+    });
+    if let Err(e) = sent {
+        said(format!("NOT SENT: {e}"));
+    }
 }

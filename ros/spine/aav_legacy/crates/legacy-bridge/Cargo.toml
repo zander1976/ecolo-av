@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The CAN spine's arming gates (the output mux OPEN, the self-test READY): one rule for both.
+spine-bridge = { path = "../../../aav_spine/crates/spine-bridge" }
 # The firmware's own frames (versions 1, 2, 3 and the uplink): one implementation for both ends.
 legacy-link = { path = "../../../../../firmware/spine/crates/legacy-link" }
 # The adaptive brake (TODO 258), the sim's maths in Rust: after the pi speed loop, before

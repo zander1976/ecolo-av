@@ -30,6 +30,15 @@ report shows as PASS, and do the rest by hand.
 
 ---
 
+## 0. Nothing drives until a person arms it
+
+| # | Prove | How to test | Pass | Name | Date |
+|---|---|---|---|---|---|
+| 0.1 | It starts not armed | everything started; the keyboard's forward key, or the joystick | the wheels stay still, braked | | |
+| 0.2 | A person arms it | `pixi run arm`, then the same | the wheels turn | | |
+| 0.3 | A stop disarms it | e-stop, clear it, drive again | still, until `pixi run arm` | | |
+| 0.4 | A lost command disarms it | stop ego's computer for 1 s, bring it back | still, until `pixi run arm` | | |
+
 ## 1. E-stop: every source
 
 Drive the wheels slowly from the keyboard or joystick, then press each stop in turn.
@@ -42,7 +51,7 @@ Drive the wheels slowly from the keyboard or joystick, then press each stop in t
 | 1.4 | The HUD's button | the same | the same | | |
 | 1.5 | `pixi run estop` from a laptop | the same | the same | | |
 | 1.6 | The web page's stop (`http://<orin>:8780`) | the same | the same | | |
-| 1.7 | It stays stopped | after each: release, then try to drive | nothing moves until a person clears it | | |
+| 1.7 | It stays stopped | after each: release, then try to drive | nothing moves until a person clears it **and arms again** (`pixi run arm`) | | |
 | 1.8 | The brake with no power | power off with the brake released (the hardware lead) | what the brake does is written down (B4) | | |
 
 ## 2. People outrank the computer
@@ -101,7 +110,7 @@ from the ESP32's log.
 | 6.1 | The frames stop | **kill** the Motor Pi's bridge with `kill -9` (Ctrl-C sends 5 stop frames first, which hides the timeout) | throttle 0, brake full within **130 ms**, fault 1, 10 of 10 | | |
 | 6.2 | The counter freezes | unplug the Orin's network cable, the bridge running | the same, 10 of 10 | | |
 | 6.3 | The serial wire | the hardware lead pulls it | the same | | |
-| 6.4 | It stays braked | after each, bring the link back | braked until a stop frame, then a drive frame; never lets go by itself | | |
+| 6.4 | It stays braked | after each, bring the link back | braked until a person arms it (`pixi run arm`); never lets go by itself | | |
 
 ## 7. The other locks
 

@@ -772,7 +772,9 @@ def run(qemu: Path, flash: Path, cycles: int, rc: bool = True, relay=None):
             for i in range(cycles):
                 kind = KINDS[i % len(KINDS)]
                 stop_from = time.monotonic()
-                fw.send_for(still, 0.3, orin.frames(still))
+                # Not armed first, as the bridge while nobody has armed it: only that
+                # releases the latch (24 Dec's A4), not a car standing still.
+                fw.send_for(still, 0.3, orin.frames(still, armed=False))
                 drive_from = time.monotonic()
                 last, _ = fw.send_for(drive, 1.0, orin.frames(drive))
                 if kind == 'silence':
@@ -816,7 +818,8 @@ def rc_run(fw: Firmware, orin: Orin, mapping: LegacyMapping) -> List[RcPhase]:
         phases.append(RcPhase(name, start, time.monotonic(), rc_stop))
 
     fw.ibus.send(rc_channels('via_ros'))
-    phase('via_ros_still', still, 1.0)          # also the arming stop
+    fw.send_for(still, 0.3, orin.frames(still, armed=False))    # a person arms it
+    phase('via_ros_still', still, 1.0)
     phase('via_ros_drive', drive, 1.0)
     # RC direct holds after any stop, after the mode switch moves and at power-up, until a
     # second has passed and the left stick has moved (spine-core's RcHold): here from its
@@ -827,18 +830,18 @@ def rc_run(fw: Firmware, orin: Orin, mapping: LegacyMapping) -> List[RcPhase]:
     phase('direct', still, 1.0)
     phase('direct_lost', still, 0.6, rc_stop=fw.ibus.send(None))
     fw.ibus.send(rc_channels('via_ros', throttle=BAND))
-    fw.send_for(still, 0.5, orin.frames(still))  # stand still: a stop, so it drives again
+    fw.send_for(still, 0.5, orin.frames(still, armed=False))    # armed again, so it drives
     fw.send_for(drive, 1.0, orin.frames(drive))
     phase('via_ros_lost', drive, 0.6, rc_stop=fw.ibus.send(None))
     fw.ibus.send(rc_channels('via_ros', throttle=BAND))
     phase('via_ros_back', drive, 0.6)
     # Normal mode: the RC has the car (the mode switch moved), so the right stick held up
-    # gives it back; a stop to re-arm, then the frames drive. The link drops: the failsafe
+    # gives it back; a person arms it, then the frames drive. The link drops: the failsafe
     # puts CH6 at 1000, and frames still come.
     fw.ibus.send(rc_channels('computer', throttle=BAND, right=RIGHT_GIVE))
     fw.send_for(still, RC_GIVE, orin.frames(still))
     fw.ibus.send(rc_channels('computer', throttle=BAND))
-    fw.send_for(still, 0.5, orin.frames(still))
+    fw.send_for(still, 0.5, orin.frames(still, armed=False))
     fw.send_for(drive, 1.0, orin.frames(drive))
     failsafe = rc_channels('failsafe', throttle=BAND)
     phase('normal_failsafe', drive, 0.6, rc_stop=fw.ibus.send(failsafe))

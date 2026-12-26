@@ -14,6 +14,7 @@
 //! answer against the Python's (`gen_vectors.py` writes `tests/vectors.json`).
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+pub mod arming;
 pub mod encoder;
 pub mod estop;
 pub mod link;

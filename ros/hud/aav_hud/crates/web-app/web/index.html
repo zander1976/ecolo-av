@@ -488,7 +488,11 @@ details.why code{white-space:pre-wrap}
   <p id="tg-bench-why" class="warn"></p>
   <div id="lab-bench">
   <div class="row"><button data-lab="estop" class="estop">E-STOP</button>
-    <button data-lab="wheels_up" id="lab-wheels">WHEELS IN THE AIR? (a person checks, then press)</button></div>
+    <button data-lab="wheels_up" id="lab-wheels">WHEELS IN THE AIR? (a person checks, then press)</button>
+    <button data-lab="arm" id="lab-arm">ARM</button><button data-lab="disarm" class="stop">DISARM</button>
+    <b id="lab-armed">-</b></div>
+  <p class="note" id="lab-arm-said"></p>
+  <p class="note"><b>ARM</b> lets commands reach the pedals. Until then the bridge sends only stops. An e-stop, or the commands stopping, disarms: press ARM again.</p>
   <p class="note">The car on <b>stands</b>, wheels in the air, the e-stop in a hand. One card a step, top to bottom.
   Every press and its result go in the Lab's <code>session.log</code>. Record the bag beside it
   (<code>tools/record.sh --lidar lab</code>).</p>
@@ -1596,6 +1600,10 @@ function labTab(s) {
   $("lab-checked").textContent = l.checked ? "Lock to lock: " + l.checked : "";
   $("lab-wheels").textContent = l.wheels_up ? "WHEELS IN THE AIR: confirmed (press to withdraw)" : "WHEELS IN THE AIR? (a person checks, then press)";
   $("lab-wheels").classList.toggle("go", !!l.wheels_up);
+  $("lab-armed").textContent = l.armed == null ? "no word from the bridge" : l.armed ? "ARMED" : "NOT ARMED";
+  $("lab-arm").classList.toggle("go", !!l.armed);
+  $("lab-arm").title = l.wheels_up ? "" : "press WHEELS IN THE AIR first";
+  $("lab-arm-said").textContent = l.arm_said ? "The bridge: " + l.arm_said : "";
   $("lab-pedals-why").textContent = (l.pedals_on ? "ON: " : "OFF: ") + l.pedals_why;
   $("lab-pedal-now").textContent = l.pedal ? `${l.pedal.replace("_", " ").toUpperCase()} held: sending ${num(l.sending, 2, " m/s")}`
     : l.sending != null ? "let go: zeros" : "nothing sent";

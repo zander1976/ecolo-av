@@ -368,8 +368,8 @@ Every behaviour of `aav_umod_esp32`, and where it is now. ⚠️ = different: th
 | Throttle: \|v\| < 0.03 → ramp to 0; else DAC \|v\| × 700, direction from the sign | `ros2_handler.cpp` | `Frame::targets` → `DirectCmd` | same code; ⚠️ ramp up 600 codes/s (C++: 6 a frame = 300/s at 50 Hz), down at once (C++: 12 a frame) |
 | Direction pin set before the throttle, even while it runs | `ros2_handler.cpp` | `spine-board`: only with the DAC at 0 | ⚠️ safer: fixes bug 5 |
 | No command timeout: the last throttle stays on | — | spine-core: 100 ms (CAN v0.2.0), then throttle 0 and full brake; with version 2, 100 ms without a new Orin counter | ⚠️ new. The bridge sends 50 Hz |
-| Drives on the first frame after boot | — | spine-core boots latched: a stop frame (accel < -0.05) first, then drive frames | ⚠️ new. The bridge sends stop frames whenever ego is stale, so this happens by itself |
-| After a timeout, frames drive again at once | — | latched until a stop frame | ⚠️ new |
+| Drives on the first frame after boot | — | spine-core boots latched: the armed bit 0, then 1 (version 1: a stop frame, then drive frames) | ⚠️ new. A person arms it: [how](esp32-safety.md#a-person-arms-the-car) |
+| After a timeout, frames drive again at once | — | latched until a person arms it | ⚠️ new |
 | RC override: CH6 (index 5) between 1500 and 2200 | `main.cpp` | `ibus::RcMap::TODAY` | same; ⚠️ with `uplink`, three positions: computer, RC via ROS, RC direct ([above](#the-rcs-three-modes-todo-48-proposed)) |
 | RC sticks: CH3 throttle, CH4 steering, CH5 gear: forward < 1200 < brake < 1800 < reverse | `rc_handler.cpp` | `RcMap::TODAY`: CH3's whole travel (forward, a ±20 % middle with the throttle off, reverse), CH2 the stop and the give, CH5 not read | ⚠️ changed on purpose, 21 and 22 Nov (`docs/firmware.md`, "The RC transmitter") |
 | RC throttle: stick × 1023, capped at 700 (the top third of the stick does nothing) | `rc_handler.cpp` | a fixed speed by drive mode (Eco 0.5 m/s, 0.3 back; Sport 1.0, 0.5 back), open loop from where the wheels start to turn, code 475 forward and 525 back (Arsh, 27 Nov), up to Eco's 600 (583 back) or Sport's 700 (622 back), with `FULL_THROTTLE_SPEED` 0.9 (2 Dec) | ⚠️ changed on purpose: 233, then 410, then 513 (Eco on the ground) didn't move the car (#51; 2 Dec) |
@@ -384,7 +384,7 @@ Every behaviour of `aav_umod_esp32`, and where it is now. ⚠️ = different: th
 | Steering on a stop | `jrkSafeStop()`: centred | spine-core `ESTOP_STEERING = Hold` | ⚠️ open choice |
 | Expander: all 16 pins outputs, high | `setup()` | the same (`Calibration::TODAY`) | same |
 | A Jrk missing at boot: skipped for good, the car still drives | `setup()` | tried every tick; its fault stops the car | ⚠️ safer: fixes bug 3 |
-| Jrk errors, DAC errors: printed | `jrk_g2.cpp`, `dac.cpp` | fault bits: the car stops until the next stop-then-drive | ⚠️ safer |
+| Jrk errors, DAC errors: printed | `jrk_g2.cpp`, `dac.cpp` | fault bits: the car stops until a person arms it | ⚠️ safer |
 | Hardware watchdog | none | 100 ms | ⚠️ new |
 | WiFi, the status web page, the WebSocket log, the I2C scan page | `web_handler.cpp` | off by default; `wifi-status` (7 Nov) serves them read only | ⚠️ the log is on the USB cable |
 | OTA update page, no password | `main.cpp` | off: flash on the USB cable. `wifi-update` (7 Nov, never in the car-day build): parked only, with a password | ⚠️ safer |

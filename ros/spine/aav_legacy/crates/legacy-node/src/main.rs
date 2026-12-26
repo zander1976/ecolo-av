@@ -10,6 +10,9 @@
 //!             drivers/buttons/steering_calibration  aav_interfaces/SteeringCalibration
 //!                               (uplink only): the panel's limp or jog, passed on only as
 //!                               the relay's rules allow
+//!             safety/output_mux/state  std_msgs/String: the safety gate, for /spine/arm
+//!             safety/self_test/status  diagnostic_msgs/DiagnosticStatus: the boot
+//!                               self-test, for /spine/arm (only with require_ready)
 //!             vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi or
 //!                               frame_version 4: the wheel speed the pi loop closes on, and
 //!                               version 4 sends on to the ESP32 (NaN when stale)
@@ -25,11 +28,17 @@
 //!             vehicle/steering_actuator/raw, vehicle/brake_actuator/raw  aav_interfaces/ActuatorRaw
 //!             vehicle/steering_actuator/calibration  std_msgs/String: on each change, 2 Hz
 //!             vehicle/esp32/uplink_health  aav_interfaces/UplinkHealth, 1 Hz
+//! Serves      spine/arm         std_srvs/SetBool: until a person arms, every frame is a stop.
+//!                               Refused in an e-stop, behind a shut gate, without the
+//!                               self-test's READY (require_ready) and with no command
+//!                               from ego. An e-stop or a stale command disarms
 //! Writes      frames at rate_hz on the serial port: frame_version 1 (13 bytes), 2 (17),
 //!             3 (20) or 4 (24: version 3 and the wheel speed), packed by the firmware's
 //!             own legacy-link
 //! Reads       uplink frames on the same port, with uplink true
-//! Parameters  every one of config/legacy.yaml's; adaptive_brake
+//! Parameters  every one of config/legacy.yaml's; arm_by (person; itself: Ravensim's
+//!             stand-in only, source sim), require_ready (false; the car: true),
+//!             gate_timeout and ready_timeout (2.0 s); adaptive_brake
 //!             (false; true needs speed_loop.mode pi), adaptive_brake.* (the car model) and
 //!             brake.* (the brake's limits), from vehicle.yaml through legacy.launch.py;
 //!             speed_loop.on_stands (false), the only live one: a person says the wheels
@@ -49,9 +58,10 @@ mod params;
 mod port;
 
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
+use legacy_bridge::arming::{ArmLatch, Target};
 use legacy_bridge::estop::EstopView;
 use legacy_bridge::link::frame_fields;
 use legacy_bridge::uplink::{self, UplinkReader};
@@ -67,8 +77,10 @@ use ros_env::aav_interfaces::msg::{
 };
 use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::builtin_interfaces::msg::Time;
+use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
 use ros_env::nav_msgs::msg::Odometry;
 use ros_env::std_msgs::msg::{Bool, Header, String as StringMsg};
+use ros_env::std_srvs::srv::{SetBool, SetBool_Request, SetBool_Response};
 
 use params::Declarer;
 use port::Port;
@@ -184,6 +196,23 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     } else {
         None
     };
+    let latch = {
+        let gate = d.seconds("gate_timeout", 2.0)?;
+        let ready = d.seconds("ready_timeout", 2.0)?;
+        let require_ready = d.flag("require_ready", false)?;
+        let target = if source == SensorSource::SIM {
+            Target::Sim
+        } else {
+            Target::Car
+        };
+        match d.text("arm_by", "person")?.as_str() {
+            "person" if require_ready => ArmLatch::by_person(target, gate).with_ready_gate(ready),
+            "person" => ArmLatch::by_person(target, gate),
+            "itself" if source == SensorSource::SIM => ArmLatch::automatic(),
+            "itself" => bail!("arm_by itself: only with source sim; a person arms the car"),
+            other => bail!("arm_by '{other}': use person, or itself (Ravensim's stand-in)"),
+        }
+    };
     let link_rate = d.number("link_frame_rate_hz", 10.0)?;
     if rate.is_nan() || rate <= 0.0 {
         bail!("rate_hz:={rate}: a rate must be above 0 Hz");
@@ -248,6 +277,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
             None => Relay::new(settings, speed_loop),
         },
         estop: EstopView::default(),
+        latch,
         link: LinkReport::new(link_rate)?,
         reader: UplinkReader::new(uplink_timeout),
         port: None,
@@ -306,6 +336,30 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
             b.estop.state(now, msg.data);
             b.apply_estop();
         },
+    )?));
+    // Arming: the output mux's gate and the boot self-test, on a steady clock.
+    let b = Arc::clone(&bridge);
+    keep.push(Box::new(node.create_subscription(
+        "safety/output_mux/state",
+        move |msg: StringMsg| {
+            lock(&b).latch.output_mux_state(&msg.data, Instant::now());
+        },
+    )?));
+    let b = Arc::clone(&bridge);
+    keep.push(Box::new(node.create_subscription(
+        "safety/self_test/status",
+        move |msg: DiagnosticStatus| {
+            lock(&b).latch.self_test(
+                msg.level == DiagnosticStatus::OK,
+                &msg.message,
+                Instant::now(),
+            );
+        },
+    )?));
+    let b = Arc::clone(&bridge);
+    keep.push(Box::new(node.create_service::<SetBool, _>(
+        "spine/arm",
+        move |request: SetBool_Request| lock(&b).arm(request.data),
     )?));
     if pi || version == FrameVersion::V4 {
         let b = Arc::clone(&bridge);
@@ -462,6 +516,8 @@ struct Bridge {
     relay: Relay,
     /// The e-stop as heard: `/safety/estop` and the keeper's state (23 Dec audit 1.3).
     estop: EstopView,
+    /// Whether a person has armed the car (`/spine/arm`; the audit's 1.4).
+    latch: ArmLatch,
     link: LinkReport,
     reader: UplinkReader,
     port: Option<Port>,
@@ -544,7 +600,6 @@ impl Bridge {
         }
     }
 
-    /// One tick: this tick's frame, written; a sample of it reported when due.
     /// The relay's e-stop from what was heard; logged on each change.
     fn apply_estop(&mut self) {
         let now = self.now();
@@ -558,6 +613,37 @@ impl Bridge {
         }
     }
 
+    /// `/spine/arm`: a person lets the car drive, or stops it.
+    fn arm(&mut self, on: bool) -> SetBool_Response {
+        if !on {
+            self.latch.disarm();
+            log_info!(&self.logger, "disarmed");
+            return SetBool_Response {
+                success: true,
+                message: "disarmed".into(),
+            };
+        }
+        let now = self.now();
+        let (estop, fresh) = (self.relay.estop(), self.relay.fresh(now));
+        match self.latch.arm(estop, fresh, Instant::now()) {
+            Ok(()) => {
+                log_info!(&self.logger, "ARMED by a person");
+                SetBool_Response {
+                    success: true,
+                    message: "armed".into(),
+                }
+            }
+            Err(why) => {
+                log_warn!(&self.logger, "arm refused: {why}");
+                SetBool_Response {
+                    success: false,
+                    message: why.to_string(),
+                }
+            }
+        }
+    }
+
+    /// One tick: this tick's frame, written; a sample of it reported when due.
     fn tick(&mut self) {
         self.stance();
         self.apply_estop();
@@ -568,6 +654,13 @@ impl Bridge {
             }
             return;
         };
+        if let Some(why) = self.latch.tick(self.relay.estop(), self.relay.fresh(now)) {
+            log_warn!(
+                &self.logger,
+                "DISARMED by {why}: a person arms it (/spine/arm)"
+            );
+        }
+        self.relay.hold(!self.latch.may_drive());
         let frame = self.relay.frame(now);
         match port.write(&frame) {
             Err(e) => {

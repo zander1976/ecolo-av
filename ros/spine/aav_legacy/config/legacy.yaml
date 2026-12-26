@@ -21,6 +21,10 @@ legacy_uart_bridge:
     # ~20-40 ms old (a safety check, not control), and 0 on stands (the front wheels don't
     # turn): if /vehicle/odom stops, the ESP32 latches a stop 300 ms later.
     frame_version: 2
+    # Who lets the car drive: person (/spine/arm: `pixi run arm`, or the Lab page's ARM).
+    # Until then, and again after an e-stop or a stale command, every frame is a stop.
+    # itself: only Ravensim's stand-in (source sim); the bridge refuses it on the car.
+    arm_by: person
     # With frame_version 1 (no firmware timeout) the bridge says true on
     # /safety/legacy_uart_bridge/lock: twist_mux's no_timeout lock (priority 60) holds every
     # program (scripted, replay, point, Nav2, AI); people and the actuator tests still drive.

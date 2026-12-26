@@ -6,7 +6,9 @@ output_mux (target car) and legacy_uart_bridge (frame_version 2), whose serial p
 pseudo-terminal this test reads, byte for byte what the ESP32 would get.
 
   all REAL, ego at 50 Hz       -> the counter moves in the frames, as the mux sent it
+  nobody has armed it          -> every frame a stop, not armed
   ego stops                    -> frames still come at 50 Hz: stops, the counter frozen
+  ego back, or an e-stop over  -> still stops, until a person arms it again
   Gazebo announces SIM as well -> the gate shuts: not one heartbeat, the counter never moves
 
 The bridge (aav_legacy's, the only one since the Python went on 17 Dec) and the muxes
@@ -28,7 +30,8 @@ try:
     import rclpy
     from rclpy.executors import SingleThreadedExecutor
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-    from std_msgs.msg import String
+    from std_msgs.msg import Bool, String
+    from std_srvs.srv import SetBool
     HAVE_ROS = True
 except ImportError:
     HAVE_ROS = False
@@ -83,6 +86,8 @@ class Run:
         self.test.create_subscription(Heartbeat, '/control/car/heartbeat',
                                       lambda m: self.heartbeats.append(m.counter), 100)
         self.test.create_subscription(String, '/safety/output_mux/state', self.on_state, 10)
+        self.estop = self.test.create_publisher(Bool, '/safety/estop', 10)
+        self.arming = self.test.create_client(SetBool, '/spine/arm')
         if gazebo:
             self.gazebo = rclpy.create_node('sim_adapter')
             self.nodes.append(self.gazebo)
@@ -125,6 +130,17 @@ class Run:
             self.read_serial()
         return self.frames[start:]
 
+    def arm(self, on=True, seconds=10.0):
+        """Stand in for the person at the ARM button; return (success, message)."""
+        deadline = time.monotonic() + seconds
+        while not self.arming.service_is_ready() and time.monotonic() < deadline:
+            self.spin(0.1, drive=True)
+        future = self.arming.call_async(SetBool.Request(data=on))
+        while not future.done() and time.monotonic() < deadline:
+            self.spin(0.05, drive=True)
+        answer = future.result()
+        return answer.success, answer.message
+
     def close(self):
         for n in self.nodes:
             n.destroy_node()
@@ -153,6 +169,12 @@ def test_the_counter_comes_from_the_mux_and_the_bridge_only_relays_it(run):
     while not run.state.startswith('OPEN') and time.monotonic() < deadline:
         run.spin(0.25, drive=True)
     assert run.state.startswith('OPEN'), run.state
+    # Nobody has armed it: ego drives, the gate is open, and every frame is still a stop.
+    waiting = run.spin(0.5, drive=True)
+    assert waiting and not any(f.armed for f in waiting)
+    ok, message = run.arm()
+    assert ok, message
+    run.spin(0.3, drive=True)
     run.heartbeats.clear()
     # What it proves: while the mux passes commands on, the counter in the frames moves
     # (most frames carry a new one), and every counter is one the mux sent. Counted over
@@ -180,6 +202,23 @@ def test_the_counter_comes_from_the_mux_and_the_bridge_only_relays_it(run):
     assert changes(quiet) == 0
     assert all(not f.armed and f.accel == -1.0 and f.speed == 0.0 for f in quiet)
 
+    # Ego comes back: the car waits for a person (the audit of 23 Dec, row 1.4).
+    run.spin(0.5, drive=True)
+    back = run.spin(1.0, drive=True)
+    assert back and not any(f.armed for f in back)
+    # Armed again; then an e-stop pressed and let go leaves it disarmed too.
+    ok, message = run.arm()
+    assert ok, message
+    run.spin(0.3, drive=True)
+    assert all(f.armed for f in run.spin(0.5, drive=True))
+    run.estop.publish(Bool(data=True))
+    run.spin(0.3, drive=True)
+    ok, message = run.arm()
+    assert not ok and 'e-stop' in message
+    run.estop.publish(Bool(data=False))
+    after = run.spin(1.0, drive=True)[20:]
+    assert after and not any(f.armed or f.estop for f in after)
+
 
 @pytest.mark.parametrize('run', [{'gazebo': True}], indirect=True)
 def test_a_shut_gate_sends_no_heartbeat(run):
@@ -189,3 +228,5 @@ def test_a_shut_gate_sends_no_heartbeat(run):
     assert len(frames) > 100
     assert {f.counter for f in frames} == {0}   # never heard one, never made one
     assert not any(f.armed for f in frames)
+    ok, message = run.arm()
+    assert not ok and message.startswith('the safety gate is shut'), message

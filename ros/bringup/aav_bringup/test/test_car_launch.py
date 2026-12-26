@@ -577,7 +577,7 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
 # port and frame empty, so legacy.yaml's; no car command.
-RUST_LEGACY = {'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
+RUST_LEGACY = {'require_ready': 'true', 'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
                'port': '', 'frame_version': '', 'full_throttle_speed': '',
                'car_command': 'false'}
 
@@ -1012,6 +1012,17 @@ def test_the_boot_self_test_runs_wherever_the_mux_does(socketcan):
     # No navigation here: no stop zone to watch.
     alone = included(started(CAR, machine='motor_pi_alone'))['self_test.launch.py']
     assert 'stop_zone' not in alone['self_test_locks']
+
+
+def test_arming_the_uart_car_waits_for_the_self_test_where_it_can_pass():
+    def asked(**args):
+        return included(started(CAR, **args))['legacy.launch.py']['require_ready']
+    assert asked(machine='motor_pi') == 'true'
+    # The Motor Pi alone has no IMU or odometry: the self-test never says READY there.
+    assert asked(machine='motor_pi_alone') == 'false'
+    assert asked(machine='motor_pi', require_ready='false') == 'false'
+    with pytest.raises(ValueError, match='require_ready'):
+        started(CAR, machine='motor_pi', require_ready='maybe')
 
 
 def test_the_self_test_launch_checks_its_names():

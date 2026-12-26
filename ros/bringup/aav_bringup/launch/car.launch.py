@@ -1322,14 +1322,20 @@ def launch_setup(context):
                                ndt_x=arg('start_x'), ndt_y=arg('start_y'),
                                ndt_yaw=arg('start_yaw'), ndt_from_global='false',
                                ndt_min_score='', ndt_min_height=''))
+    # /spine/arm waits for the boot self-test's READY (TODO 255; the UART car too since 26
+    # Dec, the audit's A13). Not on the Motor Pi alone: no IMU or odometry there, so the
+    # self-test never says READY; a person on the joystick arms it by looking.
+    ready = arg('require_ready').strip().lower()
+    if ready not in ('auto', 'true', 'false'):
+        raise ValueError(f'require_ready:={ready}: auto, true or false')
+    ready = machine != 'motor_pi_alone' if ready == 'auto' else ready == 'true'
     # Exactly one backend: legacy_uart_bridge with actuators:=uart, the CAN spine with can.
     uart, encoder = on('legacy_uart'), on('legacy_encoder')
     if on('spine'):
         bridges.package(arg('bridge'))   # rust or python: refuse anything else now
         if installed('ros2_socketcan'):
-            # On the car, /spine/arm waits for the boot self-test's READY (TODO 255).
             actions.append(include('aav_spine_py', 'spine.launch.py', bridge=arg('bridge'),
-                                   role=role, require_ready=True))
+                                   role=role, require_ready=ready))
         else:
             actions += skipped('spine', 'ros2_socketcan is not installed here (SocketCAN is '
                                         'Linux only)')
@@ -1347,7 +1353,7 @@ def launch_setup(context):
         actions.append(include('aav_legacy', 'legacy.launch.py', uart=uart, encoder=encoder,
                                legacy_impl=impls['legacy_impl'], rc_impl=impls['rc_impl'],
                                adaptive_brake=flag('adaptive_brake'),
-                               port=arg('legacy_port'),
+                               port=arg('legacy_port'), require_ready=ready,
                                frame_version=arg('frame_version'),
                                full_throttle_speed=arg('full_throttle_speed'),
                                car_command=str(vehicle.check_car_command(
@@ -1394,6 +1400,10 @@ def generate_launch_description():
                               description="the output mux's target: car, or stands (the real "
                                           'car on its stands: STANDS on the stands slots of '
                                           'the car file, and the /safety/stands interlock)'),
+        DeclareLaunchArgument('require_ready', default_value='auto',
+                              description="arming (/spine/arm) waits for the boot self-test's "
+                                          'READY: auto (yes, but not on motor_pi_alone), '
+                                          'true or false. The refusal says which check fails'),
         DeclareLaunchArgument('virtual_things', default_value='false',
                               description='true (needs world_peer): virtual people and cones '
                                           'from the allow-list into the stack; they only add '

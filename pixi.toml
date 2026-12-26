@@ -105,6 +105,7 @@ calibrate-camera = { cmd ="tools/ros.sh --local python3 tools/calibrate_camera.p
 
 # Safety: a person sets the e-stop, and clears a latch.
 estop = { cmd = 'tools/ros.sh ros2 topic pub -t 5 -r 10 /safety/estop std_msgs/msg/Bool "{data: true}"', description = "E-stop: block every driver (the car brakes)" }
+arm = { cmd = "tools/arm.sh", description = "A person lets the car drive (/spine/arm; the car starts not armed): pixi run arm, or pixi run arm off; --sim after it: a simulator on this computer only. An e-stop, or the commands stopping, disarms it. Refused, with the reason, in an e-stop, behind a shut gate or before the self-test's READY" }
 clear = { cmd = "tools/clear.sh", description = "A person clears a latch: pixi run clear estop (the e-stop), gate (the output mux's STOP), geofence (OUTSIDE or JUMP, car back inside), watchdog (the sensor watchdog's faults); --sim after it: a simulator on this computer only (the dry run). Refused, with the reason, while the cause remains" }
 
 # Car day.

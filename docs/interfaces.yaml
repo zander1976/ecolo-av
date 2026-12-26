@@ -233,7 +233,7 @@ topics:
   /safety/self_test/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [boot_self_test]
-    sub: [spine_bridge, hud]
+    sub: [spine_bridge, legacy_uart_bridge, hud]
     live: [car, virtual]
     note: The boot self-test (aav_self_test boot_self_test, TODO 255; Ben, 19 Nov - "make sure we have control over everything"), 2 Hz, on the car next to the mux - name boot_self_test; level OK and message READY once every check has passed for 2 s without a break, else ERROR and "NOT READY - " with each failing check and why; one value per check (OK, or why not) - sensors (the sensor watchdog heard within 1 s and not saying STOP - every sensor at its rate, by its rules), actuators (status - /vehicle/status within 0.5 s with no steering, brake, throttle or CAN driver fault, the CAN spine; link - the UART bridge's /control/car/link_frame within 0.5 s, today's car, which can't hear the ESP32 without its uplink), each lock alive (watchdog, geofence, output_gate - its state line within 1 s, whatever it says; stop_zone - a publisher on /safety/stop_zone/state, where navigation runs it), each clock (imu, gps, odom - a stamp within 0.5 s of this computer's clock). spine_bridge with require_ready (car.launch.py, both languages) refuses /spine/arm until it said READY within 2 s - silence refuses too; disarming and the e-stop never wait. It only reads - it moves nothing. Not run in Ravensim or the bench (their spine_bridge has require_ready false; arm_when_open arms them once the gate opens). The TODO 0b caveat - the spine's own self-test passes after one tick, so a fault-free status says only that no driver reported a fault yet. The HUD (aav_hud hud, reliable, depth 1) shows a small green READY at level OK, else a red NOT READY banner with the line's why; SELF-TEST SILENT once heard and then quiet for 2 s; nothing when never heard.
   /safety/ghost/scan:
@@ -336,7 +336,7 @@ topics:
   /control/car/link_frame:
     type: aav_interfaces/msg/LinkFrame
     pub: [legacy_uart_bridge]
-    sub: [hw_panel, web, web_watch]
+    sub: [hw_panel, web, web_watch, web_lab]
     note: What the Pi really wrote to the ESP32 - a sample of the serial frames (link_frame_rate_hz, default 10), with the frame's own values and a count of every frame written. tools/link_check.py compares the counts with the ESP32's. Named by role, as the bridge is interim.
   /control/car/heartbeat:
     type: aav_interfaces/msg/Heartbeat
@@ -389,7 +389,7 @@ topics:
   /safety/output_mux/state:
     type: std_msgs/msg/String
     pub: [output_mux]
-    sub: [navigator, hud, spine_bridge, dev_window, car_test, map, web_views, web_cars]
+    sub: [navigator, hud, spine_bridge, legacy_uart_bridge, dev_window, car_test, map, web_views, web_cars]
     live: [turtle, sim, car, bench]
     note: One line for people, 2 Hz and on each change - OPEN (passing ego's commands on), WAIT (closed, not latched - the sensor mux not heard yet or quiet for 3 s, its doubts, a node on /system/source whose announcement hasn't arrived yet, or settling for 2 s after all clear) or STOP (latched, and why, such as "STOP - target car needs REAL - camera_front_left is SIM (sim_adapter)"). The target first, such as "OPEN - car". spine_bridge (role spine) reads it as the safety gate - /spine/arm is refused unless it said OPEN for the bridge's own target within gate_timeout (1.5 s); Ben, 24 Oct. The HUD's GO / STOP panel shows it, with the first reason.
   /safety/stands:
@@ -1632,8 +1632,8 @@ services:
     note: The same for our global costmap. The navigator calls it - its planner recovery and its clear-both recovery.
   /spine/arm:
     type: std_srvs/srv/SetBool
-    server: spine_bridge
-    note: The spine ignores drive commands until armed. Refused while /safety/estop is true, and while the safety gate is shut - /safety/output_mux/state not OPEN for the bridge's target (car, bench or sim by its source), or not heard for gate_timeout (1.5 s) - with the reason, starting "the safety gate is shut" (Ben, 24 Oct). Disarming always works. The bench and Ravensim's spine profile arm through arm_when_open (aav_spine_py), which asks each second until the gate opens. On the car with the CAN spine (actuators:=can), the bench and Ravensim's spine profile; not with role:=sensors.
+    server: [spine_bridge, legacy_uart_bridge]
+    note: A person lets the car drive - pixi run arm (off to disarm), or the Lab page's ARM (web_lab). On today's UART car (legacy_uart_bridge, 26 Dec; the audit's A4) every frame is a stop until armed, and an e-stop or a command older than cmd_timeout disarms; it also refuses with no fresh command from ego, and the ESP32 lets go of its own latch only on the armed bit going from 0 to 1. Ravensim's esp32:=true arms itself (esp32_arm:=person for the car's way). Never a program (aav_language, the MCP servers). On CAN - the spine ignores drive commands until armed. Refused while /safety/estop is true, and while the safety gate is shut - /safety/output_mux/state not OPEN for the bridge's target (car, bench or sim by its source), or not heard for gate_timeout (1.5 s) - with the reason, starting "the safety gate is shut" (Ben, 24 Oct). Disarming always works. The bench and Ravensim's spine profile arm through arm_when_open (aav_spine_py), which asks each second until the gate opens. On the car with the CAN spine (actuators:=can), the bench and Ravensim's spine profile; not with role:=sensors.
   /system/swap_part:
     type: aav_interfaces/srv/SwapPart
     server: parts_keeper

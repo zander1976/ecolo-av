@@ -56,7 +56,7 @@ or the Motor Pi with `machine:=motor_pi_alone`), that machine is the heartbeat.
 | Brake | full (3500) | full: this board sets `IDLE_BRAKE = 1.0` | |
 | Direction | forward | forward | |
 | Steering | centre (1950) | held where it is (centre, after boot) | |
-| Mode | `Manual` (nobody) | `Manual` | **yes**: the computer must stop, then drive |
+| Mode | `Manual` (nobody) | `Manual` | **yes**: a person must arm it ([below](#a-person-arms-the-car)) |
 | RC mode switch | taken as Computer until the RC is heard | | |
 
 | Step | What | Time |
@@ -125,18 +125,34 @@ lost RC is a hard stop there as well: [the rules](firmware.md#the-rc-transmitter
 
 | What | Noticed after | The car | Latched? | To clear |
 |---|---|---|---|---|
-| No frames (Pi, bridge or wire gone) | 100 ms (QEMU: 111-120 ms) | throttle 0, brake full, fault 1 | yes | frames, a stop, a drive |
+| No frames (Pi, bridge or wire gone) | 100 ms (QEMU: 111-120 ms) | throttle 0, brake full, fault 1 | yes | a person arms it |
 | Frames come, **counter frozen** (Orin or mux gone) | 100 ms (QEMU: 113-118 ms) | the same | yes | the same |
 | Bad CRC | each frame ignored; fault bit 2 shown | all bad: as "no frames" | as no frames | fix the wire |
 | Wrong version (13-byte frames into this build) | ignored | never drives | | `frame_version: 2` |
 | A value outside -1..1 | that frame | throttle 0, the rest kept | no | |
-| RC lost (silent 100 ms, or CH6 out of range), on RC via ROS or RC direct | 100 ms (QEMU: 117-119 ms) | brake full, fault 256 | yes | computer: stop, drive. RC direct: stick zero + gear on brake |
+| RC lost (silent 100 ms, or CH6 out of range), on RC via ROS or RC direct | 100 ms (QEMU: 117-119 ms) | brake full, fault 256 | yes | computer: a person arms it. RC direct: stick zero + gear on brake |
 | RC lost, switch on Computer | | **full brake, latched** (`rc_fitted: true`) | | |
 | Wheel speed lost (300 ms) | only once a frame has sent one | brake full, fault 64 | yes | |
 | Over 1.25 m/s (0.75 back) | at once | throttle 0, brake 0.5 until under 1.0 | no | by itself |
 | Still over the limit 2 s later | 2 s | brake full, fault 512 | yes | |
-| Driver fault (a Jrk, the DAC, the expander) | that tick | brake full, fault 8, 16 or 32 | yes | computer: stop, drive. RC direct: stick zero + gear on brake |
-| E-stop flag (`/safety/estop`) | the next frame, whatever its counter | brake full | yes | a new counter with the flag clear, then stop, drive |
+| Driver fault (a Jrk, the DAC, the expander) | that tick | brake full, fault 8, 16 or 32 | yes | computer: a person arms it. RC direct: stick zero + gear on brake |
+| E-stop flag (`/safety/estop`) | the next frame, whatever its counter | brake full | yes | the flag clear, then a person arms it |
+
+### A person arms the car (26 Dec) {#a-person-arms-the-car}
+
+Before, the car drove off by itself once a stop went away (the audit of 23 Dec, row 1.4).
+Now a person says so, at both ends:
+
+| Where | Not armed | Armed by | Disarmed by |
+|---|---|---|---|
+| The Motor Pi's bridge | every frame is a stop | `pixi run arm`, or the Lab page's ARM | an e-stop; no command from ego for 0.3 s; `pixi run arm off` |
+| The ESP32's own latch | throttle 0, brake full | the frames' armed bit going from 0 to 1. The bridge sends that edge only when a person arms, even if it was armed already | any row above marked "yes" |
+
+- A car standing still (speed 0, armed) no longer lets the latch go.
+- Version 1 frames have no armed bit: any stop frame still counts there, as before.
+- The bridge refuses, and says why: an e-stop, the safety gate shut, the boot self-test not
+  READY, or ego sending nothing.
+- It needs the ESP32 firmware of 26 Dec for the second row: flash it once more.
 
 !!! note "The speed rules are off on the car"
     The wheel speed comes only in version 4 frames. The Motor Pi's bridge can send them
@@ -255,7 +271,7 @@ With the Orin reading the sensors and a recording: [drive by hand and record](dr
 | | C++ (today) | Rust |
 |---|---|---|
 | Boot | WiFi first (up to 10 s), then DAC 0, steering centre, brake full | safe in milliseconds |
-| First frame after boot | drives | latched until a stop frame |
+| First frame after boot | drives | latched until a person arms it |
 | Frames stop | the last throttle stays on | full brake in 100 ms |
 | Counter, CRC | none: a sum | heartbeat counter, CRC-8 |
 | RC receiver silent | the last values stay | lost after 100 ms: full brake |
@@ -298,8 +314,8 @@ two give the same frames, byte for byte: `legacy-bridge`'s `tests/vectors.rs`.
 | Reset order: DAC 0, brake, direction, steering | `actuators.rs:128-133` | `init_cuts_the_throttle_then_brakes_then_sets_up` |
 | `IDLE_BRAKE` 1.0 on the ESP32, 0.0 in spine-core | `boards/esp32-umod/src/main.rs:142`, `spine.rs:82` | `the_idle_brake_after_boot`; QEMU first check: "Brake PASS 1.00" (`esp32-bench.md`) |
 | Self-test before arming | `fsm.rs:44-51`, `spine.rs:578-583` | `the_self_test_waits_for_the_devices_and_nothing_arms_before_it` |
-| Release: a stop, then a command | `fsm.rs:168-177`, `spine.rs:498-505` | `direct_commands_need_a_stop_first`; `drive_frames_after_a_reboot_do_not_drive_until_a_stop_frame` |
-| Ego standing still is a stop frame | `legacy_protocol.py:127-128` (hold brake), `legacy-link/src/targets.rs:63-67` (Cut) | `v2_after_a_heartbeat_loss_it_stays_braked_until_a_stop` |
+| Release: the armed bit 0, then 1 | `fsm.rs` `try_release`, `spine.rs` `disarm`, `link.rs` `take_v2` | `v2_after_a_heartbeat_loss_it_stays_braked_until_a_person_arms_it`; version 1: `direct_commands_need_a_stop_first` |
+| The bridge: not armed, only stops | `arming.rs` | its tests; `test_heartbeat_chain.py` |
 | Only a changed counter is a command | `legacy-link/src/v2.rs:144`, `link.rs:460-463` | `v2_a_frozen_counter_brakes_within_the_timeout_though_frames_still_come` |
 | 100 ms timeout, latched | `spine.rs:182`, `spine.rs:571-575` | `lost_commands_brake_and_latch`; QEMU 111-120 ms (`esp32-bench.md`) |
 | Bad CRC ignored | `link.rs:430-434` | `v2_bad_crc_frames_are_ignored_so_the_heartbeat_stops` |

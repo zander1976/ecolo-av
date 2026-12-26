@@ -31,8 +31,9 @@ feedback comes back as `/vehicle/*`. Only one of these runs at a time.
   | Bridge | Stale after | Board's own watchdog | Car brakes within |
   |---|---|---|---|
   | `spine_bridge` | 0.1 s | 100 ms (spine-core) | 0.2 s |
-  | `legacy_uart_bridge` | 0.3 s | none with `frame_version: 1`, the car's setting today | 0.3 s, and only while the bridge runs |
-- Arming is refused during an e-stop or while the output mux gate is not OPEN.
+  | `legacy_uart_bridge` | 0.3 s | 100 ms with `frame_version: 2` (the default); none with 1 (the C++) | 0.3 s |
+- Both bridges start not armed, and a person arms them (`/spine/arm`, `pixi run arm`).
+  Arming is refused during an e-stop or while the output mux gate is not OPEN.
 - `legacy_uart_bridge` with `frame_version: 1` (no board watchdog) says true on
   `/safety/legacy_uart_bridge/lock`: twist_mux's no-timeout lock (60) holds every
   program; only people and the actuator tests drive.

@@ -27,6 +27,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [watchdog:=true] [geofence:=true] [geofence_radius:=]
       [watch_hud:=false] [faults:=false] [spine:=false] [arm:=true]
       [esp32:=false] [esp32_loop:=pi] [esp32_impl:=rust] [esp32_status_port:=8766]
+      [esp32_arm:=itself]
       [legacy_impl:=rust]
       [bridge:=rust|python]
       [ghost:=false]
@@ -972,7 +973,7 @@ def launch_setup(context):
                 arm_when_open_impl=vehicle.check_arm_when_open_impl(
                     arg('arm_when_open_impl')),
                 esp32=arg('esp32'), esp32_loop=arg('esp32_loop'),
-                esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
+                esp32_arm=arg('esp32_arm'), esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
                 legacy_impl=vehicle.check_legacy_impl(arg('legacy_impl')),
                 camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics'),
                 real_time_factor=arg('real_time_factor'), clock_hz=arg('clock_hz'),
@@ -1627,6 +1628,9 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_impl', default_value=vehicle.DEFAULT_LEGACY_IMPL,
                               description='with esp32:=true: legacy_uart_bridge in rust '
                                           '(aav_legacy, the only one)'),
+        DeclareLaunchArgument('esp32_arm', default_value='itself',
+                              description='with esp32:=true: who arms the bridge: itself, or '
+                                          'person (as on the car: pixi run arm --sim)'),
         DeclareLaunchArgument('esp32_impl', default_value='rust',
                               description='with esp32:=true: which ESP32 stands in: rust '
                                           "only (virtual_esp32, the Rust firmware's own, with "

@@ -6,7 +6,7 @@
 //!   /safety/estop ──────────────────────────────┘
 //! ```
 //!
-//! A fresh command and no e-stop: ego's values, armed. Otherwise the stale-stop values
+//! A fresh command, no e-stop and not held ([`Relay::hold`]): ego's values, armed. Otherwise the stale-stop values
 //! (throttle 0, brake full, steering held), not armed. Versions 2 and 3 carry the Orin's
 //! counter as it last came: the relay never makes one up, so when the Orin goes quiet the
 //! counter stays where it was and the Rust ESP32 brakes 100 ms later. Version 3 also
@@ -295,6 +295,7 @@ pub struct Relay {
     adaptive: Option<AdaptiveBrake>,
     brake_out: Option<BrakeOut>,
     gear: Gear,
+    held: bool,
 }
 
 impl Relay {
@@ -316,7 +317,14 @@ impl Relay {
             adaptive: None,
             brake_out: None,
             gear: Gear::Forward,
+            held: false,
         }
+    }
+
+    /// Holds the car braked, whatever ego asks: nobody has armed it ([`crate::arming`]).
+    /// A relay starts not held, as the Python yardstick, which has no arming.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
     }
 
     /// Which way the pi loop drives the car now.
@@ -418,6 +426,12 @@ impl Relay {
         changed
     }
 
+    /// True while the e-stop is on.
+    #[must_use]
+    pub fn estop(&self) -> bool {
+        self.estop
+    }
+
     /// Notes the panel's request: off, limp, or jog to `target` counts.
     pub fn calibrate(&mut self, mode: CalMode, target: i64, now: f64) {
         self.cal_request = Some(CalAsk {
@@ -507,7 +521,9 @@ impl Relay {
                 _ => pack_v3(values, self.counter, flags, calibration),
             };
         }
-        let command = self.fresh_command(now).filter(|_| !self.estop);
+        let command = self
+            .fresh_command(now)
+            .filter(|_| !self.estop && !self.held);
         let values = match command {
             Some(cmd) => {
                 let values = if self.speed_loop.is_some() {

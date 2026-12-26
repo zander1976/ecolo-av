@@ -821,7 +821,7 @@ by itself. We prove all three: unplug, time it, check it stays braked.
 
 | Pass | Fail |
 |---|---|
-| throttle 0 and brake full within **130 ms** (the 100 ms timeout, two 10 ms ticks, a margin), 10 of 10 tries each way; still braked until a stop frame, then a drive frame | any try over 130 ms; any try where it lets go by itself |
+| throttle 0 and brake full within **130 ms** (the 100 ms timeout, two 10 ms ticks, a margin), 10 of 10 tries each way; still braked until a person arms it (`pixi run arm`) | any try over 130 ms; any try where it lets go by itself |
 
 **At home (no car):** the same test in the emulator. Once: `pixi run esp tools` and
 `pixi run esp qemu-tools`. Then `pixi run esp qemu-check`: six cycles (silence, a frozen
@@ -834,7 +834,7 @@ boot), and an `EVENT` line at each change.
 1. Drive slowly from the keyboard (wheels spinning on stands).
 2. Ctrl-C the Motor Pi's bridge. Note the time of the last `LINK` line with a new counter,
    and the `EVENT` with fault 1. The difference is the stop time.
-3. Start the bridge again: it stays braked until a stop frame, then drives.
+3. Start the bridge again: it stays braked until you arm it (`pixi run arm`), then drives.
 4. Unplug the Orin's network cable, the bridge still running: the counter freezes; time it the same way.
 5. Plug back: braked until ego stands still.
 6. Repeat steps 1-5 ten times each. `pixi run estop` while driving: brake full at once.

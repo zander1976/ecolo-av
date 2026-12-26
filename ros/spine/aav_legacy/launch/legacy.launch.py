@@ -3,7 +3,7 @@ Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
 
   ros2 launch aav_legacy legacy.launch.py [uart:=true] [encoder:=true] [rc:=true]
       [legacy_impl:=rust] [rc_impl:=rust] [port:=] [frame_version:=]
-      [full_throttle_speed:=]
+      [full_throttle_speed:=] [require_ready:=false]
       [adaptive_brake:=false] [car_command:=false]
 
   /control/car/actuator_cmd, /safety/estop ──> legacy_uart_bridge ──> frames ──> ESP32
@@ -24,6 +24,10 @@ run (a bench ESP32 on /dev/ttyUSB0, the Rust firmware's frame_version 2) without
 legacy.yaml. The bridge has namespace '/', so these and vehicle.yaml's numbers are written
 under its own name and beat legacy.yaml (rclrs lets a file's node name
 beat launch's /**: docs/languages.md, "Launch overrides").
+
+A person arms the car: /spine/arm (pixi run arm, or the Lab page's ARM). Until then, and
+again after an e-stop or a stale command, every frame is a stop (the audit of 23 Dec, 1.4).
+require_ready (false; car.launch.py: true): it also waits for the boot self-test's READY.
 
 full_throttle_speed (empty: legacy.yaml's): the open mode's scale, m/s at speed 1.0, for a
 car whose ground differs from the simulator's (the car's Motor Pi: 0.9, its car.env, the
@@ -92,7 +96,8 @@ def nodes(context):
     model = vehicle.speed_loop_model(car)
     use_sim_time = {'use_sim_time': LaunchConfiguration('use_sim_time')}
     # One run's port and frame, over legacy.yaml's (empty: keep the file's).
-    overrides = {}
+    # On the car, arming also waits for the boot self-test's READY (the audit's A13).
+    overrides = {'require_ready': on(context, 'require_ready', 'false')}
     port = context.launch_configurations.get('port', '').strip()
     if port:
         overrides['port'] = port
@@ -155,6 +160,9 @@ def generate_launch_description():
         DeclareLaunchArgument('frame_version', default_value='',
                               description="1, 2, 3 or 4: the bridge's frame (empty: "
                                           "legacy.yaml's)"),
+        DeclareLaunchArgument('require_ready', default_value='false',
+                              description='true: /spine/arm waits for the boot self-test '
+                                          '(aav_self_test) to say READY; the car'),
         DeclareLaunchArgument('full_throttle_speed', default_value='',
                               description="the open mode's m/s at speed 1.0 (empty: "
                                           "legacy.yaml's)"),

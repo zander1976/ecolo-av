@@ -11,6 +11,7 @@ Ravensim as the car: the world, the car, its sensors, the adapter and the camera
       [actuator_model:=true] [actuators:=] [payload:=0] [adaptive_brake:=false]
       [faults:=false] [spine:=false] [arm:=true] [rc_pad:=false] [rc_pad_mode:=high]
       [esp32:=false] [esp32_loop:=pi] [esp32_impl:=rust] [esp32_status_port:=8766]
+      [esp32_arm:=itself]
       [bridge:=rust|python]
       [legacy_impl:=rust]
 
@@ -246,6 +247,8 @@ def esp32_in_the_loop(context, car, sim_time):
              parameters=[{**legacy, **steering, **model,
                           'port': f'socket://127.0.0.1:{port}', 'source': 'sim',
                           'frame_version': 1, 'allow_programs_without_timeout': True,
+                          # person: the real car's ARM (/spine/arm); itself: no person here.
+                          'arm_by': LaunchConfiguration('esp32_arm').perform(context),
                           'speed_loop.mode': LaunchConfiguration('esp32_loop').perform(context),
                           **sim_time}],
              remappings=[('control/car/actuator_cmd', 'control/sim/actuator_cmd'),
@@ -431,6 +434,8 @@ def launch_setup(context):
                          'leave actuator_model:=true')
     if LaunchConfiguration('esp32_loop').perform(context) not in ('pi', 'open'):
         raise ValueError('esp32_loop: pi or open')
+    if LaunchConfiguration('esp32_arm').perform(context) not in ('itself', 'person'):
+        raise ValueError('esp32_arm: itself or person')
     if LaunchConfiguration('esp32_impl').perform(context) not in ESP32_IMPLS:
         raise ValueError('esp32_impl: rust (the Rust firmware; the 2025-26 C++ in Python '
                          'went on 17 Dec)')
@@ -693,6 +698,9 @@ def generate_launch_description():
         DeclareLaunchArgument('esp32', default_value='false',
                               description="today's car in the loop: legacy_uart_bridge and "
                                           'sim_esp32, the Rust firmware standing in'),
+        DeclareLaunchArgument('esp32_arm', default_value='itself',
+                              description='with esp32:=true: who arms the bridge: itself, or '
+                                          'person (as on the car: pixi run arm --sim)'),
         DeclareLaunchArgument('esp32_impl', default_value='rust',
                               description='with esp32:=true: which ESP32 stands in: rust '
                                           "only (virtual_esp32, the Rust firmware's own, with "

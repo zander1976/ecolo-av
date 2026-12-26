@@ -141,7 +141,8 @@ sim checks it touches.
 |---|---|---|
 | A2 | ✅ 24 Dec | the navigator ends every goal after an e-stop or a latched fault (watchdog, geofence, gate); normal stops carry on |
 | A3 | ✅ 24 Dec | `estop_keeper`: `/safety/estop/state`, cleared only by `/safety/estop/clear`; a `false` clears nothing; kept in a file on the car |
-| A4 | ⏸ planned | **Ben, 24 Dec: a Lab button arms** (as CAN's `/spine/arm`). Bigger than it looks, so planned, not built: (1) `legacy_uart_bridge` serves `/spine/arm` (SetBool; refused in an e-stop or with the gate not OPEN), the relay's `armed` latched from it and cleared by every stale stop or e-stop; stop frames until armed, every frame version (v1 has no flag); (2) `uart_relay.py` first, then `gen_vectors.py` (byte for byte); (3) the Lab's ARM button (web-app, a write, behind the parked rule); (4) the stand-ins arm themselves once OPEN (`arm_when_open`, as the spine's), so the `esp32:=true` sims, `actuator-test`, RUN ALL and `car-test` still run; (5) the chain tests (`test_heartbeat_chain.py` and the rest) arm first; (6) `docs/car-day.md`'s arming step |
+| A4 | ✅ 26 Dec | a person arms the UART car (`/spine/arm`, `pixi run arm`, the Lab's ARM); an e-stop or a stale command disarms; the ESP32's latch lets go only on the armed bit ([how](docs/esp32-safety.md#a-person-arms-the-car)). Left: flash the new firmware on the bench (step 5's one reflash) |
+| A13 | ✅ 26 Dec | arming the UART car waits for the self-test's READY (`require_ready:=auto`; not on `motor_pi_alone`) |
 | A6 | ✅ 24 Dec | the MPC slows to a stop when the things list goes silent (`things_timeout`, 1 s) |
 | A7 | ✅ 24 Dec | an unsolved MPC answer is never steered on: the last solved steering held, the speed ramped down |
 | A11 | ✅ 24 Dec | the smoother and the stop zone wait 0.5 s, not 1 s; the time budget table in `docs/safety-case.md` |

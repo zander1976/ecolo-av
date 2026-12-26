@@ -91,6 +91,20 @@ With `open` it is refused (no brake to adapt). With `actuators:=can` the spine's
 runs the loop: `car.launch.py` refuses it there for now. Its car model (`adaptive_brake.*`)
 and limits (`brake.*`) come from `vehicle.yaml` through `legacy.launch.py`.
 
+### A person arms the car (`/spine/arm`, 26 Dec)
+
+Until a person arms it, every frame is a stop (`crates/legacy-bridge/src/arming.rs`; the
+audit of 23 Dec, row 1.4). The gates and the words are the CAN spine's (`spine-bridge`).
+
+| | |
+|---|---|
+| Armed by | `pixi run arm`, the Lab page's ARM |
+| Refused | an e-stop; the output mux not OPEN; the self-test not READY (`require_ready`, the car); no fresh command from ego |
+| Disarmed by | an e-stop, a command older than `cmd_timeout`, `pixi run arm off` |
+| The edge | five not-armed frames on every arming: the ESP32's own latch lets go only on its armed bit going 0 to 1 |
+| In Ravensim | `arm_by: itself` (`esp32_arm:=person` for the car's way). Refused with `source: real` |
+| Not in the Python yardstick | it has no arming: a relay not held gives its frames, byte for byte |
+
 ### The no-timeout lock
 
 | `frame_version` | `allow_programs_without_timeout` | `/safety/legacy_uart_bridge/lock` | Who drives |
@@ -172,6 +186,8 @@ ros2 run aav_hud steering_limits --left 3420 --centre 1890 --right 480 --left-de
 | sub | `/control/car/heartbeat` | aav_interfaces/Heartbeat |
 | sub | `/safety/estop` | std_msgs/Bool |
 | sub, `speed_loop.mode: pi` or `frame_version: 4` only | `/vehicle/odom` | nav_msgs/Odometry: the wheel speed it closes on, and sends to the ESP32 in version 4 |
+| sub | `/safety/output_mux/state`, `/safety/self_test/status` | the gates for `/spine/arm` |
+| srv | `/spine/arm` | std_srvs/SetBool |
 | pub | `/system/source` (latched, REAL) | aav_interfaces/DataSource |
 | pub | `/safety/legacy_uart_bridge/lock` (latched, and again at 5 Hz) | std_msgs/Bool |
 | pub | `/control/car/link_frame` (`link_frame_rate_hz`, default 10; every frame version) | aav_interfaces/LinkFrame: what really went out, decoded from the bytes written; `written` and `write_errors` count every frame |
@@ -212,6 +228,8 @@ Never run it where the `spine` part runs: two `/vehicle/odom` publishers stop th
 | bridge | `port`, `baud` | `/dev/ttyAMA0`, 115200 | |
 | bridge | `rate_hz`, `cmd_timeout` | 50.0, 0.3 | Hz, s |
 | bridge | `frame_version` | 2, the default (the Rust firmware, since 12 Dec); 1 for the C++ firmware; 3 adds the steering calibration; 4 adds the wheel speed | |
+| bridge | `arm_by`, `require_ready` | `person`, false (the car's launch: true, not on `motor_pi_alone`) | |
+| bridge | `gate_timeout`, `ready_timeout` | 2.0, 2.0 | s |
 | bridge | `steering_calibration` | `none`; `stands` or `bench` only with the hardware lead | |
 | bridge | `allow_programs_without_timeout` | false; true only on a supervised stand | |
 | bridge | `uplink`, `uplink_timeout` | false, 0.2 | s |

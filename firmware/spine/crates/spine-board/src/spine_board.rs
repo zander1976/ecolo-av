@@ -757,6 +757,14 @@ mod legacy_loop_tests {
             self.sb.tick()
         }
 
+        /// `n` version 2 stops with the armed bit clear: a person's arming starts so.
+        fn disarmed(&mut self, n: usize, counter: &mut u8) {
+            for _ in 0..n {
+                *counter = counter.wrapping_add(1);
+                self.frame_v2(0.0, -1.0, *counter, false);
+            }
+        }
+
         /// `n` version 2 frames, the counter moving by one each (from `*counter`).
         fn moving(&mut self, n: usize, speed: f32, accel: f32, counter: &mut u8) -> Outputs {
             (0..n)
@@ -927,11 +935,11 @@ mod legacy_loop_tests {
 
     // --- Version 2: the Orin's heartbeat (TODO 50) ---
 
-    /// Armed (a stand-still frame: the hold brake is a stop), then driving at speed 0.9.
+    /// Armed (the bridge's not-armed stops, then armed), then driving at speed 0.9.
     fn driving_v2() -> (LegacyRig, u8) {
         let mut rig = LegacyRig::with_version(FrameVersion::V2);
         let mut counter = 0;
-        rig.moving(5, 0.0, -0.3, &mut counter);
+        rig.disarmed(5, &mut counter);
         let out = rig.moving(100, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Computer);
         assert_eq!(rig.dac(), 550);
@@ -964,7 +972,7 @@ mod legacy_loop_tests {
     }
 
     #[test]
-    fn v2_after_a_heartbeat_loss_it_stays_braked_until_a_stop() {
+    fn v2_after_a_heartbeat_loss_it_stays_braked_until_a_person_arms_it() {
         let (mut rig, mut counter) = driving_v2();
         for _ in 0..10 {
             rig.frame_v2(0.9, 0.0, counter, true);
@@ -974,8 +982,12 @@ mod legacy_loop_tests {
         assert_eq!(out.mode, Mode::Manual);
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         assert_eq!(rig.dac(), 0);
-        // A stop with a new counter (ego standing still), then driving again: re-armed.
+        // Ego standing still for a moment, then driving again: still latched.
         rig.moving(3, 0.0, -0.3, &mut counter);
+        let out = rig.moving(20, 0.9, 0.0, &mut counter);
+        assert_eq!((out.mode, rig.dac()), (Mode::Manual, 0));
+        // The armed bit clear, then set: a person armed it at the bridge.
+        rig.disarmed(3, &mut counter);
         let out = rig.moving(100, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Computer);
         assert_eq!(rig.dac(), 550);
@@ -1110,6 +1122,23 @@ mod uplink_loop_tests {
         /// One version 2 frame with the next counter (speed, accel), then two 10 ms
         /// ticks, an iBUS frame before each when `rc` says so.
         fn step(&mut self, speed: f32, accel: f32, rc: Option<(u16, u16)>) -> Outputs {
+            self.step_armed(speed, accel, true, rc)
+        }
+
+        /// The bridge's stops before a person's arming: the armed bit clear, five times.
+        fn arming(&mut self, rc: Option<(u16, u16)>) {
+            for _ in 0..5 {
+                self.step_armed(0.0, -1.0, false, rc);
+            }
+        }
+
+        fn step_armed(
+            &mut self,
+            speed: f32,
+            accel: f32,
+            armed: bool,
+            rc: Option<(u16, u16)>,
+        ) -> Outputs {
             self.counter = self.counter.wrapping_add(1);
             let frame = FrameV2 {
                 values: Frame {
@@ -1119,7 +1148,7 @@ mod uplink_loop_tests {
                 },
                 counter: self.counter,
                 flags: Flags {
-                    armed: true,
+                    armed,
                     estop: false,
                 },
             };
@@ -1166,7 +1195,7 @@ mod uplink_loop_tests {
     #[test]
     fn the_uplink_echoes_the_counter_at_50_hz() {
         let mut rig = Rig::new();
-        rig.steps(5, 0.0, -0.3, None); // the arming stop
+        rig.arming(None);
         let out = rig.steps(50, 0.9, 0.0, None);
         assert_eq!(out.mode, Mode::Computer);
         let ups = rig.uplinks();
@@ -1186,7 +1215,7 @@ mod uplink_loop_tests {
     fn rc_via_ros_sends_the_sticks_up_and_drives_only_from_the_frames() {
         let mut rig = Rig::new();
         let rc = Some((VIA_ROS, FULL));
-        rig.steps(5, 0.0, -0.3, rc);
+        rig.arming(rc);
         // The sticks say full throttle; the frames say stand still: it stands still.
         let out = rig.steps(50, 0.0, -0.3, rc);
         assert_eq!(out.mode, Mode::Computer);
@@ -1221,7 +1250,7 @@ mod uplink_loop_tests {
     fn losing_the_rc_via_ros_brakes_with_fault_256() {
         let mut rig = Rig::new();
         let rc = Some((VIA_ROS, 1500));
-        rig.steps(5, 0.0, -0.3, rc);
+        rig.arming(rc);
         rig.steps(100, 0.9, 0.0, rc);
         assert_eq!(rig.dac(), 550);
         // The receiver goes silent; the frames still drive. 100 ms later: braked.

@@ -294,7 +294,7 @@ roll back.
 | 6 | Stop from ROS | throttle 0; the bridge's hold brake: target 1050, as the C++ gave it |
 | 7 | Reverse slowly | the direction changes only with the DAC at 0; the wheels turn backwards |
 | 8 | While driving, stop the bridge (Ctrl-C) | within 0.2 s: throttle 0, brake full, `faults` has 1 (timeout). The `EVENT` line's `t=` says when (QEMU: 111-120 ms) |
-| 9 | Start the bridge again | brake stays on until ego is stale or stops (a stop frame), then it drives again |
+| 9 | Start the bridge again, then `pixi run arm` | brake stays on until you arm it, then it drives again |
 | 9a | While driving, stop the Orin's output mux (or unplug the Orin's network), the bridge still running | within 0.2 s: brake full, throttle 0, `faults` has 1, though `LINK frames=` still rises; `repeats=` rises instead. The heartbeat (TODO 50) |
 | 9b | Bring the Orin back | stays braked until ego stands still (a stop with a new counter), then drives |
 | 9c | `/safety/estop` true while driving | `estop=true` at once, brake full |

@@ -4,6 +4,7 @@
 
 use std::any::Any;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use rclrs::{MandatoryParameter, Node, ParameterValue};
@@ -51,6 +52,12 @@ impl<'a> Declarer<'a> {
             Some(v) if v.is_finite() => Ok(v),
             _ => bail!("{name}:={value:?}: not a number"),
         }
+    }
+
+    /// A read-only number of seconds, not negative.
+    pub fn seconds(&mut self, name: &str, default: f64) -> Result<Duration> {
+        let value = self.number(name, default)?;
+        Duration::try_from_secs_f64(value).with_context(|| format!("{name}:={value} s"))
     }
 
     /// A read-only whole number.

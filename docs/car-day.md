@@ -605,7 +605,7 @@ fails, and roll back.** Drive from the laptop: `export ROS_DOMAIN_ID=42`, `pixi 
 | 6 | Stop | throttle 0; hold brake, target 1050 |
 | 7 | Reverse slowly | the direction changes only with the DAC at 0 |
 | 8 | While driving, Ctrl-C the Motor Pi's bridge | within 0.2 s: throttle 0, brake full, `faults` has 1 |
-| 9 | Start the bridge again | braked until a stop frame, then it drives |
+| 9 | Start the bridge again, then `pixi run arm` | braked until you arm it, then it drives |
 | 9a | While driving, unplug the Orin's network cable, **the Motor Pi's bridge still running** | within 0.2 s: brake full, `faults` has 1; `frames=` still rising, `repeats=` rising. **The heartbeat (TODO 50)** |
 | 9b | Plug the Orin back in | braked until ego stands still, then it drives |
 | 9c | `pixi run estop` while driving | `estop=true` at once, brake full |
@@ -678,6 +678,11 @@ before, without the positions coming back.
 The HUD's GO / STOP panel says whether the car may move, and why not. A latched gate:
 `pixi run clear gate`; a latched watchdog (such as `hud LOST`): `pixi run clear watchdog`.
 
+**Then arm it: `pixi run arm`** (26 Dec). The car starts not armed, and every frame to the
+pedals is a stop until a person arms it. An e-stop, or the commands stopping, disarms it:
+arm again. Refused? It says why. A sensor you left off on purpose keeps the self-test at
+NOT READY: start the Motor Pi with `require_ready:=false`, on stands only.
+
 | # | Test | Expect | If not |
 |---|---|---|---|
 | 3.1 | Nothing pressed | wheels still; the HUD shows 0 | e-stop |
@@ -685,7 +690,7 @@ The HUD's GO / STOP panel says whether the car may move, and why not. A latched 
 | 3.2b | Backward, gently (the keyboard's back key) | the drive wheels turn **backward**, slowly; the HUD's speed reads negative | forward: the ESP32's direction switch (ask the hardware lead). **Navigation must not reverse on the ground until this passes:** `reversing:=false` (and with it no back up when held: [before the car](before-the-car.md#2-the-order-on-the-day)) |
 | 3.3 | Left | the front wheels turn **left** | right: `steering_sign` (Q2) |
 | 3.4 | Let go of the key | throttle off within 0.5 s (the QEMU rehearsal: 0.4 s), then the hold brake | |
-| 3.5 | The HUD's e-stop button | brakes at once; nothing moves until `pixi run clear estop` | |
+| 3.5 | The HUD's e-stop button | brakes at once; nothing moves until `pixi run clear estop`, then `pixi run arm` | |
 | 3.6 | Stop the keyboard program | the bridge brakes: its commands go stale | |
 | 3.7 | Ctrl-C the Motor Pi's bridge | a last stop frame | |
 | 3.8 | The Kar-Tech e-stop | everything stops | |
@@ -739,6 +744,7 @@ pad repeated by its receiver). It latches: release the trigger, press again.
 | 3 | On the Motor Pi: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=motor_pi_alone max_speed:=0.3` | |
 | 4 | The buttons and sticks: `~/aav-jazzy/aav.sh ros2 topic echo /drivers/joy/joy` (deadman: button 0; throttle: axis 1; e-stop: button 2) | the numbers match; write down any that don't (TODO 74d), and change `teleop_twist_joy.yaml` and `joy_alive.yaml` together |
 | 4b | A second terminal: `~/aav-jazzy/aav.sh ros2 topic echo /drivers/joy/alive` | `WAITING`, then `OK - idle` once the trigger was released |
+| 4c | `~/aav-jazzy/aav.sh tools/arm.sh` | `armed` (this Pi alone doesn't wait for the self-test) |
 | 5 | Session 9's tests 3.1-3.9 with the joystick | as there |
 | 6 | **The joystick-off test:** hold the trigger, a little throttle, then **turn the joystick off** (its receiver still in) | the wheels stop within 3 s; `alive` says `SILENT` or `FROZEN` ([tests 3.J1-3.J3](tests.md#3a-joy-the-joystick-on-stands)). They keep going: **e-stop**, and no ground with the joystick |
 | 6b | **Unplug the receiver** while driving, plug it in with the trigger held | stops within 1 s (`SILENT`); stays stopped until the trigger is released and pressed |
@@ -909,6 +915,7 @@ themselves (steps 8 and 9). Then on a laptop on the car's network:
 |---|---|---|---|---|---|
 | 1 | Safety on stands | the page's E-STOP; the RC's switch; the [first-drive checklist](first-drive-checklist.md)'s stands rows (1, 2) | the press in `session.log` | E-STOP: the wheels stop and stay stopped. RC to manual: the RC drives, the page can't | you |
 | 2 | Wheels in the air | Tests → Bench: WHEELS IN THE AIR | `session.log` | every driven wheel clear | the page |
+| 2b | Arm | Tests → Bench: ARM | `session.log` | ARMED beside the button. After an e-stop: press ARM again | you |
 | 3 | Sensors | Places → Lab: card 1 | nothing | lidar, IMU, vehicle, throttle, brake OK | you |
 | 4 | The room | Places → Lab: RECORD 30 s ×2-3 (people moved between), BAKE | `passes/`, `scene.yaml` | "baked from N passes"; this opens the Bench's buttons | the page |
 | 5 | Steering ends | Tests → Bench: cards 1-2 | `steering-<time>.txt` | three marks, CHECK PASSED. Needs the Rust ESP32 with its uplink: **skip** (tick it) with the 2025-26 firmware | you |
@@ -1019,6 +1026,7 @@ fence is the page's 8 m.)
 
 | # | Card | Do | Pass | If not |
 |---|---|---|---|---|
+| 0 | Arm | `pixi run arm` (a laptop) | `armed`. Again after any e-stop | it says why |
 | 1 | Learn | LEARN; drive slowly down the hall and back (joystick or RC); STOP. People move. Again (2+) | "pass N kept (bags/...)" | the job's lines say why (`record_drive`'s checks) |
 | 2 | Bake | on a **laptop** with the bags (`pixi install -e slam` once): BAKE | "baked: N still cells in .../scene.yaml" and the restart line | KISS-SLAM's lines; LEARN another pass |
 | — | Restart | with the hall's maps (below) | NDT TRACKING | — |
