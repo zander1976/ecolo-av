@@ -665,9 +665,10 @@ fn a_clear_that_never_answers_counts_as_failed() {
 }
 
 #[test]
-fn a_car_the_stop_zone_holds_backs_up_first_then_plans_again() {
+fn a_car_the_stop_zone_holds_waits_then_backs_up_then_plans_again() {
     // TODO 26: the lot tour's turn back left the car nose to the lane edge; the stop zone
-    // held it, and clearing or waiting could never move it on.
+    // held it, and clearing or waiting could never move it on. But it may be a person: it
+    // waits first (26 Dec).
     let settings = Settings {
         backup: Some(BackUp {
             distance: 4.86,
@@ -681,8 +682,14 @@ fn a_car_the_stop_zone_holds_backs_up_first_then_plans_again() {
     let f = follow_token(&nav.planned(t, Ok(straight(&GOAL)), 0.0));
     nav.stop_zone(true);
     let no_progress = || Err((FollowError::FailedToMakeProgress, "no progress".into()));
-    // No clear and the same path again: straight to the back up.
+    // No clear and the same path again: it stands for `held_wait`.
     let out = nav.followed(f, no_progress(), 10.0);
+    assert_eq!(out, vec![Command::StopFollowing]);
+    assert!(nav.tick(29.9, None).is_empty());
+    let (t, _) = plan_token(&nav.tick(30.1, None));
+    let f = follow_token(&nav.planned(t, Ok(straight(&GOAL)), 30.1));
+    // Still held: now the back up.
+    let out = nav.followed(f, no_progress(), 40.0);
     assert_eq!(out[0], Command::StopFollowing);
     let Command::BackUp {
         token, distance, ..
@@ -692,10 +699,10 @@ fn a_car_the_stop_zone_holds_backs_up_first_then_plans_again() {
     };
     assert_eq!(distance, 4.86);
     // Then a new plan from where it stands.
-    let (t, _) = plan_token(&nav.recovered(token, true, 30.0));
-    let f = follow_token(&nav.planned(t, Ok(straight(&GOAL)), 30.1));
+    let (t, _) = plan_token(&nav.recovered(token, true, 60.0));
+    let f = follow_token(&nav.planned(t, Ok(straight(&GOAL)), 60.1));
     // Held again at once: never two back ups in a row; the turns as before.
-    let out = nav.followed(f, no_progress(), 40.0);
+    let out = nav.followed(f, no_progress(), 70.0);
     assert!(
         matches!(out[1], Command::Clear { global: true, .. }),
         "{out:?}"
@@ -717,6 +724,26 @@ fn a_car_the_stop_zone_holds_backs_up_first_then_plans_again() {
         ),
         "{out:?}"
     );
+}
+
+#[test]
+fn a_held_car_drives_on_as_soon_as_the_zone_is_clear() {
+    let mut nav = Navigator::new(Settings {
+        backup: Some(BackUp {
+            distance: 4.86,
+            speed: 0.25,
+        }),
+        ..Settings::default()
+    });
+    nav.start(1, Mission::ToPose(GOAL), 0.0);
+    let (t, _) = plan_token(&nav.tick(0.0, None));
+    let f = follow_token(&nav.planned(t, Ok(straight(&GOAL)), 0.0));
+    nav.stop_zone(true);
+    let no_progress = Err((FollowError::FailedToMakeProgress, "no progress".into()));
+    nav.followed(f, no_progress, 10.0);
+    assert!(nav.tick(12.0, None).is_empty());
+    nav.stop_zone(false); // the person walked on
+    plan_token(&nav.tick(12.1, None));
 }
 
 #[test]

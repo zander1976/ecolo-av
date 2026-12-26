@@ -163,7 +163,7 @@ Ben, 30 Nov: "Back up and look".
 
 | Part | What changed |
 |---|---|
-| the navigator's back up (`vehicle.backup_distance`) | from 1 m to far enough that something 1 m past the bumper leaves the blind circle by 0.5 m, plus the follower's 1 m goal tolerance: **4.94 m** on today's car, at 0.25 m/s, the rear stop zone watching |
+| the navigator's back up (`vehicle.backup_distance`) | from 1 m to far enough that something 1 m past the bumper leaves the blind circle by 0.5 m, plus the follower's 1 m goal tolerance: **4.94 m** on today's car, at 0.25 m/s, the rear stop zone watching. Since 26 Dec a held car waits 20 s first, and the line is cut short of anything the costmap shows behind |
 | the memory (`StepMemory::forget_seen_gone`) | out of the blind circle, a held point is forgotten once 3 beams reach the road 0.15 m or more past its spot, within 5 cm beside it, at least 5 cm under its top |
 
 | Test | Result |
@@ -177,6 +177,12 @@ Ben, 30 Nov: "Back up and look".
 `cargo test -p voxels kerb` (`a_kerb_taken_away_is_forgotten_once_the_car_backs_up_and_looks`,
 `a_kerb_still_there_is_never_seen_gone`, `backing_up_too_little_never_shows_the_lidar_the_spot`).
 Not yet on the car: the car's lidar and road are noisier than the sim's 3 cm.
+
+### When the odometry jumps (26 Dec, the audit's A26)
+
+The kerbs are kept in `odom`. When the local filter restarts, jumps (over 0.5 m or 0.2 rad
+between two messages) or pauses (over 0.5 s), every held kerb would sit in the wrong place, so
+they are all forgotten. With no fresh odometry only what the lidar sees now is sent.
 
 ### A walker's foot (20 Nov, TODO 189)
 

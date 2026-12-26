@@ -698,6 +698,40 @@ impl Checker {
         })
     }
 
+    /// Only watch (`leads: false`): NDT and the GPS both feed `ekf_global`, and nothing is
+    /// held back. An error while they disagree and NDT is still feeding it: one of them is
+    /// wrong, NDT's small spread wins in the filter whichever it is, and only a person can
+    /// say (the audit of 23 Dec, 2.1). A lost NDT or a doubtful GPS is no comparison: the
+    /// GPS leads, or its own watchdog input stops the car.
+    #[must_use]
+    pub fn watch(&self, now: f64) -> Report {
+        let (ndt, gps) = (self.ndt_doubt(now), self.gps_doubt(now));
+        let feeds = matches!(ndt, None | Some(NdtDoubt::Disagrees { .. }));
+        let (gap, nees) = self.gap().unzip();
+        let (level, message) = match (self.verdict, ndt, gps) {
+            (Verdict::NdtWrong { gap } | Verdict::GpsWrong { gap }, _, _) if feeds => (
+                Level::Error,
+                format!("NDT and the GPS are {gap:.1} m apart: one of them is wrong"),
+            ),
+            (_, Some(n), _) => (Level::Warn, format!("no check: {n}")),
+            (_, None, Some(g)) => (Level::Warn, format!("no check: {g}")),
+            (_, None, None) if gap.is_none() => (Level::Warn, "no pairs yet".to_string()),
+            (_, None, None) => (Level::Ok, "NDT and the GPS agree".to_string()),
+        };
+        Report {
+            source: self.source,
+            level,
+            message,
+            gps,
+            ndt,
+            gap,
+            nees,
+            score: self.score(),
+            handovers: self.handovers,
+            seeds: self.seeds,
+        }
+    }
+
     /// Decide the source at `now`; say why; and a seed for NDT when it is due.
     pub fn tick(&mut self, now: f64) -> Tick {
         let ndt = self.ndt_doubt(now);

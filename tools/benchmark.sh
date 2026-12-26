@@ -9,6 +9,7 @@
 # --flame (0.7, P3): each one's flame graph instead: its benchmarks run 10 s under samply,
 # the sampling profiler (cargo install --locked samply), into ~/aav-tests/flame/; open one
 # with `samply load FILE` (the Firefox Profiler, in the browser, from this computer only).
+# Each function's own share of the time goes into the store of results too (`hot/...`).
 # On a Mac samply can't attach to a running node (macOS refuses it the task port), so the
 # hot paths are profiled here, through their benchmarks; a running node on Linux or the
 # Orin with `perf record -g -p PID`.
@@ -60,7 +61,11 @@ flame() {
   [[ -x $exe ]] || return 1
   mkdir -p "$flames"
   out=$flames/$name-$(date +%Y%m%d-%H%M%S).json.gz
-  samply record --save-only -o "$out" -- "$exe" --bench --profile-time 10 "$@" || return 1
+  samply record --save-only --unstable-presymbolicate -o "$out" -- "$exe" --bench \
+    --profile-time 10 "$@" || return 1
+  # Its hot functions into the store of results (the Performance page's drill-down).
+  python3 "$root/tools/results_import.py" flame "$out" --package "$package" ||
+    echo "benchmark: $name's hot functions not stored" >&2
   echo "the flame graph: samply load $out"
 }
 

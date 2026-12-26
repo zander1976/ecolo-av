@@ -7,8 +7,8 @@ tested in tools/tests/test_slam_map.py:
 
 - flatten(), compose(), at(): SLAM's 3D poses as the car's x, y, yaw (the stack is 2D: the
   EKFs and NDT give x, y, yaw), and a pose at any time between two.
-- utm(), gps_to_map(): latitude and longitude into the map frame as navsat_transform does
-  it (UTM, less the datum's UTM, turned by the meridian convergence).
+- gps_to_map(): latitude and longitude into the map frame as navsat_transform does it
+  (true metres on the plane that touches the Earth at the datum).
 - fit_2d(), georeference(): the SLAM path turned and moved onto the good GPS fixes (least
   squares), else onto the drive's start pose, else left where it is.
 - write_tum(): poses in the TUM format (t x y z qx qy qz qw), one a line (ndt_map.read_tum
@@ -30,6 +30,7 @@ Metres, radians, seconds; REP-103 and REP-105 (map: x east, y north).
 import math
 from pathlib import Path
 
+from campus_osm import geodetic_to_enu
 import numpy as np
 import yaml
 
@@ -114,11 +115,6 @@ def sweep_times(times):
     return (times - low) / (high - low)
 
 
-# WGS84, for UTM.
-WGS84_A = 6378137.0
-WGS84_F = 1.0 / 298.257223563
-UTM_K0 = 0.9996
-
 # PGM values for a map server's trinary map (negate 0, occupied_thresh 0.65,
 # free_thresh 0.25): (255 - v) / 255 is the chance a cell is occupied.
 PGM_OCCUPIED = 0
@@ -178,58 +174,9 @@ def at(stamps, poses, t):
 
 # --- GPS ----------------------------------------------------------------------------------
 
-def utm(lat, lon, zone=None):
-    """
-    Return (easting, northing, zone) of a WGS84 latitude and longitude (degrees).
-
-    The usual series (Snyder, "Map Projections: A Working Manual", 1987, p. 61): well under
-    a millimetre near the centre of a zone. zone: force one (the datum's), else its own.
-    """
-    if zone is None:
-        zone = int((lon + 180.0) // 6.0) + 1
-    lon0 = math.radians((zone - 1) * 6 - 180 + 3)
-    e2 = WGS84_F * (2.0 - WGS84_F)
-    ep2 = e2 / (1.0 - e2)
-    phi, lam = math.radians(lat), math.radians(lon)
-    n = WGS84_A / math.sqrt(1.0 - e2 * math.sin(phi) ** 2)
-    t = math.tan(phi) ** 2
-    c = ep2 * math.cos(phi) ** 2
-    a = math.cos(phi) * (lam - lon0)
-    m = WGS84_A * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * phi
-                   - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * math.sin(2 * phi)
-                   + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * math.sin(4 * phi)
-                   - (35 * e2 ** 3 / 3072) * math.sin(6 * phi))
-    easting = UTM_K0 * n * (a + (1 - t + c) * a ** 3 / 6
-                            + (5 - 18 * t + t * t + 72 * c - 58 * ep2) * a ** 5 / 120) + 500000.0
-    northing = UTM_K0 * (m + n * math.tan(phi) * (
-        a * a / 2 + (5 - t + 9 * c + 4 * c * c) * a ** 4 / 24
-        + (61 - 58 * t + t * t + 600 * c - 330 * ep2) * a ** 6 / 720))
-    if lat < 0:
-        northing += 10000000.0
-    return easting, northing, zone
-
-
-def convergence(lat, lon, zone=None):
-    """Return how far grid north turns from true north, clockwise (rad)."""
-    if zone is None:
-        zone = int((lon + 180.0) // 6.0) + 1
-    lon0 = (zone - 1) * 6 - 180 + 3
-    return math.atan(math.tan(math.radians(lon - lon0)) * math.sin(math.radians(lat)))
-
-
 def gps_to_map(lat, lon, datum):
-    """
-    Return (x, y) in the map frame, as navsat_transform puts a fix there.
-
-    UTM in the datum's zone, less the datum's UTM, turned by minus the convergence at the
-    datum so y points to true north (aav_hud's map-core earth.rs does the same in Rust).
-    """
-    e0, n0, zone = utm(datum[0], datum[1])
-    e, n, _ = utm(lat, lon, zone)
-    turn = -convergence(datum[0], datum[1], zone)
-    c, s = math.cos(turn), math.sin(turn)
-    de, dn = e - e0, n - n0
-    return c * de - s * dn, s * de + c * dn
+    """Return (x, y) in the map frame, as navsat_transform puts a fix there (campus_osm)."""
+    return geodetic_to_enu(datum[0], datum[1], 0.0, lat, lon, 0.0)[:2]
 
 
 def good_fix(status, covariance, max_sd=GOOD_FIX_SD):

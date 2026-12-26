@@ -27,7 +27,8 @@ def test_metres_to_degrees_and_back():
     assert lat > DATUM[0] and lon < DATUM[1]                # north and west
     assert alt == pytest.approx(74.0)
     back = campus_osm.geodetic_to_enu(*DATUM, 70.0, lat, lon, alt)
-    assert back == pytest.approx((-300.0, 120.0, 4.0), abs=1e-6)
+    assert back[:2] == pytest.approx((-300.0, 120.0), abs=1e-6)
+    assert back[2] == pytest.approx(4.0, abs=0.01)          # the Earth falls away: 8 mm here
 
 
 def test_a_degree_of_latitude_is_111_km():

@@ -9,7 +9,7 @@ import pytest
 # Lines as the firmware prints them on UART0, colour codes and all.
 EVENT = ('\x1b[32mINFO - EVENT t=1415 mode=Manual armed=false estop=true throttle=0.00 '
          'brake=1.00 reverse=false steer=0.000 faults=0x0001\x1b[0m')
-DEVICES = '\x1b[32mINFO - DEVICES t=1415 steering=1950 brake=3500 dac=0 expander=0xffff\x1b[0m'
+DEVICES = '\x1b[32mINFO - DEVICES t=1415 steering=1950 brake=3200 dac=0 expander=0xffff\x1b[0m'
 
 
 def status(t, *, armed, throttle, brake, faults=0, kind='STATUS', mode=None):
@@ -65,7 +65,7 @@ def test_lines_are_read_with_their_numbers():
     assert e.get('brake') == 1.0 and e.get('throttle') == 0.0
     assert e.get('armed') is False and e.get('mode') == 'Manual'
     d = q.parse_line(DEVICES, 5.0)
-    assert (d.get('brake'), d.get('dac'), d.get('expander')) == (3500, 0, 0xFFFF)
+    assert (d.get('brake'), d.get('dac'), d.get('expander')) == (3200, 0, 0xFFFF)
     assert q.parse_line('I (833) boot: Loaded app', 5.0).kind == 'TEXT'
 
 
@@ -105,7 +105,7 @@ def test_a_timeout_that_does_not_brake_fails():
     r = judged(brake_on_timeout=False)
     assert not r.stopped
     assert any('did not stop the car' in p for p in r.problems)
-    assert any('never got 3500' in p for p in r.problems)
+    assert any('never got 3200' in p for p in r.problems)
 
 
 def test_driving_again_without_a_stop_fails():
@@ -186,10 +186,10 @@ RELAY_BIN = (Path(__file__).resolve().parents[2]
 def test_the_rust_and_python_relays_send_the_qemu_check_the_same_frames():
     rust = q.RustRelay(RELAY_BIN)
     try:
-        mapping = q.LegacyMapping()
+        mapping, python = q.LegacyMapping(), q.python_relay()   # each keeps its own past
         for command in (q.DRIVE, q.STAND_STILL):
             values = q.to_legacy(*command, mapping)
-            frames = [q.Orin(relay).frames(values) for relay in (rust, None)]
+            frames = [q.Orin(relay).frames(values) for relay in (rust, python)]
             for _ in range(3):
                 assert frames[0]() == frames[1]()
     finally:
@@ -393,5 +393,5 @@ def test_a_failed_safety_outcome_is_never_retried():
     assert not q.timing_only(['the uplink said stopped after 520 ms, not 100-400',
                               'fresh frames without a stop drove again: EVENT t=1'])
     assert not q.timing_only(['no timeout event after the frames stopped'])
-    assert not q.timing_only(['the brake Jrk never got 3500 with the DAC at 0'])
+    assert not q.timing_only(['the brake Jrk never got 3200 with the DAC at 0'])
     assert not q.timing_only(['the timeout event did not stop the car: EVENT t=1'])

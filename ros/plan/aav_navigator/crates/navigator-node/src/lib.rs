@@ -11,6 +11,7 @@ use anyhow::{anyhow, bail, Context as _, Result};
 use futures::channel::oneshot;
 use futures::stream;
 use map_core::earth::{Datum, LatLon, BUILT_IN_NAVSAT_YAML};
+use navigator::behind::{clear_behind, Body, Costs};
 use navigator::call::{follow_call, Called};
 use navigator::path::straight_back;
 use navigator::said::Repeats;
@@ -32,7 +33,7 @@ use ros_env::nav2_msgs::action::{
     NavigateThroughPoses_Feedback, NavigateThroughPoses_Result, NavigateToPose,
     NavigateToPose_Feedback, NavigateToPose_Result,
 };
-use ros_env::nav2_msgs::msg::{CollisionMonitorState, MissedWaypoint};
+use ros_env::nav2_msgs::msg::{CollisionMonitorState, Costmap, MissedWaypoint};
 use ros_env::nav2_msgs::srv::{
     ClearEntireCostmap, ClearEntireCostmap_Response, IsPathValid, IsPathValid_Request,
     IsPathValid_Response,
@@ -43,6 +44,14 @@ use ros_env::tf2_msgs::msg::TFMessage;
 use serde_json::Value;
 use watch_rclrs::Watch;
 
+/// Our local costmap's raw costs, in odom.
+const COSTMAP_TOPIC: &str = "/drivers/nav/costmap/local_raw";
+/// s: an older costmap says nothing about what is behind the car.
+const COSTMAP_TIMEOUT: f64 = 1.0;
+/// m: less room behind than this, and the car doesn't back up at all.
+const BACK_UP_LEAST: f64 = 0.5;
+/// m kept between the rear bumper and what is behind.
+const BACK_UP_SHORT: f64 = 0.4;
 /// m between the poses of the BackUp recovery's straight line (as the planners' paths).
 const BACK_UP_SPACING: f64 = 0.05;
 
@@ -150,8 +159,11 @@ pub fn run(executor: &mut Executor) -> Result<()> {
         is_path_valid: node.create_client::<IsPathValid>(names.is_path_valid.as_str())?,
     };
 
+    let body = body_from(&spec["backup"]);
     let core = Core {
         nav: Navigator::new(settings),
+        body,
+        costs: None,
         frames,
         datum,
         map_odom: None,
@@ -185,7 +197,21 @@ pub fn run(executor: &mut Executor) -> Result<()> {
             c.on_goal_pose(&msg)
         }),
     )?;
-    // TODO 26: a car the stop zone holds, with no way on forward, backs up first.
+    // What is behind the car, for the back up.
+    let _costs = worker.create_subscription(
+        COSTMAP_TOPIC,
+        watch.worker_sub(COSTMAP_TOPIC, |c: &mut Core, msg: Costmap| {
+            let m = msg.metadata;
+            let costs = Costs {
+                resolution: f64::from(m.resolution),
+                origin: (m.origin.position.x, m.origin.position.y),
+                width: m.size_x as usize,
+                cells: msg.data.to_vec(),
+            };
+            c.costs = Some((costs, c.now()));
+        }),
+    )?;
+    // TODO 26: a car the stop zone holds, with no way on forward, waits, then backs up.
     let _stop_zone = worker.create_subscription(
         STOP_ZONE_TOPIC,
         watch.worker_sub(
@@ -422,6 +448,7 @@ fn settings_from(spec: &Value) -> Result<Settings> {
         keep_path_age: number("keep_path_age", d.keep_path_age)?,
         retries: number("retries", f64::from(d.retries))? as u32,
         wait: number("wait", d.wait)?,
+        held_wait: number("held_wait", d.held_wait)?,
         backup,
         pass_radius: number("pass_radius", d.pass_radius)?,
         on_path: number("on_path", d.on_path)?,
@@ -441,6 +468,14 @@ fn settings_from(spec: &Value) -> Result<Settings> {
         rejoin_ahead: number("rejoin_ahead", d.rejoin_ahead)?,
         rejoin_max_gap: number("rejoin_max_gap", d.rejoin_max_gap)?,
         rejoin_max_detour: number("rejoin_max_detour", d.rejoin_max_detour)?,
+    })
+}
+
+/// The strip the body sweeps going back (`backup.rear`, `backup.half_width`; m).
+fn body_from(backup: &Value) -> Option<Body> {
+    Some(Body {
+        rear: backup["rear"].as_f64()?,
+        half_width: backup["half_width"].as_f64()?,
     })
 }
 
@@ -515,6 +550,10 @@ struct Core {
     /// map -> odom and odom -> base_link, each with when it arrived (s).
     map_odom: Option<(Pose, f64)>,
     odom_base: Option<(Pose, f64)>,
+    /// The strip the body sweeps going back; None: never back up.
+    body: Option<Body>,
+    /// The local costmap, and when it arrived (s).
+    costs: Option<(Costs, f64)>,
     goals: HashMap<u64, Waiting>,
     next_id: u64,
     clients: Clients,
@@ -1063,14 +1102,35 @@ impl Core {
         );
     }
 
+    /// m clear behind the car, up to `wanted`; 0 with no fresh costmap or odometry pose.
+    fn room_behind(&self, wanted: f64) -> f64 {
+        let now = self.now();
+        let fresh = |at: f64, limit: f64| now - at <= limit;
+        match (&self.costs, &self.odom_base, self.body) {
+            (Some((costs, seen)), Some((car, at)), Some(body))
+                if fresh(*seen, COSTMAP_TIMEOUT) && fresh(*at, TRANSFORM_TIMEOUT) =>
+            {
+                let clear = clear_behind(costs, car, &body, wanted + BACK_UP_SHORT);
+                (clear - BACK_UP_SHORT).clamp(0.0, wanted)
+            }
+            _ => 0.0,
+        }
+    }
+
     /// BackUp with no behaviour server: the follower backs along a straight line behind
-    /// the car (`straight_back`). Nothing checks that line against the costmap (the MPC
-    /// reads none). No car pose: it fails,
-    /// and the next recovery is another kind.
+    /// the car (`straight_back`), as far as the local costmap shows it clear. Under
+    /// [`BACK_UP_LEAST`] of room, no costmap or no car pose: it fails, and the next
+    /// recovery is another kind.
     fn back_up_following(&mut self, token: Token, distance: f64) {
+        let room = self.room_behind(distance);
+        log_info!(
+            &self.logger,
+            "back up: {distance:.2} m wanted, {room:.2} m clear behind"
+        );
         let path = self
             .car()
-            .map(|car| straight_back(&car, distance, BACK_UP_SPACING));
+            .filter(|_| room >= BACK_UP_LEAST)
+            .map(|car| straight_back(&car, room, BACK_UP_SPACING));
         let client = self.clients.follow.clone();
         let goal = path.map(|poses| FollowPath_Goal {
             path: Path {

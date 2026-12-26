@@ -207,7 +207,7 @@ Hardware facts from today's car:
 | Part | Interface | Today's setting |
 |---|---|---|
 | Steering: Pololu Jrk G2 | I2C 0x05 | targets about 0–3500; the calibrations disagree (Q2) |
-| Brake: Pololu Jrk G2 | I2C 0x04 | targets 400–3500 |
+| Brake: Pololu Jrk G2 | I2C 0x04 | targets 400 to 3200 (`safe_max`; the C++ used 3500) |
 | Throttle: 10-bit DAC | I2C 0x0C | capped at 700 of 1023 |
 | Direction | PCA9555 expander, I2C 0x20 | |
 | I2C bus | SDA GPIO 21, SCL GPIO 22 | |
@@ -498,25 +498,20 @@ a stand-in's `DEVICES` line can come every tick there.
 3. On the `TICK` line: `overruns` near 0, `worst_gap_us` near 10,000, `log_dropped=0`.
 4. Count each line against the table above; run `tools/esp32_first_check.py --file <log>`.
 
-## Still to decide
+## The team's choices {#still-to-decide}
 
-For the team, from the drivers' port. Each is one constant at the top of `spine-core`'s
-`spine.rs`, so the board program and the bench both follow a change:
+Each is one constant at the top of `spine-core`'s `spine.rs`, so the board programs and the
+bench all follow a change:
 
-| Constant | In spine-core | The 2025-26 firmware |
+| Constant | Set to | The 2025-26 firmware |
 |---|---|---|
 | `ESTOP_STEERING` | `Hold`: the steering stays where it is on any stop | centred it |
-| `IDLE_BRAKE` | `0.0`: the brake lets go once the e-stop clears | kept it full on (1.0) |
+| `IDLE_BRAKE` | `1.0`: full brake while nobody drives (Ben, 24 Dec) | the same |
+| `RC_HOLD_BRAKE` | `0.3`: the RC's left stick in its middle, a light brake (Ben, 24 Dec; the level is a guess) | full |
 
-⚠️ `IDLE_BRAKE` matters most: on a slope, a car with its brake off can roll. It is a team
-choice:
+"Full" is 3200 counts, `vehicle.yaml`'s `safe_max`, until the brake's end is measured.
 
-| Board program | `IDLE_BRAKE` | Why |
-|---|---|---|
-| `spine-core`'s default, `boards/pico2`, the bench | `0.0` | the proposed setting |
-| `boards/esp32-umod` (the car's board) | `1.0` (its own constant, `src/main.rs`) | keeps the C++'s full brake until the team decides: it has no e-stop input yet |
-
-And the design doc's questions Q10–Q17:
+Still open: the design doc's questions Q10–Q17:
 - who owns the spine, and which microcontroller;
 - the CAN transceiver and wiring;
 - where the encoder and the e-stop connect;

@@ -88,7 +88,7 @@ STOP_COMMAND = stop_command  # the bridge's stale stop, for the tests
 TIMEOUT_MS = 100            # cmd_timeout_ms
 LIMIT_MS = 200              # what the bench test asks for: within 0.2 s (esp32-bench.md 8)
 CMD_TIMEOUT = 0x0001        # faults::CMD_TIMEOUT
-BRAKE_FULL = 3500           # the brake Jrk's target, full on
+BRAKE_FULL = 3200           # the brake Jrk's target, full on (vehicle.yaml's safe_max)
 BRAKE_RELEASED = 400
 
 RC_SIGNAL_LOST = 0x0100     # faults::RC_SIGNAL_LOST
@@ -234,7 +234,7 @@ class Result:
     dac_rose: int = 0                       # the DAC's highest code while driving
     timeout_fw_ms: Optional[float] = None   # last frame -> the timeout event, firmware clock
     timeout_host_ms: Optional[float] = None  # the same, as the host saw the line arrive
-    brake_full_fw_ms: Optional[float] = None  # last frame -> brake Jrk 3500 and DAC 0
+    brake_full_fw_ms: Optional[float] = None  # last frame -> brake Jrk full and DAC 0
     fault_bit: bool = False                 # the timeout event has CMD_TIMEOUT
     stopped: bool = False                   # it says throttle 0, brake 1.00, not armed
     latched: Optional[bool] = None          # fresh frames without a stop didn't drive
@@ -288,7 +288,7 @@ def judge(cycle: Cycle, lines: List[Line], clock: ClockMap) -> Result:
     braked = next((ln for ln in devices if ln.t > t_last
                    and ln.get('brake') == BRAKE_FULL and ln.get('dac') == 0), None)
     if braked is None:
-        r.problems.append('the brake Jrk never got 3500 with the DAC at 0')
+        r.problems.append('the brake Jrk never got 3200 with the DAC at 0')
     else:
         r.brake_full_fw_ms = braked.t - t_last
         if r.brake_full_fw_ms > LIMIT_MS:
@@ -515,7 +515,7 @@ def judge_rc(phase: RcPhase, ups: List[Tuple[float, Uplink]], lines: List[Line],
             if not low <= r.ms <= UPLINK_LIMIT_MS:
                 r.problems.append(f'fault 256 came up after {r.ms:.0f} ms')
         if braked is None:
-            r.problems.append('the brake Jrk never got 3500 with the DAC at 0')
+            r.problems.append('the brake Jrk never got 3200 with the DAC at 0')
         elif braked.t - clock.to_firmware_ms(phase.rc_stop) > LIMIT_MS + 20:
             r.problems.append(f'full brake only after '
                               f'{braked.t - clock.to_firmware_ms(phase.rc_stop):.0f} ms')

@@ -81,7 +81,7 @@ MAIN: Tuple[Step, ...] = (
          'It only reads the log. It sends nothing.', kind='check'),
     Step('h1', HANDS, 'Power on, nothing else',
          'Power on, nothing else. Is the brake on, and the steering straight?',
-         'Brake 3500, steering 1950, DAC 0 V on the multimeter, status LED blinks fast.',
+         'Brake 3200, steering 1950, DAC 0 V on the multimeter, status LED blinks fast.',
          kind='ask'),
     Step('h2', HANDS, "Unplug a Jrk's I2C, then back",
          "Unplug a Jrk's I2C wire, then plug it back. Did the red light come on while "

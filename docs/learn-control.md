@@ -187,7 +187,7 @@ When something goes wrong, what should each actuator do?
 | Throttle | 0 | yes |
 | Brake | full (`stop_brake` 1.0) | yes |
 | Steering | **hold** where it is (`ESTOP_STEERING`) | Proposed: the 2025-26 firmware centred it |
-| Brake while nobody drives | **off** (`IDLE_BRAKE` 0.0) | Proposed: on a slope the car could roll |
+| Brake while nobody drives | full on (`IDLE_BRAKE` 1.0) | A parked car never rolls |
 | RC gear switch on "brake" | speed zero: brake to a stop, then hold | Proposed |
 | Brake with no power | unknown | on the KEFC "to confirm" list |
 

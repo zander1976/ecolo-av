@@ -61,7 +61,7 @@ current): after adding, moving or removing a package, run
 | [aav_costmap](../ros/plan/aav_costmap/README.md) | Rust | Our own costmap in Rust (rclrs) | `crates/costmap` | `crates/costmap-node` | - | - |
 | [aav_nav_group](../ros/plan/aav_nav_group/README.md) | Rust | The navigation group (TODO 23, nav_group:=true, the default in sim.launch.py and car.launch.py since 15 Dec) | `crates/nav-group-core` | `crates/nav-group-node` | `test/` | - |
 | [aav_navigation](../ros/plan/aav_navigation/README.md) | launch, config | Navigation as a driver | - | - | `test/` | `config/`, `launch/` |
-| [aav_navigator](../ros/plan/aav_navigator/README.md) | Rust | Our own navigator in Rust (rclrs) | `crates/navigator` | `crates/navigator-node` | - | - |
+| [aav_navigator](../ros/plan/aav_navigator/README.md) | Rust | Our own navigator in Rust (rclrs) | `crates/navigator` | `crates/navigator-node` | `test/` | - |
 | [aav_planner](../ros/plan/aav_planner/README.md) | Rust | Our own path planner in Rust (rclrs) | `crates/lattice-planner` | `crates/planner-node` | - | - |
 | [aav_routes](../ros/plan/aav_routes/README.md) | Rust | Street routes, for real streets later (the lot first) | `crates/route-core`, `aav_routes/(3 modules)` | `crates/router-node` | `test/` | `config/`, `launch/` |
 
@@ -70,7 +70,7 @@ current): after adding, moving or removing a package, run
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
 | [aav_ego](../ros/control/aav_ego/README.md) | Rust | ego and look_ahead in Rust (rclrs), one process with both nodes | `crates/ego-core`, `aav_ego/(9 modules)` | `crates/ego-node` | `test/` | `config/`, `launch/` |
-| [aav_mpc](../ros/control/aav_mpc/README.md) | Rust | mpc in Rust (rclrs) | `crates/follow-core`, `crates/mpc-core` | `crates/mpc-node` | - | `config/` |
+| [aav_mpc](../ros/control/aav_mpc/README.md) | Rust | mpc in Rust (rclrs) | `crates/follow-core`, `crates/mpc-core` | `crates/mpc-node` | `test/` | `config/` |
 | [aav_smoother](../ros/control/aav_smoother/README.md) | Rust | Our own velocity smoother in Rust (rclrs), for a car | `crates/car-smoother` | `crates/smoother-node` | - | - |
 
 ## ros/safety
@@ -83,14 +83,14 @@ current): after adding, moving or removing a package, run
 | [aav_mux_state](../ros/safety/aav_mux_state/README.md) | Rust | command_mux_state (Rust, rclrs) | `crates/mux-state-core` | `crates/mux-state-node` | - | - |
 | [aav_safety](../ros/safety/aav_safety/README.md) | Rust | The geofence, the stop hold and the goal leash in Rust (rclrs) | `crates/safety-core`, `aav_safety/(6 modules)` | `crates/safety-node` | `test/` | `config/`, `launch/` |
 | [aav_self_test](../ros/safety/aav_self_test/README.md) | Rust | The boot self-test in Rust (rclrs), TODO 255 | `crates/self-test-core` | `crates/self-test-node` | `test/` | `launch/` |
-| [aav_stop_zone](../ros/safety/aav_stop_zone/README.md) | Rust | The stop zone in Rust (rclrs) | `crates/stop-zone` | `crates/stop-zone-node` | - | - |
+| [aav_stop_zone](../ros/safety/aav_stop_zone/README.md) | Rust | The stop zone in Rust (rclrs) | `crates/stop-zone` | `crates/stop-zone-node` | `test/` | - |
 | [aav_watchdog](../ros/safety/aav_watchdog/README.md) | Rust | The sensor watchdog in Rust (rclrs) | `crates/watchdog-core` | `crates/watchdog-node` | `test/` | - |
 
 ## ros/spine
 
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
-| [aav_legacy](../ros/spine/aav_legacy/README.md) | Rust | legacy_uart_bridge in Rust (rclrs) | `crates/legacy-bridge`, `aav_legacy/(5 modules)` | `crates/legacy-node` | `test/` | `config/`, `launch/` |
+| [aav_legacy](../ros/spine/aav_legacy/README.md) | Rust | legacy_uart_bridge in Rust (rclrs) | `crates/legacy-bridge`, `aav_legacy/(6 modules)` | `crates/legacy-node` | `test/` | `config/`, `launch/` |
 | [aav_spine](../ros/spine/aav_spine/README.md) | Rust | spine_bridge in Rust (rclrs) | `crates/spine-bridge` | `crates/bridge-node` | - | - |
 | [aav_spine_py](../ros/spine/aav_spine_py/README.md) | Python | Backend for the real car on the CAN spine | `aav_spine_py/(5 modules)` | `aav_spine_py/spine_bridge.py` | `test/` | `config/`, `launch/` |
 
@@ -140,7 +140,7 @@ current): after adding, moving or removing a package, run
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
 | [aav_bringup](../ros/bringup/aav_bringup/README.md) | launch, config | Start the whole stack | - | - | `test/` | `config/`, `launch/` |
-| [aav_description](../ros/bringup/aav_description/README.md) | launch, config | The car's measurements (config/vehicle.yaml), its URDF, launch files to publish and view its frames, and a... | `aav_description/(15 modules)` | - | `test/` | `config/`, `launch/` |
+| [aav_description](../ros/bringup/aav_description/README.md) | launch, config | The car's measurements (config/vehicle.yaml), its URDF, launch files to publish and view its frames, and a... | `aav_description/(16 modules)` | - | `test/` | `config/`, `launch/` |
 | [aav_parts](../ros/bringup/aav_parts/README.md) | Rust | car_announcer, who this car is (Rust, rclrs) | `crates/parts-core` | `crates/parts-node` | - | - |
 | [aav_run_info](../ros/bringup/aav_run_info/README.md) | Rust | run_info in Rust (rclrs | `crates/run-info-core` | `crates/run-info-node` | - | - |
 | [aav_watch](../ros/bringup/aav_watch/README.md) | Rust | Rust ROS nodes watching themselves (0.9) | `crates/watch-core`, `crates/watch-rclrs`, `crates/watch-trace` | - | - | - |

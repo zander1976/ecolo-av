@@ -99,6 +99,9 @@ def test_reversing_plans_follows_and_backs_up_at_the_cars_reverse_speed():
     # TODO 319: far enough that the lidar sees what held the car, though the follower
     # stops up to its 1 m goal tolerance short (3.94 + 1.0 m on today's car).
     assert backup['distance'] == pytest.approx(4.94)
+    # Never blind (A37): the strip the body sweeps, checked on the local costmap.
+    assert backup['rear'] == pytest.approx(0.40)
+    assert backup['half_width'] == pytest.approx(1.015 / 2 + 0.1)
 
 
 def test_a_faster_follower_keeps_reversing_slow():

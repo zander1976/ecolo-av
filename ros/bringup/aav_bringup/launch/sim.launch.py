@@ -1180,6 +1180,8 @@ def launch_setup(context):
                               or lane_pose or lane_camera or flag['faults'])
         # NDT leading: the GPS's checks warn only, pose_check's HOLD stops (TODO 210).
         gps = ['gps_check', 'pose_check'] if pose_ndt else ['gps']
+        if not pose_ndt and vehicle.ndt_watched(ndt_ekf, True):
+            gps.append('pose_check')   # apart, they stop the car (the audit's A19)
         inputs = (['odom', 'imu'] + gps + ['local', 'global'] + (['camera'] if camera else [])
                   + (['radar'] if radar else [])
                   # The roof lidar, where this world has one (TODO 246's step 5e): the stop

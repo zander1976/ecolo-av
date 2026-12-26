@@ -73,7 +73,7 @@ hardware lead rules on hands near the wheels.
 | Holds | the wheel won't turn by hand | ______ | |
 | Hardware stop | the actuator's end; stop before it strains | ______ | |
 | Current limit used | | ______ A | |
-| Firmware today | released 400, full 3500 | | the numbers go in `calibration.rs`, not `vehicle.yaml` |
+| Firmware today | released 400, full 3200 (`safe_max`) | | the numbers go in `calibration.rs`, not `vehicle.yaml` |
 
 `Measured by: ________ · Hardware lead: ________ · Date: ________`
 

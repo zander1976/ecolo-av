@@ -30,7 +30,10 @@
 //!                                            score, handovers, seeds
 //!             localization/ndt/initial_pose   PoseWithCovarianceStamped: where a lost NDT
 //!                                            starts again (AMCL, else the GPS)
-//! Parameters  config/pose_check.yaml (pose-check-core's Settings), rate_hz
+//! Parameters  config/pose_check.yaml (pose-check-core's Settings), rate_hz; leads (bool,
+//!             true). false (26 Dec; NDT and the GPS both in ekf_global, today's default):
+//!             it only watches. It publishes nothing but its status, an ERROR while the
+//!             two disagree, on which the sensor watchdog stops the car
 //!
 //! Every hand-over and every seed is logged. The logic is pose-check-core, with no ROS.
 //!
@@ -41,7 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
-use pose_check_core::{Checker, Cov2, NdtState, Pose2, Settings, Tick};
+use pose_check_core::{Checker, Cov2, NdtState, Pose2, Report, Settings, Tick};
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
@@ -73,12 +76,18 @@ fn main() -> Result<()> {
 
 struct State {
     checker: Checker,
+    /// None: only watching, nothing passed on and no seeds.
+    out: Option<Out>,
     clock: Clock,
     logger: Logger,
-    ndt_out: Publisher<PoseWithCovarianceStamped>,
-    gps_out: Publisher<Odometry>,
-    fix_out: Publisher<Odometry>,
     status: Publisher<DiagnosticStatus>,
+}
+
+/// What it passes on while NDT leads.
+struct Out {
+    ndt: Publisher<PoseWithCovarianceStamped>,
+    gps: Publisher<Odometry>,
+    fix: Publisher<Odometry>,
     seed: Publisher<PoseWithCovarianceStamped>,
 }
 
@@ -95,9 +104,9 @@ impl State {
             pose2(&msg.pose.pose),
             Cov2::new(c[0], c[1], c[7]),
         );
-        if pass {
-            self.publish_fix(&msg.header, &msg.pose);
-            self.sent(self.ndt_out.publish(msg), "ndt_pose");
+        if let Some(out) = self.out.as_ref().filter(|_| pass) {
+            self.sent(out.publish_fix(&msg.header, &msg.pose), "fix");
+            self.sent(out.ndt.publish(msg), "ndt_pose");
         }
     }
 
@@ -123,9 +132,9 @@ impl State {
             p.y,
             Cov2::new(c[0], c[1], c[7]),
         );
-        if pass {
-            self.publish_fix(&msg.header, &msg.pose);
-            self.sent(self.gps_out.publish(msg), "gps_odom");
+        if let Some(out) = self.out.as_ref().filter(|_| pass) {
+            self.sent(out.publish_fix(&msg.header, &msg.pose), "fix");
+            self.sent(out.gps.publish(msg), "gps_odom");
         }
     }
 
@@ -145,16 +154,6 @@ impl State {
         );
     }
 
-    fn publish_fix(&self, header: &Header, pose: &PoseWithCovariance) {
-        let msg = Odometry {
-            header: header.clone(),
-            child_frame_id: "base_link".into(),
-            pose: pose.clone(),
-            ..Odometry::default()
-        };
-        self.sent(self.fix_out.publish(msg), "fix");
-    }
-
     /// Logs a failed publish, at most every 2 s.
     fn sent(&self, result: Result<(), RclrsError>, what: &str) {
         if let Err(e) = result {
@@ -167,6 +166,9 @@ impl State {
         if now <= 0.0 {
             return; // the simulator's clock hasn't started
         }
+        let Some(out) = self.out.as_ref() else {
+            return self.say(self.checker.watch(now));
+        };
         let Tick {
             report,
             handover,
@@ -191,8 +193,12 @@ impl State {
             msg.pose.covariance[0] = seed.var_xy;
             msg.pose.covariance[7] = seed.var_xy;
             msg.pose.covariance[35] = seed.var_yaw;
-            self.sent(self.seed.publish(msg), "initial_pose");
+            self.sent(out.seed.publish(msg), "initial_pose");
         }
+        self.say(report);
+    }
+
+    fn say(&self, report: Report) {
         let number = |v: Option<f64>, digits: usize| {
             v.map_or_else(|| "-".to_string(), |v| format!("{v:.digits$}"))
         };
@@ -220,6 +226,17 @@ impl State {
                 .collect(),
         };
         self.sent(self.status.publish(msg), "status");
+    }
+}
+
+impl Out {
+    fn publish_fix(&self, header: &Header, pose: &PoseWithCovariance) -> Result<(), RclrsError> {
+        self.fix.publish(Odometry {
+            header: header.clone(),
+            child_frame_id: "base_link".into(),
+            pose: pose.clone(),
+            ..Odometry::default()
+        })
     }
 }
 
@@ -268,24 +285,38 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     }
     let checker = Checker::new(settings).context("config/pose_check.yaml")?;
     let logger = node.logger().clone();
+    // Kept while the node spins, so `ros2 param get` can say which it is.
+    let leads_param = node.declare_parameter("leads").default(true).read_only()?;
+    let leads = leads_param.get();
     log_info!(
         &logger,
-        "NDT leads, the GPS checks: trust_score {}, disagree {} m and d'S^-1d {}",
+        "{}: trust_score {}, disagree {} m and d'S^-1d {}",
+        if leads {
+            "NDT leads, the GPS checks"
+        } else {
+            "watching NDT against the GPS"
+        },
         settings.trust_score,
         settings.disagree_m,
         settings.disagree_nees
     );
     let state = Arc::new(Mutex::new(State {
         checker,
+        out: if leads {
+            Some(Out {
+                ndt: node.create_publisher("localization/pose_check/ndt_pose")?,
+                gps: node.create_publisher("localization/pose_check/gps_odom")?,
+                fix: node.create_publisher("localization/pose_check/fix")?,
+                seed: node.create_publisher("localization/ndt/initial_pose")?,
+            })
+        } else {
+            None
+        },
         clock: node.get_clock(),
         logger,
-        ndt_out: node.create_publisher("localization/pose_check/ndt_pose")?,
-        gps_out: node.create_publisher("localization/pose_check/gps_odom")?,
-        fix_out: node.create_publisher("localization/pose_check/fix")?,
         status: node.create_publisher("localization/pose_check/status")?,
-        seed: node.create_publisher("localization/ndt/initial_pose")?,
     }));
-    let mut keep: Vec<Box<dyn std::any::Any>> = Vec::new();
+    let mut keep: Vec<Box<dyn std::any::Any>> = vec![Box::new(leads_param)];
     let watch = Watch::new(node)?;
     let s = Arc::clone(&state);
     keep.push(Box::new(node.create_subscription(

@@ -26,6 +26,10 @@ navsat_transform:
     broadcast_cartesian_transform: false
     publish_filtered_gps: true
     use_odometry_yaw: false
+    # True metres on the plane that touches the Earth at the datum, as our maps, the lane
+    # map and Ravensim use. false (until 26 Dec) was UTM: 0.33 m short at 900 m (the
+    # audit's A20; map-core's earth.rs does the same sums).
+    use_local_cartesian: true
     wait_for_datum: true
     # TODO: the test site. This placeholder is roughly Carleton University's campus.
     datum: [45.3860, -75.6960, 0.0]

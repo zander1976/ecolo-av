@@ -12,7 +12,7 @@ map of Ottawa, and the place search.
 | Module | Holds |
 |---|---|
 | `config` | `MapConfig` from `config/map.yaml` (built in); `Topic`, `NODE_NAME` = `map` |
-| `earth` | `LatLon`, UTM, `Datum` (`from_navsat_yaml`, `to_map`, `to_lat_lon`): as navsat_transform does; web Mercator |
+| `earth` | `LatLon`, `Datum` (`from_navsat_yaml`, `to_map`, `to_lat_lon`): as navsat_transform does; web Mercator |
 | `geom` | points and poses in the map frame (m, rad) |
 | `grid` | `Grid`: the map's occupancy grid, `to_rgba`; `GridInfo`, `Bounds` |
 | `route` | `Route::progress(car)`: the nearest point, the distance left |

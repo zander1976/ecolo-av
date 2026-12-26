@@ -471,13 +471,23 @@ CALIBRATION_RS = ROOT / 'firmware/spine/crates/spine-board/src/calibration.rs'
 
 
 def test_the_firmware_brake_travel_matches_vehicle_yaml():
-    # Like the steering's ends: the firmware maps the brake 0..1 onto released..full
+    # Like the steering's ends: the firmware maps the brake 0..1 onto released..safe_max
     # (calibration.rs `Brake`), the adaptive brake reads them from vehicle.yaml.
     brake = vehicle.load(CONFIG)['brake']
     block = re.search(r'brake: Brake \{\s*released: (\d+),\s*full: (\d+),',
                       CALIBRATION_RS.read_text())
     assert block, f'no `brake: Brake {{ released, full }}` in {CALIBRATION_RS}'
-    assert (float(block.group(1)), float(block.group(2))) == (brake['released'], brake['full'])
+    # Its "full" is the most the brake may ever be pushed (Ben, 24 Dec), not the end stop.
+    assert (float(block.group(1)), float(block.group(2))) == (
+        brake['released'], brake['safe_max'])
+
+
+def test_the_firmware_wheel_matches_vehicle_yaml():
+    v = vehicle.load(CONFIG)['vehicle']
+    text = CALIBRATION_RS.read_text()
+    a_count = float(re.search(r'metres_per_count: ([\d.]+),', text).group(1))
+    assert a_count == pytest.approx(
+        math.pi * v['wheel_diameter'] / v['encoder_counts_per_rev'], abs=1e-4)
 
 
 def test_the_brake_limits_are_in_order():

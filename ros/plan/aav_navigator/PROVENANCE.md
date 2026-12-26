@@ -14,7 +14,7 @@ rewritten as one plain state machine in Rust's own style (enums, no plugins, no 
 | Commit | the Jazzy commit in `vendor/ros2-src.repos` (645abd95, as `aav_costmap`'s and `aav_planner`'s) |
 | Licence | Apache-2.0 (Samsung Research America, Steve Macenski and the Nav2 authors) |
 | Read 8 Nov 2026 | our four trees; `nav2_behavior_tree`'s `RecoveryNode`, `PipelineSequence`, `RateController`, `RoundRobin`, `RemovePassedGoals`, `WouldAPlannerRecoveryHelp`, `WouldAControllerRecoveryHelp`; `nav2_msgs`' action error codes; `waypoint_follower.cpp` (`stop_on_failure`, the missed waypoints) |
-| Datum | `aav_hud`'s `map-core` `earth.rs` (ours): navsat_transform's UTM steps |
+| Datum | `aav_hud`'s `map-core` `earth.rs` (ours): navsat_transform's local metres |
 
 ## What was taken
 

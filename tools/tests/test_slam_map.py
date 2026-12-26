@@ -46,23 +46,15 @@ def test_a_pose_between_two_takes_the_short_way_round():
     assert sm.at(stamps, poses, 1.5) is None
 
 
-def test_utm_matches_geographiclib():
-    # GeoConvert's answers, as aav_hud's map-core earth.rs tests them.
-    e, n, zone = sm.utm(*DATUM)
-    assert zone == 18
-    assert (e, n) == pytest.approx((445514.1385, 5026067.1450), abs=1e-3)
-    assert math.degrees(sm.convergence(*DATUM)) == pytest.approx(-0.49546284270, abs=1e-6)
-
-
 def test_gps_to_map_is_navsat_transforms():
-    # earth.rs's Datum::to_map answers (navsat_transform's three steps).
+    # GeographicLib's answers (CartConvert -l 45.3860 -75.6960 0), as earth.rs tests them.
     assert sm.gps_to_map(*DATUM, DATUM) == pytest.approx((0.0, 0.0), abs=1e-9)
-    near = pytest.approx((-93.8754, 3944.0251), abs=2e-3)
-    assert sm.gps_to_map(45.4215, -75.6972, DATUM) == near
-    near = pytest.approx((-109.6068, -277.7464), abs=2e-3)
-    assert sm.gps_to_map(45.3835, -75.6974, DATUM) == near
+    for lat, lon, x, y in ((45.4215, -75.6972, -93.919918, 3945.458654),
+                           (45.3835, -75.6974, -109.646719, -277.847288),
+                           (45.3950, -75.6845, 900.486846, 1000.319005)):
+        assert sm.gps_to_map(lat, lon, DATUM) == pytest.approx((x, y), abs=1e-4)
     x, _ = sm.gps_to_map(DATUM[0] + 0.01, DATUM[1], DATUM)
-    assert abs(x) < 0.01            # due north is straight up the map
+    assert abs(x) < 1e-6            # due north is straight up the map
 
 
 def test_good_fix_needs_a_fix_and_a_small_spread():

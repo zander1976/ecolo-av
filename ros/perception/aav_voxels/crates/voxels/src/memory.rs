@@ -55,6 +55,43 @@ impl Pose2 {
     }
 }
 
+/// m the odometry may move between two messages before it counts as a jump: a car at the
+/// stack's top speed moves 0.02 m in one, and `ekf_local` never jumps while it runs.
+const JUMP_M: f64 = 0.5;
+/// rad, the same.
+const JUMP_RAD: f64 = 0.2;
+/// s: an older odometry says nothing about where the car is.
+const ODOM_TIMEOUT: f64 = 0.5;
+
+/// The odometry as the memory may use it: fresh, and all in one piece. After a restart of
+/// the filter, or a gap, the kerbs held in `odom` are in the wrong place (the audit's A26).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Track {
+    last: Option<(f64, Pose2)>,
+}
+
+impl Track {
+    /// A new pose, `stamp` in s. False: it jumped, or time did; forget what is held.
+    #[must_use]
+    pub fn moved_on(&mut self, stamp: f64, pose: Pose2) -> bool {
+        let Some((t, was)) = self.last.replace((stamp, pose)) else {
+            return true;
+        };
+        let turn = (pose.yaw - was.yaw).sin().atan2((pose.yaw - was.yaw).cos());
+        (0.0..=ODOM_TIMEOUT).contains(&(stamp - t))
+            && (pose.x - was.x).hypot(pose.y - was.y) <= JUMP_M
+            && turn.abs() <= JUMP_RAD
+    }
+
+    /// The pose for a cloud stamped `stamp`; `None` when there is none, or it is old.
+    #[must_use]
+    pub fn at(&self, stamp: f64) -> Option<Pose2> {
+        self.last
+            .filter(|(t, _)| (stamp - t).abs() <= ODOM_TIMEOUT)
+            .map(|(_, pose)| pose)
+    }
+}
+
 /// The ground the roof lidar can't see: a circle round the lidar, flat, in `base_link`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Blind {
@@ -283,6 +320,21 @@ impl StepMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn odometry_that_jumps_or_goes_quiet_is_no_track() {
+        let at = |x: f64, yaw: f64| Pose2 { x, y: 0.0, yaw };
+        let mut track = Track::default();
+        assert_eq!(track.at(1.0), None);
+        assert!(track.moved_on(1.00, at(5.0, 3.1)));
+        assert!(track.moved_on(1.02, at(5.02, -3.1))); // over the +-pi seam: a small turn
+        assert_eq!(track.at(1.1), Some(at(5.02, -3.1)));
+        assert_eq!(track.at(1.6), None); // too old
+        assert!(!track.moved_on(1.04, at(0.0, -3.1))); // the filter started again
+        assert!(track.moved_on(1.06, at(0.02, -3.1))); // and runs on from there
+        assert!(!track.moved_on(2.00, at(0.03, -3.1))); // a gap
+        assert!(!track.moved_on(1.00, at(0.03, -3.1))); // time went back
+    }
 
     fn close(a: &Point, b: &Point) -> bool {
         (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9 && (a.z - b.z).abs() < 1e-9

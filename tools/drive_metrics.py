@@ -14,7 +14,8 @@ One leg is one navigation goal. It records, on the simulator's clock:
                                     none while |v| < STILL): what ego had to clip
   start, end                        s: the goal sent, and its result (or the time-out)
   goal      (x, y, yaw)             where it was sent, map frame, rad
-  reached   bool                    the navigator said it succeeded
+  reached   bool                    the navigator said it succeeded (the row's `reached`:
+                                    and the car truly ended within REACHED_WITHIN)
   cpu       percent or None         the follower's share of one core over the leg:
                                     the MPC's (tracker:=mpc)
   amcl      [(t, x, y, yaw)]        optional: AMCL's pose (/localization/amcl/pose), a trial
@@ -54,6 +55,7 @@ STILL = 0.05        # m/s: slower than this is standing still
 STOP_TIME = 1.0     # s: a stand-still at least this long, between moving, is a stop
 SWITCH = 1.5        # m: a new plan this far from the last, on average, took another route
 MOVED = 0.1         # m from where it began: the car has started
+REACHED_WITHIN = 1.5  # m: truly at the goal: the follower's 1 m, and 0.5 m of where it believes
 GOAL_TOLERANCE = 1.0  # m: Nav2's xy_goal_tolerance (nav2.yaml general_goal_checker)
 
 
@@ -676,6 +678,8 @@ def summary(leg):
         gx, gy, gyaw = leg['goal']
         row['end_error_m'] = math.hypot(gx - x, gy - y)
         row['end_heading_deg'] = abs(math.degrees(angle_diff(gyaw, yaw)))
+        # The navigator's word is where it believes it is; the truth has to agree.
+        row['reached'] = row['reached'] and row['end_error_m'] <= REACHED_WITHIN
     return row
 
 

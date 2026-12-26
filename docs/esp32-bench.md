@@ -175,7 +175,7 @@ over each run they agreed to 0.1 %.
 |---|---|
 | A laptop with this repo, `pixi run esp tools` done | builds and flashes |
 | A USB cable to the ESP32 MicroMod's USB port | flashing and the log |
-| The Motor-Pi running `aav_legacy` (`pixi run car` profile, or `legacy.launch.py`), with **`frame_version: 2`** in `legacy.yaml` | sends version 2 frames, with the Orin's counter: the file's default since 12 Dec. Set 1 by hand only while the C++ is on |
+| The Motor-Pi running `aav_legacy` (`pixi run car` profile, or `legacy.launch.py`), with **`frame_version`** 2, 3 or 4 (`car.launch.py` sends 4; `legacy.yaml` says 2) | sends version 2 frames, with the Orin's counter: the file's default since 12 Dec. Set 1 by hand only while the C++ is on |
 | The Orin running the output mux (the car profile), or a laptop as the Orin | makes the counter: no Orin, no heartbeat, the car stays braked |
 | The RC transmitter | the override; for the three modes, a three-position switch on CH6 (H10) |
 | For the uplink: the wire from the ESP32's TX1 (GPIO17) to the Pi's RX, confirmed by the hardware lead (H9) | the status back up; without it, skip "The uplink and the RC modes" |
@@ -237,7 +237,7 @@ The Pi link, judged on the board by the spine's own 100 ms rule (`spine_board::L
 | NO FRAMES | nothing yet: the bridge is off, or the cable |
 | STALE | frames came, then stopped |
 | COUNTER FROZEN | the Pi sends, the Orin's counter doesn't move: is the output mux running? |
-| BAD FRAMES | bad frames or stray bytes in the last 3 s: the cable, or `frame_version` (2 for this build) |
+| BAD FRAMES | bad frames or stray bytes in the last 3 s: the cable, or `frame_version` (2, 3 or 4 for this build) |
 
 The board also says it once a second on the cable (`HEALTH link=… age_ms=… counter_moving=…
 devices=4/4 faults=…`), and with `wifi-status` at `/health` and in big words on its page.
@@ -286,9 +286,9 @@ roll back.
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Power on, nothing else | brake pulled (3500), steering centred (1950), DAC 0 V. Log: `STATUS t=… mode=Manual … faults=0x0000`. Status LED blinks fast |
+| 1 | Power on, nothing else | brake pulled (3200), steering centred (1950), DAC 0 V. Log: `STATUS t=… mode=Manual … faults=0x0000`. Status LED blinks fast |
 | 2 | Unplug a Jrk's I2C, then plug it back | the red LED and a fault bit (8 steering, 16 brake) while it is out |
-| 3 | Start the Motor-Pi's bridge (`frame_version: 2`), with ego stale | the bridge sends stop frames: brake stays full. `LINK` shows `frames=` rising, `bad=0`, `counter=` still. `HEALTH link=ok` with the Orin's mux running, `link=counter_frozen` without |
+| 3 | Start Motor-Pi's bridge (`frame_version` 2, 3 or 4), with ego stale | the bridge sends stop frames: brake stays full. `LINK` shows `frames=` rising, `bad=0`, `counter=` still. `HEALTH link=ok` with the Orin's mux running, `link=counter_frozen` without |
 | 4 | Drive slowly from ROS (keyboard or joystick, 0.3 m/s) | `mode=Computer`, green LED, brake lets go (400), the DAC rises smoothly (600 codes a second at most), the wheels turn **forward** |
 | 5 | Steer left from ROS | the wheels turn **left**. If right: the steering sign (Q2), in `legacy.yaml` |
 | 6 | Stop from ROS | throttle 0; the bridge's hold brake: target 1050, as the C++ gave it |
@@ -315,7 +315,7 @@ the ground; checks 1 to 14 passed first.
 | Step | Do |
 |---|---|
 | 1 | `pixi run esp flash`: the uplink is on by default. The first log line ends `with the uplink on TX1 and the three-position mode switch` |
-| 2 | `legacy.yaml`: `frame_version: 2`, **`uplink: true`**; restart the bridge |
+| 2 | `legacy.yaml`: **`uplink: true`** (any `frame_version` but 1); restart the bridge |
 
 | # | Do | Expect |
 |---|---|---|

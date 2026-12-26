@@ -62,7 +62,7 @@ The default build keeps the team's choices. These features give the C++'s instea
 | DAC looked for 3 s; `DAC OK` or `WARNING: DAC not found — no throttle` | `main.cpp:setup`, `dac.cpp:detectDAC` | probed once; the same lines | Built (`DeviceCheck`, `cpp_log`). Not retried: the DAC is written every tick, and a missing one is the `THROTTLE_DAC` fault |
 | DAC 0 at boot | `main.cpp:setup` | the same | Built (`Actuators::init`) |
 | steering Jrk pinged, centred (1950); its line | `main.cpp:setup`, `jrk_g2.cpp:jrkPing` | the same; `JRK STEER (0x05) OK - centred (1950)` | Built |
-| brake Jrk pinged, full on (3500); its line | `main.cpp:setup` | the same; `JRK BRAKE (0x04) OK - engaged (3500)` | Built |
+| brake Jrk pinged, full on (3500); its line | `main.cpp:setup` | the same; `JRK BRAKE (0x04) OK - engaged (3200)` | Built |
 | a missing Jrk is never written again | `jrk_g2.cpp:setSteer` (`if (!jrk_steer_ok) return`) | written every tick; its fault stops the car | Not needed: a fault the car can't see is worse (`spine-board` README, "Changed on purpose") |
 | red LED on if the DAC is missing | `main.cpp:setup` | red on for any fault | Built (`THROTTLE_DAC` lights it) |
 | `Ready — SwA: RC_EN …` line | `main.cpp:setup` | `Ready - CH6 mode: RC direct above 1500 …`, from the RC map | Built (`cpp_log::RcReady`) |

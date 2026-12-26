@@ -69,7 +69,8 @@ than `max_correction_m` / `max_correction_deg` from the guess (a jump).
 Parameters: `config/ndt.yaml` (cubes, filters, the fit's floor, the step cap, the
 covariance), plus from the launch file the lidar's mount and the car's own box
 (`body_min`, `body_max`: `vehicle.self_box`, the body and its sensors, 15 cm wider),
-`map`, and the start (`start_x`, `start_y`, `start_yaw`, `start_from_global`).
+`map`, `ndt_site:=car` (`car.launch.py`: the ground found square by square, a fit never
+called better than 7 cm, until both are fitted on real bags), and the start (`start_x`, `start_y`, `start_yaw`, `start_from_global`).
 
 ### Launch
 

@@ -1030,6 +1030,9 @@ def test_ndt_leads_only_with_pose_source_ndt(tmp_path):
     assert sent['geofence.launch.py']['fix_topic'] == '/localization/pose_check/fix'
     with pytest.raises(ValueError, match='pose_source'):
         started(SIM, world='test_lot', pose_source='lidar')
+    # NDT beside the GPS: pose_check watches the two.
+    sent = included(started(SIM, world='test_lot', ndt_ekf='true', ndt_map=str(map_file)))
+    assert {'gps', 'pose_check'} <= set(sent['watchdog.launch.py']['inputs'].split(','))
     with pytest.raises(ValueError, match='truth_pose'):
         started(SIM, world='test_lot', pose_source='ndt', truth_pose='true',
                 ndt_map=str(map_file))
@@ -1051,6 +1054,18 @@ def test_ndt_min_score_typed_by_hand_wins_over_the_worlds(tmp_path, monkeypatch)
     sent = included(started(SIM, world='campus', ndt_min_score='1.3'))['ndt.launch.py']
     assert float(sent['ndt_min_score']) == pytest.approx(1.3)
     assert float(sent['ndt_min_height']) == pytest.approx(worlds.CAMPUS_NDT_FLOOR)
+
+
+def test_beside_the_gps_pose_check_only_watches():
+    context = context_for(LOCALIZATION, ndt_ekf='true')
+    (check,) = LOCALIZATION.pose_check_node(context)
+    values = {}
+    for v in evaluate_parameters(context, check._Node__parameters):
+        if isinstance(v, dict):
+            values.update(v)
+    assert values['leads'] is False
+    assert LOCALIZATION.pose_check_node(
+        context_for(LOCALIZATION, ndt_ekf='true', gps='false')) == []
 
 
 def test_with_ndt_leading_the_global_ekf_reads_both_through_pose_check():

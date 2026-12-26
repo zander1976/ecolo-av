@@ -37,6 +37,9 @@ if(BUILD_TESTING)
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     TIMEOUT 600
     GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
+  # The node itself: a path drives it, silent odometry stops it (test/test_mpc_node.py).
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(mpc_node test/test_mpc_node.py TIMEOUT 120)
 endif()
 
 ament_package()

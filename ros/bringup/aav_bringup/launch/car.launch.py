@@ -193,9 +193,10 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            Pi whose wiring or ESP32 differs from the file: since 30 Nov the
                            car's Motor Pi talks
                            on UART5 (legacy_port:=/dev/ttyAMA1; GPIO14/15 are burnt) to the
-                           Rust firmware (frame_version:=2), whose open loop says 0.9 m/s at
-                           full throttle since 2 Dec (full_throttle_speed:=0.9, the same as
-                           its ESP32's). Set in its ~/.config/aav/car.env
+                           Rust firmware (frame_version 4, the default here), whose open
+                           loop says 0.9 m/s at full throttle since 2 Dec
+                           (full_throttle_speed:=0.9, the same as its ESP32's). Set in its
+                           ~/.config/aav/car.env
                            (AAV_CAR_ARGS), which a kit update keeps; docs/car-setup.md)
       [adaptive_brake:=false]
                           (true: the adaptive brake (TODO 258, docs/stopping.md section 4)
@@ -1046,6 +1047,10 @@ def launch_setup(context):
                                # HOLD stops (TODO 210), as sim.launch.py.
                                + ((',gps_check' if flag('gps') else '') + ',pose_check'
                                   if pose_ndt else (',gps' if flag('gps') else ''))
+                               # NDT beside the GPS in ekf_global: apart, they stop the
+                               # car (the audit's A19).
+                               + (',pose_check' if not pose_ndt and vehicle.ndt_watched(
+                                   ndt_ekf, flag('gps')) else '')
                                # The speed and the steering the car really has (audit #1):
                                # ego's speed against the wheels' (a runaway throttle; the
                                # wheels' silence is odom's), and the steering asked against
@@ -1126,6 +1131,11 @@ def launch_setup(context):
     if any(drivers.values()):
         actions.append(include('aav_sensors', 'sensors.launch.py', **drivers,
                                gps_driver=arg('gps_driver'),
+                               # The cloud corrected for the car's own motion, where the
+                               # local EKF runs beside it (the audit's A21). Never on
+                               # stands: there the wheels turn and the car doesn't move.
+                               lidar_deskew=(on('localization') and not flag('stands')
+                                             and not stands_twin),
                                **({'lidar_points': STANDS_RAW_POINTS} if stands_twin else {})))
     if stands_twin and on('lidar'):
         # The stands model beside the lidar (the Orin; DQ6: it may run a simulation, it
@@ -1345,7 +1355,7 @@ def launch_setup(context):
                                ndt_cubes=arg('ndt_cubes').strip().lower() or 'pcd',
                                ndt_x=arg('start_x'), ndt_y=arg('start_y'),
                                ndt_yaw=arg('start_yaw'), ndt_from_global='false',
-                               ndt_min_score='', ndt_min_height=''))
+                               ndt_min_score='', ndt_min_height='', ndt_site='car'))
     # /spine/arm waits for the boot self-test's READY (TODO 255; the UART car too since 26
     # Dec, the audit's A13). Not on the Motor Pi alone: no IMU or odometry there, so the
     # self-test never says READY; a person on the joystick arms it by looking.
@@ -1764,9 +1774,12 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_port', default_value='',
                               description="legacy_uart_bridge's serial port, such as "
                                           "/dev/ttyAMA1 (empty: legacy.yaml's)"),
-        DeclareLaunchArgument('frame_version', default_value='',
-                              description="legacy_uart_bridge's frame: 1 (the 2025-26 C++), "
-                                          "2 or 3 (the Rust firmware) (empty: legacy.yaml's)"),
+        # 4 since 26 Dec: the wheel speed goes to the ESP32, so its own speed limit works
+        # (with 2 it has none on the ground: the audit's 9 fw 2).
+        DeclareLaunchArgument('frame_version', default_value='4',
+                              description="legacy_uart_bridge's frame: 4 (the Rust firmware, "
+                                          'with the wheel speed), 2, 3, or 1 (the 2025-26 C++) '
+                                          "(empty: legacy.yaml's)"),
         DeclareLaunchArgument('full_throttle_speed', default_value='',
                               description="legacy_uart_bridge's open mode: m/s at full "
                                           "throttle, as the ESP32's (empty: legacy.yaml's)"),

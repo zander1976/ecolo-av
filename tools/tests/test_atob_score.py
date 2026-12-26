@@ -68,22 +68,13 @@ def made_up_run(ekf_off=(0.3, 0.2)):
     return run
 
 
-def test_utm_and_the_map_frame_match_geographiclib():
-    # aav_hud map-core earth.rs's reference numbers (GeographicLib's GeoConvert).
-    e, n, gamma = ab.utm(45.3860, -75.6960, 18)
-    assert e == pytest.approx(445514.1385, abs=1e-3)
-    assert n == pytest.approx(5026067.1450, abs=1e-3)
-    assert math.degrees(gamma) == pytest.approx(-0.49546284270, abs=1e-8)
-    e, n, _ = ab.utm(-33.9, 151.2, 56)
-    assert e == pytest.approx(333568.9410, abs=1e-3)
-    assert n == pytest.approx(6247473.3368, abs=1e-3)
-    assert ab.utm_zone(-75.696) == 18 and ab.utm_zone(151.2) == 56
+def test_the_map_frame_matches_geographiclib():
+    # CartConvert's answers, as aav_hud map-core's earth.rs tests them.
     datum = (45.3860, -75.6960)
     assert ab.to_map(*datum, datum) == pytest.approx((0.0, 0.0), abs=1e-9)
-    for lat, lon, x, y in [(45.3835, -75.6974, -109.6068, -277.7464),
-                           (45.4215, -75.6972, -93.8754, 3944.0251)]:
-        assert ab.to_map(lat, lon, datum) == (pytest.approx(x, abs=0.01),
-                                              pytest.approx(y, abs=0.01))
+    for lat, lon, x, y in [(45.3835, -75.6974, -109.646719, -277.847288),
+                           (45.4215, -75.6972, -93.919918, 3945.458654)]:
+        assert ab.to_map(lat, lon, datum) == pytest.approx((x, y), abs=1e-4)
 
 
 def test_the_datum_comes_from_navsat_yaml():

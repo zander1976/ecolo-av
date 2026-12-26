@@ -152,6 +152,7 @@ from rclpy.action import ActionClient  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from robot_localization.srv import FromLL  # noqa: E402
+import run_noise  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 import straight_metrics  # noqa: E402
@@ -1170,7 +1171,7 @@ def session(tour, follower, args, out_dir, body, used, run=1):
     log_path = os.path.join(out_dir, f'sim-{tour}-{tag}.log')
     # Plain pictures, no season: the same pictures whatever the date (29 Nov).
     command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
-               'graphics:=simple', 'season:=none',
+               'graphics:=simple', 'season:=none', *run_noise.launch_args(),
                f'world:={plan.get("world", "test_lot")}',
                # Every run on the champions' stack (best), then the piece under test on
                # top: each column differs from the next only in what it names. Until 17 Nov

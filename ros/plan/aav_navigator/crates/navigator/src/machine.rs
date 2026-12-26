@@ -23,6 +23,8 @@ enum Recovery {
     ClearBoth,
     Wait,
     BackUp,
+    /// Held by the stop zone: standing, for whatever is there to go away.
+    HeldWait,
 }
 
 /// Each stage but `Driving` and `Waiting` waits for an answer (its token), until its
@@ -470,9 +472,19 @@ impl Navigator {
 
     /// Whether the stop zone holds the car now (its state: STOP, something in the zone
     /// ahead). A car it holds that then fails its plan or its following can't go on
-    /// forward: where it may reverse, it backs up first (TODO 26), then plans again.
+    /// forward. It waits first, as it may be a person (`held_wait`); still held after that,
+    /// and where it may reverse, it backs up (TODO 26), then plans again. The node backs up
+    /// only where the costmap shows room behind ([`crate::behind`]).
     pub fn stop_zone(&mut self, holds: bool) {
         self.held = holds;
+        let Some(a) = self.active.as_mut() else {
+            return;
+        };
+        if let (false, Some(Recovery::HeldWait), Stage::Waiting { until }) =
+            (holds, a.last_recovery, &mut a.stage)
+        {
+            *until = f64::NEG_INFINITY; // it went away: drive on
+        }
     }
 
     /// Whether a failed attempt is a car held nose to something, with no way on forward:
@@ -636,12 +648,18 @@ impl Navigator {
         };
         a.recoveries += 1;
         let mut turns = vec![Recovery::ClearBoth, Recovery::Wait];
-        if self.settings.backup.is_some() {
+        let held = self.held;
+        if self.settings.backup.is_some() && !held {
             turns.push(Recovery::BackUp);
         }
-        // Held with no way on forward: back up first (never twice in a row), then the
-        // turns as before.
-        let pick = if stuck && a.last_recovery != Some(Recovery::BackUp) {
+        // No way on forward: held, wait for it to go; then back up (never twice in a row),
+        // then the turns.
+        let pick = if stuck
+            && held
+            && !matches!(a.last_recovery, Some(Recovery::HeldWait | Recovery::BackUp))
+        {
+            Recovery::HeldWait
+        } else if stuck && a.last_recovery != Some(Recovery::BackUp) {
             Recovery::BackUp
         } else {
             a.next_recovery += 1;
@@ -672,9 +690,12 @@ impl Navigator {
                 });
             }
             _ => {
-                a.stage = Stage::Waiting {
-                    until: now + self.settings.wait,
+                let wait = if pick == Recovery::HeldWait {
+                    self.settings.held_wait
+                } else {
+                    self.settings.wait
                 };
+                a.stage = Stage::Waiting { until: now + wait };
             }
         }
         out

@@ -11,6 +11,10 @@ pixi run map-drive --merge <map A> <map B> [<map C>...] --out maps/lot   # quick
 pixi run map-area lot bags/<drive 1> bags/<drive 2> bags/<drive 3>   # the whole job
 ```
 
+A drive recorded since 26 Dec, on the ground with localization running, has its clouds
+corrected for the car's motion already: add `--deskewed` to `map-drive`, or it is corrected
+twice (up to 10 cm at 1 m/s).
+
 !!! warning "Not yet run on the car"
     Built and proved in Ravensim (19 Nov). A real drive, its GPS and its lidar's sweep
     are untested. Loop closures were never found in the sim (below).
@@ -221,7 +225,7 @@ wheel for 64-bit ARM Linux (the Orin): make maps on a laptop, copy the files to 
 | File | What |
 |---|---|
 | `tools/map_drive.py` | the command: reads the bag, runs KISS-SLAM, writes the maps (the slam env) |
-| `tools/slam_map.py` | its maths, no ROS: poses, UTM and the GPS fit, the 2D map, scores, merging (`tools/tests/test_slam_map.py`) |
+| `tools/slam_map.py` | its maths, no ROS: poses, the GPS fit, the 2D map, scores, merging (`tools/tests/test_slam_map.py`) |
 | `tools/ndt_map.py` | NDT's map rules, shared; `--poses-file` |
 | `tools/record_drive.py` | `--sim --loop`: the whole route, for a loop; `--sim-box`: a parked car for one drive |
 | `tools/map_area.py` | `map-area`: many drives of one area (the slam env) |

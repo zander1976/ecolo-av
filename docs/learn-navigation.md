@@ -108,14 +108,14 @@ goal ─► plan ─► follow ─► plan again, at most every second
           │        │        (not in the last 8 m: keep the path, unless blocked or 20 s old)
           ▼        ▼
    clear global  clear local      ◀── a failure a recovery can fix
-          └────────┴─► in turn: clear both ─► wait 5 s ─► back up 1 m (reversing only)
+          └────────┴─► in turn: clear both ─► wait 5 s ─► back up (reversing only)
                        up to 6 times, then give up
 ```
 
 | Made for a car | Why |
 |---|---|
 | **No spin** | a car can't turn on the spot |
-| **Back up only with reversing** | 1 m at 0.25 m/s, after the wait; only when something sees behind the car |
+| **Back up only with reversing** | up to 4.94 m at 0.25 m/s, after the wait, as far as the costmap shows it clear |
 | **Keep the path for the last 8 m** | a path planned a few metres from the goal is often a loop for a car: the car circled goals ([TODO 17](history/path-followers.md#circling-a-goal-found-and-fixed-29-october-todo-17)) |
 
 ## Reversing
@@ -132,7 +132,7 @@ behind it: the roof lidar (the radar faces forward; the rear camera, later). Wit
 | Planner | forward only | forward and back; a reverse metre costs 2x, a change of gear 4 m |
 | MPPI's `vx_min` | 0 | -0.5 m/s |
 | Smoother's lowest speed | 0 | -0.5 m/s |
-| Navigator's recoveries | no back-up | back up 1 m at 0.25 m/s |
+| Navigator's recoveries | no back-up | back up to 4.94 m at 0.25 m/s, where it is clear |
 | Stop zone | the box ahead | the box ahead going forward, a box behind reversing ([5](#5-the-stop-zone-the-last-word)) |
 
 The 0.5 m/s is `max_reverse_speed` in `vehicle.yaml`: the one reverse speed for the whole car.

@@ -299,7 +299,8 @@ this tests it against Ravensim's cameras and radar stand-in, which see the road 
    within 5 % are reported (the truth). With --speed-loop smooth, the overshoot must
    also stay under 3 % (the profile's promise, TODO 27). On a busy computer ego's commands
    can reach sim_adapter late (over its 0.2 s cmd_timeout), and it brakes: a step with
-   such a brake below its target is driven again, up to 3 times, and only reported (no
+   such a brake below its target is driven again, up to 3 times; the result says
+   RETRIED, and gaps in every try fail it (no
    pass or fail) if every try was spoiled. The samples go to /tmp/aav-sim-speed-steps.csv.
 
 15. With --tight-turn: the empty world, ego's cap at 3 m/s (sim_speed:=3), nothing else
@@ -374,6 +375,7 @@ from rclpy.qos import qos_profile_sensor_data  # noqa: E402
 import results  # noqa: E402
 import results_import  # noqa: E402
 from robot_localization.srv import ToLL  # noqa: E402
+import run_noise  # noqa: E402
 from sensor_msgs.msg import CameraInfo, Image, LaserScan, PointCloud2  # noqa: E402
 from sensor_msgs_py import point_cloud2  # noqa: E402
 import stand_stills  # noqa: E402
@@ -875,6 +877,7 @@ def check_contract(probe, env, tag, ignore=(), profile='road'):
             break
         probe.spin_for(10.0)
     result(f'graph vs contract{tag}', ok,
+           (f'RETRIED: right on try {attempt + 1}; ' if ok and attempt else '') +
            f'{len(fails)} failures' + (': ' + '; '.join(fails[:3]) if fails else ''))
 
 
@@ -1116,19 +1119,20 @@ def costmap_peak(grid, x, y, radius):
 
 
 def check_obstacle(probe, ahead=15.0, goal=30.0, model=OBSTACLE, depth=1.0, name='obstacle',
-                   costmap=False, backwards=False, across=False, stop_zone_needed=True,
+                   costmap=False, backwards=False, across=False, stop_zone_needed=False,
                    steps=False):
     """
-    Put a model `ahead` m in the lane: the stop zone must stop the car before it.
+    Put a model `ahead` m in the lane: the car must stop under 2 m before it.
 
     model is the bench's box (1 m deep) unless given; the lidar's check uses the post
     (0.5 m). With costmap, the local costmap must also mark it while the car stands there.
     backwards: the model and the goal are behind the car, which must back up to them, and
     the stop zone behind the rear bumper must stop it. across: the model turned a quarter
-    turn (a wall across the road: nothing to go round). stop_zone_needed: False when only
-    the costmap can see it (a kerb: the roof lidar loses it about 4 m out), or when the
-    behaviour planner already stops the car at the zone's edge, so a stop by the controller
-    passes too. steps: also say from how far the kerbs' step finder
+    turn (a wall across the road: nothing to go round). Either stop passes, the
+    controller's or the stop zone's, and the result says which: the planner keeps the
+    zone's box clear since 21 Dec, so the zone is the second line (Ben, 24 Dec; its own
+    test is aav_stop_zone's test_stop_zone_node.py). stop_zone_needed: only the zone's
+    counts. steps: also say from how far the kerbs' step finder
     (/perception/voxels/steps, kerbs:=true) first saw it, from the bumper.
     """
     body = vehicle.load()['vehicle']['body']
@@ -1446,7 +1450,7 @@ def check_kerb(probe, sensors):
     the words for which ran (the lidar, the radar).
     """
     check_obstacle(probe, model=KERB, depth=0.3, across=True, costmap=True,
-                   name=f'kerb, 0.3 m ({sensors})', stop_zone_needed=False, steps=True)
+                   name=f'kerb, 0.3 m ({sensors})', steps=True)
 
 
 def check_low_box(probe):
@@ -1475,7 +1479,7 @@ def check_rear_obstacle(probe):
     cheaper than backing straight there.
     """
     check_obstacle(probe, ahead=6.0, goal=15.0, model=POST, depth=0.5, name='rear obstacle',
-                   costmap=True, backwards=True)
+                   costmap=True, backwards=True, stop_zone_needed=True)
 
 
 def set_ghost(probe, client, **values):
@@ -2588,10 +2592,12 @@ def check_speed_steps(probe, profile):
         return
     for target in SPEED_STEPS:
         name = f'speed step {target:+g} m/s ({profile})'
+        spoiled = 0
         for attempt in range(1, SPEED_TRIES + 1):
             samples, late = speed_step(probe, target)
             if samples is None or not late:
                 break
+            spoiled += 1
         if samples is None:
             result(name, False, 'refused')
             continue
@@ -2602,16 +2608,18 @@ def check_speed_steps(probe, profile):
         if end is None:
             result(name, False, 'the car never moved (the truth)')
             continue
-        tries = f' ({attempt} tries: late commands braked the others)' if attempt > 1 else ''
+        # A gap in the commands is a hard brake on the car, so every one is counted.
+        tries = (f'; RETRIED: {spoiled} of {attempt} tries had a gap in the commands '
+                 '(on the car, a hard brake)' if spoiled else '')
         peak = max(abs(v) for _, v in samples)
         within = (f'within 5 % {settle:.1f} s after it moved' if settle is not None
                   else 'never within 5 %')
         detail = (f'peak {peak:.3f} m/s: overshoot {100 * overshoot:.1f} %, {within}, '
                   f'{end:.3f} m/s at the end')
         if late:
-            # Every try was spoiled by the computer's load: not the loop's fault.
-            result(name, None, f'{detail}; {late} late-command brakes in each of '
-                               f'{SPEED_TRIES} tries: the computer is too busy to judge it')
+            # Whatever the cause, the stack didn't drive the step (the audit's A51).
+            result(name, False, f'{detail}; gaps in the commands in all {SPEED_TRIES} tries '
+                                f'({late} in the last): on the car, hard brakes')
             continue
         ends_right = abs(end - abs(target)) <= SPEED_BAND * abs(target)
         smooth_ok = profile != 'smooth' or overshoot < 0.03
@@ -2662,7 +2670,7 @@ CAMERAS = True        # --no-cameras: none drawn (Ravensim on a computer with no
 
 # Launch arguments every session adds: plain pictures and no season, the same whatever
 # the date (29 Nov); then --speed-loop's, --simulator's.
-EVERY_RUN = ['graphics:=simple', 'season:=none']
+EVERY_RUN = ['graphics:=simple', 'season:=none', *run_noise.launch_args()]
 SIMULATOR = None      # --simulator ravensim (the only one); sim.launch.py's default (main)
 # What runs: sim.launch.py's default stack (ours, stacks.DEFAULT), or --stack's, with any
 # --navigator, --costmap, --planner or --tracker on top (main works it out again).
@@ -2967,8 +2975,8 @@ def check_movers(probe, movers=MOVERS, goal=26.0):
             remove_model(entity)
             result(f'mover: {name}', False, 'no navigator, or it refused the goal')
             continue
-        t0 = seconds(probe.truth.header.stamp)
-        walking = walk_model(entity, px, py, h, vx, vy)
+        walking = walk_now(probe, entity, px, py, h, vx, vy)
+        t0 = seconds(probe.truth.header.stamp)      # it walks from here, to a few ms
         if walking:
             probe.spin_for(240.0, done.done)
         if not done.done():
@@ -3049,8 +3057,9 @@ def check_pass_oncoming(probe, parked=15.0, ahead=35.0, side=3.5, speed=1.5, goa
         if done is None:
             result('pass: oncoming lane', False, 'no navigator, or it refused the goal')
             return
-        t0 = seconds(probe.truth.header.stamp)
-        if not walk_model('oncoming', ox, oy, h, -speed * c, -speed * s):
+        walking = walk_now(probe, 'oncoming', ox, oy, h, -speed * c, -speed * s)
+        t0 = seconds(probe.truth.header.stamp)      # it comes from here, to a few ms
+        if not walking:
             result('pass: oncoming lane', False, f'the simulator would not move it: '
                    f'{SERVICE_SAID[0]}')
             return
@@ -3065,7 +3074,7 @@ def check_pass_oncoming(probe, parked=15.0, ahead=35.0, side=3.5, speed=1.5, goa
     reached = done.done() and done.result().status == 4
     waited = 'WAIT(oncoming lane)' in seen
     # Out in the other lane while the oncoming one was still ahead of the bumper: the miss.
-    early = [-(x - x0) * s + (y - y0) * c for t, x, y, _, _ in probe.track[start:]
+    early = [body_left(x, y, yaw, x0, y0, h) for t, x, y, yaw, _ in probe.track[start:]
              if ((ox - speed * c * max(0.0, t - t0) - x) * c
                  + (oy - speed * s * max(0.0, t - t0) - y) * s) > front]
     widest = max(early, default=0.0)
@@ -3097,10 +3106,26 @@ def bumper_gap(track, front, rear_x, x0, y0, c, s, since=None):
     return min((g for g in gaps if g > -1.0), default=float('nan'))
 
 
+def body_left(x, y, yaw, x0, y0, h):
+    """
+    Return how far (m) the car's body reaches left of where it did driving straight on.
+
+    Its most-left corner, not the rear axle's middle: turned 10 degrees, the front corner
+    is 0.3 m further out than the axle (the audit's A54). (x0, y0, h): the start pose.
+    """
+    body = vehicle.load()['vehicle']['body']
+    half, front = body['width'] / 2.0, body['length'] - body['rear_overhang']
+    turn = yaw - h
+    axle = -(x - x0) * math.sin(h) + (y - y0) * math.cos(h)
+    return axle + half * math.cos(turn) - half + max(
+        front * math.sin(turn), -body['rear_overhang'] * math.sin(turn))
+
+
 def out_left(track, x0, y0, c, s, t0=-math.inf, t1=math.inf):
-    """Return the most the car was left of its start line (m) between t0 and t1."""
-    return max((-(x - x0) * s + (y - y0) * c for t, x, y, _, _ in track if t0 <= t <= t1),
-               default=0.0)
+    """Return the most the car's body was left of its start line (m) between t0 and t1."""
+    h = math.atan2(s, c)
+    return max((body_left(x, y, yaw, x0, y0, h) for t, x, y, yaw, _ in track
+                if t0 <= t <= t1), default=0.0)
 
 
 def stood_for(track, t0=-math.inf, t1=math.inf, still=0.1):
@@ -3198,16 +3223,16 @@ def check_pass_wait(probe, case):
             done = probe.go_to(x0 + goal * c, y0 + goal * s, h)
             if done is None:
                 return result(label, False, 'no navigator, or it refused the goal')
+            walk_now(probe, 'lead', lx, ly, h, 1.5 * c, 1.5 * s)
             t0 = now_t()
-            walk_model('lead', lx, ly, h, 1.5 * c, 1.5 * s)
             probe.spin_for(30.0, lambda: now_t() - t0 >= 20.0 / 1.5)
             stop_ahead = 30.0
             sx, sy = world(stop_ahead)
-            walk_model('lead', sx, sy, h, 0.0, 0.0)
+            walk_now(probe, 'lead', sx, sy, h, 0.0, 0.0)
             t_stop = now_t()
             probe.spin_for(90.0, lambda: now_t() - t_stop >= 40.0)
             t_go = now_t()
-            walk_model('lead', sx, sy, h, 2.0 * c, 2.0 * s)
+            walk_now(probe, 'lead', sx, sy, h, 2.0 * c, 2.0 * s)
             probe.spin_for(240.0, done.done)
             out = out_left(probe.track[start:], x0, y0, c, s, t_stop, t_go)
             rear = front + stop_ahead + lead_rear
@@ -3299,10 +3324,10 @@ def check_pass_wait(probe, case):
             done = probe.go_to(x0 + goal * c, y0 + goal * s, h)
             if done is None:
                 return result(label, False, 'no navigator, or it refused the goal')
+            walk_now(probe, 'oncoming', ox, oy, h, -speed * c, -speed * s)
             t0 = now_t()
-            walk_model('oncoming', ox, oy, h, -speed * c, -speed * s)
             probe.spin_for(300.0, done.done)
-            early = [-(x - x0) * s + (y - y0) * c for t, x, y, _, _ in probe.track[start:]
+            early = [body_left(x, y, yaw, x0, y0, h) for t, x, y, yaw, _ in probe.track[start:]
                      if ((ox - speed * c * max(0.0, t - t0) - x) * c
                          + (oy - speed * s * max(0.0, t - t0) - y) * s) > front]
             widest = max(early, default=0.0)
@@ -3336,15 +3361,6 @@ def check_pass_wait(probe, case):
             probe.destroy_subscription(sub)
         for name in placed:
             remove_model(name)
-
-
-def walk_model(name, x, y, yaw, vx, vy):
-    """Put a placed model at (x, y, yaw), then walking at (vx, vy) m/s (Ravensim)."""
-    return ros_service(
-        '/vehicle/sim/set_entity_state', 'simulation_interfaces/srv/SetEntityState',
-        f'{{entity: "{name}", state: {{header: {{frame_id: "map"}}, pose: {{position: '
-        f'{{x: {x}, y: {y}, z: 0.0}}, orientation: {{z: {math.sin(yaw / 2.0)}, '
-        f'w: {math.cos(yaw / 2.0)}}}}}, twist: {{linear: {{x: {vx}, y: {vy}}}}}}}}}')
 
 
 def check_moving_thing(probe, ahead=20.0, side=4.0, walk=0.8, goal=35.0, near=15.0):
@@ -3390,8 +3406,8 @@ def check_moving_thing(probe, ahead=20.0, side=4.0, walk=0.8, goal=35.0, near=15
         return (x - x0) * c + (y - y0) * s + front >= along - lead
 
     probe.spin_for(120.0, lambda: bumper_near() or done.done())
-    t0 = seconds(probe.truth.header.stamp)
-    walking = walk_model('walker', px, py, h, vx, vy)
+    walking = walk_now(probe, 'walker', px, py, h, vx, vy)
+    t0 = seconds(probe.truth.header.stamp)      # they walk from here, to a few ms
     if walking:
         probe.spin_for(240.0, done.done)
     if not done.done():
@@ -3487,10 +3503,11 @@ def spawn_now(probe, model, name, x, y, yaw, wait=10.0):
 
 def walk_now(probe, name, x, y, yaw, vx, vy, wait=10.0):
     """
-    Walk a model as walk_model does, through this node's own client.
+    Put a placed model at (x, y, yaw), then walk it at (vx, vy) m/s, by our own client.
 
-    The answer comes in milliseconds, not the second `ros2 service call` takes, so
-    the truth's walk is timed (rung 7).
+    The answer comes in milliseconds, not the second `ros2 service call` takes, so the
+    clearances are to where it really is. Until 26 Dec all but rung 7's were to a mover
+    1 m (a walker) to 3 m (cross traffic) ahead of the real one (the audit's A54).
     """
     from simulation_interfaces.srv import SetEntityState
     client = probe.create_client(SetEntityState, '/vehicle/sim/set_entity_state')
@@ -3939,10 +3956,10 @@ def check_behaviour(probe, sign=False):
     # no stop to score. A parked box to pass is --behaviour-things' leg.
     # Behaviour aims the car at the stop zone's edge, and since the MPC follows the
     # trajectory it often stands there by itself, 0.1-0.4 m short, before the zone fires: a
-    # coin flip (22 Dec: 5 of 11, TODO 5e). Either stop under 2 m passes here; the stop zone
-    # itself must still stop the car in --obstacle, with behaviour off.
+    # coin flip (22 Dec: 5 of 11, TODO 5e). Either stop under 2 m passes, here
+    # and (26 Dec) in --obstacle.
     timer = probe.create_timer(0.05, watch)
-    check_obstacle(probe, model=WALL, depth=WALL_THICK, across=True, stop_zone_needed=False,
+    check_obstacle(probe, model=WALL, depth=WALL_THICK, across=True,
                    name='behaviour: obstacle (the stop zone)')
     probe.destroy_timer(timer)
     seen = behaviour_seen(probe, since)

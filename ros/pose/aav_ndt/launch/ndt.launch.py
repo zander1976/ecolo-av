@@ -20,6 +20,8 @@ ndt_chunks  a folder of the map in 64 m chunks (ndt-chunks writes it; chunks.yam
             maps/campus/chunks is resolved here, once (the map joiner): the node keeps
             the real folder, and a folder that is not approved is refused. With
             ndt_chunks, ndt_map may be empty
+ndt_site    sim (the default: ndt.yaml as it is) or car (car.launch.py): the ground found
+            square by square, a fit never called better than 7 cm
 ndt_cubes   where the cubes come from: pcd (the default: the chunks' points) or voxels (a
             challenger, 15 Dec: the one voxel map's voxels/ layer beside the chunks, its
             levels 3-5, made by voxel-bake; docs/trials.md). voxels needs ndt_chunks
@@ -84,6 +86,13 @@ def chunks_path(given):
 
 NDT_CUBES = ('pcd', 'voxels')
 
+# What the real car needs in place of ndt.yaml's numbers, which were fitted in simulators
+# (the audit's A19): the ground found square by square, and no fit called better than 7 cm
+# (1 sigma) until that is fitted on real bags. The poor-fit floor (min_score_per_point)
+# stays the simulator's until the lot is measured: pose_check's comparison with the GPS
+# is what catches a wrong fit meanwhile.
+SITES = {'sim': {}, 'car': {'ground': 'lowest', 'variance_floor_xy': 0.005}}
+
 
 def cubes_from(given, chunks):
     """Return ndt_cubes:= checked: pcd, or voxels with the voxels/ layer beside the chunks."""
@@ -108,11 +117,14 @@ def nodes(context):
              'start_yaw': float(arg('ndt_yaw')),
              'start_from_global': arg('ndt_from_global').lower() == 'true'}
     settings = os.path.join(share, 'config', 'ndt.yaml')
-    if arg('ndt_min_score') or arg('ndt_min_height'):
+    if arg('ndt_site') not in SITES:
+        raise ValueError(f"ndt_site:={arg('ndt_site')}: use {' or '.join(SITES)}")
+    site = SITES[arg('ndt_site')]
+    if arg('ndt_min_score') or arg('ndt_min_height') or site:
         # Not by adding it to the list below: rclrs lets the file's `ndt:` section beat a
         # later dictionary's wildcard, so NDT would quietly keep the file's number (5 Nov).
         with open(settings) as file:
-            settings = yaml.safe_load(file)['ndt']['ros__parameters']
+            settings = {**yaml.safe_load(file)['ndt']['ros__parameters'], **site}
         if arg('ndt_min_score'):
             settings['min_score_per_point'] = float(arg('ndt_min_score'))
         if arg('ndt_min_height'):
@@ -142,6 +154,8 @@ def generate_launch_description():
         DeclareLaunchArgument('ndt_min_height', default_value='',
                               description='m above the ground: what NDT ignores below (empty: '
                                           "ndt.yaml's)"),
+        DeclareLaunchArgument('ndt_site', default_value='sim',
+                              description="car: the real car's ground and spread (SITES)"),
         DeclareLaunchArgument('ndt_chunks', default_value='',
                               description='a folder of the map in chunks (empty: the whole '
                                           'ndt_map)'),

@@ -1,5 +1,6 @@
 """Each test tool's own files into the store's records (tools/results_import.py)."""
 
+import gzip
 import json
 import os
 
@@ -48,6 +49,33 @@ def test_criterion_backfill_finds_each_benchmarks_package(tmp_path):
     assert got == {
         'costmap': {'costmap/update/global, 6400 x 6400 · steady, nothing changed': 9e3},
         'ndt-core': {'ndt-core/align/ndt match, yard, 0.5 m and 4 degrees off': 2.5e6}}
+
+
+def test_a_symbol_is_its_module_and_its_function():
+    assert imp.plain_symbol('<mpc_core::qp::Solver>::solve::<8>') == ('qp', 'Solver::solve')
+    assert imp.plain_symbol('mpc_core::line::nearest') == ('line', 'nearest')
+    assert imp.plain_symbol('<tick::Drive>::tick') == ('lib', 'Drive::tick')
+    assert imp.plain_symbol('<a::B as core::ops::Fn<(), Output = ()>>::call') == ('lib', 'B::call')
+    assert imp.plain_symbol('_platform_memmove') == ('other', '_platform_memmove')
+
+
+def test_the_hot_functions_own_shares_from_a_flame_graph(tmp_path):
+    thread = {
+        'samples': {'stack': [1, 1, 1, 0, None], 'weight': None},
+        'stackTable': {'frame': [0, 1]}, 'frameTable': {'address': [10, 20], 'func': [0, 1]},
+        'funcTable': {'resource': [0, 0]}, 'resourceTable': {'lib': [0]}}
+    path = tmp_path / 'mpc-20261226-120000.json.gz'
+    with gzip.open(path, 'wt') as f:
+        json.dump({'libs': [{'debugName': 'tick'}], 'threads': [thread]}, f)
+    assert imp.flame_record(path, 'mpc-core') is None       # no symbols beside it
+    (tmp_path / 'mpc-20261226-120000.json.syms.json').write_text(json.dumps({
+        'string_table': ['mpc_core::tick', '<mpc_core::qp::Solver>::solve'],
+        'data': [{'debug_name': 'tick', 'symbol_table': [{'symbol': 0}, {'symbol': 1}],
+                  'known_addresses': [[10, 0], [20, 1]]}]}))
+    record = imp.flame_record(path, 'mpc-core')
+    assert (record.tool, record.test) == ('flame', 'mpc-core')
+    assert [(n.name, n.value) for n in record.numbers] == [
+        ('hot/mpc-core/qp/Solver::solve', 0.75), ('hot/mpc-core/lib/tick', 0.25)]
 
 
 def test_profile_folder_mean_cpu_peak_memory_and_its_commit(tmp_path):

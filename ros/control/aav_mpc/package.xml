@@ -26,6 +26,8 @@
   <depend>aav_interfaces</depend>
 
   <test_depend>ament_cmake_test</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>aav_description</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -10,6 +10,7 @@ use std::{
 
 use anyhow::{bail, Context as _, Result};
 use rclrs::*;
+use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::nav_msgs::msg::Odometry;
 use ros_env::sensor_msgs::msg::{PointCloud2, PointField};
@@ -17,7 +18,7 @@ use ros_env::std_msgs::msg::Header;
 use voxels::{
     cloud::{self, CloudView, Field},
     cubes, kerbs_only, steps, usable, Blind, Body, CubeShape, Cubes, Mount, Point, Pose2, SeenGone,
-    StepMemory, StepShape, LOWEST_BEAM,
+    StepMemory, StepShape, Track, LOWEST_BEAM,
 };
 
 /// The lidar's cloud: the topic, reliable, depth 1: a cloud that comes while one is cut
@@ -106,7 +107,7 @@ impl Voxels {
                     // ... and is forgotten once the lidar sees through its spot (TODO 319).
                     seen_gone: SeenGone::new(lidar_xyz),
                     shape,
-                    pose: None,
+                    track: Track::default(),
                     publisher: node
                         .create_publisher("/perception/voxels/steps".keep_last(1).reliable())?,
                 }),
@@ -125,7 +126,14 @@ impl Voxels {
     /// Where the car is in odom, to keep the kerbs where they are as it drives.
     pub fn on_odom(&mut self, msg: &Odometry) {
         if let Some(k) = self.kerbs.as_mut() {
-            k.pose = Some(pose_of(msg));
+            let stamp = seconds(&msg.header.stamp);
+            if !k.track.moved_on(stamp, pose_of(msg)) {
+                log_warn!(
+                    self.logger.throttle(WARN_EVERY),
+                    "/localization/odom/local jumped or paused: the kerbs held are forgotten"
+                );
+                k.memory.clear();
+            }
         }
     }
 }
@@ -136,9 +144,14 @@ struct Kerbs {
     memory: StepMemory,
     /// When a held kerb is seen gone: beams to the road past it went under it.
     seen_gone: SeenGone,
-    /// The newest odometry: base_link in odom. None until it comes: then no memory.
-    pose: Option<Pose2>,
+    /// The odometry: base_link in odom. None yet, or old: then no memory.
+    track: Track,
     publisher: Publisher<PointCloud2>,
+}
+
+/// A stamp in seconds.
+fn seconds(stamp: &Time) -> f64 {
+    f64::from(stamp.sec) + f64::from(stamp.nanosec) * 1e-9
 }
 
 /// base_link in odom, flat, from an odometry message.
@@ -159,7 +172,7 @@ impl Voxels {
     /// none for a cloud that can't be read (logged at most every 2 s, and dropped).
     pub fn on_cloud(&mut self, msg: &PointCloud2) -> Option<PointCloud2> {
         let start = Instant::now();
-        let stamp = f64::from(msg.header.stamp.sec) + f64::from(msg.header.stamp.nanosec) * 1e-9;
+        let stamp = seconds(&msg.header.stamp);
         if let Some(last) = self.last_stamp {
             // Keep-last-1: a gap of n lidar periods is n - 1 clouds dropped (as ndt counts).
             // Python's round(): halves to even.
@@ -208,8 +221,8 @@ impl Voxels {
                 &k.shape,
                 self.shape.max_height,
             );
-            // Kept in odom, the ones still in reach sent back; no odometry yet: these only.
-            let held = match k.pose {
+            // Kept in odom, the ones still in reach sent back; no fresh odometry: these only.
+            let held = match k.track.at(stamp) {
                 Some(pose) => {
                     k.memory
                         .forget_seen_gone(pose, &good, &found.road, k.seen_gone);

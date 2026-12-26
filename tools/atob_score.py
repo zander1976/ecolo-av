@@ -99,52 +99,11 @@ def empty_run():
 
 
 # --- Latitude and longitude to the map frame, as navsat_transform does it ---
-# A port of aav_hud's map-core earth.rs (its tests check it against GeographicLib):
-# lat/lon to UTM in the datum's zone, minus the datum's UTM point, turned by minus the
-# meridian convergence at the datum, so the map's x points east and y true north.
-
-WGS84_A, WGS84_F, UTM_K0 = 6378137.0, 1.0 / 298.257223563, 0.9996
-
-
-def utm(lat, lon, zone):
-    """Return (easting m, northing m, convergence rad) of lat/lon (deg) in UTM `zone`."""
-    n = WGS84_F / (2.0 - WGS84_F)
-    k0a = UTM_K0 * WGS84_A / (1.0 + n) * (1.0 + n * n / 4.0 + n ** 4 / 64.0)
-    e = math.sqrt(WGS84_F * (2.0 - WGS84_F))
-    alpha = (n / 2.0 - 2.0 * n * n / 3.0 + 5.0 * n ** 3 / 16.0,
-             13.0 * n * n / 48.0 - 3.0 * n ** 3 / 5.0,
-             61.0 * n ** 3 / 240.0)
-    phi = math.radians(lat)
-    lam = math.radians(lon) - math.radians(zone * 6.0 - 183.0)
-    t = math.sinh(math.atanh(math.sin(phi)) - e * math.atanh(e * math.sin(phi)))
-    xi1 = math.atan2(t, math.cos(lam))
-    eta1 = math.atanh(math.sin(lam) / math.sqrt(1.0 + t * t))
-    xi, eta, sigma, tau = xi1, eta1, 1.0, 0.0
-    for j, a in enumerate(alpha, start=1):
-        k = 2.0 * j
-        xi += a * math.sin(k * xi1) * math.cosh(k * eta1)
-        eta += a * math.cos(k * xi1) * math.sinh(k * eta1)
-        sigma += k * a * math.cos(k * xi1) * math.cosh(k * eta1)
-        tau += k * a * math.sin(k * xi1) * math.sinh(k * eta1)
-    txi, theta = math.tan(xi1), math.tanh(eta1)
-    gamma = math.atan2(tau + sigma * txi * theta, sigma - tau * txi * theta)
-    north = 0.0 if lat >= 0.0 else 10000000.0
-    return 500000.0 + k0a * eta, north + k0a * xi, gamma
-
-
-def utm_zone(lon):
-    """Return the UTM zone number of a longitude (deg)."""
-    return min(max(int(math.floor((lon + 180.0) / 6.0)), 0), 59) + 1
-
 
 def to_map(lat, lon, datum):
     """Return map (x east, y north), m, of lat/lon (deg), as navsat_transform: datum (lat, lon)."""
-    zone = utm_zone(datum[1])
-    e0, n0, turn = utm(datum[0], datum[1], zone)
-    e, n, _ = utm(lat, lon, zone)
-    dx, dy = e - e0, n - n0
-    c, s = math.cos(-turn), math.sin(-turn)
-    return c * dx - s * dy, s * dx + c * dy
+    from campus_osm import geodetic_to_enu
+    return geodetic_to_enu(datum[0], datum[1], 0.0, lat, lon, 0.0)[:2]
 
 
 def load_datum(path=NAVSAT):

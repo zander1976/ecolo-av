@@ -28,34 +28,52 @@ EARTH_E2 = 6.69437999014e-3           # first eccentricity squared
 CARLETON = (900.0, 900.0, 700.0, 700.0)
 
 
-def _radii(lat0: float) -> tuple[float, float, float]:
-    """Return (phi, metres per radian of latitude, metres per radian of longitude / cos)."""
-    phi = math.radians(lat0)
-    w = math.sqrt(1.0 - EARTH_E2 * math.sin(phi) ** 2)
-    return phi, EARTH_A * (1.0 - EARTH_E2) / w ** 3, EARTH_A / w
+def _from_centre(lat: float, lon: float, alt: float) -> tuple[float, float, float]:
+    """Return a place (degrees, m over the ellipsoid) in metres from the Earth's centre."""
+    phi, lam = math.radians(lat), math.radians(lon)
+    normal = EARTH_A / math.sqrt(1.0 - EARTH_E2 * math.sin(phi) ** 2)
+    r = (normal + alt) * math.cos(phi)
+    return (r * math.cos(lam), r * math.sin(lam),
+            (normal * (1.0 - EARTH_E2) + alt) * math.sin(phi))
+
+
+def geodetic_to_enu(lat0: float, lon0: float, alt0: float,
+                    lat: float, lon: float, alt: float) -> tuple[float, float, float]:
+    """
+    Return metres east, north and up of (lat0, lon0, alt0).
+
+    On the plane that touches the Earth there, exactly: the map frame as navsat_transform
+    makes it (GeographicLib's LocalCartesian), and as map-core's earth.rs, lanelet-map and
+    Ravensim's geo.rs do. A flat-Earth guess (until 26 Dec) was 0.13 m off at 1.3 km.
+    """
+    x, y, z = (a - b for a, b in zip(_from_centre(lat, lon, alt),
+                                     _from_centre(lat0, lon0, alt0)))
+    phi, lam = math.radians(lat0), math.radians(lon0)
+    out = math.cos(lam) * x + math.sin(lam) * y
+    return (math.cos(lam) * y - math.sin(lam) * x,
+            math.cos(phi) * z - math.sin(phi) * out,
+            math.cos(phi) * out + math.sin(phi) * z)
 
 
 def enu_to_geodetic(lat0: float, lon0: float, alt0: float,
                     east: float, north: float, up: float) -> tuple[float, float, float]:
     """
-    Return latitude, longitude and altitude for metres east, north and up.
+    Return the latitude, longitude (degrees) and altitude (m) of a point on the map.
 
-    Metres east, north and up of (lat0, lon0, alt0) as latitude, longitude (degrees) and
-    altitude (m). A flat earth at the datum: good to centimetres over a few kilometres.
+    geodetic_to_enu's inverse for east and north; up is taken as height over the
+    ellipsoid, as a road on the map lies on the Earth, not on the plane.
     """
-    phi, meridian, normal = _radii(lat0)
-    lat = lat0 + math.degrees(north / meridian)
-    lon = lon0 + math.degrees(east / (normal * math.cos(phi)))
+    phi = math.radians(lat0)
+    w = math.sqrt(1.0 - EARTH_E2 * math.sin(phi) ** 2)
+    meridian, normal = EARTH_A * (1.0 - EARTH_E2) / w ** 3, EARTH_A / w
+    lat, lon = lat0, lon0
+    for _ in range(20):             # Newton: each round shrinks the error a thousandfold
+        x, y, _ = geodetic_to_enu(lat0, lon0, alt0, lat, lon, alt0 + up)
+        lat += math.degrees((north - y) / meridian)
+        lon += math.degrees((east - x) / (normal * math.cos(math.radians(lat))))
+        if math.hypot(east - x, north - y) < 1e-6:
+            break
     return (lat, lon, alt0 + up)
-
-
-def geodetic_to_enu(lat0: float, lon0: float, alt0: float,
-                    lat: float, lon: float, alt: float) -> tuple[float, float, float]:
-    """Return metres east, north and up of (lat0, lon0, alt0): the inverse."""
-    phi, meridian, normal = _radii(lat0)
-    north = math.radians(lat - lat0) * meridian
-    east = math.radians(lon - lon0) * normal * math.cos(phi)
-    return (east, north, alt - alt0)
 
 
 def bbox(lat0: float, lon0: float, around=CARLETON) -> tuple[float, float, float, float]:

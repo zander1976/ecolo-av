@@ -15,6 +15,7 @@ id); a run whose commit is unknown says `unknown`.
 | Tool | Read from | Numbers |
 |---|---|---|
 | benchmark | criterion's `new/estimates.json` | `<package>/<bench file>/<id>` (ns, mean) |
+| flame | samply's profile and its symbols | `hot/<package>/<module>/<function>` (its own share) |
 | profile | `samples.csv`, `profile.md` | `cpu/<program>` (% mean), `mem/<program>` (MB peak) |
 | nightly | `scores.csv`, a row a run | `time_s`, `closest_m`, `box_m`, `cpu_pct`, `mem_mb` |
 | perception | `perception.md`'s first table | `<kind>/found`, `kept`, `first_at_m`, `off_m`... |
@@ -29,6 +30,7 @@ No ROS (`tools/tests/test_results_import.py`).
 import argparse
 import csv
 import datetime
+import gzip
 import json
 from pathlib import Path
 import re
@@ -130,6 +132,93 @@ def criterion_numbers(folder, package, since=None):
                                   'lower'))
         newest = max(newest or mtime, mtime)
     return out, newest
+
+
+HOT_LEAST = 0.01        # a function under this share of the samples isn't worth a graph
+
+
+def plain_symbol(symbol):
+    """
+    Return (module, function) of a Rust symbol, its generics dropped.
+
+    `<mpc_core::qp::Solver>::solve::<8>` is ('qp', 'Solver::solve'); a C name or one of no
+    crate's is ('other', the name).
+    """
+    # Drop every <...>, but keep what a leading one is about (`<Type as Trait>::f`).
+    text = symbol
+    if text.startswith('<'):
+        depth = 0
+        for i, c in enumerate(text):
+            depth += (c == '<') - (c == '>' and text[i - 1] != '-')
+            if depth == 0:
+                text = text[1:i].split(' as ')[0].lstrip('&') + text[i + 1:]
+                break
+    out, depth = '', 0
+    for i, c in enumerate(text):
+        if c == '<':
+            depth += 1
+        elif c == '>' and text[i - 1] != '-':
+            depth -= 1
+        elif depth == 0:
+            out += c
+    parts = [p for p in out.split('::') if p and not p.startswith('{')]
+    if len(parts) < 2:
+        return 'other', (parts or [symbol])[0].strip()
+    # The function, with its type if it has one (a type starts with a capital).
+    keep = 2 if len(parts) > 2 and parts[-2][:1].isupper() else 1
+    return '::'.join(parts[1:-keep]) or 'lib', '::'.join(parts[-keep:]).strip()
+
+
+def flame_numbers(profile, symbols, package):
+    """
+    Return [Number] `hot/<package>/<module>/<function>`: each one's own share of the samples.
+
+    profile: samply's saved profile; symbols: its .syms.json sidecar
+    (--unstable-presymbolicate). Own time, not what it calls: the shares add up to at most 1.
+    """
+    names = symbols['string_table']
+    at = {d['debug_name']: {a: d['symbol_table'][i]['symbol'] for a, i in d['known_addresses']}
+          for d in symbols['data']}
+    libs = [lib['debugName'] for lib in profile['libs']]
+    own, every = {}, 0
+    for t in profile['threads']:
+        frames, funcs, stacks = t['frameTable'], t['funcTable'], t['stackTable']
+        samples = t['samples']
+        for stack, weight in zip(samples['stack'],
+                                 samples.get('weight') or [1] * len(samples['stack'])):
+            if stack is None:
+                continue
+            every += weight
+            frame = stacks['frame'][stack]
+            resource = funcs['resource'][frames['func'][frame]]
+            if resource is None or resource < 0:
+                continue
+            lib = libs[t['resourceTable']['lib'][resource]]
+            symbol = at.get(lib, {}).get(frames['address'][frame])
+            if symbol is not None:
+                key = plain_symbol(names[symbol])
+                own[key] = own.get(key, 0) + weight
+    return [results.Number(f'hot/{package}/{module}/{function.replace("/", " ")}',
+                           round(n / every, 4), 'share', 'none')
+            for (module, function), n in sorted(own.items(), key=lambda kv: -kv[1])
+            if n >= HOT_LEAST * every]
+
+
+def flame_record(path, package, at=None):
+    """Return one Record of the hot functions in a samply profile, or None without symbols."""
+    path = Path(path)
+    sidecar = path.with_name(path.name.removesuffix('.gz') + '.syms.json')
+    try:
+        with gzip.open(path, 'rt') as f:
+            profile = json.load(f)
+        symbols = json.loads(sidecar.read_text())
+    except (OSError, ValueError):
+        return None
+    numbers = flame_numbers(profile, symbols, package)
+    if not numbers:
+        return None
+    return results.record('flame', package, numbers, at=at,
+                          when=folder_time('', path.stat().st_mtime), files=[str(path)])
 
 
 def criterion_record(folder, package, since=None, at=None):
@@ -427,9 +516,11 @@ def benchmarks_by_package(criterion):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.strip().split('\n\n')[0])
-    parser.add_argument('what', nargs='?', default='backfill', choices=('backfill', 'criterion'))
-    parser.add_argument('folder', nargs='?', type=Path, help='criterion: its folder')
-    parser.add_argument('--package', help='criterion: the package just run')
+    parser.add_argument('what', nargs='?', default='backfill',
+                        choices=('backfill', 'criterion', 'flame'))
+    parser.add_argument('folder', nargs='?', type=Path,
+                        help="criterion: its folder; flame: samply's profile")
+    parser.add_argument('--package', help='criterion, flame: the package just run')
     parser.add_argument('--since', type=float, help='criterion: the run began (epoch s)')
     parser.add_argument('--tests', type=Path, default=TESTS, help=f'backfill: ({TESTS})')
     parser.add_argument('--bags', type=Path,
@@ -442,6 +533,10 @@ def main(argv=None):
         if not (args.folder and args.package):
             parser.error('criterion: needs its folder and --package')
         found = [criterion_record(args.folder, args.package, args.since)]
+    elif args.what == 'flame':
+        if not (args.folder and args.package):
+            parser.error('flame: needs the profile and --package')
+        found = [flame_record(args.folder, args.package)]
     else:
         found = backfill(args.tests, criterion=args.criterion, bags=args.bags)
     found = [r for r in found if r is not None]

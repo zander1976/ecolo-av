@@ -222,6 +222,10 @@ def test_the_lidar_runs_where_its_packets_go_and_navigation_reads_it():
     # there reads it, with the stop zone watching it.
     sent = included(started(CAR, machine='orin'))
     assert sent['sensors.launch.py']['lidar'] == 'true'
+    # Its cloud corrected for the car's motion (A21), but never on stands.
+    assert sent['sensors.launch.py']['lidar_deskew'] == 'true'
+    assert included(started(CAR, machine='orin', stands='true'))[
+        'sensors.launch.py']['lidar_deskew'] == 'false'
     nav = sent['navigation.launch.py']
     assert (nav['lidar'], nav['stop_zone']) == ('true', 'true')
     # lidar:=false switches it off everywhere, whatever the machine file says. The lidar is
@@ -597,7 +601,7 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
 # port and frame empty, so legacy.yaml's; no car command.
 RUST_LEGACY = {'require_ready': 'true', 'legacy_impl': 'rust', 'rc_impl': 'rust',
-               'adaptive_brake': 'false', 'port': '', 'frame_version': '',
+               'adaptive_brake': 'false', 'port': '', 'frame_version': '4',
                'full_throttle_speed': '',
                'car_command': 'false'}
 
@@ -626,7 +630,7 @@ def test_a_motor_pi_gives_its_own_port_and_frame():
         '/dev/ttyAMA1', '2', '0.9')
     # Not given: empty, so the bridge keeps legacy.yaml's.
     sent = included(started(CAR, machine='motor_pi_alone'))['legacy.launch.py']
-    assert (sent['port'], sent['frame_version'], sent['full_throttle_speed']) == ('', '', '')
+    assert (sent['port'], sent['frame_version'], sent['full_throttle_speed']) == ('', '4', '')
 
 
 def test_actuators_can_makes_the_can_spine_the_one_backend(socketcan):
@@ -875,11 +879,16 @@ def test_ndt_runs_on_the_orin_only_when_asked_with_its_map(lot_map):
         'use_sim_time': 'false', 'ndt_map': lot_map, 'ndt_chunks': '', 'ndt_cubes': 'pcd',
         'ndt_x': '4',
         'ndt_y': '-2', 'ndt_yaw': '0.5', 'ndt_from_global': 'false', 'ndt_min_score': '',
-        'ndt_min_height': ''}
+        'ndt_min_height': '', 'ndt_site': 'car'}
     # Into the global EKF (ndt_ekf:=auto, with its map, 3 Dec); the GPS still leads the
     # watchdog and the geofence.
     assert sent['localization.launch.py']['pose_source'] == 'gps'
     assert sent['localization.launch.py']['ndt_ekf'] == 'true'
+    # NDT and the GPS both feed it: apart, they stop the car (the audit's A19).
+    assert {'gps', 'pose_check'} <= set(sent['watchdog.launch.py']['inputs'].split(','))
+    no_gps = included(started(CAR, machine='orin', ndt='true', ndt_map=lot_map, gps='false',
+                              stands='true'))
+    assert 'pose_check' not in no_gps['watchdog.launch.py']['inputs']
     assert sent['geofence.launch.py']['fix_topic'] == '/localization/gps/odom'
     for machine in MACHINES:
         parts = CAR.load_machine(machine)['parts']

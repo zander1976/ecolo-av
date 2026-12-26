@@ -432,6 +432,16 @@ NDT_EKF_CHOICES = ('auto', 'true', 'false')
 DEFAULT_NDT_EKF = 'auto'
 
 
+def ndt_watched(ndt_ekf, gps):
+    """
+    Return whether pose_check watches NDT against the GPS: both of them feed ekf_global.
+
+    One rule for the node (localization.launch.py) and the sensor watchdog's input (the
+    car's launch and the sim's), so neither runs without the other (the audit's A19).
+    """
+    return bool(ndt_ekf and gps)
+
+
 def check_ndt_ekf(value, ndt_map, present, where, blocked=''):
     """
     Return (on, line): whether ekf_global takes NDT's pose, and one line saying why.
@@ -1269,6 +1279,7 @@ def navigator_action(action):
 # and forgets it. Without a lidar place, Nav2's own 1 m.
 LIDAR_LOWEST_BEAM = math.radians(15.0)
 BACKUP_MARGIN = 0.5      # m past the blind circle's edge
+BACKUP_SIDE = 0.1        # m kept at each side of the body going back
 BACKUP_DEFAULT = 1.0     # m: Nav2's back up, with no lidar to see past
 
 
@@ -1311,7 +1322,9 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
     BackUp at half max_reverse_speed only with reversing, far enough for the lidar to see
     what held the car (backup_distance(v, lidar_xyz, stops_short), TODO 319; 1 m without
     lidar_xyz; stops_short: the follower's xy_goal_tolerance),
-    RemovePassedGoals' 1 m.
+    RemovePassedGoals' 1 m. held_wait: a car the stop zone holds waits this long (it may
+    be a person) before it may back up; the line back is checked against the local costmap
+    (backup's rear, half_width).
     waypoints: pass_through (ours: one through-poses goal, TODO 140) or stop_at_each
     (Nav2's waypoint_follower). The time limits, so a server that dies mid-goal fails it:
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
@@ -1326,6 +1339,7 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
            'through_replan_period': 3.0,
            'final_approach': round(final_approach(v), 3), 'path_end_tolerance': 0.5,
            'path_max_age': 20.0, 'keep_path_age': 10.0, 'retries': 6, 'wait': 5.0,
+           'held_wait': 20.0,
            'pass_radius': 1.0, 'on_path': 2.0, 'waypoints': waypoints, 'stop_on_failure': False,
            'replan_failures': 3, 'backup': None,
            'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0,
@@ -1334,7 +1348,10 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
            'rejoin_max_detour': REJOIN_MAX_DETOUR}
     if reversing:
         out['backup'] = {'distance': backup_distance(v, lidar_xyz, stops_short),
-                         'speed': 0.5 * float(v['max_reverse_speed'])}
+                         'speed': 0.5 * float(v['max_reverse_speed']),
+                         # The strip it sweeps: checked against the costmap first.
+                         'rear': float(v['body']['rear_overhang']),
+                         'half_width': float(v['body']['width']) / 2.0 + BACKUP_SIDE}
     return out
 
 

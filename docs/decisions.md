@@ -365,7 +365,7 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | A `vendor/` folder | done: downloaded source stays out of git, `pixi run get vendor` fetches it again |
 | Stop signs as a twist_mux lock | priority 30: it holds navigation and the AI slot, never a person or a test script; 4 s stop, then 10 s to drive past. Built and working on the bench (Proposed) |
 | The steering on an e-stop | hold where it is (`ESTOP_STEERING = Hold` in `spine-core`), or centre it (the 2025-26 firmware) |
-| The brake after boot | `IDLE_BRAKE = 0.0` lets it go once the e-stop clears; the 2025-26 firmware kept it full on (1.0). ⚠️ Keeping it on may be safer on a slope |
+| The brake after boot | full on (`IDLE_BRAKE` 1.0; Ben, 24 Dec), at most `safe_max` (3200 counts): a parked car never rolls |
 | The RC gear switch's brake position | `RC_GEAR_BRAKE = SpeedZero`: the speed loop brakes to a stop. `RcInput` now has a brake field, so the old full brake is one constant away |
 
 ## Decided on 29 November

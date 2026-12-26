@@ -25,6 +25,7 @@
 // too, and a pure function's value never dropped.
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+pub mod behind;
 pub mod call;
 pub mod line;
 mod machine;
@@ -136,6 +137,8 @@ pub struct Settings {
     pub retries: u32,
     /// s: the Wait recovery.
     pub wait: f64,
+    /// s: how long a car the stop zone holds waits before it may back up.
+    pub held_wait: f64,
     /// The BackUp recovery; None: forward only (the car's default).
     pub backup: Option<BackUp>,
     /// m: a through-pose this close to the car is passed (RemovePassedGoals' radius).
@@ -190,6 +193,7 @@ impl Default for Settings {
             keep_path_age: 10.0,
             retries: 6,
             wait: 5.0,
+            held_wait: 20.0,
             backup: None,
             pass_radius: 1.0,
             on_path: 2.0,

@@ -330,3 +330,25 @@ fn a_spread_is_its_largest_axis() {
     assert!((Cov2::new(4.0, 0.0, 1.0).std_max() - 2.0).abs() < 1e-12);
     assert!((Cov2::round(0.5).std_max() - 0.5).abs() < 1e-12);
 }
+
+/// Watching only: both run for 20 s, the GPS `off` m to the side; then what it says.
+fn watched(ndt: impl Fn(f64) -> Option<(Pose2, f64)>, off: f64) -> Report {
+    let mut c = Checker::new(Settings::default()).expect("the defaults");
+    drive(&mut c, 1.0, 21.0, ndt, |t| Some((truth(t).x, off)));
+    c.watch(21.0)
+}
+
+#[test]
+fn watching_ndt_and_the_gps_apart_is_an_error_whoever_is_wrong() {
+    assert_eq!(watched(|t| Some((truth(t), 3.0)), 0.0).level, Level::Ok);
+    assert_eq!(watched(|t| Some((truth(t), 3.0)), 4.0).level, Level::Error);
+    // A weak NDT: the other verdict, the same stop.
+    let weak = watched(|t| Some((truth(t), 1.0)), 4.0);
+    assert_eq!(weak.level, Level::Error, "{}", weak.message);
+}
+
+#[test]
+fn watching_a_lost_ndt_only_warns_as_the_gps_leads_then() {
+    let lost = watched(|t| (t < 15.0).then_some((truth(t), 3.0)), 4.0);
+    assert_eq!(lost.level, Level::Warn, "{}", lost.message);
+}

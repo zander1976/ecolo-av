@@ -53,7 +53,8 @@ time (`ladder all --car` is refused), and recorded with `pixi run ladder record`
 | The Motor Pi's speed loop | `open` | **try `pi`** on rung 3, the ground only | the default changes only if it passes (Ben, 29 Nov) |
 
 > ⚠️ **The back up is now 4.94 m.** Keep 6 m clear behind the car whenever it navigates.
-> The rear stop zone (1 m behind the bumper) still stops it for anything it sees.
+> A held car waits 20 s first, and backs up only as far as the costmap shows it clear
+> (26 Dec). The rear stop zone (1 m behind the bumper) still stops it for anything it sees.
 
 > ⚠️ **`pi` is never on stands** (`legacy.yaml`: with the front wheels still, the loop
 > raises the throttle; the preflight refuses it). And with `pi` the geofence holds every
@@ -88,6 +89,6 @@ Each one is a weak point the simulator can't settle ([weak points](history/weak-
 | What | Do |
 |---|---|
 | The car moves when it shouldn't | the e-stop; then [Car day, A1](car-day.md#session-1-safety-first) |
-| It stands and won't go | wait: the recoveries take about 70 s, then it backs up 4.94 m and looks again |
+| It stands and won't go | wait: after 20 s held it backs up, up to 4.94 m where it is clear, and looks again |
 | A rung fails | record it as it is (`ladder record`); a fail is information, not a reason to retry until it passes |
 | The laptop is busy | a fail under load shows amber: run it again when quiet |

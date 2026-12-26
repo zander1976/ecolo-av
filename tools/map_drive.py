@@ -102,10 +102,11 @@ def odom_pose(msg):
 
 # --- SLAM ---------------------------------------------------------------------------------
 
-def run_slam(files, car, split, min_height):
+def run_slam(files, car, split, min_height, deskewed=False):
     """
     Return (stamps, poses (x, y, yaw) in SLAM's frame, closures, extras).
 
+    deskewed: the car corrected its clouds as it drove, so they aren't corrected again.
     extras: the GPS fixes, the EKF's and the truth's poses seen on the way, by time.
     """
     from kiss_icp.preprocess import get_preprocessor
@@ -134,7 +135,7 @@ def run_slam(files, car, split, min_height):
             base = sm.to_base_link(points, car['xyz'], car['rpy'])
             base, times = sm.crop(base, times, car['body_min'], car['body_max'], 0.5,
                                   100.0, car['xyz'], min_height)
-            times = sm.sweep_times(times)
+            times = None if deskewed else sm.sweep_times(times)
             slam.odometry.preprocessor = deskew if times is not None else straight
             slam.process_scan(base, times if times is not None else np.zeros(len(base)))
             stamps.append(stamp)
@@ -272,7 +273,7 @@ def make(args):
     out.mkdir(parents=True, exist_ok=True)
     print(f'== SLAM: {len(files)} file(s) of {drive}', flush=True)
     stamps, poses, (closures, keyposes), extras = run_slam(files, car, args.split,
-                                                           args.min_height)
+                                                           args.min_height, args.deskewed)
     print(f'   {len(stamps)} clouds, {len(keyposes)} local maps, {len(closures)} loop '
           f'closure(s), {time.monotonic() - started:.0f} s', flush=True)
 
@@ -489,6 +490,9 @@ def main():
                         help="the map's datum (default navsat.yaml's)")
     parser.add_argument('--gps-sd', type=float, default=sm.GOOD_FIX_SD,
                         help=f"a good fix's largest standard deviation, m ({sm.GOOD_FIX_SD})")
+    parser.add_argument('--deskewed', action='store_true',
+                        help='the car corrected its clouds as it drove (car.launch.py since '
+                             '26 Dec 2026, but on stands): not again')
     parser.add_argument('--no-gps', action='store_true', help='place by the start pose only')
     parser.add_argument('--no-chunks', action='store_true', help="don't cut chunks")
     parser.add_argument('--merge', nargs='+', metavar='MAP',

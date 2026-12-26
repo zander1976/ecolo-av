@@ -68,7 +68,7 @@ ZED-F9R ([its README](../ros/sensors/aav_ntrip/README.md)).
 |---|---|---|
 | The hardware: boards, wiring, receivers, what gets flashed | **the hardware lead** | software may be ready ahead; it is never "approved" until the hardware lead says so |
 | The red button and its wiring | the hardware lead | firmware only reads a spare contact |
-| The firmware's logic and limits | the team, in `spine-core` | two open choices: `ESTOP_STEERING`, `IDLE_BRAKE` ([firmware](firmware.md)) |
+| The firmware's logic and limits | the team, in `spine-core` | the team's choices: `ESTOP_STEERING`, `IDLE_BRAKE` ([firmware](firmware.md)) |
 | The bridge and the contract | the software team | change `aav.dbc` first, then both codecs and the vectors |
 
 ## Where to read more

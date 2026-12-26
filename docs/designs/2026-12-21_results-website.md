@@ -92,7 +92,7 @@ The `/` path is the drill-down.
 |---|---|---|
 | benchmark | `<package>/<bench file>/<benchmark id>` | `ndt-core/align/ndt match, yard, 0.5 m and 4 degrees off` (ns) |
 | profile | `cpu/<program>`, `mem/<program>` | `cpu/ndt_node` (% of a core), `mem/ndt_node` (MB) |
-| hot functions (step 7) | `hot/<package>/<file>/<function>` | share of samples |
+| hot functions (step 7) | `hot/<package>/<module>/<function>` | its own share of samples |
 | nightly, courses | `time_s`, `closest_m`, `gates` | |
 | latency | `<stage>_s` | `costmap_s` |
 | perception | `<kind>/<column>` | `person/named` |
@@ -175,7 +175,7 @@ commits between, to ask "why?". `dirty` runs are drawn hollow.
 | 4 | each tool writes its record at its end: benchmark, profile, nightly, perception, hard stop, RUN ALL, latency, sim-check, ladder | each tool's unit tests; the record built by a no-ROS function | 0.9 | ✅ 21 Dec: code and unit tests; **no tool run yet** (no simulator) |
 | 5 | `results-core` (Rust): read, series, last N, stacked CPU, tree, flags, changed | `cargo test -p results-core` | 0.9 | ✅ 21 Dec: 12 tests, clippy clean |
 | 6 | `aav_web`: `/api/results/*` and the Tests sub-tabs (after the snapshot fix lands) | `web-app` tests; the page in a browser | 0.9 | ✅ 21 Dec: `results.rs`, `web/results.js`; checked in headless Chromium on made-up answers, **not yet on a real store with runs** |
-| 7 | hot functions from samply's profiles (`--flame`) as `hot/...` numbers | a small profile fixture | 0.9 if time | ⬜ samply's saved profiles hold addresses, not names: needs its symbols first |
+| 7 | hot functions from samply's profiles (`--flame`) as `hot/...` numbers | a small profile fixture | 0.9 if time | ✅ 26 Dec: samply saves the names beside the profile (`--unstable-presymbolicate`); `benchmark --flame` stores each function's own share (1 % or more) |
 | 8 | row 2's ROS health numbers into the same store | row 2's design | later | ⬜ |
 
 ## How it was built

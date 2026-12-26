@@ -53,7 +53,7 @@ or the Motor Pi with `machine:=motor_pi_alone`), that machine is the heartbeat.
 | Output | At reset (`init`) | Nobody driving, after | Latched? |
 |---|---|---|---|
 | Throttle (DAC) | 0 | 0 | |
-| Brake | full (3500) | full: this board sets `IDLE_BRAKE = 1.0` | |
+| Brake | full (3200: `vehicle.yaml`'s `safe_max`) | full: `IDLE_BRAKE` is 1.0 | |
 | Direction | forward | forward | |
 | Steering | centre (1950) | held where it is (centre, after boot) | |
 | Mode | `Manual` (nobody) | `Manual` | **yes**: a person must arm it ([below](#a-person-arms-the-car)) |
@@ -68,8 +68,8 @@ or the Motor Pi with `machine:=motor_pi_alone`), that machine is the heartbeat.
 
 A hang or a panic: the hardware watchdog (100 ms) resets the chip, back to step 1.
 
-`spine-core`'s own `IDLE_BRAKE` is 0.0 (brake released); the ESP32 board overrides it
-with 1.0 until the team decides (section 8).
+`IDLE_BRAKE` is 1.0 everywhere since 26 Dec (Ben, 24 Dec), and "full" stops at 3200 counts,
+never the unmeasured 3500, until the hardware lead measures the brake's end.
 
 ## 3. What releases the brake
 
@@ -115,8 +115,13 @@ The same as Computer, plus:
 | The left stick (SwC is not read since 21 Nov) | Brake |
 |---|---|
 | Pushed away (forward) or pulled back (reverse), past the band | released |
-| In the middle ±20 % (the band) | full, at once |
-| Forward to reverse, or back | full until 1 s after the stick entered the band |
+| In the middle ±20 % (the band) | **light** (`RC_HOLD_BRAKE`, 0.3: a guess), so the car slows gently and holds on a slope (Ben, 24 Dec) |
+| The other way while the car still moves | off; past 88 % full, then the new way once stopped |
+| The **right** stick pulled down | full, at once: the RC's stop |
+
+**Giving the car back needs an arming** (26 Dec). While the RC has the car, the computer is
+latched. After the right stick up, the car stands until somebody presses ARM; an ARM pressed
+while the RC still had it doesn't count.
 
 In normal mode (CH6 low) the RC outranks the computer too, decided on the ESP32, and a
 lost RC is a hard stop there as well: [the rules](firmware.md#the-rc-transmitter-arsh-21-nov).
@@ -128,14 +133,15 @@ lost RC is a hard stop there as well: [the rules](firmware.md#the-rc-transmitter
 | No frames (Pi, bridge or wire gone) | 100 ms (QEMU: 111-120 ms) | throttle 0, brake full, fault 1 | yes | a person arms it |
 | Frames come, **counter frozen** (Orin or mux gone) | 100 ms (QEMU: 113-118 ms) | the same | yes | the same |
 | Bad CRC | each frame ignored; fault bit 2 shown | all bad: as "no frames" | as no frames | fix the wire |
-| Wrong version (13-byte frames into this build) | ignored | never drives | | `frame_version: 2` |
+| Wrong version (13-byte frames into this build) | ignored | never drives | | `frame_version` 2, 3 or 4 |
 | A value outside -1..1 | that frame | throttle 0, the rest kept | no | |
-| RC lost (silent 100 ms, or CH6 out of range), on RC via ROS or RC direct | 100 ms (QEMU: 117-119 ms) | brake full, fault 256 | yes | computer: a person arms it. RC direct: stick zero + gear on brake |
+| RC lost (silent 100 ms, or CH6 out of range), on RC via ROS or RC direct | 100 ms (QEMU: 117-119 ms) | brake full, fault 256 | yes | computer: a person arms it. RC direct: the left stick moved |
 | RC lost, switch on Computer | | **full brake, latched** (`rc_fitted: true`) | | |
 | Wheel speed lost (300 ms) | only once a frame has sent one | brake full, fault 64 | yes | |
 | Over 1.25 m/s (0.75 back) | at once | throttle 0, brake 0.5 until under 1.0 | no | by itself |
 | Still over the limit 2 s later | 2 s | brake full, fault 512 | yes | |
-| Driver fault (a Jrk, the DAC, the expander) | that tick | brake full, fault 8, 16 or 32 | yes | computer: a person arms it. RC direct: stick zero + gear on brake |
+| Driver fault (a Jrk, the DAC, the expander) | that tick | brake full, fault 8, 16 or 32 | yes | **a Jrk's own error stays until a person asks**: ARM, or the RC's right stick pulled down (26 Dec). Still broken: it stops again at once |
+| Throttle for 3 s and the wheels still read 0 (`speed_loop.mode: pi`, on the ground) | 3 s, on the Motor Pi's bridge | the bridge disarms: brake full | yes | a person arms it; look at the wheel sensors |
 | E-stop flag (`/safety/estop`) | the next frame, whatever its counter | brake full | yes | the flag clear, then a person arms it |
 
 ### A person arms the car (26 Dec) {#a-person-arms-the-car}
@@ -154,13 +160,38 @@ Now a person says so, at both ends:
   READY, or ego sending nothing.
 - It needs the ESP32 firmware of 26 Dec for the second row: flash it once more.
 
-!!! note "The speed rules are off on the car"
-    The wheel speed comes only in version 4 frames. The Motor Pi's bridge can send them
-    since 1 Dec (`frame_version: 4`, the front wheels' speed from `/vehicle/odom`), but the
-    car stays on version 1 until the Rust firmware is on it. So no overspeed check and no lost-speed stop on the ESP32. The only limit is the
-    open-loop throttle cap: the throttle the open loop gives at `max_speed`. Since 2 Dec
-    `full_throttle_speed` is 0.9 on the car, so 1.0 m/s is past full: the cap is the DAC's
-    own 700 forward (the C++'s too), 622 back. 0.9 is a guess (Q4): time it on the ground.
+### The ESP32's own speed limit (on since 26 Dec) {#the-esp32s-speed-limit}
+
+`car.launch.py` sends version 4 frames: the front wheels' speed (`/vehicle/odom`) goes with
+every command. **Not yet run on the car: it needs the flash of 26 Dec.**
+
+| | With version 4 | With version 2 (before) |
+|---|---|---|
+| Too fast (1.25 m/s, 0.75 back) | throttle off, brake | nothing: the ESP32 has no speed |
+| The wheel speed goes quiet for 300 ms | full brake, latched | nothing |
+| On stands | the front wheels don't turn: it reads 0, so the limit can't be tested there | the same |
+| `motor_pi_alone` | no wheel speed: as version 2. Keep `max_speed:=0.3` | |
+
+A Motor Pi whose `car.env` says `frame_version:=2` keeps 2: change it to 4 after the flash.
+
+### Slowing down in open mode (26 Dec) {#open-mode-brakes}
+
+Before, a stop asked at 1 m/s only cut the throttle, and the car coasted. Now the bridge
+brakes (`open.slow_brake` 0.5, a guess until test 4.3):
+
+| Asked | It |
+|---|---|
+| slower by more than 0.25 m/s | throttle off and brake, until within 0.05 m/s |
+| a stop | brakes to a stand, then `hold_brake` |
+| the other way | brakes to a stand first |
+
+### A wheel sensor that lies
+
+| It | Then |
+|---|---|
+| stops sending | stale after 0.1 s |
+| repeats the same counter (a stuck sender) | the same: such a frame counts for nothing |
+| still sends, but always 0 (a fallen wire) | `pi`: the 3 s rule in the table above. `open`: the throttle never depends on it |
 
 ## 5. What each failure upstream does
 
@@ -224,7 +255,7 @@ Works with **no Pi and no Orin**. The ESP32 reads the receiver itself.
 
 ### The command that works today, with no Orin
 
-[[untested]] on the car. With the Rust firmware and `frame_version: 2`:
+[[untested]] on the car. With the Rust firmware:
 
 | Where | Run |
 |---|---|
@@ -266,9 +297,9 @@ With the Orin reading the sensors and a recording: [drive by hand and record](dr
 
 ## 8. The 2025-26 C++ and open questions
 
-### What the C++ (on the car today) does differently
+### What the C++ (on the car until 28 Nov) did differently
 
-| | C++ (today) | Rust |
+| | C++ | Rust |
 |---|---|---|
 | Boot | WiFi first (up to 10 s), then DAC 0, steering centre, brake full | safe in milliseconds |
 | First frame after boot | drives | latched until a person arms it |
@@ -293,10 +324,10 @@ joystick is for stands only.
 | 2 | ✅ **Fixed 7 Nov, by the same change:** the board starts with its e-stop input on, so after power-up or a reset RC direct waits for the stick at zero and the gear on brake | Arsh to review | done |
 | 3 | What does the receiver send when the transmitter is off (its failsafe, Q7)? If it keeps sending, the ESP32 never sees a lost RC | hardware lead | test bench check 11; set the failsafe to throttle zero and gear on brake |
 | 4 | The transmitter off on Computer brakes only if it sends its failsafe (not yet seen on the bench) | Ben | the Kar-Tech stop is the stop; never count on the transmitter |
-| 5 | No wheel speed to the ESP32, so no overspeed check | Arsh | the bridge can send version 4 frames since 1 Dec (the front wheels' speed, TODO 325); a rear-wheel speed is still TODO 49b; keep `max_speed:=0.3` until the Rust firmware runs version 4 on the car |
-| 6 | `IDLE_BRAKE`: 1.0 (held) or 0.0 (released) | Ben | keep 1.0 until the e-stop input is wired (Q6) |
+| 5 | ✅ The car's launch sends version 4 (26 Dec): the overspeed check works once the ESP32 is flashed again. A rear-wheel speed is still TODO 49b | done, untested on the car | `max_speed:=0.3` until then |
+| 6 | ✅ `IDLE_BRAKE` 1.0, full within `safe_max` (Ben, 24 Dec). Can the brake motor hold it for minutes? | hardware lead | measure the end and the holding current first |
 | 7 | What the Kar-Tech and the red button cut, and what the brake does with no power (S1, S2) | hardware lead | press each on stands, write it down |
-| 8 | Two output muxes at once (Orin and Pi, or a laptop) both drive, and their counters mix, so the heartbeat never freezes | Ben | warn when a second publisher appears on `/control/car/heartbeat` |
+| 8 | ✅ Two output muxes at once: the bridge disarms and says who (26 Dec) | done | |
 | 9 | A laptop as the heartbeat | Ben | no: use `motor_pi_alone` (wired, beside the ESP32) |
 
 ## Where it's proved
@@ -312,7 +343,11 @@ two give the same frames, byte for byte: `legacy-bridge`'s `tests/vectors.rs`.
 |---|---|---|
 | Boots latched | `fsm.rs:122-134`, `spine.rs:373` | `boots_latched_until_disarm_then_arm`; `armed_frames_after_a_reboot_do_not_drive` |
 | Reset order: DAC 0, brake, direction, steering | `actuators.rs:128-133` | `init_cuts_the_throttle_then_brakes_then_sets_up` |
-| `IDLE_BRAKE` 1.0 on the ESP32, 0.0 in spine-core | `boards/esp32-umod/src/main.rs:142`, `spine.rs:82` | `the_idle_brake_after_boot`; QEMU first check: "Brake PASS 1.00" (`esp32-bench.md`) |
+| `IDLE_BRAKE` 1.0 | `spine.rs` | `the_idle_brake_after_boot`; `test_the_firmware_brake_travel_matches_vehicle_yaml` |
+| The RC's middle: the light brake | `spine.rs` (`RC_HOLD_BRAKE`) | `the_middle_is_throttle_off_with_the_light_brake_and_still_steers` |
+| A Jrk's error cleared only by a person | `spine.rs` (`clears_driver_errors`), `actuators.rs` (`clear_errors`) | `only_a_person_clears_the_drivers_own_errors` |
+| Open mode brakes | `open.rs`, `open_loop.py` | `open.rs`'s tests; `vectors.rs` |
+| A wheel stuck at 0, a repeated counter | `relay.rs` (`wheels_dead`), `wheels.rs` | `a_repeated_counter_is_a_stuck_sensor_and_goes_stale` |
 | Self-test before arming | `fsm.rs:44-51`, `spine.rs:578-583` | `the_self_test_waits_for_the_devices_and_nothing_arms_before_it` |
 | Release: the armed bit 0, then 1 | `fsm.rs` `try_release`, `spine.rs` `disarm`, `link.rs` `take_v2` | `v2_after_a_heartbeat_loss_it_stays_braked_until_a_person_arms_it`; version 1: `direct_commands_need_a_stop_first` |
 | The bridge: not armed, only stops | `arming.rs` | its tests; `test_heartbeat_chain.py` |

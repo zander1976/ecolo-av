@@ -7,6 +7,12 @@ A challenger beside today's default (`pose_source:=gps`), switched on with
 `pose_source:=ndt`. Our own code, in Rust; the idea is Autoware's (NDT the main pose,
 the GNSS only to start and to check).
 
+**Beside today's default it only watches** (`leads: false`, 26 Dec, the audit's A19). With an
+NDT map both NDT and the GPS feed `ekf_global`, and NDT's small spread wins, right or wrong.
+So `pose_check` compares them the same way (below), passes nothing on, and says ERROR while
+they disagree: the sensor watchdog stops the car, and a person looks. With NDT lost, or the
+GPS in doubt, there is nothing to compare: a WARN.
+
 ```
 /localization/ndt/pose ───┐                  ┌─▶ /localization/pose_check/ndt_pose ─▶ ekf_global (pose0)
 /localization/ndt/status ─┤                  ├─▶ /localization/pose_check/gps_odom ─▶ ekf_global (odom1)
@@ -71,7 +77,7 @@ Every hand-over and every seed is logged.
 | pub | `/localization/pose_check/status` (10 Hz) | DiagnosticStatus: `source`, `ndt`, `gps`, `gap_m`, `nees`, `score`, `handovers`, `seeds` |
 | pub | `/localization/ndt/initial_pose` | PoseWithCovarianceStamped: the seed |
 
-Parameters: `config/pose_check.yaml` (each number's reason is beside it).
+Parameters: `leads` (true; false: only watch) and `config/pose_check.yaml` (each number's reason is beside it).
 `sim.launch.py` sets `trust_score` on the campus (`worlds.CAMPUS_POSE_TRUST`).
 
 ### Where it is wired (`pose_source:=ndt`)
@@ -80,12 +86,13 @@ Parameters: `config/pose_check.yaml` (each number's reason is beside it).
 |---|---|
 | `localization.launch.py` | starts `pose_check`; `ekf_global` reads `ekf_global_ndt.yaml` then `ekf_global_ndt_leads.yaml`: pose0 and odom1 from `pose_check` |
 | `sim.launch.py` | starts NDT; the watchdog's `gps` input becomes `gps_check` (the same checks, warn only), and `pose_check` (its status, stop at ERROR) is added; the geofence's "a fix arrived" is `/localization/pose_check/fix` |
-| `car.launch.py` | refuses it: no lidar map of the real lot yet |
+| `car.launch.py` | the same as `sim.launch.py`; only with `ndt:=true` and `ndt_map:=` |
+| both, NDT beside the GPS (`ndt_ekf`) | `pose_check` with `leads: false`, and the watchdog's `pose_check` input beside `gps` |
 
 ## Invariants
 
 - Only ever holds a pose back; never makes one up. Never TF.
-- NDT and the GPS never both reach `ekf_global` at once.
+- With NDT leading, NDT and the GPS never both reach `ekf_global` at once.
 - A GPS judged wrong, or jumped, is never the fall-back until it agrees with NDT again.
 - HOLD is an ERROR status: the sensor watchdog's lock stops the car (the safety locks are
   the same ones; nothing here is a new lock).

@@ -364,7 +364,7 @@ Every behaviour of `aav_umod_esp32`, and where it is now. ⚠️ = different: th
 | Resync: bad sum drops one byte | `ros2_handler.cpp` | `legacy-link::Parser` | same |
 | Values outside -1..1 turned down, DAC ramps to 0 | `ros2_handler.cpp` | `LegacyLink`: the last command, throttle 0 | same |
 | Steering: 1950 + s × 1950 (s ≤ 0) or × 1550; clamped 400..3500 | `ros2_handler.cpp`, `setSteer()` | `Frame::targets`, then radians, then the same target | same target; ⚠️ reached at 2.2 rad/s (`STEER_RATE`, the motor's own speed, 27 Nov), not at once |
-| Brake: accel < -0.05 → clamp(\|a\| × 3500, 400, 3500), DAC cut at once | `ros2_handler.cpp` | `Frame::targets` → `DirectCmd` | same |
+| Brake: accel < -0.05 → clamp(\|a\| × 3500, 400, 3500), DAC cut at once | `ros2_handler.cpp` | `Frame::targets` → `DirectCmd` | same, but never past 3200 (`safe_max`) |
 | Throttle: \|v\| < 0.03 → ramp to 0; else DAC \|v\| × 700, direction from the sign | `ros2_handler.cpp` | `Frame::targets` → `DirectCmd` | same code; ⚠️ ramp up 600 codes/s (C++: 6 a frame = 300/s at 50 Hz), down at once (C++: 12 a frame) |
 | Direction pin set before the throttle, even while it runs | `ros2_handler.cpp` | `spine-board`: only with the DAC at 0 | ⚠️ safer: fixes bug 5 |
 | No command timeout: the last throttle stays on | — | spine-core: 100 ms (CAN v0.2.0), then throttle 0 and full brake; with version 2, 100 ms without a new Orin counter | ⚠️ new. The bridge sends 50 Hz |
@@ -379,8 +379,8 @@ Every behaviour of `aav_umod_esp32`, and where it is now. ⚠️ = different: th
 | RC receiver silent: the last values stay (no timeout) | `IBusBM` | 100 ms: lost; full brake | ⚠️ safer: fixes bug 2 |
 | Frames pile up during RC, run after it | `main.cpp` | read every tick; RC wins while on | ⚠️ fixes bug 6 |
 | E-stop | none: the button cuts power on its own | the button still does; `estop-input` reads a spare contact, once wired | ⚠️ off until Q6 |
-| Startup: WiFi first (up to 10 s), then DAC 0, steering 1950, brake 3500 | `setup()` | within milliseconds: DAC 0, brake 3500, expander, steering 1950 | ⚠️ faster: the actuators are safe sooner |
-| Brake while nobody drives: full (3500) | `setup()` | full: this board sets `idle_brake = 1.0` | same, on purpose. spine-core's proposed `IDLE_BRAKE` is 0.0; this board keeps the C++'s value until the team decides, because it has no e-stop input yet |
+| Startup: WiFi first (up to 10 s), then DAC 0, steering 1950, brake 3500 | `setup()` | within milliseconds: DAC 0, brake 3200, expander, steering 1950 | ⚠️ faster: the actuators are safe sooner |
+| Brake while nobody drives: full (3500) | `setup()` | full, at most `safe_max` (3200): `IDLE_BRAKE` 1.0 (Ben, 24 Dec) | same, on purpose |
 | Steering on a stop | `jrkSafeStop()`: centred | spine-core `ESTOP_STEERING = Hold` | ⚠️ open choice |
 | Expander: all 16 pins outputs, high | `setup()` | the same (`Calibration::TODAY`) | same |
 | A Jrk missing at boot: skipped for good, the car still drives | `setup()` | tried every tick; its fault stops the car | ⚠️ safer: fixes bug 3 |
@@ -399,11 +399,11 @@ Questions 1 and 2 are wiring: the hardware lead's to answer.
 |---|---|---|
 | 1 | Where U7 (the CAN transceiver) reaches the ESP32 (the hardware lead) | GPIO 25/26, a guess |
 | 2 | The e-stop's spare contact: which pin, normally closed? (Q6, the hardware lead) | not read |
-| 3 | `IDLE_BRAKE` on this board: keep the C++'s full brake, or spine-core's 0? | full brake |
+| 3 | ✅ `IDLE_BRAKE`: full brake (Ben, 24 Dec) | full brake |
 | 4 | Steering rate limit on the UART link: keep 0.6 rad/s, or pass targets at once like the C++? | 2.2 rad/s, the motor's own speed (27 Nov): the C++'s feel, still capped |
 | 5 | Throttle ramp: 600 codes/s up (twice the C++'s on the UART link) | 600/s |
 | 6 | The RC changes above: a released stick, reverse speed (the gear's brake position: decided 6 Nov, `FullBrake`) | spine-core's defaults |
-| 7 | `FULL_THROTTLE_SPEED` 3.0 m/s, the same guess as `legacy.yaml` (Q4) | 3.0 |
+| 7 | `FULL_THROTTLE_SPEED`: time it over a taped distance (Q4) | 0.9 m/s, a guess (2 Dec) |
 | 8 | Remove the C++ once the Rust is proven on the car | kept |
 
 ### What is untested

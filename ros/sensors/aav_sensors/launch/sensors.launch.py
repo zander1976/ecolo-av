@@ -3,7 +3,7 @@ Sensor drivers: each publishes raw data in its own frame; nothing here fuses any
 
   ros2 launch aav_sensors sensors.launch.py [imu:=true] [gps:=true] [radar:=false]
       [lidar:=false] [battery:=false] [gps_driver:=ublox] [rtk:=false]
-      [lidar_points:=/sensors/lidar/points]
+      [lidar_points:=/sensors/lidar/points] [lidar_deskew:=false]
 
   IMU     imu_node -> /sensors/imu/data_raw -> imu_filter_madgwick -> /sensors/imu/data
           imu_node is aav_imu_yahboom, in Rust (it replaced the 2025-26 C++ driver).
@@ -29,6 +29,9 @@ Sensor drivers: each publishes raw data in its own frame; nothing here fuses any
           lidar_ip and lidar_port pick the sender: the lidar, or tools/fake_vlp16.py
           lidar_points moves the cloud: car.launch.py stands_twin:=true sends it to
           /sensors/lidar/points_raw, which the stands model's lidar_merge reads
+          lidar_deskew:=true: each packet's points moved to the scan's stamp by the car's own
+          motion (/tf odom -> base_link, ekf_local's), as a turn takes 0.1 s: 0.1 m at 1 m/s.
+          The cloud waits for that /tf, and there is no cloud without it
   battery aav_battery_victron battery_monitor (Rust) -> /vehicle/battery (BatteryState)
 
 Frames (imu_link, gps_link, radar_link, lidar_link) come from aav_description; run its
@@ -134,7 +137,7 @@ def rtk(use_sim_time):
                  namespace='/', parameters=[ntrip, use_sim_time])]
 
 
-def lidar(ip, port, use_sim_time, points='/sensors/lidar/points'):
+def lidar(ip, port, use_sim_time, points='/sensors/lidar/points', deskew=False):
     """Return the stock velodyne driver's two nodes, set up for the car's VLP-16."""
     calibration = os.path.join(get_package_share_directory('velodyne_pointcloud'), 'params',
                                'VLP16db.yaml')
@@ -150,8 +153,10 @@ def lidar(ip, port, use_sim_time, points='/sensors/lidar/points'):
         Node(package='velodyne_pointcloud', executable='velodyne_transform_node',
              name='lidar_cloud',
              parameters=[{'calibration': calibration, 'model': 'VLP16', 'min_range': 0.9,
-                          'max_range': 100.0, 'organize_cloud': False, 'fixed_frame': '',
-                          'target_frame': ''}, use_sim_time],
+                          'max_range': 100.0, 'organize_cloud': False,
+                          # Through odom and back, so the cloud stays in lidar_link.
+                          'fixed_frame': 'odom' if deskew else '',
+                          'target_frame': 'lidar_link' if deskew else ''}, use_sim_time],
              remappings=[('velodyne_packets', '/sensors/lidar/packets'),
                          ('velodyne_points', points)]),
     ]
@@ -207,7 +212,7 @@ def launch_setup(context):
         ))
     if on('lidar'):
         actions += lidar(arg('lidar_ip'), int(arg('lidar_port')), use_sim_time,
-                         arg('lidar_points'))
+                         arg('lidar_points'), on('lidar_deskew'))
     if on('battery'):
         # The Victron VE.Direct cable. Its `port` parameter defaults to the udev name
         # /dev/aav/battery.
@@ -230,6 +235,9 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_points', default_value='/sensors/lidar/points',
                               description="the lidar's cloud: /sensors/lidar/points_raw for "
                                           'the stands model (car.launch.py stands_twin:=true)'),
+        DeclareLaunchArgument('lidar_deskew', default_value='false',
+                              description='true: the cloud corrected for the car driving '
+                                          'while the lidar turns (needs /tf odom)'),
         DeclareLaunchArgument('battery', default_value='false'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('gps_driver', default_value='ublox',

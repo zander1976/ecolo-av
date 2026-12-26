@@ -527,16 +527,21 @@ repo.
 ### One link version on the car
 
 The serial link between the Motor Pi and the ESP32 has a version, and both ends must
-agree. **All of Day A: version 2.**
+agree. **With the Rust: version 4**, what `car.launch.py` sends (26 Dec): it carries the
+wheel speed, so the ESP32 has its own speed limit.
 
-| Firmware on the ESP32 | `legacy.yaml` `frame_version` | When |
+!!! warning "Flash the ESP32 first"
+    The stack of 26 Dec needs the ESP32 firmware of 26 Dec: arming, the brake's limit and
+    the speed limit are in it. The firmware flashed on 28 Nov ignores version 4 frames: the
+    car stays braked.
+
+| Firmware on the ESP32 | `frame_version:=` on the Motor Pi | When |
 |---|---|---|
-| the 2025-26 C++ | **1**, set by hand (the file says 2 since 12 Dec) | until 6b; and after a roll-back (6d) |
-| the Rust, `spine-esp32-umod-v2.elf` (or `-v2-uplink`) | **2**, the default | Day A, from 6b |
-| the Rust with the uplink, for Way B (the hardware panel) | **3**, with `uplink: true` | a later day, once H9 says yes and the hardware lead agrees ([Way B](actuator-tests.md#way-b-the-hardware-panel-rust-firmware)) |
+| the 2025-26 C++ | **1**, set by hand in `car.env` | until 6b; and after a roll-back (6d) |
+| the Rust, `spine-esp32-umod-v2.elf` (or `-v2-uplink`) | **4**, the default (the build's name says 2: it reads 2, 3 and 4) | Day A, from 6b |
+| the Rust with the uplink, for Way B (the hardware panel) | **4** too, with `uplink: true` | a later day, once H9 says yes and the hardware lead agrees ([Way B](actuator-tests.md#way-b-the-hardware-panel-rust-firmware)) |
 
-The Rust reads version 2 and 3 alike, so moving to 3 later needs no new flash; only
-`legacy.yaml` changes, in one place, on the Motor Pi.
+An older `car.env` on the Motor Pi says `frame_version:=2`: change it to 4 after the flash.
 
 ### 6a. Back up what's on the board
 
@@ -550,7 +555,7 @@ Done in A2. If not:
 
 The backup holds the C++'s WiFi password: it's a secret. Never in git (`car-day/` isn't).
 
-### 6b. Flash the Rust, and switch the Motor Pi to version 2
+### 6b. Flash the Rust, and check the Motor Pi's version
 
 The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 `✍ Signed (approver): ________ at __:__ · Hardware lead: ________ · Ben (on the call): ________`
@@ -559,7 +564,7 @@ The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 |---|---|---|---|
 | 1 | On the Motor Pi: theirs off (A7b step 4); check `systemctl status aav_serial_bridge` | inactive, and disabled | never two drive paths: do A7b first |
 | 2 | `vendor/cargo-tools/bin/espflash flash --chip esp32 --monitor car-day/esp32/spine-esp32-umod-v2.elf` | `spine-esp32-umod 0.1.0, link: Motor-Pi UART, version 2 frames (the Orin's heartbeat)` | roll back (6d) |
-| 3 | On the Motor Pi: check `legacy.yaml` says version 2 (the default since 12 Dec): `frame_version: 2` in `~/aav-jazzy/aav/ros/spine/aav_legacy/config/legacy.yaml`, and no `frame_version:=1` in `car.env`; after a change, `~/aav-jazzy/aav.sh build` | | |
+| 3 | On the Motor Pi: `grep frame_version ~/.config/aav/car.env` | `frame_version:=4`, or nothing (4 is the default) | change it there; then `systemctl --user restart aav-car` |
 | 4 | Start the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.3 gps:=false lidar:=false stands:=true` | the output mux makes the heartbeat. | |
 | 5 | Start the Motor Pi: `~/aav-jazzy/aav.sh car motor_pi` | the ESP32's log: `LINK frames=` rising, `bad=0` | `bad=` rising: the speed or the wire (H1) |
 
@@ -597,7 +602,7 @@ fails, and roll back.** Drive from the laptop: `export ROS_DOMAIN_ID=42`, `pixi 
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Power on, the transmitter on, CH6 low, the left stick in the middle | brake full (3500), steering centred (1950), DAC 0 V; `faults=0x0000`, `mode=Rc`. Then the right stick up, steering centred, for half a second: `mode=Manual` (the computer has the car, not armed yet) |
+| 1 | Power on, the transmitter on, CH6 low, the left stick in the middle | brake full (3200), steering centred (1950), DAC 0 V; `faults=0x0000`, `mode=Rc`. Then the right stick up, steering centred, for half a second: `mode=Manual` (the computer has the car, not armed yet) |
 | 2 | Unplug a Jrk's I2C, plug it back | red LED; fault 8 (steering) or 16 (brake) while out |
 | 3 | The bridge running, ego stale | stop frames: brake stays full; `frames=` rising, `bad=0` |
 | 4 | Drive slowly from the keyboard | `mode=Computer`, green LED, brake lets go, the wheels turn **forward** |
@@ -607,17 +612,18 @@ fails, and roll back.** Drive from the laptop: `export ROS_DOMAIN_ID=42`, `pixi 
 | 8 | While driving, Ctrl-C the Motor Pi's bridge | within 0.2 s: throttle 0, brake full, `faults` has 1 |
 | 9 | Start the bridge again, then `pixi run arm` | braked until you arm it, then it drives |
 | 9a | While driving, unplug the Orin's network cable, **the Motor Pi's bridge still running** | within 0.2 s: brake full, `faults` has 1; `frames=` still rising, `repeats=` rising. **The heartbeat (TODO 50)** |
-| 9b | Plug the Orin back in | braked until ego stands still, then it drives |
+| 9b | Plug the Orin back in, then `pixi run arm` | braked until you arm it, then it drives |
 | 9c | `pixi run estop` while driving | `estop=true` at once, brake full |
 | 10 | CH6 high (manual), the left stick in the middle for a second, then pushed a little | `mode=Rc`, blue LED; ROS ignored; the wheels turn forward. Pushed before the middle: nothing moves |
-| 10a | The left stick to the middle | throttle 0, brake released (the motor slows the wheels) |
+| 10a | The left stick to the middle | throttle 0, a **light brake** (target 1240) |
 | 10b | The left stick all the way back, held | brake full; with no speed on the ESP32, reverse after 1 s |
 | 10c | The right stick down, then let go, the left stick still pushed | brake full at once; still braked after letting go, until the left stick moves |
 | 11 | RC: transmitter off | within 0.1 s: brake full, `faults` has 256 |
-| 12 | CH6 low (normal), the right stick up for half a second; drive slowly from the keyboard | the computer drives |
+| 12 | CH6 low (normal), the right stick up for half a second, **then `pixi run arm`**; drive slowly from the keyboard | the computer drives |
 | 12a | While the computer drives, push the left stick | nothing changes: the computer still drives |
 | 12b | The right stick down | brake full at once, `mode=Rc`; let go: still braked until the left stick moves |
-| 12c | The right stick up for half a second, the keyboard still driving | the computer drives again |
+| 12c | The right stick up for half a second, the keyboard still driving | the car stands, brake on. `pixi run arm`: the computer drives again |
+| 12d | The Jrk check: unplug the steering's position wire while stopped, plug it back | fault 8, and it **stays** until `pixi run arm` or the right stick down (26 Dec) |
 | 13 | The red e-stop button | the car stops by itself |
 | 14 | 10 min of 1-13 mixed | no unexpected reset (`the last reset:` stays the power-on one) |
 
@@ -628,13 +634,13 @@ Any time something is wrong: e-stop, Ctrl-C the bridge, then:
 | # | Do | You should see |
 |---|---|---|
 | 1 | `vendor/cargo-tools/bin/espflash write-bin 0 car-day/esp32/backup-esp32-<date>.bin` | the board as it was: `=== ESP32: AAV Controller ===` in its log |
-| 2 | On the Motor Pi: `frame_version: 1` back, `~/aav-jazzy/aav.sh build` | the C++ reads only the 13-byte frame |
+| 2 | On the Motor Pi: `frame_version:=1` in `car.env`, `systemctl --user restart aav-car` | the C++ reads only the 13-byte frame |
 | 3 | `sudo systemctl start aav_serial_bridge` (theirs), if that's the plan for the rest of the day | |
 | 4 | The transmitter as the C++ had it: End points CH6 low side back to 100%, and Fail safe back to the values T1 wrote down (21 Nov: CH3 55%, CH4 0%, the rest Off, CH2 Off too) | CH6 low reads about 1000 again |
 
 Or the C++ from source: `pixi run -e firmware legacy-esp32 -t upload` (`src/secrets.h` holds
 its WiFi; with the placeholders it can't join the WiFi). The Rust with 13-byte frames:
-`car-day/esp32/spine-esp32-umod-v1.elf`, `frame_version: 1`.
+`car-day/esp32/spine-esp32-umod-v1.elf`, `frame_version:=1`.
 
 ### 6e. Only if H9 and H10 say yes: the uplink and the RC modes 🔒
 
@@ -663,7 +669,7 @@ before, without the positions coming back.
 | ☐ | the e-stop person ready; everyone knows what it cuts (S1) |
 | ☐ | theirs stopped: `aav_serial_bridge` inactive. **Never two drive paths** |
 | ☐ | which ESP32 firmware: the Rust (session 6 passed). The C++ (**no timeout**) only for 3.1-3.8, never the joystick or the ground |
-| ☐ | `legacy.yaml`'s `frame_version`: 2 with the Rust, 1 with the C++ |
+| ☐ | `frame_version`: 4 with the Rust (the default), 1 with the C++ |
 | ☐ | A6 done: the steering's ends on the sheet (3.0). A7 done: the brake holds |
 | ☐ | with the C++ (1): the bridge's log says `no-timeout lock ON`. twist_mux then holds every program (scripted, point, navigation, AI); the keyboard and the actuator tests below still drive. Leave `allow_programs_without_timeout: false` |
 | ☐ | everyone knows: **the throttle's strength is a guess.** Two guesses disagree by 5 times ([the car's model](vehicle-model.md): full throttle holds 15 m/s by the drag guess, 3 m/s by the ESP32's open loop). 0.3 m/s asked may spin the wheels much faster: the e-stop person watches 3.2 |
@@ -739,7 +745,7 @@ pad repeated by its receiver). It latches: release the trigger, press again.
 
 | # | Do | You should see |
 |---|---|---|
-| 1 | Stands; the Kar-Tech stop in the e-stop person's hand. The Rust on the ESP32, `frame_version: 2` | |
+| 1 | Stands; the Kar-Tech stop in the e-stop person's hand. The Rust on the ESP32, `frame_version` 4 | |
 | 2 | Theirs stopped: `aav_serial_bridge` inactive. The Orin **not** running `car orin` (two muxes would both drive) | |
 | 3 | On the Motor Pi: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=motor_pi_alone max_speed:=0.3` | |
 | 4 | The buttons and sticks: `~/aav-jazzy/aav.sh ros2 topic echo /drivers/joy/joy` (deadman: button 0; throttle: axis 1; e-stop: button 2) | the numbers match; write down any that don't (TODO 74d), and change `teleop_twist_joy.yaml` and `joy_alive.yaml` together |
@@ -1253,7 +1259,7 @@ reboots into recovery mode and is off for the whole copy. Not possible at the dr
 | ☐ | Do |
 |---|---|
 | ☐ | Ctrl-C all our programs; `sudo ip link set can0 down` |
-| ☐ | The ESP32: the Rust or the C++, as the team decided; `legacy.yaml`'s `frame_version` to match |
+| ☐ | The ESP32: the Rust or the C++, as the team decided; `frame_version` to match |
 | ☐ | Theirs back the way they were (`aav_serial_bridge`, the camera Pi's file if ours went wrong); check they drive as before |
 | ☐ | `~/aav-jazzy` stays for next time (or `rm -rf ~/aav-jazzy`: that undoes everything but the recordings, in `~/aav`) |
 | ☐ | The laptop: `rm ~/.config/aav/cyclonedds.xml` (the car file stays as `cyclonedds-car.xml`) |

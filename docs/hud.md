@@ -614,15 +614,14 @@ streets show. Don't remove it.
 #### Where the streets go
 
 navsat_transform puts map (0, 0) at its datum (`aav_localization/config/navsat.yaml`), x
-east, y north. map-core's `earth` does the same sums: UTM in the datum's zone, less the
-datum, turned by the meridian convergence (-0.495 degrees at Carleton).
+east, y north, in true metres (`use_local_cartesian`, since 26 Dec; UTM until then, whose
+metre is 0.036 % short here). map-core's `earth` does the same sums.
 
-| Check (15 Oct) | Result |
+| Check (26 Dec) | Result |
 |---|---|
-| UTM against GeographicLib (`GeoConvert`) | within 1 mm (unit test) |
-| Carleton (45.3835, -75.6974) on the map | ours (-109.607, -277.746) m; navsat_transform's `/fromLL` in the sim (-109.607, -277.746) |
-| Parliament Hill (4 km north) | ours (-93.875, 3944.025) m; `/fromLL` the same to 1 mm |
-| Without the convergence turn | 34 m off at Parliament Hill: why it's there |
+| Against GeographicLib (`CartConvert`), to 30 km out | within 0.1 mm (unit test) |
+| Carleton (45.3835, -75.6974) on the map | (-109.647, -277.847) m; with UTM it was 0.11 m off |
+| Parliament Hill (4 km north) | (-93.920, 3945.459) m; with UTM it was 1.4 m off |
 
 The sim's datum is the placeholder near Carleton, so in the simulator the test lot sits on
 campus streets that aren't really there: the streets only match the world on the car.

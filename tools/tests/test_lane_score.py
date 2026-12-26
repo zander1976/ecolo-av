@@ -112,6 +112,18 @@ def test_keep_right_counts_the_time_over_the_centre_line_and_each_crossing():
     assert off.road_s == 0.0 and math.isnan(off.in_lane)
 
 
+def test_in_the_lane_is_the_bodys_four_corners():
+    from aav_description.lane_map import from_dict
+    lanes = from_dict({'roads': [{'name': 'r', 'width': 7.0, 'points': [[0, 0], [100, 0]]}]})
+    car = (1.72, 0.4, 1.0)
+    straight = [(0.5 * i, 2.0 * i, -1.5, 0.0) for i in range(10)]
+    assert s.keep_right(lanes, straight, car).in_lane == 1.0
+    # base_link 0.8 m right of the centre line and turned left: its front corner is over.
+    turned = [(0.5 * i, 2.0 * i, -0.8, 0.3) for i in range(10)]
+    assert s.keep_right(lanes, turned).over_centre == 0.0
+    assert s.keep_right(lanes, turned, car).over_centre == 1.0
+
+
 def test_pass_score_measures_how_far_over_how_long_and_how_soon_back():
     from aav_description.lane_map import from_dict
     # Two-way, 7 m: the eastbound lane's centre at y = -1.5, the centre line y = 0. A 1 m

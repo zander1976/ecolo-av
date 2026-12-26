@@ -324,7 +324,8 @@ run on this computer only, against Ravensim's defaults):
 robot_localization 3.8.3 starts with UTM zone 0, which is GeographicLib's polar projection,
 until the datum sets zone 18. One GPS fix that arrives in those few milliseconds fails, is
 logged, and is dropped. That's upstream behaviour with our `wait_for_datum: true`; the
-positions are right afterwards.
+positions are right afterwards. (The map itself is in true metres since 26 Dec,
+`use_local_cartesian`; the start-up line may still appear.)
 
 **Not covered:**
 - faster driving and other worlds (the lot tour, 19 Nov: mean 0.10 m, worst 0.29 m);

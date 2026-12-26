@@ -24,8 +24,11 @@
 //!                                         ends every goal, so the car waits for a
 //!                                         person's new one (23 Dec audit 1.2)
 //!             /safety/stop_zone/state     nav2_msgs/CollisionMonitorState: while it says
-//!                                         STOP, a failed attempt backs up first (where
-//!                                         the car may reverse; TODO 26)
+//!                                         STOP, a failed attempt waits (held_wait), then
+//!                                         backs up (where the car may reverse; TODO 26)
+//!             /drivers/nav/costmap/local_raw
+//!                                         nav2_msgs/Costmap (odom): what is behind the
+//!                                         car, so a back up is never blind
 //! Publishes   /drivers/nav/navigator/status
 //!                                         diagnostic_msgs/DiagnosticStatus, 2 Hz and at
 //!                                         each goal's end: the goal, the step, recoveries

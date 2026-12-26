@@ -322,7 +322,22 @@ def on_two_way(lanes, lane, x: float, y: float) -> bool:
                if r.name == lane.road)
 
 
-def keep_right(lanes, track: Sequence[Tuple[float, ...]]) -> KeepRight:
+def body_sides(offset: float, turn: float, body=None) -> Tuple[float, float]:
+    """
+    Return how far left (+) the body's left and right sides reach (m), at the corners.
+
+    offset: base_link's, from the lane's centre; turn: the car's heading against the lane's
+    (rad); body: (front, rear, width) from base_link (m), or None: base_link's own point.
+    """
+    if body is None:
+        return offset, offset
+    front, rear, width = body
+    along = (front * math.sin(turn), -rear * math.sin(turn))
+    half = width / 2.0 * math.cos(turn)
+    return offset + half + max(along), offset - half + min(along)
+
+
+def keep_right(lanes, track: Sequence[Tuple[float, ...]], body=None) -> KeepRight:
     """
     Score a track (t, x, y, yaw, ...) against a lane map.
 
@@ -333,6 +348,10 @@ def keep_right(lanes, track: Sequence[Tuple[float, ...]]) -> KeepRight:
     offset (+ left) against that lane's lines and kerbs. On a two-way road the lane's left
     line is the centre line: a crossing is each time the car goes over it. (On a one-way
     road the left line is only the next lane's: in_lane counts it, crossings don't.)
+
+    body: (front, rear, width), m from base_link: the four corners are judged, not the rear
+    axle's middle (the audit's A54: 10 degrees of turn puts a front corner 0.3 m further
+    out). None: base_link's point, as every score before 26 Dec.
     """
     road_s = two_way_s = 0.0
     offs, in_lane, over, kerb = 0.0, 0.0, 0.0, 0.0
@@ -348,14 +367,15 @@ def keep_right(lanes, track: Sequence[Tuple[float, ...]]) -> KeepRight:
         road_s += dt
         offs += abs(left) * dt
         two_way = on_two_way(lanes, lane, x, y)
-        if -lane.left_soft <= -left <= lane.right_soft:
+        left_side, right_side = body_sides(left, yaw - lane.heading, body)
+        if left_side <= lane.left_soft and -right_side <= lane.right_soft:
             in_lane += dt
-        now_over = two_way and left > lane.left_soft
+        now_over = two_way and left_side > lane.left_soft
         two_way_s += dt if two_way else 0.0
         if now_over:
             over += dt
             crossings += not was_over
-        if -left > lane.right_hard:
+        if -right_side > lane.right_hard:
             kerb += dt
         was_over = now_over
 
@@ -452,6 +472,8 @@ def main(argv=None):
                         help='a parked 1 m box there: how each run passed it (pass_score)')
     args = parser.parse_args(argv)
     lanes = lane_map.LaneLayerLanes(args.lanemap) if args.lanemap else lane_map.load(args.lanes)
+    v = vehicle.load(vehicle_yaml)['vehicle']['body']
+    body = (v['length'] - v['rear_overhang'], v['rear_overhang'], v['width'])
     print('| results | follower | run | leg | reached | road s | off centre (m) | in lane | '
           'two-way s | over the centre line | crossings | past the kerb |')
     print('|---|---|---|---|---|---|---|---|---|---|---|---|')
@@ -461,7 +483,7 @@ def main(argv=None):
         for row in data:
             if not row.get('track'):
                 continue
-            k = keep_right(lanes, row['track'])
+            k = keep_right(lanes, row['track'], body)
             reached = 'yes' if (row.get('row') or {}).get('reached') else 'no'
             print(f'| {os.path.basename(os.path.dirname(path))} | {row.get("controller", "?")} | '
                   f'{row.get("run", 1)} | {row.get("leg", "?")} | {reached} | '
@@ -469,9 +491,7 @@ def main(argv=None):
                   f'{k.two_way_s:.0f} | {100 * k.over_centre:.0f} % | {k.crossings} | '
                   f'{100 * k.over_kerb:.0f} % |')
             if args.box:
-                body = vehicle.load(vehicle_yaml)['vehicle']['body']
-                p = pass_score(lanes, row['track'], tuple(args.box), 1.0, body['width'],
-                               body['length'] - body['rear_overhang'])
+                p = pass_score(lanes, row['track'], tuple(args.box), 1.0, body[2], body[0])
                 print(f'|  | run {row.get("run", 1)}, the box | {p.line()} |')
     if args.lanemap:
         lanes.close()

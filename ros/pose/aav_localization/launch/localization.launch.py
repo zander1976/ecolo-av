@@ -125,12 +125,21 @@ def pose_source(context):
 
 
 def pose_check_node(context):
-    """Start pose_check (aav_pose_check) with pose_source:=ndt, else nothing."""
-    if pose_source(context) != 'ndt':
+    """
+    Start pose_check (aav_pose_check) where NDT feeds ekf_global, else nothing.
+
+    pose_source:=ndt: NDT leads through it. Else, NDT beside the GPS (ndt_ekf): it only
+    watches the two, and the sensor watchdog stops the car while they disagree (26 Dec).
+    """
+    def on(name):
+        return LaunchConfiguration(name).perform(context).lower() == 'true'
+
+    leads = pose_source(context) == 'ndt'
+    if not leads and not vehicle.ndt_watched(on('ndt_ekf'), on('gps')):
         return []
     params = [os.path.join(FindPackageShare('aav_pose_check').perform(context), 'config',
                            'pose_check.yaml'),
-              {'use_sim_time': LaunchConfiguration('use_sim_time')}]
+              {'use_sim_time': LaunchConfiguration('use_sim_time'), 'leads': leads}]
     trust = LaunchConfiguration('pose_trust_score').perform(context).strip()
     if trust:
         params.append({'trust_score': float(trust)})
