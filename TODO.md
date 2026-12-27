@@ -22,7 +22,7 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 |---|---|---|---|
 | 1 | Pull request #87 (0.5 to 0.9 in one) reviewed and merged | a teammate | ⬜ |
 | 2 | The car kit made from the newest `next-09` (`pixi run car-kit`), then `pixi run car-day-check` | Ben | ⬜ last, after any change |
-| 3 | `pixi run campus` in the main checkout: the campus tiles in true metres (A20), and the lots level with the roads | Ben | ⬜ |
+| 3 | Once #87 is merged: each laptop that drives the campus runs `pixi run campus` once, from the merged code (true metres, the lane layer). Ben's Mac: ✅ 27 Dec. On the older `main` it makes the old map | everyone | ⬜ |
 | 4 | The ESP32 flashed on the bench: arming, the speed limit, open mode's brake, full brake at 3200 ([the bench](docs/esp32-bench.md)). QEMU passes; no board has run it | Ben, the hardware lead | ⬜ |
 
 ## At the car
