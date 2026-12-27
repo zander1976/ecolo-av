@@ -49,3 +49,10 @@ def test_the_pdf_points_at_its_own_pages_and_github_on_the_site():
                                pdf=True, site=True)
     assert 'href="#status--next"' in out
     assert f'href="{BLOB}ros"' in out
+
+
+def test_a_bar_in_a_tables_command_can_be_copied():
+    cell = r'<td><code>ip addr \| grep 192</code> a \| b</td>'
+    assert build_docs.table_bars(cell) == r'<td><code>ip addr | grep 192</code> a \| b</td>'
+    block = r'<pre><code>grep "a\|b"</code></pre>'
+    assert build_docs.table_bars(block) == block, 'only in tables'

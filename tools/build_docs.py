@@ -143,7 +143,7 @@ PAGES = [
     ('stack-survey.md', 'The stack, surveyed',
      'Every algorithm we built or studied: where from, what testing found, still used?'),
     ('start-up.md', 'Bottom-up', 'Each layer from the device up; start-up; testing each layer'),
-    ('team.md', 'Starting points', 'One per team member: read, run, first tasks'),
+    ('team.md', 'Starting points', 'Find your area: what to read, run and pick up first'),
     ('modules.md', 'Every module', 'One card per package, crate and board'),
     ('plan.md', 'The plan', 'The proposal as a to-do list: the gates, every task'),
     ('acknowledgements.md', 'Acknowledgements',
@@ -339,13 +339,25 @@ def callouts(text):
     return '\n'.join(out) + '\n'
 
 
+def table_bars(body):
+    r"""
+    Show `\|` in a table's code as the `|` it means.
+
+    Markdown needs the backslash to keep a table's cells apart, and GitHub drops it; this
+    converter leaves it in code, so a command copied from the page failed (26 Dec).
+    """
+    def cell(m):
+        return re.sub(r'<code>[^<]*</code>', lambda c: c[0].replace('\\|', '|'), m[0])
+    return re.sub(r'<td.*?</td>', cell, body, flags=re.S)
+
+
 def convert(text):
     import markdown   # only the docs environment has it
     md = markdown.Markdown(
         extensions=['tables', 'attr_list', 'def_list', 'md_in_html', 'sane_lists', 'toc',
                     'admonition', 'pymdownx.superfences'],
         tab_length=2)  # our lists nest by two spaces
-    return md.convert(loosen(callouts(text)))
+    return table_bars(md.convert(loosen(callouts(text))))
 
 
 def site_link(url, site=False):
