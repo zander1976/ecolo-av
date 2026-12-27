@@ -287,7 +287,8 @@ topic: `node_smoother` watches it in the graph only.
 
 Per input parameters: `topic`, `kind`, `max_age` (s), `stop`, `frozen_after` (s),
 `max_jump_speed` (m/s), `jump_margin` (m), `frame_id`, `latch`, `latch_grace` (s);
-for odom, `cross_check`, `cross_window` (s), `cross_wheel_delay` (s), `cross_speed_tolerance` (m/s),
+for odom, `cross_check`, `cross_window` (s), `cross_wheel_delay` (s: the most
+the wheels' speed may be late), `cross_speed_tolerance` (m/s),
 `cross_yaw_tolerance` (rad/s), `cross_persist` (s), `cross_gps_window` (s),
 `cross_gps_tolerance` (m/s); for actuator, `follow_tolerance` and `follow_persist` (s); for speed, `over_margin`
 (m/s), `over_warn` (s), `over_persist` (s), `over_slowing` (m/s²); for status, `status_name`

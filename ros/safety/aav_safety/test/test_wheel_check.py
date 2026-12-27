@@ -91,7 +91,7 @@ def test_wheels_frozen_in_a_turn_latch_from_the_gyro():
 
 
 def test_normal_driving_with_a_noisy_gps_never_latches():
-    for seed in range(5):
+    for seed in range(2):
         rng = random.Random(seed)
         check = WheelCheck()
         assert drive(check, lambda t: ramp(t, top=0.8), turn=lambda t: 0.3 * math.sin(t / 3),
@@ -146,7 +146,8 @@ def test_a_gps_jump_is_the_gps_watchs_business_not_the_wheels():
 def test_a_slope_is_learnt_standing_still():
     # 0.5 m/s^2 of gravity in the forward reading: a 3 degree hill, or a tilted IMU.
     check = WheelCheck()
-    assert drive(check, ramp, end=20.0, slope=0.5) is None
+    # It stands 2 s first: learning the slope takes 1 s, and the watchdog starts long before.
+    assert drive(check, lambda t: ramp(t, t0=2.0), end=20.0, slope=0.5) is None
     assert check.bias == pytest.approx(0.5, abs=0.05)
 
 

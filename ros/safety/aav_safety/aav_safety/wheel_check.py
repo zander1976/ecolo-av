@@ -8,7 +8,8 @@ as the car's speed or turn changes, and the GPS can once the speed is wrong for 
 
   speed   over the last `window` s, the change in the wheels' speed (its first half's mean
           to its second's: the car's wheels read in steps of 0.28 m/s) against the IMU's
-          forward acceleration, added up over the same time. A frozen speed says 0 while
+          forward acceleration, added up over the same time, the wheels taken as late as
+          fits best, up to `wheel_delay`. A frozen speed says 0 while
           the IMU feels the car speed up or brake. Quick, but it sees only changes
   turn    over the window's newer half, the wheels' mean turn rate against the IMU's gyro
   gps     over the last `gps_window` s, the speed of a straight line fitted to the GPS
@@ -52,7 +53,7 @@ class CrossCheck:
 
     window: float = 3.0             # s of samples compared, wheels against the IMU
     speed_tolerance: float = 0.3    # m/s: wheels' change vs the IMU's, over the window
-    wheel_delay: float = 0.12       # s: how late the wheels' speed is against the IMU's
+    wheel_delay: float = 0.25       # s: the most the wheels' speed may be late
     yaw_tolerance: float = 0.15     # rad/s: mean turn rates, over half the window
     persist: float = 1.0            # s a gap must last before it counts
     bias_time: float = 10.0         # s: how fast the IMU's forward offset is learnt
@@ -168,6 +169,24 @@ class WheelCheck:
         north = math.radians(latitude - lat0) * EARTH_RADIUS
         self.fixes.append((stamp, east, north))
 
+    def apart_by(self, wheel, late_by: float) -> Tuple[float, float]:
+        """
+        Return (change m/s, over s): the wheels' speed less what the IMU felt by then.
+
+        Level but for the IMU's offset and the wheels' steps: the first half's mean against
+        the second's, the wheels taken as `late_by` s late.
+        """
+        felt, came, left = 0.0, wheel[0][0] - late_by, []
+        for w in wheel:
+            felt += trapezoid(self.accel, came, w[0] - late_by)
+            came = w[0] - late_by
+            left.append((w[0], w[1] - felt))
+        half = len(left) // 2
+        (early_t, early_v), (late_t, late_v) = [
+            (sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part))
+            for part in (left[:half], left[half:])]
+        return late_v - early_v, late_t - early_t
+
     def measure(self, now: float) -> Optional[Tuple[float, float, float]]:
         """
         Return (speed gap m/s, turn gap rad/s, the IMU's own mean forward reading m/s^2).
@@ -190,24 +209,21 @@ class WheelCheck:
         if (span < 0.25 * self.check.window or self.accel[-1][0] < t1 - 0.1
                 or self.gyro[-1][0] < t1 - 0.1):
             return None
-        # The wheels' speed less what the IMU felt by then: level but for the IMU's offset
-        # and the wheels' steps. Its first half's mean against its second's.
-        felt, came, left = 0.0, t0 - delay, []
-        for w in wheel:
-            felt += trapezoid(self.accel, came, w[0] - delay)
-            came = w[0] - delay
-            left.append((w[0], w[1] - felt))
-        half = len(left) // 2
-        (early_t, early_v), (late_t, late_v) = [
-            (sum(p[0] for p in part) / len(part), sum(p[1] for p in part) / len(part))
-            for part in (left[:half], left[half:])]
-        apart = late_t - early_t
-        offset = (early_v - late_v) / apart
+        # Wheels as prompt as the IMU, and wheels as late as they may be.
+        prompt, apart = self.apart_by(wheel, 0.0)
+        late, _ = self.apart_by(wheel, delay)
         if self.bias is None:
             # The first look: a car standing still shows the IMU's own offset.
             still = all(abs(w[1]) < 0.01 for w in wheel)
-            self.bias = offset if still else 0.0
-        speed_gap = abs((late_v - early_v) + self.bias * apart)
+            self.bias = -0.5 * (prompt + late) / apart if still else 0.0
+        # Only what no lateness between the two explains: nothing, if they fall either side.
+        prompt, late = prompt + self.bias * apart, late + self.bias * apart
+        if prompt * late <= 0.0:
+            gap = 0.0
+        else:
+            gap = prompt if abs(prompt) < abs(late) else late
+        offset = self.bias - gap / apart
+        speed_gap = abs(gap)
         # The turn needs no halves: the window's newer half alone, so it is seen as soon.
         turns = [w for w in wheel if w[0] >= now - 0.5 * self.check.window] or wheel[-1:]
         gyro = [g for t, g in self.gyro if turns[0][0] <= t <= t1] or [self.gyro[-1][1]]

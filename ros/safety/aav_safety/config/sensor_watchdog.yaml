@@ -26,8 +26,8 @@ sensor_watchdog:
       # turn, steps of 0.28 m/s, and normal driving latched DISAGREE in the simulator once
       # its wheels read as the car's do.
       cross_window: 3.0         # s
-      cross_wheel_delay: 0.12   # s: the wheels' speed is late; half of 0.5 s of counting,
-                                # halved again so that exact wheels pass too
+      cross_wheel_delay: 0.25   # s: the most the wheels' speed may be late: half of 0.5 s of
+                                # counting. Any less is as good, so exact wheels pass too
       cross_speed_tolerance: 0.3  # m/s: the wheels' change in speed vs the IMU's
       cross_yaw_tolerance: 0.15   # rad/s: the wheels' turn rate vs the gyro's
       cross_persist: 1.0        # s a gap must last

@@ -30,3 +30,7 @@ were possible"; tag `save/python-safety-nodes`). The maths modules stay there, s
 **26 Dec 2026:** `wheels.rs` and `wheel_check.py` changed together: the wheels' change in speed
 is its window's first half against its second (the car's wheels read in steps of 0.28 m/s, and
 normal driving latched), the wheels may be late (`wheel_delay`), the turn uses the newer half.
+
+**27 Dec 2026:** both again: a speed gap counts only if no lateness of the wheels from 0 to
+`wheel_delay` (now the most they may be late, 0.25 s) explains it. With one fixed 0.12 s,
+setting off soon after a stop latched DISAGREE on the campus, twice in six legs.

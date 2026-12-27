@@ -548,6 +548,19 @@ steps of 0.28 m/s. The check used to compare two instants, 1.5 s apart, with a l
 driving latched DISAGREE, and the car would have done the same. Now the steps average out;
 a wheel that freezes as the car changes speed is caught in up to 2.5 s instead of about 1.4 s.
 
+**Late wheels (27 Dec):** counting pulses over half a second makes the speed 0.25 s late;
+exact wheels are not late at all. A gap counts only if **no** lateness from 0 to 0.25 s
+explains it.
+
+| | Before (0.12 s, fixed) | Now |
+|---|---|---|
+| Normal driving, worst gap (limit 0.3 m/s), 10 h of random stop and go | 0.38 | 0.15 |
+| The same with exact wheels | 0.33 | 0.03 |
+| A drive on the campus, replayed | 0.25 | 0.15 |
+| Frozen wheels caught, half of them within | 4.4 s | 5.1 s |
+
+Before, setting off right after a goal stopped the car on the campus twice in one night.
+
 Any gap over its limit (0.3 m/s, 0.15 rad/s, 0.15 m/s) for 1 s is **DISAGREE**, latched
 until `pixi run sim-fault clear`. Wheels frozen at a speed the car really keeps are still
 right, so nothing is said until the car's speed or turn changes. A frozen IMU or GPS is
