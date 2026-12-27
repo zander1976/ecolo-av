@@ -51,7 +51,9 @@ class Car:
         self.prefix, self.data = self.home / 'aav-jazzy', self.home / 'aav'
         script(tmp / 'path' / 'uname',
                '#!/bin/sh\n[ "$1" = -m ] && echo aarch64 || echo ${AAV_UNAME:-Linux}\n')
-        script(tmp / 'path' / 'getconf', '#!/bin/sh\necho "glibc 2.39"\n')
+        # Linux is asked for its processors too (with /proc/meminfo there: never on a Mac).
+        script(tmp / 'path' / 'getconf', '#!/bin/sh\n'
+               '[ "$1" = _NPROCESSORS_ONLN ] && echo 4 || echo "glibc 2.39"\n')
         script(tmp / 'path' / 'df', '#!/bin/sh\necho x\necho "a 1 1 99999999 1% /"\n')
         # macOS's own mv has no -T: the script asks uname, which is made up here.
         script(tmp / 'path' / 'mv', '#!/bin/sh\nif [ "$1" = -fT ]; then shift\n'
