@@ -38,7 +38,6 @@ use raylib::prelude::*;
 
 use crate::{
     ladder::LadderTab,
-    robot,
     source::DataSource,
     ui::{self, Button, Frame, Page, Ui},
 };
@@ -663,7 +662,7 @@ impl HardwarePage {
             controls: panel.controls(),
         };
         let room = self.ui.draw(d, &panel.state, &frame);
-        robot::draw(d, self.config.theme.theme(), step.show, &room);
+        hud_app::robot::draw(d, self.config.theme.theme(), step.show, room);
     }
 
     /// Hands the frame's command and calibration request to the node: they go out only

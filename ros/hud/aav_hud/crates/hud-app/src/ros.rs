@@ -571,14 +571,16 @@ fn fix(m: &NavSatFix) -> Fix {
     })
 }
 
-/// The node's parameters: each topic's name, stale_after, max_speed, the theme and the face. Read once, at
-/// start-up.
+/// The node's parameters: each topic's name, stale_after, max_speed, the theme, the face
+/// and the little robot. Read once, at start-up.
 struct Params {
     _topics: Vec<ReadOnlyParameter<Arc<str>>>,
     _stale_after: ReadOnlyParameter<f64>,
     _max_speed: ReadOnlyParameter<f64>,
     _theme: ReadOnlyParameter<Arc<str>>,
     _face: ReadOnlyParameter<Arc<str>>,
+    _easter_egg: ReadOnlyParameter<bool>,
+    _easter_egg_after: ReadOnlyParameter<f64>,
 }
 
 impl Params {
@@ -614,6 +616,16 @@ impl Params {
             .default(config.face.as_str().into())
             .read_only()?;
         config.face = face.get().parse()?;
+        let easter_egg = node
+            .declare_parameter("easter_egg")
+            .default(config.easter_egg)
+            .read_only()?;
+        config.easter_egg = easter_egg.get();
+        let easter_egg_after = node
+            .declare_parameter("easter_egg_after")
+            .default(config.easter_egg_after)
+            .read_only()?;
+        config.easter_egg_after = easter_egg_after.get();
         config.validate()?;
         let params = Self {
             _topics: topics,
@@ -621,6 +633,8 @@ impl Params {
             _max_speed: max_speed,
             _theme: theme,
             _face: face,
+            _easter_egg: easter_egg,
+            _easter_egg_after: easter_egg_after,
         };
         Ok((params, config))
     }

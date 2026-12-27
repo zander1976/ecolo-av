@@ -362,7 +362,9 @@ def test_a_held_button_beats_with_its_own_number_and_lets_go_when_refused(browse
                       body='{}')
     page.route('**/api/drive?**', drive)
     held = 'document.getElementById("go").classList.contains("held")'
-    press = 'last = {drive: {enabled: true}, car: {own: true}}; startGo(); ' + held
+    # lastOk: no aav_web answers here, and the page's own no-news rule would let go first.
+    press = ('lastOk = Infinity; last = {drive: {enabled: true}, car: {own: true}}; '
+             'startGo(); ' + held)
     assert page.evaluate(press)
     page.wait_for_function('!' + held, timeout=5000)      # refused: it let go by itself
     page.wait_for_timeout(200)

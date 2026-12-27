@@ -12,6 +12,7 @@ use thiserror::Error;
 
 use crate::{
     gauge::{BadMaxSpeed, Scale},
+    robot::EggSettings,
     theme::ThemeName,
     units::MetresPerSecond,
 };
@@ -278,6 +279,11 @@ pub struct HudConfig {
     pub theme: ThemeName,
     /// Which face the window wears.
     pub face: Face,
+    /// The little robot (`hud_core::robot`) on the campus face: it drives across at
+    /// start-up, and its eyes peek after `easter_egg_after` seconds of quiet.
+    pub easter_egg: bool,
+    /// Seconds without a touch, a change or movement before the eyes peek.
+    pub easter_egg_after: f64,
 }
 
 /// Why a settings file can't be used.
@@ -289,6 +295,9 @@ pub enum ConfigError {
     /// `stale_after` isn't a positive number of seconds.
     #[error("stale_after must be a positive number of seconds, not {0}")]
     StaleAfter(f64),
+    /// `easter_egg_after` isn't a number of seconds.
+    #[error("easter_egg_after must be a number of seconds from 0, not {0}")]
+    EasterEggAfter(f64),
     /// `max_speed` can't make a gauge.
     #[error(transparent)]
     MaxSpeed(#[from] BadMaxSpeed),
@@ -318,6 +327,16 @@ impl HudConfig {
         Ok(config)
     }
 
+    /// The little robot's settings (`validate` has checked the number: a bad one is 60 s).
+    #[must_use]
+    pub fn easter_egg_settings(&self) -> EggSettings {
+        EggSettings {
+            on: self.easter_egg,
+            idle_after: Duration::try_from_secs_f64(self.easter_egg_after)
+                .unwrap_or(Duration::from_secs(60)),
+        }
+    }
+
     /// Checks the numbers. Call it after changing a setting by hand.
     ///
     /// # Errors
@@ -326,6 +345,9 @@ impl HudConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
         if !(self.stale_after.is_finite() && self.stale_after > 0.0) {
             return Err(ConfigError::StaleAfter(self.stale_after));
+        }
+        if Duration::try_from_secs_f64(self.easter_egg_after).is_err() {
+            return Err(ConfigError::EasterEggAfter(self.easter_egg_after));
         }
         self.gauge()?;
         Ok(())
@@ -437,6 +459,8 @@ mod tests {
         assert_eq!(c.theme, ThemeName::InitialD);
         assert_eq!(c.face, Face::Campus);
         assert_eq!(c.face, Face::default());
+        assert!(c.easter_egg);
+        assert_eq!(c.easter_egg_settings().idle_after, Duration::from_secs(60));
         assert_eq!(c.max_speed(), MetresPerSecond(1.0));
         assert_eq!(c.gauge().map(|g| g.full_scale()), Ok(5.0));
         // Every name is absolute (docs/conventions.md), and none is empty.

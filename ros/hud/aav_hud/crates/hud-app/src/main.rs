@@ -39,7 +39,7 @@
 //!
 //! usage: hud [--demo] [--fullscreen] [--monitor NAME|N] [--list-monitors] [--config FILE]
 //!            [--face classic|campus] [--theme NAME] [--scene NAME] [--bench SECONDS]
-//!            [--screenshot FILE] [--ros-args ...]
+//!            [--screenshot FILE] [--robot-now] [--ros-args ...]
 
 mod demo;
 mod face;
@@ -58,11 +58,16 @@ use anyhow::{bail, Context as _, Result};
 use hud_app::{paint, window};
 use hud_core::{
     config::{Face, HudConfig},
+    robot::{EasterEgg, EggSettings},
     screen::Monitor,
     state::HudState,
     theme::ThemeName,
 };
-use map_core::{config::MapConfig, face::echo, state::MapState};
+use map_core::{
+    config::MapConfig,
+    face::{echo, robot_watch},
+    state::MapState,
+};
 use raylib::prelude::*;
 
 use crate::{
@@ -76,7 +81,8 @@ use crate::{
 const USAGE: &str = "\
 usage: hud [--demo] [--fullscreen] [--monitor NAME|N] [--list-monitors] [--config FILE]
            [--face classic|campus] [--theme NAME] [--scene NAME] [--streets FILE]
-           [--bench SECONDS] [--screenshot FILE [--screenshot-after SECONDS]] [--ros-args ...]
+           [--bench SECONDS] [--screenshot FILE [--screenshot-after SECONDS]] [--robot-now]
+           [--ros-args ...]
 
   --demo             pretend data: no ROS, no car
   --fullscreen       fill the screen (F11 switches too)
@@ -89,17 +95,22 @@ usage: hud [--demo] [--fullscreen] [--monitor NAME|N] [--list-monitors] [--confi
                      face parameter
   --theme NAME       the colours; the campus face: campus (light) or campus_dark
   --scene NAME       with --demo, the campus face: only this one, again and again: drive,
-                     person, estop or silent
+                     person, estop, silent or parked
   --streets FILE     the campus face's street map, for config/map.yaml's
   --bench SECONDS    draw as fast as it can, print the frame time, then quit
   --screenshot FILE  save the window as a PNG after 4 s, then quit (for the docs)
   --screenshot-after SECONDS
                      when to save it instead: the demo's STOP is at 50 s, AUTO STOP at 37 s
+  --robot-now        the little robot's eyes (the easter egg) after 1 s of quiet; with
+                     --demo the car is parked
   --ros-args ...     passed to ROS, e.g. --ros-args -p gps_topic:=/localization/gps/fix";
 
 /// When --screenshot saves its picture, unless --screenshot-after says otherwise: once the
 /// data has had time to arrive.
 const SCREENSHOT_AFTER: Duration = Duration::from_secs(4);
+
+/// `--robot-now`: the quiet before the eyes peek.
+const ROBOT_NOW_AFTER: Duration = Duration::from_secs(1);
 
 /// --bench counts from here on: the street map takes a moment to load.
 const BENCH_FROM: Duration = Duration::from_secs(3);
@@ -132,6 +143,7 @@ struct Options {
     bench: Option<Duration>,
     screenshot: Option<PathBuf>,
     screenshot_after: Option<Duration>,
+    robot_now: bool,
 }
 
 impl Options {
@@ -159,6 +171,7 @@ impl Options {
                     let s = it.next().context("--screenshot-after needs seconds")?;
                     opts.screenshot_after = Some(seconds(s)?);
                 }
+                "--robot-now" => opts.robot_now = true,
                 "--streets" => {
                     opts.streets = Some(it.next().context("--streets needs a file")?.clone())
                 }
@@ -227,7 +240,11 @@ fn open_source(
         let now = Instant::now();
         let demo: Box<dyn DataSource> = match config.face {
             Face::Classic => Box::new(Demo::new(now)),
-            Face::Campus => Box::new(FaceDemo::new(now, opts.scene)),
+            // The little robot only shows beside a car that stands.
+            Face::Campus => Box::new(FaceDemo::new(
+                now,
+                opts.scene.or(opts.robot_now.then_some(Scene::Parked)),
+            )),
         };
         return Ok((demo, config));
     }
@@ -294,6 +311,22 @@ fn run(opts: &Options, mut source: Box<dyn DataSource>, config: HudConfig) -> Re
     let mut map = MapState::new(map_config);
     let mut frames: u32 = 0;
     let started = Instant::now();
+    // The little robot (the campus face's): across once at start-up, then its eyes peek
+    // when all is quiet.
+    let mut settings = state.config.easter_egg_settings();
+    if opts.robot_now {
+        settings = EggSettings {
+            on: true,
+            idle_after: ROBOT_NOW_AFTER,
+        };
+    } else if opts.bench.is_some() || opts.screenshot.is_some() {
+        settings.on = false;
+    }
+    let mut egg = EasterEgg::new(settings, started);
+    if !opts.robot_now {
+        egg.drive_across(started);
+    }
+    let mut mouse = rl.get_mouse_position();
 
     while !rl.window_should_close() && !source.has_stopped() {
         let now = Instant::now();
@@ -321,6 +354,13 @@ fn run(opts: &Options, mut source: Box<dyn DataSource>, config: HudConfig) -> Re
             source.press_estop();
             state.estop_pressed();
         }
+        // Any touch at all hides the little robot.
+        let pointer = rl.get_mouse_position();
+        let touched = rl.get_key_pressed().is_some()
+            || rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT)
+            || pointer != mouse;
+        mouse = pointer;
+        let show = egg.update(now, robot_watch(&state, &map, touched, now));
         let label = source.label();
         if let Screen::Campus(face) = &mut screen {
             face.prepare(&rl, &thread, &map);
@@ -328,7 +368,10 @@ fn run(opts: &Options, mut source: Box<dyn DataSource>, config: HudConfig) -> Re
         let mut d = rl.begin_drawing(&thread);
         match &mut screen {
             Screen::Classic(ui) => ui.draw(&mut d, &state, now, label, hover),
-            Screen::Campus(face) => face.draw(&mut d, &state, &map, now, hover),
+            Screen::Campus(face) => {
+                face.draw(&mut d, &state, &map, now, hover);
+                CampusFace::robot(&mut d, theme, show);
+            }
         }
         let width = d.get_screen_width();
         paint::virtual_bar(&mut d, width, state.virtual_things.as_deref());

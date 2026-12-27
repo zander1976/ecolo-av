@@ -70,7 +70,7 @@ blue, global green, AMCL orange, NDT purple). docs/hud.md, "Themes".
 |---|---|
 | [`hud-core`](./crates/hud-core/README.md) | the HUD's logic: no ROS, no raylib |
 | [`map-core`](./crates/map-core/README.md) | the map window's logic: no ROS, no raylib |
-| `crates/hud-app` | binary `hud`: the window (`ui.rs`) and the node (`ros.rs`, feature `ros`); its library: the window's monitor (`window`), drawing with a theme (`paint`: glass, the background) and the campus map's ground (`ground`: the street map's loader `streets.rs`, the illustrated map's shader `card.rs`, the car's arrow), shared with `map`. The campus face: `face.rs`, its pretend news `face_demo.rs` |
+| `crates/hud-app` | binary `hud`: the window (`ui.rs`) and the node (`ros.rs`, feature `ros`); its library: the window's monitor (`window`), drawing with a theme (`paint`: glass, the background) and the campus map's ground (`ground`: the street map's loader `streets.rs`, the illustrated map's shader `card.rs`, the car's arrow), shared with `map`; the little robot's drawing (`robot`), shared by every screen. The campus face: `face.rs`, its pretend news `face_demo.rs` |
 | `crates/map-app` | binary `map`: the same shape, plus place search and the blur behind the glass (`frost.rs`); the map itself is hud-app's `ground` |
 | [`debug-core`](./crates/debug-core/README.md) | the debug HUD's logic: cubes (kept, fading), frames, poses at a stamp, NDT's status and map, the keys, the camera; no ROS, no raylib |
 | `crates/debug-app` | binary `debug_hud`: the window (`ui.rs`, instanced cubes, the seeing screen's top-downs), the node (`ros.rs`), `--demo` |
@@ -108,7 +108,7 @@ blue, global green, AMCL orange, NDT purple). docs/hud.md, "Themes".
 | pub | `estop_topic`: `/safety/estop` (only `true`) | std_msgs/Bool |
 | pub | `heartbeat_topic`: `/hud/heartbeat` (10 Hz while it draws) | std_msgs/UInt64 |
 
-Parameters `stale_after` (1.0 s): a quieter topic shows STALE; `theme` (`initial_d`, `mocha`, `latte`, `calm`; the campus face: `campus`, `campus_dark`); `face` (`campus`, the default; `classic`, the gauge: docs/hud.md, "The campus face").
+Parameters `stale_after` (1.0 s): a quieter topic shows STALE; `theme` (`initial_d`, `mocha`, `latte`, `calm`; the campus face: `campus`, `campus_dark`); `face` (`campus`, the default; `classic`, the gauge: docs/hud.md, "The campus face"); `easter_egg` (true: the little robot drives across at start-up and peeks when all is quiet) and `easter_egg_after` (60 s).
 
 ### Node `map` (topic names from `config/map.yaml`)
 
@@ -132,7 +132,7 @@ Other parameters: `stale_after` (1.0 s), `plan_stale_after` (3.0 s; `plan_kept_f
 (1.0 m), `street_map` (`maps/streets/ottawa.pmtiles`), `places` (`maps/places/ottawa.db`),
 `campus_lanes` (`maps/campus/lanes.yaml`, with `place.yaml` beside it), `campus_osm`
 (`maps/osm/carleton.osm`), `theme` (`campus`), `blur` (true: the map blurred behind the glass), `car_marker`
-(`outline`; `robot`: the car as the little robot, the easter egg).
+(`robot`, the default since 26 Dec: the car as the little robot, on its true outline; `outline`: the plain car).
 
 ### Node `debug_hud` (topic names from `config/debug_hud.yaml`)
 
@@ -452,7 +452,7 @@ the ESP32 NOT TESTED (version 1 frames have no counter); the mux hop reads the s
 | `ros2 launch aav_hud web.launch.py [bind:=0.0.0.0] [port:=8780] [profile:=car] [esp32:=ws://...]`; `pixi run virtualcar` starts it (`web:=false`: without) | the Orin's web page, `aav_web`: open `http://127.0.0.1:8780/` |
 | `pixi run hw-panel [stands:=true] [fullscreen:=true]`; `pixi run hw-panel --demo` | `hw_panel.launch.py` (localhost-only); the panel with a pretend car |
 | `hw_panel --self-test 0.3:8` | for checks: Speed + to 0.3 m/s, GO held 8 s, through the same buttons and rules; prints asked and seen |
-| `map`, `hw_panel`, `debug_hud` `--demo --robot-now` | the little robot (the easter egg) at once, for screenshots (docs/hud.md, "The little robot") |
+| `hud`, `map`, `hw_panel`, `debug_hud` `--demo --robot-now` | the little robot (the easter egg) at once, for screenshots (docs/hud.md, "The little robot") |
 | `hw_panel --demo --page graphs [--esp32 ws://HOST:81/]` | the GRAPHS page with a pretend path (every hop OK); with `--esp32`, the real board's lines instead of the pretend ones |
 | `hw_panel --demo --page measure` | the MEASURE page (speed and distance, the tape, the wheel diameter's check) |
 | `hw_panel --demo --page ladder`; `map --demo --hardware-page --hardware-tab ladder` | the LADDER page with ladder-core's pretend data (nothing runs); without `--demo` it reads `tools/ladder.py` in this repository |
@@ -522,7 +522,7 @@ the ESP32 NOT TESTED (version 1 frames have no counter); the mux hop reads the s
   and their own thread (`nav2_cubes`).
 - Kept cubes age by the clouds' stamps, never the window's clock: when the lidar stops,
   they stop fading (and the lidar row says STALE).
-- The little robot (the easter egg, a tribute to WALL-E) never covers a button, the
+- The little robot (the easter egg, a tribute to WALL-E; on the web page too, `web/robot.js`) never covers a button, the
   e-stop or a line of words, never shows while the car moves or anything warns, and
   hides on any input or change. On the map it sits on the car's true outline and heading.
 

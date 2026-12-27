@@ -20,7 +20,11 @@
 //! Everything comes from two states fed with the same news: the HUD's own, and the map
 //! window's ([`echo`] passes on what both need).
 
-use std::{f64::consts::FRAC_PI_2, time::Instant};
+use std::{
+    f64::consts::FRAC_PI_2,
+    hash::{DefaultHasher, Hash, Hasher},
+    time::Instant,
+};
 
 use hud_core::{
     behaviour,
@@ -28,6 +32,7 @@ use hud_core::{
     format,
     gate::Light,
     health::Health,
+    robot::Watch,
     self_test::Readiness,
     state::{EstopReport, HudState, Update as HudUpdate},
     things::Kind,
@@ -113,6 +118,30 @@ pub fn panel(hud: &HudState, map: &MapState, now: Instant) -> Panel {
     stopped_by(hud, map, now)
         .or_else(|| not_heard(hud, map, now))
         .unwrap_or_else(|| driving(hud, map, now))
+}
+
+/// This frame for the little robot (`hud_core::robot::EasterEgg`): it shows only on a
+/// calm face. Not while the car moves, something holds or worries it, or a part is
+/// silent; and any change of the words hides it. `input`: a key or a touch this frame.
+#[must_use]
+pub fn robot_watch(hud: &HudState, map: &MapState, input: bool, now: Instant) -> Watch {
+    let car = hud.vehicle.unwrap_or_default();
+    let said = panel(hud, map, now);
+    let speaks = |look| matches!(look, Look::Held | Look::Reacting);
+    let alarm = speaks(said.look)
+        || stopped_by(hud, map, now).is_some()
+        || not_heard(hud, map, now).is_some()
+        || !car.faults.is_empty()
+        || hud.sensor_alarm(now).is_some()
+        || hud.no_camera().is_some();
+    let mut words = DefaultHasher::new();
+    (&said.headline, &said.why).hash(&mut words);
+    Watch {
+        input,
+        still: !is_moving(&car),
+        alarm,
+        scene: words.finish(),
+    }
 }
 
 /// What holds the car, or keeps us from knowing: the first thing a person must see to.
@@ -708,6 +737,31 @@ mod tests {
 
     fn says(p: &Panel) -> (Look, &str, &str) {
         (p.look, &p.headline, &p.why)
+    }
+
+    #[test]
+    fn the_robot_waits_for_a_calm_standing_car() {
+        let mut h = Heard::driving();
+        let looks = |h: &Heard, input| robot_watch(&h.hud, &h.map, input, h.now);
+        assert!(!looks(&h, false).still, "the car moves");
+        let standing = VehicleStatus {
+            speed: MetresPerSecond(0.0),
+            ..h.hud.vehicle.expect("driving() heard the car")
+        };
+        h.hear(HudUpdate::Vehicle(standing));
+        let calm = looks(&h, false);
+        assert!(calm.still && !calm.alarm && !calm.input, "{calm:?}");
+        assert!(looks(&h, true).input);
+        // A warning, a lock, a silent car: each keeps it away.
+        h.hear(HudUpdate::Watchdog("WARN: gps STALE".into()));
+        assert!(looks(&h, false).alarm);
+        h.hear(HudUpdate::Watchdog("OK".into()));
+        assert!(!looks(&h, false).alarm);
+        h.locks("nav", "stop_zone 21");
+        let held = looks(&h, false);
+        assert!(held.alarm && held.scene != calm.scene);
+        let nothing = Heard::nothing();
+        assert!(looks(&nothing, false).alarm);
     }
 
     #[test]

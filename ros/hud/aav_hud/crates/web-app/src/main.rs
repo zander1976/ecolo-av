@@ -109,6 +109,8 @@ const RESULTS_JS: &str = include_str!("../web/results.js");
 /// The Health tab (0.9 row 2, step 7), in files of its own: its section and its script.
 const HEALTH_HTML: &str = include_str!("../web/health.html");
 const HEALTH_JS: &str = include_str!("../web/health.js");
+/// The little robot's eyes (the easter egg), a script of its own.
+const ROBOT_JS: &str = include_str!("../web/robot.js");
 
 /// The page as served: the shared look in its three places.
 fn page() -> String {
@@ -118,6 +120,7 @@ fn page() -> String {
         .replacen("/*RESULTS_JS*/", RESULTS_JS, 1)
         .replacen("<!--HEALTH_SECTION-->", HEALTH_HTML.trim_end(), 1)
         .replacen("/*HEALTH_JS*/", HEALTH_JS, 1)
+        .replacen("/*ROBOT_JS*/", ROBOT_JS, 1)
 }
 /// The contract built in: `--contract` reads another.
 const CONTRACT: &str = include_str!("../../../../../../docs/interfaces.yaml");
@@ -2829,6 +2832,7 @@ mod tests {
             "/*RESULTS_JS*/",
             "<!--HEALTH_SECTION-->",
             "/*HEALTH_JS*/",
+            "/*ROBOT_JS*/",
         ] {
             assert!(!page.contains(marker), "{marker} left in");
         }

@@ -866,7 +866,7 @@ fn run(
             };
             let show = egg.update(now, quiet);
             if !busy {
-                panel_app::robot::draw(&mut d, theme, show, &layout.robot_room());
+                hud_app::robot::draw(&mut d, theme, show, layout.robot_room());
             }
             drop(d);
             // The hidden HARDWARE page: no keys, no clicks, no GO; news and the

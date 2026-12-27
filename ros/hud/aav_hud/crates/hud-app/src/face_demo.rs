@@ -9,6 +9,7 @@
 //! | `person` | a person stands on the road: the car slows, stops, waits, they walk off |
 //! | `estop` | the e-stop comes on while driving |
 //! | `silent` | every topic goes quiet after a second |
+//! | `parked` | the car stands, all well: the little robot (only when asked for) |
 //!
 //! The e-stop button stops the pretend car in any scene; a pretend laptop clears it 10 s
 //! later. Nothing here is news about a real car.
@@ -80,14 +81,17 @@ pub enum Scene {
     EStop,
     /// No news at all.
     Silent,
+    /// Standing, all well: where the little robot shows. Not in the round of scenes.
+    Parked,
 }
 
 impl Scene {
-    const ALL: [(&'static str, Self); 4] = [
+    const ALL: [(&'static str, Self); 5] = [
         ("drive", Self::Drive),
         ("person", Self::Person),
         ("estop", Self::EStop),
         ("silent", Self::Silent),
+        ("parked", Self::Parked),
     ];
 
     fn lasts(self) -> Duration {
@@ -96,7 +100,17 @@ impl Scene {
             Self::Person => 24,
             Self::EStop => 9,
             Self::Silent => 8,
+            Self::Parked => 3600,
         })
+    }
+
+    /// The car's speed as the scene begins.
+    fn speed(self) -> f64 {
+        if self == Self::Parked {
+            0.0
+        } else {
+            CRUISE
+        }
     }
 
     fn next(self) -> Self {
@@ -104,7 +118,7 @@ impl Scene {
             Self::Drive => Self::Person,
             Self::Person => Self::EStop,
             Self::EStop => Self::Silent,
-            Self::Silent => Self::Drive,
+            Self::Silent | Self::Parked => Self::Drive,
         }
     }
 }
@@ -117,7 +131,9 @@ impl FromStr for Scene {
             .into_iter()
             .find(|(name, _)| *name == s)
             .map(|(_, scene)| scene)
-            .ok_or_else(|| anyhow::anyhow!("--scene: drive, person, estop or silent, not {s:?}"))
+            .ok_or_else(|| {
+                anyhow::anyhow!("--scene: drive, person, estop, silent or parked, not {s:?}")
+            })
     }
 }
 
@@ -141,13 +157,14 @@ pub struct FaceDemo {
 impl FaceDemo {
     /// A demo that starts now: every scene in turn, or only one.
     pub fn new(now: Instant, only: Option<Scene>) -> Self {
+        let scene = only.unwrap_or(Scene::Drive);
         Self {
-            scene: only.unwrap_or(Scene::Drive),
+            scene,
             only,
             since: now,
             last: now.checked_sub(TICK).unwrap_or(now),
             along: START_M,
-            speed: CRUISE,
+            speed: scene.speed(),
             stood: None,
             button: EstopButton::default(),
             pressed: None,
@@ -177,7 +194,7 @@ impl FaceDemo {
             self.scene = self.only.unwrap_or(self.scene.next());
             self.since = now;
             self.along = START_M;
-            self.speed = CRUISE;
+            self.speed = self.scene.speed();
             self.stood = None;
         }
         if self
@@ -192,7 +209,7 @@ impl FaceDemo {
             let room = (Self::stop_at() - self.along).max(0.0);
             ((2.0 * BRAKE * room).sqrt().min(CRUISE), f64::INFINITY)
         } else {
-            (CRUISE, f64::INFINITY)
+            (self.scene.speed(), f64::INFINITY)
         };
         self.speed = if target < self.speed {
             (self.speed - brake * dt).max(target)

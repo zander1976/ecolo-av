@@ -30,8 +30,10 @@ use hud_app::{
         STREET_CREDIT,
     },
     paint::{self, ToColor},
+    robot::{self, Free},
 };
 use hud_core::{
+    robot::{peek_width, Show},
     state::{Alarm, HudState},
     theme::{FaceColours, Illustrated, Pill, Rgba, StreetColours, Theme},
     things::Kind,
@@ -56,6 +58,11 @@ const DESIGN: (f32, f32) = (1800.0, 1150.0);
 const CAR_DOWN: f32 = 0.7;
 /// A column's margin, and the gap between its cards.
 const MARGIN: f32 = 30.0;
+/// The map's credit and the gap round it, along the bottom: the robot stays above it.
+const CREDIT_ROOM: f32 = 45.0;
+/// The little robot's height driving across, and its peeking eyes'.
+const ROBOT_LANE: f32 = 100.0;
+const ROBOT_EYES: f32 = 110.0;
 /// The letters loaded from the font: ASCII, and the street map's credit.
 const GLYPHS: &str = concat!(
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`",
@@ -99,6 +106,23 @@ impl Layout {
             estop: right(104.0, 456.0),
             next: right(590.0, 210.0),
             going: right(826.0, 290.0),
+        }
+    }
+
+    /// The little robot's room: along the bottom between the two columns, above the map's
+    /// credit, which stays readable.
+    fn robot_room(&self) -> Free {
+        let u = self.u;
+        let left = self.gauges.x + self.gauges.width + MARGIN * u;
+        let right = self.going.x - MARGIN * u;
+        let bottom = self.ground.y + self.ground.height - CREDIT_ROOM * u;
+        let strip = |high: f32| {
+            let need = peek_width(f64::from(high)) as f32;
+            (right - left > need).then(|| Rectangle::new(left, bottom - high, right - left, high))
+        };
+        Free {
+            lane: strip(ROBOT_LANE * u),
+            corner: strip(ROBOT_EYES * u),
         }
     }
 
@@ -242,6 +266,12 @@ impl CampusFace {
         let place = self.place.as_ref().and_then(|(_, name)| name.as_deref());
         let going = face::going_to(map, place, now);
         tile(&mut p, layout.going, "GOING TO", &going);
+    }
+
+    /// The little robot (the easter egg), on a calm face: over the ground, beside nothing.
+    pub fn robot(d: &mut RaylibDrawHandle, theme: &Theme, show: Show) {
+        let layout = Layout::new(d.get_screen_width(), d.get_screen_height());
+        robot::draw(d, theme, show, layout.robot_room());
     }
 
     /// The campus, the line on the road, what is near, the car.
@@ -680,5 +710,37 @@ impl<D: RaylibDraw> Painter<'_, D> {
         let t = (thick * self.u).max(1.0);
         paint::rounded(self.d, r, radius * self.u, edge);
         paint::rounded(self.d, grown(r, -t), radius * self.u - t, fill);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_robot_has_room_that_covers_nothing() {
+        for (w, h) in [(1280, 720), (1920, 1080), (1800, 1150)] {
+            let layout = Layout::new(w, h);
+            let free = layout.robot_room();
+            let cards = [
+                layout.speed,
+                layout.state,
+                layout.gauges,
+                layout.estop,
+                layout.next,
+                layout.going,
+            ];
+            let vp = layout.viewport();
+            let car = (vp.y + vp.height / 2.0) as f32;
+            let credit = h as f32 - 37.0 * layout.u;
+            for r in [free.lane.expect("a lane"), free.corner.expect("a corner")] {
+                assert!(
+                    cards.iter().all(|c| !c.check_collision_recs(r)),
+                    "{w} x {h}"
+                );
+                assert!(r.y > car + 40.0 * layout.u, "below the car");
+                assert!(r.y + r.height <= credit, "above the map's credit");
+            }
+        }
     }
 }

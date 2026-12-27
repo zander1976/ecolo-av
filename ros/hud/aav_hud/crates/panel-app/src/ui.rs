@@ -322,14 +322,9 @@ pub struct Frame<'a> {
     pub controls: Controls,
 }
 
-/// The little robot's room (the easter egg): where nothing else is drawn this frame.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Room {
-    /// A band across the window under everything but the keys line: where it drives.
-    pub lane: Option<Rectangle>,
-    /// A box on the bottom edge, right of every word: where its eyes peek.
-    pub corner: Option<Rectangle>,
-}
+/// The little robot's room (the easter egg): the lane under everything but the keys line,
+/// the corner right of every word.
+pub use hud_app::robot::Free as Room;
 
 /// The corner's height at most, and at least.
 const CORNER_H: f32 = 130.0;
@@ -339,35 +334,40 @@ const LANE_MIN_H: f32 = 28.0;
 /// Space kept round the robot.
 const ROOM_GAP: f32 = 16.0;
 
-impl Room {
-    /// `content_end`: the lowest y anything but the keys line reaches. `keys_end`: the
-    /// keys line's right end. `words`: other things near the bottom, as (top, bottom,
-    /// right end).
-    pub fn new(w: f32, h: f32, content_end: f32, keys_end: f32, words: &[(f32, f32, f32)]) -> Self {
-        let lane_top = content_end + 4.0;
-        let lane =
-            (h - lane_top >= LANE_MIN_H).then(|| Rectangle::new(0.0, lane_top, w, h - lane_top));
-        let keys = (h - 30.0, h, keys_end);
-        let mut corner = None;
-        let mut top = h - CORNER_H;
-        while h - top >= CORNER_MIN_H {
-            let x0 = words
-                .iter()
-                .chain([&keys])
-                .filter(|(t, b, _)| *b > top && *t < h)
-                .map(|&(_, _, right)| right)
-                .fold(0.0, f32::max)
-                + ROOM_GAP;
-            let width = w - MARGIN - x0;
-            let need = hud_core::robot::peek_width(f64::from(h - top)) as f32;
-            if width >= need {
-                corner = Some(Rectangle::new(x0, top, width, h - top));
-                break;
-            }
-            top += 8.0;
+/// The room a page leaves.
+///
+/// `content_end`: the lowest y anything but the keys line reaches. `keys_end`: the
+/// keys line's right end. `words`: other things near the bottom, as (top, bottom,
+/// right end).
+pub(crate) fn room_left(
+    w: f32,
+    h: f32,
+    content_end: f32,
+    keys_end: f32,
+    words: &[(f32, f32, f32)],
+) -> Room {
+    let lane_top = content_end + 4.0;
+    let lane = (h - lane_top >= LANE_MIN_H).then(|| Rectangle::new(0.0, lane_top, w, h - lane_top));
+    let keys = (h - 30.0, h, keys_end);
+    let mut corner = None;
+    let mut top = h - CORNER_H;
+    while h - top >= CORNER_MIN_H {
+        let x0 = words
+            .iter()
+            .chain([&keys])
+            .filter(|(t, b, _)| *b > top && *t < h)
+            .map(|&(_, _, right)| right)
+            .fold(0.0, f32::max)
+            + ROOM_GAP;
+        let width = w - MARGIN - x0;
+        let need = hud_core::robot::peek_width(f64::from(h - top)) as f32;
+        if width >= need {
+            corner = Some(Rectangle::new(x0, top, width, h - top));
+            break;
         }
-        Self { lane, corner }
+        top += 8.0;
     }
+    Room { lane, corner }
 }
 
 pub struct Ui {
@@ -622,7 +622,7 @@ impl Ui {
         let keys_end = MARGIN + self.font.measure(&keys, 15.0);
         // The last row's words end 24 px under its top.
         let words_end = y - row_h + 24.0;
-        Room::new(w, h, words_end, keys_end, &words)
+        room_left(w, h, words_end, keys_end, &words)
     }
 
     /// One line: what the buttons are doing, or why not.
@@ -822,7 +822,7 @@ mod tests {
                 (y, y + 30.0, 700.0)
             })
             .collect();
-        let room = Room::new(1280.0, 860.0, 824.0, 800.0, &rows);
+        let room = room_left(1280.0, 860.0, 824.0, 800.0, &rows);
         let corner = room.corner.expect("room right of the words");
         assert!(corner.x >= 800.0 + ROOM_GAP);
         assert!(corner.x + corner.width <= 1280.0 - MARGIN);
@@ -835,7 +835,7 @@ mod tests {
         assert!(lane.y >= 824.0);
         // Words right across: no corner; no space under them: no lane.
         let wide = [(700.0, 860.0, 1280.0)];
-        let room = Room::new(1280.0, 860.0, 850.0, 800.0, &wide);
+        let room = room_left(1280.0, 860.0, 850.0, 800.0, &wide);
         assert_eq!(room.corner, None);
         assert_eq!(room.lane, None);
         // The E-STOP and five tabs, then each page's own.

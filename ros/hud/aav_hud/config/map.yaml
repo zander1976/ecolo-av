@@ -24,7 +24,7 @@ map:
     arrive_within: 1.0                        # m: the car this close to the goal = ARRIVED (Nav2's own is 0.5)
     theme: campus                             # the colours: campus (the map as a bright 2.5D campus map, white panels; this window's default), campus_dark (the same at night), initial_d (black, white, Carleton red; the other screens' default, for the night), mocha (dark), latte (light)
     blur: true                                # frosted glass: the map blurred behind the boxes over it (false: see-through only)
-    car_marker: outline                       # the car: outline (to scale, with an arrow) or robot (the little robot, an easter egg; the same true outline)
+    car_marker: robot                         # the car: robot (the little robot, on the car's true outline; the default since 26 Dec, Ben: "I love cute things") or outline (to scale, with an arrow). R swaps them
     # The street map under Nav2's map (pixi run get street-map). A path relative to the
     # folder the window starts in (pixi starts it in the repo); missing = no streets.
     street_map: maps/streets/ottawa.pmtiles

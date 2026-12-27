@@ -70,10 +70,7 @@ use debug_core::{
     state::DebugState,
 };
 use hud_app::window;
-use hud_core::{
-    robot::{EasterEgg, Show},
-    screen::Monitor,
-};
+use hud_core::{robot::EasterEgg, screen::Monitor};
 use map_core::car::CarShape;
 use raylib::prelude::*;
 
@@ -368,9 +365,8 @@ fn run(
         let show = egg.update(now, easter_egg::watch(&state, touched, now));
         let mut d = rl.begin_drawing(&thread);
         let corner = ui.draw(&mut d, &state, &frame);
-        if let (Show::Peek(pose), Some(r)) = (show, corner) {
-            robot::peek(&mut d, config.theme.theme(), r, pose);
-        }
+        let free = hud_app::robot::Free { lane: None, corner };
+        hud_app::robot::draw(&mut d, config.theme.theme(), show, free);
         drop(d);
 
         if let Some(n) = opts.bench_cubes {

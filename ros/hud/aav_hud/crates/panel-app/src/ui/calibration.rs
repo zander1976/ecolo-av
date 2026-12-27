@@ -23,7 +23,7 @@ use panel_core::{
 };
 use raylib::prelude::*;
 
-use super::{fit, wrap, Button, Frame, Room, Ui, MARGIN};
+use super::{fit, room_left, wrap, Button, Frame, Room, Ui, MARGIN};
 
 const ROW1: f32 = 262.0;
 const ROW_H: f32 = 62.0;
@@ -229,7 +229,7 @@ impl Ui {
             (SECTION_Y, left_end, MARGIN + col_w),
             (SECTION_Y, right_end, w - MARGIN),
         ];
-        Room::new(w, h, left_end.max(right_end), keys_end, &words)
+        room_left(w, h, left_end.max(right_end), keys_end, &words)
     }
 
     /// The counts as a bar, with the steering's left on the screen's left: the jog

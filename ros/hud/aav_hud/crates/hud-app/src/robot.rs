@@ -1,33 +1,41 @@
 //! Draws the little robot (the easter egg; hud-core's `robot`): its eyes peeking over
-//! the bottom edge, or the robot driving across the bottom lane. Only inside the room
-//! the page left free ([`Room`]), clipped to it.
+//! the bottom edge, or the robot driving across the bottom lane. Every screen's: only
+//! inside the room the screen left free, clipped to it.
 
-use hud_app::paint::ToColor;
 use hud_core::{
     robot::{self, Form, PeekPose, Piece, Show, Strip, Xy},
     theme::{RobotColours, Theme},
 };
 use raylib::prelude::*;
 
-use crate::ui::Room;
+use crate::paint::ToColor;
 
 /// The tallest the robot drives, in pixels.
 const DRIVE_H: f32 = 110.0;
 /// Shorter than this, it doesn't drive (the lane is too thin).
 const DRIVE_MIN_H: f32 = 20.0;
 
-/// Draws what `show` says, in `room`.
-pub fn draw(d: &mut RaylibDrawHandle, theme: &Theme, show: Show, room: &Room) {
+/// Where nothing else is drawn this frame: the robot's room.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Free {
+    /// A band across the window: where it drives.
+    pub lane: Option<Rectangle>,
+    /// A box on the bottom edge: where its eyes peek.
+    pub corner: Option<Rectangle>,
+}
+
+/// Draws what `show` says, in the room left `free`.
+pub fn draw(d: &mut RaylibDrawHandle, theme: &Theme, show: Show, free: Free) {
     let colours = theme.robot();
     match show {
         Show::Nothing => {}
         Show::Peek(pose) => {
-            if let Some(r) = room.corner {
+            if let Some(r) = free.corner {
                 peek(d, &colours, r, pose);
             }
         }
         Show::Drive { progress } => {
-            if let Some(r) = room.lane {
+            if let Some(r) = free.lane {
                 drive(d, &colours, r, progress);
             }
         }

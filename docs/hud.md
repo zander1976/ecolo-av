@@ -32,7 +32,7 @@ pretend data fills them too.
 `pixi run dev-window --page plots` (or `events`, `diagnostics`, `car`) starts on one.
 Pictures and the details: [the window's README](../ros/view/aav_dev_window/README.md#plots-events-diagnostics-car-and-the-radar-28-nov).
 
-An easter egg hides in three of them: [the little robot](#the-little-robot-easter-egg).
+An easter egg lives in all of them: [the little robot](#the-little-robot-easter-egg).
 
 **Two screens for testing (Ben, 29 Oct evening):** "one screen just to test all the
 sensors and operate all the actuators and another screen to show off the voxels". The
@@ -1129,8 +1129,8 @@ The 3D view, in both layouts:
 | Panel, NDT: TRACKING / WAITING / LOST, score per point, ms per match; or "no NDT map at ...: make it with pixi run ndt-map drive" | `/localization/ndt/status` | - |
 | Keys, bottom left: each key and its layer's state (key H hides them) | - | - |
 
-It publishes nothing. Its one call: key 1 asks aav_track's parameter service for
-MPC (keys 2-4 did Stanley, LQR and MPC until 26 Nov), in the simulator only (the design's D3: never an actuator).
+It publishes nothing and calls nothing. (Keys 1-4 swapped the simulator's follower until
+3 Dec, when `aav_track` went.)
 
 ### How the cubes are placed
 
@@ -1173,10 +1173,7 @@ pixi run build && pixi run debug-hud    # the node alone, beside a running sim
 
 `demo --debug` is `demo` with `amcl:=true`, on the default stack (ours), so AMCL has
 something to show; and `ndt:=true` too when `maps/ndt/test_lot.pcd` is there. No map yet:
-`pixi run ndt-map drive` once (about 6 min, headless; the map stays out of git). To swap a
-tracker live, start it with one of `aav_track`'s, forward only:
-`pixi run demo --debug tracker:=mpc_full reversing:=false`; then key 1 (MPC), or
-`ros2 param set /track tracker mpc_lag` (sim only, both ways).
+`pixi run ndt-map drive` once (about 6 min, headless; the map stays out of git).
 
 ### How it's built
 
@@ -1452,17 +1449,23 @@ MacBook, 25 Nov, pretend data only. Not yet run against the real tool from this 
 
 ## The little robot (easter egg)
 
-A small robot hides in three of the screens (and on the map, as the car): a boxy body on two tank treads, a neck,
+A small robot lives in every screen in the car, on the web page, and on the map as the car: a boxy body on two tank treads, a neck,
 and two big round eyes. **A tribute to WALL-E** (Ben, 1 Nov: "a huge fan of wall-e and
 his round eyes"). It is our own drawing, made only of shapes, so it takes the theme's
 colours and grows with the window. No picture files.
+
+Ben, 26 Dec: "I still want that stuff. I love cute things." So it is the map's car by default,
+and its eyes came to the in-car HUD and the web page. No clean-up takes it out.
 
 ### Where it shows
 
 | Screen | What it does | When |
 |---|---|---|
-| Map window | the car **is** the robot, from above, a little tilted; its treads roll as it drives | the **R** key, or `car_marker: robot` (off by default) |
+| Map window | the car **is** the robot, from above, a little tilted; its treads roll as it drives | always (`car_marker: robot`, the default since 26 Dec); the **R** key swaps to the plain car |
 | Map window | it peeks over the bottom edge, or rolls along it at start-up | as on the hardware panel: 60 s quiet, the car still; never with a card, the search or the debug page open |
+| In-car HUD (the campus face) | it drives across the bottom, above the map's credit | at start-up, once all is well and the car stands |
+| In-car HUD (the campus face) | its eyes peek between the two columns of cards | 60 s with no touch, nothing changing, the car still |
+| Web page | its eyes peek over the bottom of the side bar | 60 s with no touch, the car still; on a wide screen (a phone has no room) |
 | Hardware panel | its eyes peek over the bottom edge, look left and right, and blink | 60 s with no input, nothing changing, the car still |
 | Hardware panel | it drives across the bottom, under the page | at start-up, and when a lock-to-lock check PASSES |
 | Debug screen | its eyes peek over the bottom of the 3D view | 60 s with no input, nothing changing, the car still |
@@ -1489,7 +1492,9 @@ colours and grows with the window. No picture files.
 
 | Screen | Setting | Default |
 |---|---|---|
-| Map window | `car_marker: robot` or `outline` in `config/map.yaml` (or `-p car_marker:=robot`) | `outline` |
+| Map window | `car_marker: robot` or `outline` in `config/map.yaml` (or `-p car_marker:=outline`) | `robot` |
+| In-car HUD | `easter_egg: false` in `config/hud.yaml`; `easter_egg_after` (s) | on, 60 s |
+| Web page | `?robot=off` in the address (`?robot=now`: at once, for a look) | on, 60 s |
 | Hardware panel | `easter_egg: false` in `config/hw_panel.yaml`; `easter_egg_after` (s) | on, 60 s |
 | Debug screen | `easter_egg: false` in `config/debug_hud.yaml`; `easter_egg_after` (s) | on, 60 s |
 
@@ -1497,6 +1502,7 @@ For screenshots, `--robot-now` shows it at once (the debug demo parks its car):
 
 ```sh
 pixi run map --demo --robot-now --zoom 70 --screenshot $PWD/docs/img/robot-map.png
+pixi run hud --demo --robot-now --screenshot $PWD/docs/img/robot-hud.png --screenshot-after 8
 pixi run hw-panel --demo --robot-now --screenshot $PWD/docs/img/robot-eyes-panel.png --after 12
 pixi run hw-panel --demo --cal-self-test --screenshot $PWD/docs/img/robot-driving.png --after 71
 pixi run debug-hud --demo --robot-now --screenshot $PWD/docs/img/robot-eyes-debug.png --after 8
@@ -1510,10 +1516,8 @@ pixi run debug-hud --demo --robot-now --screenshot $PWD/docs/img/robot-eyes-debu
 | Its colours (`Theme::robot()`: an amber body, grey treads, dark glass) | `hud-core/src/theme.rs` |
 | The map's robot on the car's outline (`car_marker`) | `map-core/src/robot.rs`, unit tests |
 | Still? A warning? Did the screen change? | `panel-core/src/easter_egg.rs`, `debug-core/src/easter_egg.rs`, unit tests |
-| Drawing it | `map-app/src/ui.rs`, `panel-app/src/robot.rs`, `debug-app/src/robot.rs` |
-
-Not yet on the in-car HUD: it is being restyled (the Initial D look); the eyes go there
-after that lands.
+| Still? A warning? on the HUD and the web page | `map-core/src/face.rs` (`robot_watch`), `web-app/src/snapshot.rs` (`calm`, the panel's rule), unit tests |
+| Drawing it | `hud-app/src/robot.rs` (every raylib screen), `map-app/src/ui.rs` (the map's car), `web-app/web/robot.js` (the page; `tools/tests/test_web_robot.py`) |
 
 ## The place database
 

@@ -25,6 +25,26 @@ use crate::{
 /// Slower than this (m/s) is standing still.
 pub const STILL: f64 = 0.05;
 
+/// The car stands, as far as anyone has said. A NaN speed is unknown: not still (no
+/// status, or a quiet one, is no news).
+#[must_use]
+pub fn stands(state: &PanelState, now: Instant) -> bool {
+    match state.speed(now) {
+        Speed::Measured(v) => v.abs() < STILL,
+        Speed::Unknown(SpeedUnknown::NotANumber) => false,
+        Speed::Unknown(SpeedUnknown::Never | SpeedUnknown::Stale) => true,
+    }
+}
+
+/// An e-stop, a sensor gone quiet, or the geofence's hold. The web page's rule too.
+#[must_use]
+pub fn warns(state: &PanelState, now: Instant) -> bool {
+    let stale = Row::SENSORS
+        .into_iter()
+        .any(|row| matches!(state.health(row, now), Health::Stale(_)));
+    state.estop_on() || stale || state.geofence_holds(now)
+}
+
 /// What the panel shows this frame, for the easter egg. `page`: which page (0 = DRIVE),
 /// `input`: a key, a click, the mouse or the wheel this frame.
 #[must_use]
@@ -38,23 +58,12 @@ pub fn watch(
     now: Instant,
 ) -> Watch {
     let sweeping = matches!(cal.mode(), Mode::Sweep(_) | Mode::Ending { .. });
-    // A NaN speed is unknown: not still (no status, or a quiet one, is no news).
-    let still = match state.speed(now) {
-        Speed::Measured(v) => v.abs() < STILL,
-        Speed::Unknown(SpeedUnknown::NotANumber) => false,
-        Speed::Unknown(SpeedUnknown::Never | SpeedUnknown::Stale) => true,
-    } && buttons.asked_speed().abs() < STILL
+    let still = stands(state, now)
+        && buttons.asked_speed().abs() < STILL
         && !buttons.is_driving()
         && !buttons.is_centring()
         && !sweeping;
-    let stale = Row::SENSORS
-        .into_iter()
-        .any(|row| matches!(state.health(row, now), Health::Stale(_)));
-    let alarm = state.estop_on()
-        || stale
-        || buttons.needs_release()
-        || buttons.last_zero().is_some()
-        || state.geofence_holds(now);
+    let alarm = warns(state, now) || buttons.needs_release() || buttons.last_zero().is_some();
     let mut h = DefaultHasher::new();
     page.hash(&mut h);
     state.kind().word().hash(&mut h);

@@ -8,6 +8,7 @@ use std::{collections::HashMap, time::Instant};
 use hud_core::{gps::FixKind, health::Health};
 use panel_core::{
     config::{PanelConfig, Topic},
+    easter_egg,
     graphs::{Channel, Esp32Line, Hop, Line, Point},
     state::{Esp32Link, PanelState, Row as PanelRow},
 };
@@ -29,6 +30,8 @@ pub struct Snapshot {
     /// The e-stop: `/safety/estop`, or the stop `/vehicle/status` reports (a button on the
     /// car, the watchdog). `None` until either is heard.
     pub estop: Option<bool>,
+    /// The car stands and nothing warns: the little robot may show (`web/robot.js`).
+    pub calm: bool,
     /// The Car tab: each sensor and actuator.
     pub rows: Vec<CarRow>,
     /// The Hops tab: each hop's verdict.
@@ -404,6 +407,7 @@ pub fn build(state: &PanelState, ros: Ros, nodes: nodes::Nodes, now: Instant) ->
     Snapshot {
         source: format!("{:?}", state.kind()).to_uppercase(),
         estop: estop(state, now),
+        calm: calm(state, now),
         rows,
         hops,
         graphs,
@@ -424,6 +428,14 @@ fn estop(state: &PanelState, now: Instant) -> Option<bool> {
     } else {
         state.estop
     }
+}
+
+/// The hardware panel's own rule for the little robot (`panel_core::easter_egg`), and the
+/// stop the car itself reports.
+fn calm(state: &PanelState, now: Instant) -> bool {
+    easter_egg::stands(state, now)
+        && !easter_egg::warns(state, now)
+        && estop(state, now) != Some(true)
 }
 
 /// A line's times are sent to the 10 ms (60 s across a graph: about 0.06 s a pixel):
@@ -616,6 +628,44 @@ mod tests {
         let json = serde_json::to_string(&s).expect("serialises");
         assert!(json.contains("\"graphs\""));
         assert!(json.contains("\"delays\":{\"ego_to_mux\":null,\"pi_to_esp32\":null}"));
+    }
+
+    #[test]
+    fn calm_is_a_car_that_stands_with_nothing_wrong() {
+        use hud_core::{
+            units::{Fraction, MetresPerSecond, Radians},
+            vehicle::{Faults, Mode, VehicleStatus},
+        };
+        let now = Instant::now();
+        let status = |speed, estop_active| {
+            Update::Vehicle(VehicleStatus {
+                mode: Mode::from(2),
+                armed: true,
+                estop_active,
+                speed: MetresPerSecond(speed),
+                steering_angle: Radians(0.0),
+                throttle: Fraction::new(0.0),
+                brake: Fraction::new(0.0),
+                faults: Faults(0),
+            })
+        };
+        let mut state = PanelState::new(Duration::from_secs(1));
+        assert!(
+            calm(&state, now),
+            "nothing heard yet: no news, nothing wrong"
+        );
+        for (speed, stop, expected) in [
+            (0.0, false, true),
+            (0.5, false, false),
+            (-0.5, false, false),
+            (f32::NAN, false, false),
+            (0.0, true, false),
+        ] {
+            state.apply(status(speed, stop), now);
+            assert_eq!(calm(&state, now), expected, "{speed} m/s, stop {stop}");
+        }
+        state.apply(status(0.0, false), now);
+        assert!(!calm(&state, now + Duration::from_secs(5)), "gone quiet");
     }
 
     #[test]

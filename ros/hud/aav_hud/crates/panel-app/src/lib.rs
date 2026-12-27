@@ -18,7 +18,6 @@ pub mod cal_script;
 pub mod demo;
 pub mod ladder;
 pub mod page;
-pub mod robot;
 #[cfg(feature = "ros")]
 pub use panel_feed::ros;
 pub mod ros_args;
