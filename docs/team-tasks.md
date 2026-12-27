@@ -5,6 +5,10 @@
 > say "I'm on it", and do the card's steps. Stuck for more than an hour? Ask on the issue.
 > One card at a time; no card needs the whole stack.
 
+**26 December: the software is ready to go on the car.** From here the work is putting it on the
+car, testing it one step at a time, and fixing what the car shows us. Every card below
+was checked against that version.
+
 Jobs anyone on the team can pick up. Each card walks you through it: what to install,
 where the code is, the exact commands, what "done" looks like, and how to tell the team.
 No card needs you to know the whole stack.
@@ -13,12 +17,17 @@ No card needs you to know the whole stack.
   Start here (once, 1 hour) ──▶ How we test ──▶ What hasn't been tested ──▶ pick a track
         │
         ├── a laptop only ────────▶ 8 web page · 9 driving tests · 10 Hall · 11 campus areas
-        │                           13 Rust · 14 docs · 16 map editor · 23 network · 24 messages · 26 start-up
+        │                           13 Rust · 14 docs · 16 map editor · 23 network · 24 messages
+        │                           26 start-up · 27 tests that fail in CI
         ├── two laptops ──────────▶ 6 two virtual cars, one world
-        ├── a sensor on your desk ▶ 1 camera · 2 lidar bake · 3 GPS walk · 4 IMU (already going)
-        └── the car ──────────────▶ 5 Orin · 7 Pis and screens · 15 cameras · 17 first drives
-                                    18 ESP32 link loss · 19 RC takeover · 20 Lab, Hall, Lot
-                                    21 the car's numbers · 22 steering · 25 Orin load · 12 campus drive
+        ├── a sensor on your desk ▶ 1 camera · 2 lidar bake · 3 GPS standing still
+        └── the car ──────────────▶ first: 5 Orin · 7 Pis and screens
+                                    then: 4 IMU · 15 cameras · 17 first drives
+                                    18 ESP32 link loss · 19 RC takeover
+                                    20 Lab, Hall, Lot · 21 the car's numbers
+                                    22 steering · 25 Orin load · 12 campus drive
+
+  Something went wrong on the car? ──▶ "From a problem on the car to a fix", below
 ```
 
 ## Start here
@@ -29,7 +38,7 @@ first download. You need about 30 GB free and a GitHub account with an SSH key.
 | # | Do | You should see |
 |---|---|---|
 | 1 | Mac only: `xcode-select --install` | Apple's git and compiler |
-| 2 | `curl -fsSL https://pixi.sh/install.sh \| sh`, then open a new terminal | `pixi --version` works |
+| 2 | Pixi: the first line below, then open a new terminal | `pixi --version` works |
 | 3 | On GitHub, fork `AAV-2025-2026/ecolo-av`; then clone your fork (below) | a folder `~/ecolo-av` |
 | 4 | `pixi install` | ROS 2 Jazzy and everything else, about 7 GB, inside the repo only |
 | 5 | `pixi run build` | `Summary: ... packages finished`, no `failed` |
@@ -38,6 +47,7 @@ first download. You need about 30 GB free and a GitHub account with an SSH key.
 | 8 | Open <http://localhost:8780> in a browser | the car's web page: every sensor OK |
 
 ```bash
+curl -fsSL https://pixi.sh/install.sh | sh      # then a new terminal
 git clone git@github.com:<you>/ecolo-av.git ~/ecolo-av && cd ~/ecolo-av
 git remote add upstream git@github.com:AAV-2025-2026/ecolo-av.git
 pixi install
@@ -45,6 +55,13 @@ pixi run build
 pixi run doctor
 pixi run virtualcar           # terminal 1; Ctrl-C stops it
 pixi run check virtual        # terminal 2: 0 failed
+```
+
+**Until pull request [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) is merged**,
+the cards need its code, not `main`'s. After the clone, before `pixi install`:
+
+```bash
+git fetch upstream pull/87/head:next-09 && git switch next-09
 ```
 
 No graphics card (a Linux laptop without one): `tools/software_gl.sh pixi run virtualcar`.
@@ -102,12 +119,57 @@ Every card's test has the same five parts. Write them down before you start.
 A test that stops the car when it should is a pass for safety, even if the drive failed.
 Write down every stop and why.
 
+## From a problem on the car to a fix
+
+The car will do things the simulator never did. That is what the car sessions are for. Each
+problem goes the same way, and each step can be a different person:
+
+```text
+ 1 record it ──▶ 2 an issue ──▶ 3 make it happen again ──▶ 4 fix it, with a test ──▶ 5 back on the car
+   (at the car)    (same day)     (a laptop: the bag,          (a pull request)          (the same step
+                                   or the virtual car)                                    again)
+```
+
+| # | Do | How |
+|---|---|---|
+| 1 | **Stop, then keep the evidence** | the web page's **Places** tab: **REC** before you drive, **MARK** when it happens ("turned too early"). Without the page: `pixi run tools/record.sh --lidar <name>`. Write down the time |
+| 2 | **Open an issue the same day** | the four lines below. One problem, one issue. Don't guess the cause in the title |
+| 3 | **Make it happen again** | play the bag on a laptop: `pixi run play <bag>` (it never commands a car). Or the same place and goal in `pixi run virtualcar`; a broken sensor: `pixi run sim-fault` |
+| 4 | **Fix it, with a test that fails without the fix** | find the code in the [code map](codemap.md); the page's **Nodes** tab names the node and its likely cause. Then a pull request ([CONTRIBUTING](../CONTRIBUTING.md)) |
+| 5 | **Try the same step on the car again** | only then is the issue closed |
+
+What to write in the issue:
+
+```text
+What we did:      Lab, step 4, ACCELERATE, on stands
+What we expected: the wheels turn slowly forward
+What happened:    nothing moved; the page's card stayed grey
+Evidence:         bag <name> (where it is), the time, the commit (git log -1 --oneline)
+```
+
+**If it could hurt someone** (it moved when it shouldn't, or didn't stop): the session ends
+there. Tell Ben and the hardware lead the same day. Nobody drives on the ground until it is
+found.
+
+### Problems already known
+
+The team's [open issues](https://github.com/AAV-2025-2026/ecolo-av/issues), as of 26 December:
+
+| Issue | What is left | Who can take it |
+|---|---|---|
+| [#53](https://github.com/AAV-2025-2026/ecolo-av/issues/53) the ESP32's log was scrambled, its tick late | the fix is merged (#64); look at the log on the car once more, then close it | anyone at the car, in card 18 |
+| [#68](https://github.com/AAV-2025-2026/ecolo-av/issues/68) the steering actuator sits off-centre: little left lock | a mechanical fix | the hardware lead; the angles: card 22 |
+| [#77](https://github.com/AAV-2025-2026/ecolo-av/issues/77) two measurements of the lidar's height differ by 20 cm | measure again, two people | taken: ask on the issue |
+| [#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78) two timing tests sometimes fail in CI | find the race, fix the tests | **free**: card 27 |
+
+And what the simulator still shows: [Known issues](release-0.9.md#known-issues). The rest of
+the work, with who can move it: [TODO](../TODO.md).
+
 ## What hasn't been tested yet
 
 Everything below is built, and passes its tests on a laptop or in the simulator, but has
 not been tried where it matters. Pick a row, then its card. From [Status](status.md),
-[Results 0.5](results-0.5.md), the driving tests of 15 Dec (`docs/driving-tests-2026-12-15.md`
-on the branch `testbed`, not yet merged), [TODO.md](../TODO.md) and each `arch-*.md` page's
+[Release 0.9](release-0.9.md), [TODO.md](../TODO.md) and each `arch-*.md` page's
 "What is tested".
 
 | Area | Where it stands | Card |
@@ -117,34 +179,35 @@ on the branch `testbed`, not yet merged), [TODO.md](../TODO.md) and each `arch-*
 | **The real lidar** (VLP-16) through our stack | only a pretend lidar (`tools/fake_vlp16.py`) and Ravensim | 2 |
 | **Perception on real cameras**: the camera Pi's stream and the detector | in Ravensim and on the bench; a laptop camera not yet tried | 1, 15 |
 | Cameras naming a parked car | 3 of 4 runs in Ravensim | 9 |
-| **The map editor** | its logic tested; the editing tools never tried by a person; no real drive | 16 |
+| **The map editor** | its logic tested; every tool still to be tried by a person; no real drive | 16 |
 | **Peer-to-peer across two computers** | two virtual cars on **one** computer only; two laptops on a router or campus WiFi "not measured yet" | 6 |
 | The real car joining the shared world | built, switches off, untested | after 5 and 17 (card 6, part C) |
-| **The Hall bake** | one pass on the virtual car; BAKE with 2+ passes never run; never on the car | 10, then after 5 |
-| **Campus areas ticking ✓** | 1 of 448 areas from one virtual drive; never from a real drive | 11, then 12 |
+| **The Hall bake** | passes recorded on the virtual car; BAKE from 2 or more passes, then driving on it, not seen end to end; never on the car | 10, then after 5 |
+| **Campus areas**, from a drive to ✓ | one virtual drive; never a real one. ✓ now needs a bake and a person's Approve | 11, then 12 |
 | **The navigation group on the Orin** (default since 15 Dec) | Ravensim only | 17 |
-| **The HUD on its screen** (the dash Pi, two monitors) | untested since the 0.5 changes | 7 |
+| **The HUD on its screen** (the dash Pi, two monitors) | the new face, never on the dash | 7 |
 | The trajectory line on the HUD | seen on the web views; no live HUD screenshot | 7, then 17 on the car |
 | **Safari** for the browser views, and the views served by the Orin | Chrome and headless Chromium only | 8, then 5 |
 | **The ESP32 bench route** (the Rust bench page) | the virtual ESP32 only. Flashing and the bench: **needs the hardware lead** | needs hardware lead ([ESP32 bench](esp32-bench.md)); then 20 (Lab) |
 | The ESP32's stop when the link dies, timed on stands | 111-120 ms in QEMU only | 18 (with the hardware lead) |
 | The RC taking the car from the computer | laptop (`rc-pad`) and QEMU; partly at the car | 19 |
 | **RTK** (`aav_ntrip`) | built, off; needs an RTK receiver (the NEO-M9N is not one) and a caster | needs hardware lead (a receiver) |
-| **The voxel map** (`voxel_map:=true`) on real data | Ravensim only; a challenger | after 2 (a real lidar bag) |
-| The real GPS on our stack, outside | the car's own drive logged fixes; our driver and EKF never checked outside | 3 |
-| The real IMU's noise and bias | guessed in the simulator | 4 |
-| **Reverse and back-up on the real car** | Ravensim only; forward-only has no back-up yet | 17 |
+| **The voxel map** (`voxel_map:=true`) on real data | the simulator's default; on the car a challenger, off | after 2 (a real lidar bag) |
+| The real GPS on our stack, outside | a fix in every one of 13,449 readings on the RC drive of 4 Dec; how far it wanders standing still: not measured | 3 |
+| The real IMU | its noise measured (Betsi, 17 Dec, 2 hours); its drift on our stack, with the car's other parts on: not yet | 4 |
+| **Reverse and back-up on the real car** | Ravensim only. It waits 20 s before it backs up | 17 |
+| **Arming**: nothing drives until a person says so (`pixi run arm`) | tests and QEMU; no board yet | 18, 19 |
+| **Passing a parked car** on the road | Ravensim only, and **off on the real car** on purpose ([why](stopping.md)) | later, after 17 |
 | **The stop zone with real sensors** | Ravensim and the bench | 17, 20 |
 | The MPC at walking pace, goals on the lot | Ravensim only | 17 |
-| Driving tests not run yet: the walker course, the parked car, the lot tour, campus routes, the ladder, the oncoming lane, the crowd | not run (15 Dec) | 9 |
-| The walker course with the MPC | 3 of 5: a goal lost to the planner's pose-age limit | 9 (more runs), then a fix (some coding) |
+| Driving in cases nobody wrote down: random people, a car with hidden differences | Ravensim: 10 random people and one hidden car (26 Dec). Every new seed is a new test | 9 |
 | A map of a real place | nobody has driven one yet | 12 |
-| Lot tests, Real; the Lab's Bench cards; the Hall's STRAIGHT and profile | built; never on the car | 20 |
-| The car's numbers: speed-up, braking, top speed, stopping distance | guesses in `vehicle.yaml`; the tests run only in Ravensim | 21 |
+| The Lab's checklist, the Hall's runs, the Test track with real cones | rehearsed in Ravensim; never on the car | 20 |
+| The car's numbers: speed-up, braking, top speed, stopping distance | sizes measured (5 Dec); the driving numbers are guesses in `vehicle.yaml` | 21 |
 | The steering's real ends, centre and angles | guesses copied from the 2025-26 code | 22 |
 | Network traffic on the car's WiFi; the campus costmap's 82 MB/s | October's simulator numbers only | 23 |
 | ROS message rates and delays on the car | Ravensim only | 24 |
-| The Orin's CPU, GPU and memory; the detector on TensorRT | measured on a Mac only | 25 |
+| The Orin's CPU, GPU and memory; the detector on its GPU (TensorRT) | measured on a Mac only | 25 |
 | Start-up time on the car | about 150 s for a virtual car on a Mac; the car never timed | 26 |
 
 ## The tracks: pick an area
@@ -155,15 +218,15 @@ the hardware lead for anything on the car's hardware; Arsh for GitHub, CI and pu
 
 | Track | Owns | Built | Untested | First 3 cards | Read |
 |---|---|---|---|---|---|
-| **Perception** | cameras, the detector, the lidar, voxels, things | the detector (Rust, Core ML), the lidar group, things, the voxel map (challenger) | the real lidar, the car's cameras, TensorRT on the Orin, voxels on real data | 1, 2, 15 | [RavenPerception](arch-perception.md), [Learn: lidar](learn-lidar.md) |
-| **Localization** | the IMU, the GPS, the two EKFs, NDT, AMCL | all of it, in Ravensim; NDT in the EKF | the real IMU and GPS on our stack; NDT on a real map | 4, 3, 10 | [RavenPose](arch-pose.md), [Learn: GPS](learn-gps.md), [Learn: localization](learn-localization.md) |
-| **Planning and control** | the MPC, behaviour, the courses | the navigation group, the MPC (default), courses | anything on the real car; the walker course's lost goals | 9, 21, 17 | [RavenPlan](arch-plan.md), [RavenControl](arch-control.md), [Control, explained](control-explained.md) |
+| **Perception** | cameras, the detector, the lidar, voxels, things | the detector (Rust, Core ML), the lidar group, things, the voxel map | the real lidar, the car's cameras, TensorRT on the Orin, voxels on real data | 1, 2, 15 | [RavenPerception](arch-perception.md), [Learn: lidar](learn-lidar.md) |
+| **Localization** | the IMU, the GPS, the two EKFs, NDT, AMCL | all of it, in Ravensim; the IMU's noise measured | the real GPS standing still; the gyro's drift; NDT on a real map | 3, 4, 10 | [RavenPose](arch-pose.md), [Learn: GPS](learn-gps.md), [Learn: localization](learn-localization.md) |
+| **Planning and control** | the MPC, behaviour, the courses | the navigation group, the MPC, pass or wait, the courses | anything on the real car | 9, 21, 17 | [RavenPlan](arch-plan.md), [RavenControl](arch-control.md), [Control, explained](control-explained.md), [Stopping](stopping.md) |
 | **Safety and firmware** (with the hardware lead) | the ESP32, the RC, the stop zone, the watchdog, the e-stops | the Rust ESP32, the RC rules, the locks | the stop timed on the car; the RC taking over; the stop zone with real sensors | 18, 19, 22 | [RavenSafety](arch-safety.md), [The ESP32's safety rules](esp32-safety.md), [Firmware](firmware.md) |
 | **Car and computers** | the Orin's upgrade, the car kit, the Pis, the network | the car kit (2.2 GB), the setup script | every install on the car | 5, 7, 26 | [Car setup](car-setup.md), [Car install](car-install.md), [After the install](after-install.md) |
-| **Maps and world** | the bakes, the map editor, campus areas, the map joiner | Lab, Hall and Campus pages; the editor; RavenTiles | every bake on real data; the editor by a person; the map joiner (designed, not built) | 2, 16, 11 | [RavenWorld](arch-world.md), [One world](arch-one-world.md), [Maps from drives](maps-from-drives.md) |
-| **Screens** | the web page, the HUD, the views | 9 tabs, the HUD's new face, the views in a browser | Safari; the HUD on the dash's screens | 8, 7, 14 | [RavenView](arch-view.md), [Try the car, the web pages](try-the-car.md#the-web-pages) |
+| **Maps and world** | the bakes, the map editor, campus areas, the map joiner | the Places tab; the editor; RavenTiles; the map joiner's steps 1-7 | every bake on real data; the editor by a person | 2, 16, 11 | [RavenWorld](arch-world.md), [Map tiles](map-tiles.md), [Maps from drives](maps-from-drives.md) |
+| **Screens** | the web page, the HUD, the views | the web page, the HUD's new face, the views in a browser, the little robot | Safari; the HUD on the dash's screens | 8, 7, 14 | [RavenView](arch-view.md), [HUD](hud.md), [Try the car, the web pages](try-the-car.md#the-web-pages) |
 | **Simulation and P2P** | Ravensim, virtual cars, the shared world | up to 4 virtual cars on one computer; the world link | two computers; the real car joining | 6, 9, 11 | [RavenBody](arch-virtual.md), [The real car = the virtual car](arch-real-and-virtual.md), [aav_peer](../ros/sim/aav_peer/README.md) |
-| **Profiling and performance** | network traffic, ROS message rates and delays, the Orin's load, start-up time | the tools: `measure bandwidth`, `measure timing`, `drop-in`, `check` | every number on the car; the campus costmap's 82 MB/s (TODO 320) | 23, 24, 25 (then 26) | [Bandwidth](bandwidth.md), [Load check](load-check-2026-12-13.md) |
+| **Profiling and performance** | network traffic, ROS message rates and delays, the Orin's load, start-up time | the tools: `measure bandwidth`, `measure timing`, `profile`, `latency`, `drop-in` | every number on the car | 23, 24, 25 (then 26) | [Bandwidth](bandwidth.md), [Load check](load-check-2026-12-13.md) |
 
 Code too? Each track also has code to own: the [Code map](codemap.md) lists every package by
 area. Card 13 is a first Rust change for anyone.
@@ -175,16 +238,16 @@ area. Card 13 is a first Rust change for anyone.
 | 1 | [Camera finds a person](#1-camera-finds-a-person) | no coding | 1 h | a laptop, a USB camera (or the laptop's own) |
 | 2 | [Lidar bakes the Lab](#2-lidar-bakes-the-lab) | no coding | 2 h | a Mac, the lidar, a USB-C Ethernet adapter |
 | 3 | [GPS walk outside](#3-gps-walk-outside) | no coding | 2 h | a laptop, a spare GPS board and antenna |
-| 4 | [IMU check](#4-imu-check-already-going) | no coding | 1 h | the IMU |
+| 4 | [IMU on our stack](#4-imu-on-our-stack) | no coding | 30 min | the car on stands, after card 5 |
 | 5 | [The Orin: upgrade, car kit, tests](#5-the-orin-upgrade-car-kit-tests) | some Linux | 1-2 days | the Orin, the lab desktop, the hardware lead |
 | 6 | [Two virtual cars, one world](#6-two-virtual-cars-one-world) | no coding | 2 h | two laptops, one person each |
 | 7 | [The Pis and the dash screens](#7-the-pis-and-the-dash-screens) | some Linux | 1 day | the car's Pis, the hardware lead |
 | 8 | [Web page tour](#8-web-page-tour) | no coding | 1 h | a laptop (a Mac for Safari) |
-| 9 | [Driving tests on the virtual car](#9-driving-tests-on-the-virtual-car) | no coding | 3-6 h (mostly waiting) | a laptop |
+| 9 | [Driving tests on the virtual car](#9-driving-tests-on-the-virtual-car) | no coding | 1 h or a night (mostly waiting) | a laptop |
 | 10 | [Hall learn and bake, virtually](#10-hall-learn-and-bake-virtually) | no coding | 2 h | a laptop |
 | 11 | [Campus areas, virtually](#11-campus-areas-virtually) | no coding | 2 h | a laptop |
 | 12 | [Campus mapping drive](#12-campus-mapping-drive-later) | no coding | half a day | the car (later) |
-| 13 | [First Rust change](#13-first-rust-change) | Rust | 1-3 days | a laptop |
+| 13 | [First Rust change](#13-first-rust-change) | Rust | half a day | a laptop |
 | 14 | [Docs review](#14-docs-review) | no coding | 1 h a page | a laptop |
 | 15 | [The car's cameras](#15-the-cars-cameras) | some Linux | 2 h | the camera Pi, after card 5 |
 | 16 | [Map editor on a virtual drive](#16-map-editor-on-a-virtual-drive) | no coding | 2 h | a laptop |
@@ -198,6 +261,7 @@ area. Card 13 is a first Rust change for anyone.
 | 24 | [ROS messages: rates, delays, sizes](#24-ros-messages-rates-delays-sizes) | no coding | 2 h | a laptop |
 | 25 | [The Orin's CPU, GPU and memory](#25-the-orins-cpu-gpu-and-memory) | some Linux | 2 h | the Orin |
 | 26 | [Start-up time](#26-start-up-time) | no coding | 1 h | a laptop; later the car |
+| 27 | [Tests that fail in CI](#27-tests-that-fail-in-ci) | Python | 1-2 days | a laptop |
 
 **Before you start a card:** open a GitHub issue on `AAV-2025-2026/ecolo-av` with the
 card's name, and assign yourself, so two people don't do the same one.
@@ -217,7 +281,7 @@ card's name, and assign yourself, so two people don't do the same one.
 | | |
 |---|---|
 | **Goal** | the camera and the detector name a person, live, and you measure how fast |
-| **Why** | the car must see people; nobody has tried it with a real person in front of a real camera on a laptop |
+| **Why** | the car must see people. Every laptop, room and person tried makes the numbers more honest |
 | **Suits** | no coding |
 | **Time** | 1 hour |
 | **Needs** | a laptop (a Mac runs the model on Core ML); its own camera, or a USB camera |
@@ -229,15 +293,12 @@ has moved before the box comes). So we count all three: misses, wrong names, and
 from picture to boxes. Pass: a person named in every step, under 100 ms a picture (a target; Ben's MacBook
 measured 37 ms).
 
-`cam-check` and `lab-mac` are on the branch `lab-mac` until it merges into main. Until then,
-switch to it first; its guide is `docs/lab-on-the-mac.md` on that branch.
-
-1. Get the branch: `git fetch origin && git switch lab-mac`, then `pixi run build`.
+1. Get the detector's model, once: `pixi run get models`.
 2. Start it (the laptop's camera is 0, a USB one 1):
 
    ```bash
-   pixi run cam-check               # until lab-mac merges: on that branch
-   pixi run cam-check --camera 1    # until lab-mac merges: a USB camera
+   pixi run cam-check
+   pixi run cam-check --camera 1    # a USB camera
    ```
 
 3. Open <http://localhost:8791>. macOS asks for the camera once: OK.
@@ -260,9 +321,6 @@ switch to it first; its guide is `docs/lab-on-the-mac.md` on that branch.
 | Laptop | Camera | Pictures a second | ms, picture to boxes | Steps passed (1-5) | Missed or wrong names |
 |---|---|---|---|---|---|
 
-Without the branch: `pixi run -e ml detect picture:=<a photo of a person>` runs the
-Python detector on one picture.
-
 ---
 
 ## 2. Lidar bakes the Lab
@@ -270,11 +328,11 @@ Python detector on one picture.
 | | |
 |---|---|
 | **Goal** | map the lab room with the real lidar, bake it, then see a person walk through it |
-| **Why** | a baked room lets the car tell a new thing (a person) from the walls. Tested only with a pretend lidar so far |
+| **Why** | a baked room lets the car tell a new thing (a person) from the walls. Tried once on a Mac (16 Dec); not yet scored |
 | **Suits** | no coding |
 | **Time** | 2 hours |
 | **Needs** | a Mac, the Velodyne lidar on its own 12 V supply, a USB-C Ethernet adapter. **Ask the hardware lead first** before taking the lidar off the car network |
-| **Code** | the launch: `ros/bringup/aav_bringup/launch/lab.launch.py` (on `lab-mac`); the things: `ros/perception/aav_things` |
+| **Code** | the launch: `ros/bringup/aav_bringup/launch/lab.launch.py` ; the things: `ros/perception/aav_things` |
 
 **How we test it.** A bake is a picture of the empty room: every cube the lidar sees when
 nothing moves. Later, any cube that is *not* in the bake is something new (a person). It goes
@@ -288,8 +346,7 @@ empty room gives **no** things and a person gives **one**.
 | "N still" in the hundreds or more | "no cubes came": the lidar isn't reaching the Mac |
 | a person: one pill, within 1 s | a person: no pill (their place was baked in: someone moved during a pass) |
 
-The full guide with pictures is `docs/lab-on-the-mac.md` on the branch `lab-mac` (not yet
-merged). The short version:
+The full guide with pictures: [The Lab on the Mac](lab-on-the-mac.md). The short version:
 
 1. Plug the lidar's Ethernet straight into the Mac. Set the adapter by hand:
    IP `192.168.1.140`, mask `255.255.255.0`, no router. Never with the Orin on the same cable.
@@ -297,8 +354,7 @@ merged). The short version:
 3. Start the Lab:
 
    ```bash
-   git switch lab-mac && pixi run build      # once
-   pixi run lab-mac camera:=1                 # until lab-mac merges: the lidar and a USB camera
+   pixi run lab-mac camera:=1                 # the lidar and a USB camera
    ```
 
 4. Open <http://localhost:8780>, the **Places** tab, then **Lab**. Allow the network and
@@ -321,7 +377,7 @@ On the car instead (the Orin, on stands): [Car day, the Lab page](car-day.md#lab
 | | |
 |---|---|
 | **Goal** | a fix outside, its rate and how much it wanders when it stands still |
-| **Why** | TODO 5.2: nobody has checked the GPS on our stack outside. TODO also wants "a parked GPS report" |
+| **Why** | the car trusts its GPS by a number we chose in the simulator ([why](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). How far the real one wanders, standing still, is not measured |
 | **Suits** | no coding |
 | **Time** | 2 hours, outside |
 | **Needs** | a laptop, a spare NEO-M9N board with its antenna and lead (**the hardware lead's: ask to borrow one**), a USB cable |
@@ -329,7 +385,7 @@ On the car instead (the Orin, on stands): [Car day, the Lab page](car-day.md#lab
 
 **How we test it.** A GPS fix wanders even when it stands still, and more near buildings
 (signals bounce: multipath). The EKF needs to know how much, so we measure the spread over
-2 minutes standing still, in the open and near a building. Pass (targets, to agree with Ben): a fix in under 2 minutes
+10 minutes standing still, in the open and near a building. Pass (targets, to agree with Ben): a fix in under 2 minutes
 outside, about 10 Hz, spread under 3 m in the open.
 
 1. Plug the board into the laptop. Find its port: Linux `ls /dev/ttyACM*`; Mac
@@ -348,7 +404,7 @@ outside, about 10 Hz, spread under 3 m in the open.
    pixi run tools/ros.sh --local ros2 topic echo --once /sensors/gps/fix # status 0 or more = a fix
    ```
 
-4. Record 2 minutes standing still, then a walk round a car park:
+4. Record 10 minutes standing still (it drifts slowly: 2 minutes hides it), then a walk round a car park:
 
    ```bash
    pixi run tools/ros.sh --local ros2 bag record -o bags/gps-parked /sensors/gps/fix
@@ -360,24 +416,32 @@ outside, about 10 Hz, spread under 3 m in the open.
 **Done:** two bags, and the numbers below.
 **Report:** on your issue:
 
-| Where | Time to first fix | Rate (Hz) | Status | Spread parked, 2 min (m) | Notes (buildings, trees) |
+| Where | Time to first fix | Rate (Hz) | Status | Spread parked, 10 min (m) | Notes (buildings, trees) |
 |---|---|---|---|---|---|
 
 Keep the bags (they are big: never in git); say where they are.
 
 ---
 
-## 4. IMU check (already going)
+## 4. IMU on our stack
 
-People are already testing the IMU: **join them, don't start again.** Ask in the team chat
-who has it.
+**Done already:** the sensor's own noise, over 2 hours parked (Betsi, 17 Dec:
+[IMU noise](imu-noise.md)). Don't measure that again. What is left is the short check on the
+car itself.
 
 | | |
 |---|---|
-| **Goal** | 10 minutes of the IMU standing still, to learn its real noise and bias |
-| **Why** | TODO 337: the simulator guesses the IMU's bias, and the guess trips a safety check |
-| **Where** | [Car day A14, row 2](car-day.md#a14-sim-only-12-dec); the sensor: [Learn: sensors, the IMU](learn-sensors.md#5-imu-yahboom-10-axis); the driver: `ros/sensors/aav_imu_yahboom` (Rust) |
-| **Done** | a bag of about 30,000 readings at 50 Hz, nobody touching the car |
+| **Goal** | 10 minutes of the IMU standing still, on our stack, with the car's other parts switched on |
+| **Why** | a gyro that drifts turns the car's heading while it waits: up to 20° wrong for a moment in the simulator ([TODO](../TODO.md#safety-and-driving)). We need the real drift |
+| **Needs** | the car on stands, after card 5; the web page |
+
+**Steps:** the page's **Places → Lab**, the checklist's **IMU STANDING STILL** ([step 9](car-day.md#step-9-the-imu-standing-still)).
+Nobody touches the car. It records, fits and prints the verdict by itself.
+
+**Try it first** on the virtual car: `pixi run lab-sim`.
+
+**Done:** the page's verdict against `imu_yahboom.yaml`. **Report:** its lines and picture on
+your issue, and where the bag is.
 
 ---
 
@@ -386,7 +450,7 @@ who has it.
 | | |
 |---|---|
 | **Goal** | the car's main computer on JetPack 7.2 (Ubuntu 24.04) with our stack, and every check passing |
-| **Why** | TODO 5.1: until then, our stack hasn't run on the real Orin |
+| **Why** | everything at the car waits for this: our stack hasn't run on the real Orin |
 | **Suits** | some Linux (ssh, a terminal) |
 | **Time** | 1-2 days, with the hardware lead |
 | **Needs** | the Orin, the lab desktop (the flashing host), a USB-C data cable, a USB stick, a laptop. **The reflash is the hardware lead's call**: it wipes the Orin |
@@ -405,7 +469,8 @@ who has it.
 
 4. **The reflash** (with the hardware lead): [Car setup, step 6](car-setup.md#step-6-the-orin-to-jetpack-72), steps 1-5.
 5. **Install from the stick**: `bash /media/$USER/<stick>/car-kit/car_install.sh --dry-run`,
-   then without `--dry-run` ([Car install](car-install.md)).
+   then without `--dry-run` ([Car install](car-install.md)). It keeps the version before:
+   `car_install.sh --back` goes back to it.
 6. **The tests**: tick every box of [After the install](after-install.md), parts 2 and 3.
 
 **Done:** `bash ~/car-kit/car_setup.sh orin check` with no STOP line, and the After the
@@ -512,21 +577,23 @@ car brakes if it drives at it.
 1. `pixi run virtualcar places:=true`, then open <http://localhost:8780>.
 2. Visit each tab and answer its question:
 
-   | Tab | What it shows | Your question |
+   | On the side | What it shows | Your question |
    |---|---|---|
-   | **Car** | each sensor OK, STALE or NEVER | which sensors does the car have? |
-   | **Hops** | what ROS asked, what the Motor Pi wrote, what the ESP32 got | does the command arrive at each hop? |
-   | **Nodes** | every node running; a red line opens its likely cause | how many nodes run? |
-   | **ROS** | every topic against the contract (`docs/interfaces.yaml`) | any topic missing? |
-   | **Drive** | the hardware panel's buttons | which buttons work on a virtual car? |
-   | **Parts** | which algorithm does each job; swaps on a virtual car | swap the GPS from real to world: what happens? |
-   | **Views** | the world, the lidar, the map in the browser | WebGPU or WebGL2 (the bottom line)? |
-   | **Tests** | the test ladder; Bench, Hall, Lot | which tests are greyed out, and why? |
-   | **Places** | map a place: Lab, Hall, Campus | which places are mapped? |
+   | **Places** (Lab, Hall, Test track, Campus) | each place: map it, watch it, test it, look at the recordings | which steps are greyed out, and does it say why? |
+   | **Drive** | the hardware panel's buttons, and E-STOP | which buttons work on a virtual car? |
+   | **Car** | everything the car senses and does, live | can you find the steering asked for and the steering it got? |
+   | **Tests** | every test run's results; Bench, Hall, Lot | which number got worse last time? |
+   | **System → Nodes** | every node running; a red line opens its likely cause | how many nodes run? |
+   | **System → ROS** | every topic against the contract | any topic missing? |
+   | **System → Hops** | what ROS asked, what the Motor Pi wrote, what the ESP32 got | does the command arrive at each hop? |
+   | **System → Parts** | which algorithm does each job; swaps on a virtual car | swap one: what happens? |
+   | **System → Views** | the world, the lidar and the map in the browser | WebGPU or WebGL2 (the bottom line)? |
 
 3. Break a sensor and watch the page: `pixi run sim-fault gps stop`, then `pixi run sim-fault gps ok`.
 4. **On a Mac, do it all again in Safari.** Nobody has tried Safari yet. The Views tab
    needs the views built once (`pixi run web-views`, a few minutes).
+
+5. Leave it alone and quiet for a minute. Somebody small may look in.
 
 **Done:** every tab visited, in Chrome and Safari, your answers written down.
 **Report:** a PR to [Try the car, the web pages](try-the-car.md#the-web-pages) for anything
@@ -538,36 +605,34 @@ that was unclear or wrong; an issue for anything broken.
 
 | | |
 |---|---|
-| **Goal** | finish the driving tests of 15 Dec: each test's pass rate over several runs |
-| **Why** | the campaign stopped early: the s-course with the MPC passed 5 of 5, the walker course 3 of 5, and seven tests were never run |
+| **Goal** | find a case where the virtual car does the wrong thing, before the real car does |
+| **Why** | the tests we wrote pass. So now the simulator makes up its own: people of any height and speed, sensors with their real noise, a car whose brakes and steering are a little different. Each **seed** (a number) is a new case, and most have never been run |
 | **Suits** | no coding |
-| **Time** | 3-6 hours, mostly waiting (2-7 min a run); one simulator at a time |
-| **Needs** | a laptop |
-| **Read** | the 15 Dec results: `docs/driving-tests-2026-12-15.md` on the branch `testbed` (`git show origin/testbed:docs/driving-tests-2026-12-15.md`); [Results 0.5](results-0.5.md) |
-| **Code** | `tools/course_run.py`; the courses: `tools/courses/` (`s-course`, `s-course-walker`) |
+| **Time** | an hour, or leave it running overnight; one simulator at a time |
+| **Needs** | a laptop; nothing else heavy running |
+| **Read** | [An honest car](simulation.md#an-honest-car-26-dec), [Stopping](stopping.md) |
 
-1. One run, to learn it: `pixi run course s-course`. It prints each gate, then PASSED or
-   NOT PASSED and why. Each run's folder is in `~/aav-tests/courses/`.
-2. The rows not run yet, in this order:
+1. One run, to see how it looks: `pixi run course s-course`. It prints each gate, then PASSED
+   or NOT PASSED and why.
+2. Then pick a row, and run it as often as you like. Each run is different:
 
-   | Test | Command | Runs |
-   |---|---|---|
-   | Walker course, MPC | `pixi run course s-course-walker --follower mpc` | 5 more |
-   | Parked car (the cameras name it?) | `pixi run sim-check --parked-car` | 5 |
-   | Lot tour and campus routes, the MPC | `pixi run measure controllers --trackers mpc --tours lot campus --runs 3` | 3 each |
-   | The test ladder | `pixi run ladder all --sim --headless` | 2 |
-   | The oncoming lane (pass a parked car, a car coming) | `pixi run sim-check --pass-oncoming` | 3 |
-   | The crowd: people walking, two cars sharing a world | `pixi run virtualcars mpc mpc --no-cameras`, then `pixi run crowd s-course-walker` in another terminal | 3 |
+   | Test | Command |
+   |---|---|
+   | People nobody planned: six of them, one run each | `pixi run sim-check --people-drawn 6` |
+   | A car nobody was told about | `AAV_HIDDEN_CAR=draw pixi run sim-check --legs-only --obstacle --plan-around` |
+   | Pass it, or wait behind it (six cases) | `pixi run sim-check --pass-wait` |
+   | The walker course | `pixi run course s-course-walker` |
+   | A parked car, named by the cameras | `pixi run sim-check --parked-car` |
 
-3. A run that fails: keep its folder, and write the last lines it printed.
-4. The same course from the web page: `pixi run virtualcar places:=true`, **Tests**, **Lot**,
-   **Virtual**, pick the course, RUN ([Car day, the Lot page](car-day.md#lot-the-lot-page)).
+3. A `FAIL`? **Keep the seeds it printed**, and run it again with them:
+   `--people-seed <n>`, `AAV_NOISE_SEED=<n>`, `AAV_HIDDEN_CAR=<n>`. A slow or busy laptop fails
+   too: close everything and try again before you report it.
 
-**Done:** each row run its number of times, and the table.
-**Report:** a PR adding your table to [Results 0.5](results-0.5.md):
+**Done:** 20 runs or more, or one failure that happens again with its seed.
+**Report:** on your issue, this table. A failure that repeats gets an issue of its own.
 
-| Test | Follower | Runs | Passed | Gates (median) | Time (median, s) | Closest cone (m) | Why it failed |
-|---|---|---|---|---|---|---|---|
+| Test | Runs | Passed | Seeds that failed | What the line said |
+|---|---|---|---|---|
 
 ---
 
@@ -576,7 +641,7 @@ that was unclear or wrong; an issue for anything broken.
 | | |
 |---|---|
 | **Goal** | the Hall page's LEARN and BAKE work end to end on the virtual car |
-| **Why** | [Results 0.5](results-0.5.md) left it open: "test with two real passes on the virtual car" |
+| **Why** | the real hall comes soon, and nobody has yet gone from the first pass to a car driving on the baked map |
 | **Suits** | no coding |
 | **Time** | 2 hours |
 | **Needs** | a laptop; `pixi install -e slam` once (the baking tool) |
@@ -594,8 +659,8 @@ against its errors", as the NEES: 3 is honest, **2.1 to 4.7** is within 20 %.
 2. **LEARN**, drive slowly 8 m along a road and back (`pixi run keyboard --sim` in another
    terminal), **STOP**. Do it **3 times, both ways**.
 3. **BAKE**. Write down what it says.
-4. If it baked: restart with the hall's maps, as the Car day page says, then the
-   **Tests** tab, **Hall**: where am I, STRAIGHT.
+4. If it baked: restart with the hall's maps, as the Car day page says, then **Tests →
+   Hall**: where am I, STRAIGHT.
 
 **Done:** BAKE says "baked: N still cells", or you know exactly why it refuses.
 **Report:** on your issue: the passes, the bake's lines, NDT's fit, what STRAIGHT did.
@@ -606,24 +671,31 @@ against its errors", as the NEES: 3 is honest, **2.1 to 4.7** is within 20 %.
 
 | | |
 |---|---|
-| **Goal** | drive the virtual campus and watch its areas tick green ✓ |
-| **Why** | the campus is split into 448 areas; one drive ticked 1. How much does one drive map? |
+| **Goal** | take one piece of the virtual campus from a drive to a finished map (✓) |
+| **Why** | the campus is split into 448 areas. The real map will be made this way, one area at a time, by whoever is free |
 | **Suits** | no coding |
 | **Time** | 2 hours |
-| **Needs** | a laptop |
-| **Read** | [One world, the Places bakes](arch-one-world.md#the-places-bakes), [Car day, Campus](car-day.md#campus-record-the-drive) |
+| **Needs** | a laptop; `pixi run campus` once; `pixi install -e slam` once (the map maker) |
+| **Read** | [Car day, Campus](car-day.md#campus-record-the-drive), [the map editor](map-editor.md), [Map tiles](map-tiles.md) |
 
-**How we test it.** An area is ✓ once a drive has covered it well enough to map. A slow
-or missing tick means the drive data doesn't reach the area checker, or the rule is too
-strict. We count ticks against the roads actually driven.
+| Mark | Means |
+|---|---|
+| ✗ | nobody has driven it |
+| ◐ 2 | two drives have covered it |
+| ⏳ | baked; it waits for a person to look and approve |
+| ✓ | in the map |
 
-1. `pixi run virtualcar places:=true`; the page's **Places** tab, **Campus**.
-2. **RECORD THE DRIVE**; send goals round the campus (`pixi run ravensim`, click); **STOP**.
-3. Within 30 s, the areas you drove turn green ✓.
+1. `pixi run virtualcar places:=true`; on the page: **Places → Campus**.
+2. **RECORD THE DRIVE**; send goals along one road and back (`pixi run ravensim`, click); **STOP**.
+   Do it **twice**: a bake needs two drives.
+3. The areas you drove turn ◐ 2. Press **BAKE** on one: it makes a new folder,
+   `maps/campus/chunks-<n>`, and leaves the old one alone.
+4. Open that folder: `pixi run map-edit maps/campus/chunks-<n>`. Look for doubled walls and
+   parked cars; then **Approve**.
 
-**Done:** a drive of 10 minutes or more, and the count of areas ticked.
-**Report:** on your issue: minutes driven, metres driven, areas ticked, any area you drove
-that stayed ✗ (its name).
+**Done:** one area at ✓, or the step where it stopped and what it said.
+**Report:** on your issue: minutes and metres driven, areas at ◐, how long the bake took, and
+any area you drove that stayed ✗ (its name).
 
 ---
 
@@ -632,7 +704,7 @@ that stayed ✗ (its name).
 | | |
 |---|---|
 | **Goal** | drive one campus area with the real car, recording every sensor, then make its map |
-| **Why** | TODO 5.5: the campus map comes from real drives |
+| **Why** | the campus map comes from real drives |
 | **When** | after card 5 and the first drives on our stack (the [test ladder](try-the-car.md#2-the-ladder-from-a-mac-to-the-road)) |
 | **Needs** | the car, a safety driver, the hardware lead's OK |
 | **Read** | [Recording a mapping drive](recording.md), [Maps from drives](maps-from-drives.md) |
@@ -649,34 +721,49 @@ that stayed ✗ (its name).
 
 | | |
 |---|---|
-| **Goal** | the battery monitor's text parser, in Rust, with its tests |
-| **Why** | TODO 265: the battery driver is still Python, and new nodes are Rust. The parser is small and needs no hardware |
-| **Suits** | Rust (or learning it) |
-| **Time** | 1-3 days |
+| **Goal** | one more test for the code that stops the car |
+| **Why** | a tool breaks our safety code on purpose, one small change at a time (a `<` becomes `<=`), and runs the tests. On 26 Dec it made 835 changes, and our tests missed **49**. Each miss is a line nobody would notice breaking |
+| **Suits** | Rust, or learning it: you read a few lines of real code and write one small test |
+| **Time** | half a day for the first one |
 | **Needs** | a laptop |
 | **Read** | [Conventions](conventions.md), CLAUDE.md's "Write each language its own way" |
 
-1. Read the Python: `ros/sensors/aav_battery_victron/aav_battery_victron/VEDirect.py` and
-   its tests `test/test_vedirect.py`.
-2. Read a Rust example of the same shape: `ros/sensors/aav_imu_yahboom/crates/yahboom-protocol`
-   (the device's bytes, no ROS).
-3. Open an issue; ask Ben which folder and name the crate gets (`docs/conventions.md`, the layout).
-4. Write the crate: no ROS, enums not number codes, `Result` not error values, no `unwrap`.
-5. Port every Python test, then run:
+1. Get the tool, once: `pixi run cargo install cargo-mutants --locked`.
+2. Run it on the stop zone, the smallest (under a minute):
 
    ```bash
-   cargo test
-   cargo fmt --check
-   cargo clippy -- -D warnings
+   cd ros/safety/aav_stop_zone
+   pixi run cargo mutants -p stop-zone -o /tmp/mutants
    ```
 
-6. Add your crate's `cargo test` line to `tools/test.sh` (it lists each crate), then
-   `pixi run tools/test.sh`.
-7. A PR. The ROS node around it is the next card, after this one merges.
+   | It says | Means |
+   |---|---|
+   | `caught` | a test failed when the code was broken: good |
+   | `MISSED` | nothing noticed: **pick one of these** |
 
-**Done:** the PR merged, the tests green in CI.
+3. Say on your issue which one you took. Open the file at that line, and ask: what would the
+   car do wrong with that change?
+4. Write a test that fails with the change and passes without it, beside the crate's other
+   tests. Run step 2 again: yours now says `caught`.
+5. Check, then a pull request:
 
-Other small ones: TODO.md, section 6 (screens) and section 10 (docs).
+   ```bash
+   pixi run rust-lint
+   pixi run tools/test.sh
+   ```
+
+| Where the 49 are | Missed |
+|---|---|
+| `safety-core` (`ros/safety/aav_safety`): the geofence, the leash, printing numbers | 37 of 588 |
+| `stop-zone` | 5 of 103 |
+| `self-test-core` (`aav_self_test`) | 5 of 76 |
+| `joy-alive-core` (`aav_joy_alive`) | 2 of 68 |
+
+Some can't be caught, because the change makes no difference. Saying so, and why, counts too.
+The other crates in `ros/safety` don't build under the tool yet: finding out why is a second
+card for whoever likes a puzzle.
+
+**Done:** the pull request merged, one `MISSED` fewer.
 
 ---
 
@@ -775,6 +862,7 @@ a PR to [The map editor](map-editor.md) for anything the page got wrong.
 | **Suits** | no coding; a calm head. Roles: safety driver, e-stop person, laptop person |
 | **Time** | several sessions |
 | **Needs** | the car with our stack (cards 5 and 7), the hardware lead, Ben, the e-stop in a hand, the wheels off the ground first |
+| **First** | the [first-drive checklist](first-drive-checklist.md), every row signed, on stands. No signature, no ground |
 | **Read** | [Try the car, the ladder](try-the-car.md#2-the-ladder-from-a-mac-to-the-road), [Car day A15: car = ours](car-day.md#a15-car-equals-ours), [Every test](tests.md) |
 
 **How we test it.** The ladder climbs one risk at a time: stands (wheels in the air,
@@ -787,11 +875,12 @@ e-stop in a hand, a safety driver on the joystick (it outranks the computer), sp
    what each rung should look like.
 2. **On stands:** `pixi run car-test --stands` (the preflight, every sensor, the steering,
    throttle on free wheels, faults on purpose). One report.
+   Nothing drives until a person arms it: `pixi run arm`, again after every stop.
 3. **A15, on stands:** the stack's checks, one row at a time. The navigation group must be
    running on the Orin (`ros2 node list`).
 4. **The stop zone with real sensors:** a person (or a box) steps in front on stands: the
    car must refuse to go. Never a person in front of a car on the ground.
-5. **On the ground, walking pace** (`max_speed:=0.3`), in an empty lot: a goal ahead, then
+5. **On the ground, walking pace** (0.3 m/s: what the stack starts at), in an empty lot: a goal ahead, then
    one behind (reverse), as [Try the car, step 5](try-the-car.md#step-5-the-car-on-the-ground) says.
 6. Watch the HUD: the trajectory line blue, orange when the car reacts. Take a photo.
 
@@ -901,9 +990,9 @@ test stays greyed out on the page until its place is mapped (card 2, card 10).
 
 | Place | Safety setup | Tests (the Tests tab) | Pass |
 |---|---|---|---|
-| **Lab** | on stands, chocked, e-stop in a hand; WHEELS IN THE AIR pressed | **Bench**: sensors, steering, ACCELERATE (at most 0.3 m/s, 2 s), BRAKE, Monitor | each card PASSED; the throttle's peak at most 0.15 |
+| **Lab** | on stands, chocked, e-stop in a hand; WHEELS IN THE AIR pressed | **Places → Lab**'s checklist, eleven steps ([the list](car-day.md#the-lab-checklist)); at home first: `pixi run lab-sim` | every step ticked; the throttle's peak at most 0.15 |
 | **Hall** | hall cleared, a spotter at each end, a person on the joystick, another at the e-stop, 8 m clear plus 3 m | **Hall**: where am I, STRAIGHT (0.3 m/s, 3-4 s), SPEED UP / HOLD / SLOW DOWN | NDT within 0.1 m/s of 0.5 over the hold's last 2 s; the tape marks agree with NDT |
-| **Lot** | an empty lot, the cones placed by the table, a safety driver, `max_speed:=0.3` first | **Lot**, **Real**: RECORD, drive the gates, STOP | every gate, no cone touched |
+| **Lot** | an empty lot, the cones placed by the table, a safety driver, `max_speed:=0.3` first | the **Test track**, **Real**: RECORD, drive the gates, STOP | every gate, no cone touched |
 
 1. Do the place's test on the virtual car first (`pixi run virtualcar places:=true`, the same tab).
 2. At the car: start as the Car day section for that place says; open `http://aav-orin:8780/#tests`.
@@ -1001,7 +1090,7 @@ drifts). So we measure by hand, with the motor gentle.
 | | |
 |---|---|
 | **Goal** | megabytes a second per topic, and whether the WiFi between the Orin, the Pis and the laptops has room |
-| **Why** | the campus's global costmap alone is 82 MB/s (TODO 320): more than WiFi carries. The page's numbers are from October's simulator |
+| **Why** | the campus's global costmap alone was 82 MB/s (30 Nov): more than WiFi carries. The page's numbers are from October's simulator |
 | **Suits** | no coding |
 | **Time** | 2 hours |
 | **Needs** | a laptop; later, the car's network |
@@ -1065,7 +1154,8 @@ safety parts. The detector is the biggest part; on the Orin it should run on the
 2. On the Orin, the stack running: `tegrastats` (CPU per core, GPU, memory) for 5 minutes,
    parked, then driving on stands.
 3. `nvidia-smi` or `tegrastats`: the GPU busy while the detector runs.
-4. The detector on TensorRT: Ben's branch `detector-test` (in progress: ask Ben first).
+4. The detector on TensorRT: `tools/detector_test.sh orin` ([the detector test](detector-test.md)).
+   It needs the Jetson's own ONNX Runtime first ([the steps](onnx.md#the-jetson-build-jetpack-72-no-download-yet)).
 
 **Pass:** CPU and memory under 50 % (a target). **Report:** a PR adding an "On the Orin" table to the load check page.
 
@@ -1092,6 +1182,33 @@ another. We time the whole, then find the slowest part in the launch log.
 
 **Report:** the three times, the slowest node, on your issue.
 
+---
+
+## 27. Tests that fail in CI
+
+| | |
+|---|---|
+| **Goal** | two tests that pass on a laptop but sometimes fail on GitHub's computers pass every time |
+| **Why** | when one fails, somebody else's finished pull request is thrown out of the merge queue ([#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78)) |
+| **Suits** | Python, and some patience |
+| **Time** | 1-2 days |
+| **Needs** | a laptop |
+| **Code** | `aav_legacy`'s `test_heartbeat_chain.py`, `aav_pose_check`'s `test_pose_check_node.py` ([code map](codemap.md)) |
+
+**How we test it.** The tests are right about the car; they are wrong about time. GitHub's
+computers are slow and shared, so a message comes later than the test expects. The fix is to
+wait **for the thing itself**, never for a number of seconds.
+
+1. Read the issue: it lists each failure and what it said.
+2. Make it fail at home, on a busy laptop: run the package's tests in a loop
+   (`pixi run tools/colcon_test.sh --packages-select aav_pose_check`) while something heavy
+   runs beside it, such as `pixi run build` in another clone.
+3. Find the wait that is too short, or the message sent before anybody listens.
+4. Fix it, then run it 20 times on the busy laptop.
+
+**Pass:** 20 of 20 on a busy laptop. **Not a fix:** a longer timeout alone, a retry, or
+switching the test off. **Report:** a pull request that says `Closes #78`.
+
 ## What is needed to make everything work
 
 The order is Ben's (13 Dec): software first, then the bench, then point to point, then a
@@ -1105,10 +1222,10 @@ test course, then the campus. Record everything along the way.
 
 | Step | Hardware | Software | People | Cards |
 |---|---|---|---|---|
-| Software | laptops | `pixi run test` green; the driving tests | anyone | 8, 9, 13, 14, 23, 24, 26 |
-| Bench | the car on stands, the Orin on JetPack 7.2, the Rust ESP32 | the car kit installed | the hardware lead, Ben, 2-3 of the team | 5, 7, 18, 19, 20 (Lab), 22 |
+| Software | laptops | `pixi run test` green; the driving tests | anyone | 8, 9, 10, 13, 14, 23, 24, 26, 27 |
+| Bench | the car on stands, the Orin on JetPack 7.2, the Rust ESP32 | the car kit installed | the hardware lead, Ben, 2-3 of the team | 5, 7, 4, 18, 19, 20 (Lab), 22 |
 | Point to point | an empty lot, a working GPS | the stack's checks (A15) | safety driver, e-stop person, laptop person | 3, 17, 21 |
-| Test course | cones, a lot | the Lot page | as above, plus a spotter | 9, 20 (Lot) |
+| Test course | cones, a lot | the Test track page | as above, plus a spotter | 9, 20 (Lot) |
 | Campus | the car, a full day | the Places tab, map-area, the map editor | as above | 11, 12, 16 |
 
 ### What blocks it
@@ -1116,7 +1233,7 @@ test course, then the campus. Record everything along the way.
 | Blocker | Who | What it holds up |
 |---|---|---|
 | The Orin's upgrade to JetPack 7.2 (a reflash) | the hardware lead decides when | everything on the car: cards 5, 15, 17, 20, 25 |
-| Flashing the Rust ESP32 for the bench page and the uplink | the hardware lead | the steering read-back, card 18 at the car, the Lab page's steering and pedal cards |
+| Flashing the ESP32 with this version (arming, its own speed limit, full brake) | the hardware lead | cards 18, 19 and 22 at the car, the Lab's steering and pedal steps |
 | An RTK receiver (ZED-F9P or F9R) | the hardware lead | centimetre GPS; `aav_ntrip` waits for it |
 | A wheel speed on the ESP32 (frame version 4) | the hardware lead and the Rust firmware | the ESP32's own speed limit; small speeds that are really small. On stands the front wheel sensors read 0 (TODO 49b) |
 | A shared password vault for the car's logins (Q34) | the team | anyone but Ben logging in to the car |

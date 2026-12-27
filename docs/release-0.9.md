@@ -13,7 +13,7 @@ fixes we need. The simulator's checks found three behaviour bugs that 2,196 unit
 missed; all three are fixed. Next: the car, on stands first.</p></div>
 
 <div class="tiles">
-<div class="tile"><b>2,196</b><span>tests, 0 failures (`pixi run test`)</span></div>
+<div class="tile"><b>2,233</b><span>tests, 0 failures (`pixi run test`)</span></div>
 <div class="tile"><b>0</b><span>Python programs on the car</span></div>
 <div class="tile"><b>8</b><span>upstream rclrs fixes we build (#753 ours)</span></div>
 <div class="tile"><b>0</b><span>runs of the stack on the real car since 0.5</span></div>
@@ -60,6 +60,11 @@ under 6).
 | after the audit fixes (23 Dec, night): `pixi run test` | 2,196 tests, 0 failures, 5 skipped |
 | the same: `sim-check`; `--pass-wait` (6 cases × 1 run); `--parked-car`; `--faults`; `--movers` | 10 of 10; 6 of 6, the person 0.71 m clear; pass; 28 of 28; 22 of 22. Every session's new "nothing touched": pass |
 | the same: `course s-course`, `s-course-walker` (once each; a wall contact now fails a course) | passed, passed |
+| **26 Dec, the final version**: `pixi run test`; `rust-lint` | 2,233 tests, 0 failures, 5 skipped; clean |
+| **26 Dec, on the honest car**, the final build: `sim-check --pass-wait`; `--pass-oncoming-only`; `--behaviour-only`; `course s-course`, `s-course-walker` | 6 of 6; pass; pass; passed, passed |
+| the same: the parked car and plan-around, 6 runs each | 12 of 12 (before the last fix: 6 of 8) |
+| 26 Dec, before the passing fixes (nothing else changed after): kerb, movers, faults, the obstacles in front and behind, the base run, a hidden car | pass |
+| the same: 10 people drawn at random (`--people-seed 3109`, `54185`) | 10 of 10, 0.40 m clear at the closest. Two walked into the car once it stood: the simulator's walkers are blind |
 | `hard-stop --runs 6` | the level body +6.7 % (±2.2) at the peak: good |
 | perception | every thing kept; 0.09-0.27 m off; cars named 100 %, people 1 of 2, cones 0 |
 | the drone and the robot | pass |
@@ -130,13 +135,14 @@ its number: [the list](history/todo-done.md#the-whole-list-as-it-was-on-26-dec-b
 
 ### What the honest simulator found (26 Dec)
 
-All three would have happened on the real car. No older run had shown them.
+They would have happened on the real car too (the last one once it may pass).
 
 | Found | Fixed |
 |---|---|
 | **Normal driving stopped the car.** The car's wheels count 8 pulses a turn, so their speed moves in steps of 0.28 m/s; the wheel check took the steps for a fault | it compares half a window with the next ([how](simulation.md#frozen-wheels)) |
 | **After a wait the car set off crooked**, its heading up to 35° wrong for a few metres: the filter turned the car to explain the GPS's slow drift | it trusts the GPS 3 times less: under 3° for 95 % of the time ([how](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). A long wait with a gyro that drifts can still give 20° for a moment |
 | **A kerb that was gone still held the car**: the costmap kept its own copy of the mark | the kerbs' memory is the only one ([kerbs](kerbs.md#one-memory-not-two-26-dec)) |
+| **Coming back from a pass, the car stopped across the line** for 3-5 s with nothing coming: under 1 m out it took the pass as not begun | a pass begun is finished until the car is back in its lane ([stopping](stopping.md#a-pass-waits-for-the-oncoming-lane-14-dec)) |
 
 ## Run it
 
@@ -162,7 +168,8 @@ All three would have happened on the real car. No older run had shown them.
 
 | Issue | Where it stands |
 |---|---|
-| The oncoming hold waits briefly beside a parked box with nothing coming | a little over-careful, seen on lanes.yaml too |
+| With GPS alone the car's place drifts by about 1 m in the simulator, so it may pass wider than it needs (up to 4 m out, once) | NDT's map holds it better; passing is off on the real car |
+| **Before** it pulls out, the car may wait a moment for a new thing by the road with nothing coming | meant so: unsure = wait (Ben, 19 Dec) |
 | Going round a person keeps 0.68-1.08 m clear; the check asks 0.7 m | 1 fail in 8 runs (23 Dec): a thin margin, not a touch |
 | Behind traffic, a stop-line wait first can leave only 5 s of standing before the car ahead drives off | 1 fail in 8 runs: the check's timing, the car stood |
 | Removing lanes.yaml waits for the cameras' paint, the street maps and the tiles' stops | [TODO](../TODO.md#maps-the-page-the-tools), row 1 |

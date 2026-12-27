@@ -9,8 +9,8 @@ other's bodies only on the same **datum**; a different map hash is only a warnin
 | map_id() | 'campus@3f9a1c2e': the map's name @ the first 8 hex of a sha256 |
 | datum() | (lat, lon): where map (0, 0) is |
 
-The hash is of the RavenTiles layers the car uses (one map format, TODO "How the pieces
-fit"): chunks.yaml, then every layer's file names and sizes, so an edited chunk changes it
+The hash is of the RavenTiles layers the car uses (one map format, docs/map-tiles.md):
+chunks.yaml, then every layer's file names and sizes, so an edited chunk changes it
 without reading every tile. A world with no tiles (test_lot, road) hashes its world file.
 """
 

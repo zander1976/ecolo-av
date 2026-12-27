@@ -112,8 +112,8 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | microcontroller | a small chip that runs one program, no operating system | ESP32, Pico 2 |
 | mock | a pretend sensor or board, for tests | `mock_imu`, `spine_sim` |
 | Motor-Pi | the Raspberry Pi 4 that drives the ESP32 today, over UART | the 2025-26 path |
-| MPC | model-predictive control: each tick, solve for the best next few seconds of steering and speed on a model of the car, then use only the first step. Trials here (`tracker:=mpc`, `mppi`) | `ros/drivers/aav_track`, [Trials](trials.md) |
-| MPPI | Model-predictive path integral: our path follower (since 22 Oct). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](mppi.md)) | [path followers](history/path-followers.md) |
+| MPC | model-predictive control: each tick, solve for the best next few seconds of steering and speed on a model of the car, then use only the first step. **Our path follower** since 13 Dec (`tracker:=mpc`) | [aav_mpc](../ros/control/aav_mpc/README.md) |
+| MPPI | Model-predictive path integral: our path follower until 13 Dec (removed 15 Dec, tag `save/mppi-2026-12-15`). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](mppi.md)) | [path followers](history/path-followers.md) |
 | Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` and `nav2_amcl` | `ros/plan/aav_navigation` |
 | `NavSatFix` | a ROS message: latitude, longitude, altitude | `/sensors/gps/fix` |
 | `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom`, `/localization/gps/odom_ekf` |

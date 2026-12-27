@@ -174,7 +174,7 @@ pub const STEER_FINE: f64 = 0.15;
 /// s: up to this, slower sweeps on the turn-arounds are enough.
 pub const STEER_SWEEPS: f64 = 0.35;
 
-/// The steering's lag against RUN ALL's turn-arounds (TODO "Now: on the car" row 7).
+/// The steering's lag against RUN ALL's turn-arounds (TODO "At the car" row 7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SteerVerdict {
     /// About 0.1 s: nothing to do.
@@ -218,7 +218,7 @@ impl SteerVerdict {
                 "about vehicle.yaml's 0.1 s: RUN ALL's turn-arounds keep up; nothing to do"
             }
             Self::SlowerSweeps => {
-                "slower steering sweeps when turning around (TODO \"Now: on the car\" row 7); the stuck-steering rule stays as it is"
+                "slower steering sweeps when turning around (TODO \"At the car\" row 7); the stuck-steering rule stays as it is"
             }
             Self::Steering => {
                 "too slow for any sweep: the steering itself (the actuator, its gearing or its loop), for the hardware lead"

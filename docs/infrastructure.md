@@ -220,7 +220,7 @@ package. `tools/test.sh` on its own still runs them all.
 | What | How |
 |---|---|
 | No cross-talk | `tools/pytest_plugins/aav_ros_domain.py` gives each pytest run a ROS domain no other process here holds (ROS's `domain_coordinator`, 1 to 100) and sets `ROS_DOMAIN_ID`; a test that picks its own domain takes `AAV_TEST_DOMAIN` first (`tools/tests/test_test_domains.py` checks) |
-| Run alone, after the rest | the tests marked `timing` (`aav_mppi`, which ran alone too, went on 15 Dec), which run or time a tracker on the wall clock (`aav_track`'s planning-time checks, and its node driving a pretend car) |
+| Run alone, after the rest | nothing since 3 Dec: the tests marked `timing` went with `aav_track` (and `aav_mppi`, which ran alone too, on 15 Dec) |
 | One at a time again | `AAV_COLCON_TEST_WORKERS=1 pixi run test` |
 
 **In your fork too.** Turn Actions on once in your fork (its Actions tab, then "I

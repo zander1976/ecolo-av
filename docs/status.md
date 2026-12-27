@@ -117,7 +117,7 @@ Ravensim on a Mac unless the row says so; none of it on the car yet.
 | Check | Result |
 |---|---|
 | `colcon build`, Jazzy | [[works]] on Linux and the Mac: 37 packages on 25 Oct; 51 on 13 Nov; 72 on 18 Nov (counted by `package.xml`), plus two Bevy crates outside colcon |
-| `pixi run test`: build, tests, lint, `colcon test` | [[works]] 23 Dec (0.9, `next-09`, after the audit fixes): 2,196 tests, 0 failures, 5 skipped (fewer than 0.5: the Python twins went). 12 Dec (0.5, the fork's `checks`): 2,374 tests, 0 failures, 8 skipped, 81 packages. 25 Oct: 1110 tests, 0 failures, 4 skipped, 37 packages. 3 Nov (0.2): 1575 tests, 0 failures. 15 Nov: 1934 tests, 0 failures, 6 skipped, 54 packages. CI runs it on Linux (x86_64 and 64-bit ARM) for every pull request and every push to `main` |
+| `pixi run test`: build, tests, lint, `colcon test` | [[works]] 26 Dec (0.9, `next-09`, the version for the car): 2,233 tests, 0 failures, 5 skipped (fewer than 0.5: the Python twins went). 12 Dec (0.5, the fork's `checks`): 2,374 tests, 0 failures, 8 skipped, 81 packages. 25 Oct: 1110 tests, 0 failures, 4 skipped, 37 packages. 3 Nov (0.2): 1575 tests, 0 failures. 15 Nov: 1934 tests, 0 failures, 6 skipped, 54 packages. CI runs it on Linux (x86_64 and 64-bit ARM) for every pull request and every push to `main` |
 | Live graph vs `docs/interfaces.yaml`: turtle, sim, road, replay and bench | [[works]] 0 failures each (sim and road again on 15 Oct, after the topic renaming) |
 | `pixi run bench-check` (`--perception`, `--lane`, `--obstacle`) | [[works]] on `main`, 11 Oct: the default checks, the stop sign, lane keeping and the obstacle |
 | Sim, headless: drive commands (the keyboard's topic) and goals | [[works]] (Ravensim) |

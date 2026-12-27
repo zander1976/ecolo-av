@@ -744,7 +744,7 @@ Also after the fix, all PASS:
 
 ## The things tracker after the fixes (22 Dec)
 
-TODO "Perception" row: ghost pieces off parked cars, a car's box turned 90°, naming. All
+The old TODO's "Perception" row ([todo-done](history/todo-done.md)): ghost pieces off parked cars, a car's box turned 90°, naming. All
 three were fixed 17-19 Dec (above). Read back from the runs since; no new sim run.
 
 ### Where each stands

@@ -29,7 +29,8 @@ moves the car.**
 | after what works today, and what's next | [Status](status.md); the work list is `TODO.md` |
 | after where it's heading | [the digital twin](designs/2026-12-03_digital-twin.md) (built), [world systems](designs/2026-12-12_world-systems.md) (proposed) |
 | after the older releases | [0.4-rc1](history/release-0.4-rc1.md), [0.2 and 0.3](history/release-notes.md) |
-| new to the team | [Your first day](first-day.md), then [Try the car](try-the-car.md), and your card in [Starting points](team.md) |
+| looking for something to do | [Team tasks](team-tasks.md): pick a track, then a card. And [what to do when the car does something wrong](team-tasks.md#from-a-problem-on-the-car-to-a-fix) |
+| new to the team | [Your first day](first-day.md), then [Try the car](try-the-car.md), and your area in [Starting points](team.md) |
 | making a change | [CONTRIBUTING.md](../CONTRIBUTING.md): fork, branch, pull request, merge queue |
 | new to the car, or to ROS | [The car, box by box](learn-car.md), then [A command's journey](learn-journey.md); words in the [Glossary](glossary.md) |
 | a professor, or anyone with a question | [Questions people ask](faq.md) |

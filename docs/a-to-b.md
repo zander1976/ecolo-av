@@ -239,7 +239,7 @@ gives `ekf_global` the heading from the GPS receiver's velocity. The options:
 
 | Option | How | Cost |
 |---|---|---|
-| Park on a marked spot, facing a known way | `start_yaw` from the marks | free; good enough for a demo |
+| Park on a marked spot, facing a known way | `start_yaw` from the marks, and `start_yaw_sigma:=0.05` (known to 3°, not the 18° it assumes) | free; good enough for a demo |
 | Drive a few metres first | ✅ built: `gps_heading`, from the GPS velocity (median 1.6-2.1° off in Gazebo) | a few metres of driving; needs `gps_driver:=ublox` on the car |
 | The receiver's own dead reckoning | the ZED-F9R fused its IMU, wheel ticks and GPS into a heading; the car's NEO-M9N has no IMU (3 Dec) | an RTK and IMU board (ZED-F9R) back on the car |
 | Two GPS antennas | the line between them is the heading | a second receiver |

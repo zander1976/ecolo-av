@@ -10,6 +10,7 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 
 | Who can move it | Section |
 |---|---|
+| anyone, any time | [Team tasks](docs/team-tasks.md): pick a card |
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
 | the hardware lead | [The hardware lead's items](#the-hardware-leads-items) |
@@ -90,6 +91,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | # | What | Status |
 |---|---|---|
 | A30 | Passing on the real car (`go_round:=true`): the car must know how far it sees, and be able to give a pass up. Off until then ([stopping](docs/stopping.md)) | ⬜ |
+| - | The heading as the car sets off after a long wait (30 s and more) with a gyro that drifts: up to 20° wrong for a moment in Ravensim ([why](docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). Measure the real gyro standing (step 5), then learn its offset while the car stands | ⬜ |
 | A22 | `split_gap`: a person beside a long thing seen as a thing. Built, off; try it on recorded clouds | 🟡 |
 | A63 | Recording always on, with the commit and the launch arguments | ⬜ |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
@@ -101,7 +103,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | # | What | Status |
 |---|---|---|
 | A50 | A simulated drive in CI: needs a runner with a GPU (Arsh) | ⬜ |
-| A53 | Mutation tests on the safety cores | ⬜ |
+| A53 | Mutation tests on the safety cores: tried 26 Dec on four crates, 49 of 835 changes missed. Now a card for anyone ([card 13](docs/team-tasks.md#13-first-rust-change)); three crates don't build under the tool yet | 🔧 |
 | A55 | Slopes, the sensors' delay, and the lidar's skew within a sweep | ⬜ |
 
 ### Maps, the page, the tools

@@ -146,7 +146,7 @@ For walls to plan around, start Ravensim with the test lot instead:
 
 | You want to | Read |
 |---|---|
-| Know what to work on | [Starting points](team.md) |
+| Know what to work on | [Team tasks](team-tasks.md): pick a card; [Starting points](team.md): pick an area |
 | Understand the whole stack | [How it fits](how-it-fits.md), then [Infrastructure](infrastructure.md) |
 | Know what each package does | [Packages](history/packages.md) |
 | Write a driver | [Build a driver](howto-driver.md) |

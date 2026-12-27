@@ -960,7 +960,7 @@ STEERING STEPS sends 0.1 m/s (about 3 % throttle: ego turns the wheels only when
 to move) with the steering at 0, +0.2, 0, −0.2, 0, +0.3, −0.3, 0 rad, 2.5 s each. Each run
 is recorded by itself, then `car-fit lag` runs once the car stands still 10 s.
 
-| Lag + dead time | Verdict | Then ([TODO](../TODO.md) "Now: on the car" row 7) |
+| Lag + dead time | Verdict | Then ([TODO](../TODO.md) "At the car" row 7) |
 |---|---|---|
 | about 0.1 s (up to 0.15) | **fine** | nothing to do |
 | 0.15-0.35 s | **slower sweeps** | slower steering sweeps when RUN ALL turns round; the stuck-steering rule stays |
@@ -1002,7 +1002,7 @@ The web page has two tabs for this: **Places** maps a place (Lab, Hall, Campus: 
 bake), **Tests** runs a test there (Bench, Hall, Lot). A test stays greyed out, saying
 why, until its place is mapped. The Hall and Lot notes below give the steps: LEARN and
 BAKE are on Places, Hall; where am I, STRAIGHT and the profile on Tests, Hall; the lots
-on Tests, Lot. Campus: RECORD THE DRIVE, then watch the areas turn green ✓ on the map
+on Tests, Lot. Campus: RECORD THE DRIVE, then watch the areas turn ◐ on the map
 (within 30 s of STOP).
 
 ## Hall · The Hall page, on the ground {#hall-the-hall-page-on-the-ground}
