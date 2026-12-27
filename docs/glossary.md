@@ -116,7 +116,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | MPPI | Model-predictive path integral: our path follower (since 22 Oct). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](mppi.md)) | [path followers](history/path-followers.md) |
 | Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` and `nav2_amcl` | `ros/plan/aav_navigation` |
 | `NavSatFix` | a ROS message: latitude, longitude, altitude | `/sensors/gps/fix` |
-| `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom` |
+| `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom`, `/localization/gps/odom_ekf` |
 | NDT | Normal Distributions Transform: finds where the car is by matching the lidar's cloud to a saved lidar map. Our own, in Rust; a trial (`ndt:=true`), never TF | `ros/pose/aav_ndt`, [the design](designs/2026-10-29_ndt.md) |
 | NMEA | a plain-text GPS format | `gps_driver:=nmea` |
 | node | one ROS program with one job | `ros2 node list` |

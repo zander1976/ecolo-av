@@ -1296,9 +1296,15 @@ topics:
   /localization/gps/odom:
     type: nav_msgs/msg/Odometry
     pub: [gps_guard]
-    sub: [ekf_global, geofence, pose_check]
+    sub: [geofence, pose_check]
     live: [sim, car, replay, bench]
-    note: Each GPS fix as a map-frame position of base_link (antenna offset removed) - navsat_transform's, through gps_guard (aav_gps_guard, 4 Dec), which drops navsat's placeholder (exactly the map's origin, put out before the EKFs are in TF). Taken first, the EKF was sure the car stood at the datum.
+    note: Each GPS fix as a map-frame position of base_link (antenna offset removed) - navsat_transform's, through gps_guard (aav_gps_guard, 4 Dec), which drops navsat's placeholder (exactly the map's origin, put out before the EKFs are in TF). Taken first, the EKF was sure the car stood at the datum. The covariance is the receiver's own, for the checks; ekf_global reads /localization/gps/odom_ekf.
+  /localization/gps/odom_ekf:
+    type: nav_msgs/msg/Odometry
+    pub: [gps_guard]
+    sub: [ekf_global]
+    live: [sim, car, replay, bench]
+    note: /localization/gps/odom again, for ekf_global alone (26 Dec) - each pose's covariance times gps_guard's cov_scale squared (gps_cov_scale:=, 3 by default). A receiver's error drifts over minutes, and a Kalman filter takes it for new noise each fix; so it grew too sure of a place half a metre off and turned the heading to explain it.
   /localization/gps/heading:
     type: sensor_msgs/msg/Imu
     pub: [gps_heading]
@@ -1354,7 +1360,7 @@ topics:
     type: nav_msgs/msg/Odometry
     pub: [pose_check]
     sub: [ekf_global]
-    note: A challenger (TODO 210, pose_source:=ndt) - the GPS fixes on the map (/localization/gps/odom) as they came, passed on only while NDT isn't trusted and the GPS is (a fix, not NaN, its spread under gps_max_std, fresh, no jump, not judged wrong against NDT). ekf_global's odom1 with pose_source:=ndt, in place of /localization/gps/odom. So the GPS checks NDT and stands in for it, but never pulls the pose while NDT leads.
+    note: A challenger (TODO 210, pose_source:=ndt) - the GPS fixes on the map (/localization/gps/odom) as they came, passed on only while NDT isn't trusted and the GPS is (a fix, not NaN, its spread under gps_max_std, fresh, no jump, not judged wrong against NDT). ekf_global's odom1 with pose_source:=ndt, in place of /localization/gps/odom_ekf. So the GPS checks NDT and stands in for it, but never pulls the pose while NDT leads.
   /localization/pose_check/fix:
     type: nav_msgs/msg/Odometry
     pub: [pose_check]

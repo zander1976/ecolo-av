@@ -152,7 +152,7 @@ From `ros/pose/aav_localization/config/`. Both run at 30 Hz, in 2D
 |---|---|---|---|
 | `/vehicle/odom` (the backend) | wheel speed, turn rate | vx, vy, vyaw | vx, vy, vyaw |
 | `/sensors/imu/data` | the gyro | vyaw | vyaw |
-| `/localization/gps/odom` (navsat_transform) | GPS as map x, y | - | **x, y** |
+| `/localization/gps/odom_ekf` (navsat_transform, gps_guard) | GPS as map x, y, [3 times less sure](#why-the-filter-trusts-the-gps-3-times-less-26-dec) | - | **x, y** |
 | `/localization/gps/heading` (gps_heading) | the heading, from the GPS receiver's velocity, while the car moves | - | **yaw** |
 
 | | `ekf_local` | `ekf_global` |
@@ -340,6 +340,44 @@ says "reproduced" when each matches. No production code and no EKF parameter cha
 **Status:** 🧪 100: done in simulation, pending the team's review (Betsi, 7 Dec). Not ✅:
 nothing has run on the car.
 
+### Why the filter trusts the GPS 3 times less (26 Dec)
+
+**What went wrong.** With the sensors' measured noise, the car set off crooked after a wait:
+its heading was up to 35° wrong for a few metres.
+
+| Step | |
+|---|---|
+| 1 | A GPS receiver's error **drifts**: half a metre to one side for minutes |
+| 2 | A Kalman filter thinks each fix's error is **new**. So it averages them, and grows sure (10 cm) of a place that is half a metre off |
+| 3 | While the car stands, the filter's doubt about the **heading** grew to 17° |
+| 4 | It sets off. The GPS and the wheels don't agree, and the heading is the thing in most doubt: the filter **turns the car** to explain the gap |
+
+**What we changed** (`ekf_global.yaml`, `gps_cov_scale`):
+
+| Setting | Was | Now |
+|---|---|---|
+| how sure the filter is of a GPS place | what the receiver says | **3 times less sure** (`/localization/gps/odom_ekf`) |
+| how fast the heading's doubt grows | 0.01 | **0.001** |
+| a jump it refuses | 10 of the receiver's sigma | the same (3.4 of 3 times that) |
+
+The geofence and `pose_check` still read what the receiver says (`/localization/gps/odom`).
+
+**Measured** 🖥️ (Ravensim, measured noise; heading off, 95 % of the time under):
+
+| Test | Before | Now |
+|---|---|---|
+| backing off from a stop, seeds 28283, 4242, 777 | 17°, 33°, 5° | **3°, 3°, 3°** |
+| 30 s stops, gyro 0.6 °/s off, reversing | 9.8° | **4.2°** |
+| the same, the worst moment | 20° | 20°: not better |
+| the wheels 17 % low, reversing | 4.8° | **2.8°** |
+| the wheels 17 % low: the **place** | 1.34 m | 1.51 m: a little worse |
+
+One run each, so a guide, not a proof. NDT, where there is a map, still puts the place right.
+
+**Tried and dropped:** `dynamic_process_noise_covariance` (no doubt grows while standing). Good
+in the light test, but in the whole stack the heading went 60° wrong: it froze the place's
+doubt too.
+
 ### The real gyro's bias (T6.3)
 
 A gyro reads a little wrong, all the time: its **bias**. Unchecked, the heading drifts by
@@ -367,6 +405,8 @@ IMU with Ravensim's own: every run got exactly its bias.
 | Worst, one run | 9.9-22°: as bad at no bias (noise, not the bias) | 9-14° |
 
 Between 0 and ±0.2 °/s the two can't be told apart (1.58 against 1.60°).
+
+The table is from before the change below (26 Dec).
 
 **What this covers, and only this:** the global EKF, with GPS heading at 5 Hz and wheel
 odometry, at 0.2 m/s and faster, one route at walking pace, an empty world, in Ravensim.

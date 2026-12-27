@@ -12,7 +12,7 @@ gps_ekf: the GPS alone). localization.launch.py includes this file with its own
 arguments, so ekf_global starts exactly as before; the parts keeper (step 3) can start it
 alone. Its configuration files and their order are localization.launch.py's description.
 
-  /vehicle/odom, /sensors/imu/data, /localization/gps/odom, /localization/gps/heading
+  /vehicle/odom, /sensors/imu/data, /localization/gps/odom_ekf, /localization/gps/heading
   (/localization/ndt/pose with ndt_ekf; /localization/pose_check/* with pose_source:=ndt;
   /localization/lane/pose with lane_pose), /control/cmd_vel
       ──> ekf_global ──> /localization/odom/global, TF map -> odom

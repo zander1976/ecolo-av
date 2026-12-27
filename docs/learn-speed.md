@@ -146,7 +146,7 @@ From `ros/pose/aav_localization/config/` (more in
 |---|---|---|---|
 | `/vehicle/odom` (wheels) | **forward speed**, turn rate | speed, turn | speed, turn |
 | `/sensors/imu/data` | turn rate | turn | turn |
-| `/localization/gps/odom` | position | - | **x, y** |
+| `/localization/gps/odom_ekf` | position | - | **x, y** |
 | `/localization/gps/heading` | heading | - | **yaw** |
 | IMU acceleration | - | **not fused** | **not fused** |
 | GPS Doppler as a speed | - | not fused | not fused |

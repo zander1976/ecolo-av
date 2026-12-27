@@ -1076,8 +1076,10 @@ def test_with_ndt_leading_the_global_ekf_reads_both_through_pose_check():
                         'ekf_global_ndt_leads.yaml')
     with open(path) as f:
         p = yaml.safe_load(f)['ekf_global']['ros__parameters']
+    # The receiver's own sigma here (no gps_cov_scale), so its own gate: 10 sigma.
     assert p == {'pose0': '/localization/pose_check/ndt_pose',
-                 'odom1': '/localization/pose_check/gps_odom'}
+                 'odom1': '/localization/pose_check/gps_odom',
+                 'odom1_pose_rejection_threshold': 10.0}
     context = context_for(LOCALIZATION, pose_source='ndt', pose_trust_score='1.7')
     (check,) = LOCALIZATION.pose_check_node(context)
     assert check._Node__node_executable == 'pose_check'

@@ -16,8 +16,8 @@ The two EKFs never read each other's topic. They meet only in TF.
 
 ```
 /vehicle/odom, /sensors/imu/data ──> ekf_local ──> /localization/odom/local, TF odom → base_link
-  + /localization/gps/odom, /localization/gps/heading ──> ekf_global ──> /localization/odom/global, TF map → odom
-/sensors/gps/fix, /localization/odom/global ──> navsat_transform ──> /localization/gps/odom, /localization/gps/fix
+  + /localization/gps/odom_ekf, /localization/gps/heading ──> ekf_global ──> /localization/odom/global, TF map → odom
+/sensors/gps/fix, /localization/odom/global ──> navsat_transform ──> gps_guard ──> /localization/gps/odom_ekf, /localization/gps/odom, /localization/gps/fix
 ```
 
 ## Interface
@@ -38,7 +38,7 @@ start pose).
 | `pose_source` | gps | `ndt`: a challenger (TODO 210), NDT leads, the GPS checks. [aav_pose_check](../aav_pose_check/README.md)'s `pose_check` runs, and `ekf_global` reads NDT's pose and the GPS's only through it (`config/ekf_global_ndt.yaml`, then `config/ekf_global_ndt_leads.yaml`); `pose_trust_score` (empty: its file's) is NDT's score that wins a disagreement. `sim.launch.py pose_source:=ndt` starts NDT and changes the watchdog's and geofence's GPS too; the car refuses it |
 | `ndt_gate` | narrow | `wide`: a challenger (6 Dec): `ekf_global` refuses NDT's fits only past 20 sigma, not 5 (`config/ekf_global_ndt_wide.yaml` on top, only where NDT feeds it), so NDT pulls the filter back at once after a stretch on a drifting GPS ([Trials](../../../docs/trials.md#the-gps-drifts-ndts-gate-in-the-global-ekf-6-dec)) |
 | `lane_pose`, `lane_map`, `lanemap` | false, empty, empty | a trial (TODO 155): `lane_pose` ([aav_lane_pose](../aav_lane_pose/README.md)) runs on `lane_map` (a lanes.yaml; or `lanemap`, a tiles folder's lane layer, `lane_pose_impl:=rust` only), and `ekf_global` takes its x and y, with `config/ekf_global_lane.yaml` on top (`pose1` after NDT's). `sim.launch.py lane_pose:=true` starts the lane finder too |
-| `gps_cov_scale` | 1.0 | `gps_guard`'s `cov_scale`: each GPS pose's sigma times this before `ekf_global` (at least 1; 3: the GPS drift league's choice C, 12 Dec). `sim.launch.py` and `car.launch.py` pass it on |
+| `gps_cov_scale` | 3.0 | `gps_guard`'s `cov_scale`: each GPS pose's sigma times this for `ekf_global`, not for the checks (at least 1; 3 since 26 Dec: [why](../../../docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). `sim.launch.py` and `car.launch.py` pass it on |
 | `health` | true | false leaves out `localization_health` |
 | `localization_health_impl` | rust | [aav_localization_health](../aav_localization_health/README.md) (Ben, 16 Nov); the only one since the Python went on 20 Nov |
 | `start_x`, `start_y`, `start_yaw` | 0, 0, 0 | where the car starts: m east and north of the datum, rad counter-clockwise from east |
@@ -50,7 +50,7 @@ start pose).
 | Node | In | Out |
 |---|---|---|
 | ekf_local | `/vehicle/odom` (vx, vy, vyaw), `/sensors/imu/data` (yaw rate) | `/localization/odom/local`, TF |
-| ekf_global | the same, plus `/localization/gps/odom` (x, y), `/localization/gps/heading` (yaw); with `ndt_ekf:=true`, `/localization/ndt/pose` (x, y, yaw); with `lane_pose:=true`, `/localization/lane/pose` (x, y: sure across the lane only) | `/localization/odom/global`, TF |
+| ekf_global | the same, plus `/localization/gps/odom_ekf` (x, y), `/localization/gps/heading` (yaw); with `ndt_ekf:=true`, `/localization/ndt/pose` (x, y, yaw); with `lane_pose:=true`, `/localization/lane/pose` (x, y: sure across the lane only) | `/localization/odom/global`, TF |
 | navsat_transform | `/sensors/gps/fix`, `/sensors/imu/data`, `/localization/odom/global`, TF `base_link → gps_link` | `/localization/gps/odom`, `/localization/gps/fix` |
 
 ### Services
@@ -65,7 +65,7 @@ start pose).
 | File | Key settings |
 |---|---|
 | `config/ekf_local.yaml` | 30 Hz, `two_d_mode`, `world_frame: odom` |
-| `config/ekf_global.yaml` | 30 Hz, `world_frame: map`; GPS fixes refused past 10 sigma (`odom1_pose_rejection_threshold`), GPS headings past 5 (`imu1_pose_rejection_threshold`, 15 Dec); yaw process noise 0.01; x, y start 100 m unsure, so the first fix decides them |
+| `config/ekf_global.yaml` | 30 Hz, `world_frame: map`; GPS fixes refused past 3.4 sigma of 3 times the receiver's own (`odom1_pose_rejection_threshold`: about 10 of its own), GPS headings past 5 (`imu1_pose_rejection_threshold`, 15 Dec); yaw process noise 0.001 (0.01 until 26 Dec); x, y start 200 m unsure, so the first fix decides them |
 | `config/ekf_global_ndt.yaml` | only with `ndt_ekf:=true`: `pose0` = NDT's pose, x, y, yaw; refused past 5 sigma; `smooth_lagged_data` with 1 s of history (NDT's poses carry the cloud's stamp, so they come late) |
 | `config/ekf_global_ndt_leads.yaml` | only with `pose_source:=ndt`: `pose0` = `/localization/pose_check/ndt_pose`, `odom1` = `/localization/pose_check/gps_odom`: the two never reach the filter together |
 | `config/ekf_global_ndt_wide.yaml` | only with `ndt_gate:=wide` and NDT on: NDT's fits refused past 20 sigma, not 5 |
@@ -79,7 +79,7 @@ start pose).
   they would rotate the map frame.
 - No magnetometer: the start heading comes from `start_yaw`; then the gyro carries it,
   and GPS corrects it while moving.
-- A GPS fix more than 10 sigma off (a 20 m jump) is refused, except the first; the sensor
+- A GPS fix more than about 10 of its own sigma off (a 20 m jump) is refused, except the first; the sensor
   watchdog holds navigation for a jump meanwhile.
 - Antenna offset comes from TF (`vehicle.yaml`), so its place there matters.
 - Parameter names checked against robot_localization 3.8.3's source.

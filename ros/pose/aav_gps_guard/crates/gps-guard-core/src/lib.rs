@@ -20,8 +20,13 @@
 //! happen.
 //!
 //! [`CovScale`] (12 Dec, `docs/designs/2026-12-12_world-systems.md`, league choice C):
-//! trust the GPS less. Each passed position's covariance is multiplied by the scale's
-//! square, so a 0.49 m drift reads as about 1.4 m at 3. 1, the default, changes nothing.
+//! trust the GPS less. Each position's covariance on its way to the EKF is multiplied by the
+//! scale's square, so a 0.49 m drift reads as about 1.5 m at 3. 1 changes nothing.
+//!
+//! Why 3 (the launch files' default since 26 Dec): a receiver's error drifts over minutes,
+//! while a Kalman filter takes each fix's error for new noise. So the filter averages the
+//! fixes and grows far too sure of a place that is half a metre off, and while the heading
+//! is still in doubt (setting off) it turns the car to explain the drift.
 
 /// What to do with one GPS position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

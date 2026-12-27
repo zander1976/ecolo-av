@@ -1,6 +1,6 @@
 # ekf_global (robot_localization 3.8.3, Jazzy): map -> odom.
 #
-# Same inputs as ekf_local plus GPS positions (/localization/gps/odom, from navsat_transform), so it
+# Same inputs as ekf_local plus GPS positions (/localization/gps/odom_ekf, from gps_guard), so it
 # stays near the truth but can jump when a fix arrives. Nav2's planner and global costmap
 # use the map frame. Output /localization/odom/global.
 #
@@ -31,7 +31,7 @@ ekf_global:
     odom0_relative: false
     odom0_queue_size: 10
 
-    odom1: /localization/gps/odom
+    odom1: /localization/gps/odom_ekf
     odom1_config: [true,  true,  false,
                    false, false, false,
                    false, false, false,
@@ -40,16 +40,18 @@ ekf_global:
     odom1_differential: false
     odom1_relative: false
     odom1_queue_size: 10
-    # Refuse a GPS position more than 10 sigma from where the filter thinks the car is
-    # (Mahalanobis distance, with the fix's own covariance and the filter's): a bad fix
-    # that jumps 20 m (pixi run sim-fault gps jump) moves the map position not at all,
-    # where it moved it 19 m before (15 Oct). Normal fixes are 1-2 sigma off. The first
-    # fix is never refused: x and y start 100 m unsure (initial_estimate_covariance), so
-    # a car parked far from start_x, start_y (or the datum) still takes its first fix,
-    # and is sure of it from then on. A jump that stays (the GPS really wrong) is taken
-    # only once the filter's own doubt has grown to match, minutes later: the sensor
-    # watchdog holds Nav2 for a jump meanwhile, until a person clears it.
-    odom1_pose_rejection_threshold: 10.0
+    # Refuse a GPS position more than 3.4 sigma from where the filter thinks the car is
+    # (Mahalanobis distance, with the fix's covariance and the filter's). gps_guard makes
+    # each fix's sigma 3 times the receiver's own (gps_cov_scale:=, 26 Dec), so that is
+    # about 10 of the receiver's, as it was since 15 Oct: a bad fix that jumps 20 m (pixi
+    # run sim-fault gps jump) moves the map position not at all, where it moved it 19 m
+    # before. Change the two together. The first fix is never refused: x and y start 200 m
+    # unsure (initial_estimate_covariance), so a car parked far from start_x, start_y (or
+    # the datum) still takes its first fix, and is sure of it from then on. A jump that
+    # stays (the GPS really wrong) is taken only once the filter's own doubt has grown to
+    # match, minutes later: the sensor watchdog holds navigation for a jump meanwhile,
+    # until a person clears it.
+    odom1_pose_rejection_threshold: 3.4
 
     imu0: /sensors/imu/data
     imu0_config: [false, false, false,
@@ -86,20 +88,22 @@ ekf_global:
     # use_control (the command as a control term, TODO 207) and its numbers come from the
     # launch file, from vehicle.yaml (aav_description vehicle.ekf_control_params). Not
     # here: a named entry in this file would beat the launch file's dict.
-    # Yaw (6th) 0.01, not robot_localization's 0.06: the gyro and the wheels give the turn
-    # rate well, so the heading should follow them and let GPS nudge it, not wander with
-    # GPS noise. Gazebo, 22 Oct, 3 min of driving forward and back at 0.5-1 m/s: heading
-    # off by a median 2.6 deg (was 6.2-6.7), worst 14 (was 39-54); still under 10 s to
-    # recover from a start 29 deg wrong; and better with a gyro biased 0.6 deg/s too
-    # (median 3.8 against 7.1). Check again with the real IMU's bias.
+    # Yaw (6th) 0.001 since 26 Dec, not 0.01 (22 Oct) or robot_localization's 0.06: the gyro
+    # and the wheels give the turn rate well, so the heading follows them and the GPS nudges
+    # it. At 0.01 the doubt grew to 17 degrees while the car stood, and as it set off the
+    # filter turned the heading to explain the GPS's drift. With gps_cov_scale 3 beside it,
+    # measured noise, backing off from a stop (3 seeds): 95 % under 3 degrees (was 5 to 33),
+    # worst 6 (was 9 to 35). A long wait with a gyro 0.6 deg/s off still gives 20 at first.
+    # Not dynamic_process_noise_covariance: it froze the position's doubt too, and the
+    # heading took the GPS's whole error (60 degrees off). docs/learn-localization.md.
     # x and y 0.005, not 0.05 (14 Nov, the wiggle, TODO 165): the filter jumped toward each
     # 5 Hz GPS fix, and the jumps reached the steering. Our simulator, campus road, RPP,
     # 2 runs each: steering changed side 0.30 a second (was 0.39), the worst EKF error
     # 0.32 m (was 0.53). CHECK ON THE CAR: the sim's wheel odometry is perfect and the
     # car's is 17 % off loaded, so it may now correct real drift more slowly.
-    process_noise_covariance: [0.005, 0.005, 0.06, 0.03, 0.03, 0.01, 0.025, 0.025, 0.04, 0.01, 0.01, 0.02, 0.01, 0.01, 0.015]
+    process_noise_covariance: [0.005, 0.005, 0.06, 0.03, 0.03, 0.001, 0.025, 0.025, 0.04, 0.01, 0.01, 0.02, 0.01, 0.01, 0.015]
     # Heading is unsure at start (set by hand): yaw 0.1 rad^2 ~ 18 degrees (1 sigma). A
-    # known start (Ravensim's, or a measured one: start_yaw_sigma:=) sets it in the launch. x and
-    # y are 1e4 m^2 (100 m, 1 sigma): the first GPS fix decides them, whatever the
+    # known start (one measured: start_yaw_sigma:=0.05) sets it in the launch. x and
+    # y are 4e4 m^2 (200 m, 1 sigma): the first GPS fix decides them, whatever the
     # rejection threshold above.
-    initial_estimate_covariance: [1.0e+4, 1.0e+4, 1e-9, 1.0, 1.0, 0.1, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    initial_estimate_covariance: [4.0e+4, 4.0e+4, 1e-9, 1.0, 1.0, 0.1, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]

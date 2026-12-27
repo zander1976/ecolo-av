@@ -6,16 +6,18 @@
 //!                                        of base_link for each fix, map frame
 //! Publishes   localization/gps/odom      nav_msgs/Odometry: the same messages, unchanged,
 //!                                        but for navsat's placeholder (the identity),
-//!                                        which is dropped and logged; each pose's
-//!                                        covariance times cov_scale squared
+//!                                        which is dropped and logged: for the checks
+//!                                        (the geofence, pose_check)
+//!             localization/gps/odom_ekf  nav_msgs/Odometry: the same again for ekf_global,
+//!                                        each pose's covariance times cov_scale squared
 //!
 //! Parameters  cov_scale (1.0: the covariance as navsat says, bit for bit; 3: the EKF
-//!             trusts the GPS 3 times less in sigma; at least 1, read once;
-//!             `gps_cov_scale:=`, the world-systems design's league choice C); watch,
+//!             trusts the GPS 3 times less in sigma, the launch files' default since
+//!             26 Dec; at least 1, read once; `gps_cov_scale:=`); watch,
 //!             trace, trace_dir: aav_watch's (all off by default; with watch:=true it also
 //!             publishes system/gps_guard/health, 1 Hz)
 //!
-//! Both topics reliable, depth 10, as navsat_transform's and the EKF's.
+//! Every topic reliable, depth 10, as navsat_transform's and the EKF's.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -36,6 +38,7 @@ fn main() -> Result<()> {
         .read_only()?;
     let scale = CovScale::new(scale_param.get())?;
     let out: Publisher<Odometry> = node.create_publisher("localization/gps/odom")?;
+    let to_ekf: Publisher<Odometry> = node.create_publisher("localization/gps/odom_ekf")?;
     let logger = node.logger().clone();
     let held = Arc::new(Mutex::new(0_u64));
     let watch = Watch::new(&node)?;
@@ -47,14 +50,15 @@ fn main() -> Result<()> {
             let q = &msg.pose.pose.orientation;
             match check((p.x, p.y), (q.x, q.y, q.z, q.w)) {
                 Verdict::Pass => {
+                    let tell = |topic: &str, result: Result<(), RclrsError>| match result {
+                        Ok(()) => sent.published(topic),
+                        Err(e) => {
+                            log_warn!(logger.throttle(Duration::from_secs(2)), "{topic}: {e}");
+                        }
+                    };
+                    tell("localization/gps/odom", out.publish(&msg));
                     scale.apply(&mut msg.pose.covariance);
-                    match out.publish(msg) {
-                        Ok(()) => sent.published("localization/gps/odom"),
-                        Err(e) => log_warn!(
-                            logger.throttle(Duration::from_secs(2)),
-                            "localization/gps/odom: {e}"
-                        ),
-                    }
+                    tell("localization/gps/odom_ekf", to_ekf.publish(msg));
                 }
                 Verdict::Placeholder => {
                     let mut n = held
@@ -74,7 +78,7 @@ fn main() -> Result<()> {
     log_info!(
         node.logger(),
         "gps_guard: localization/navsat/odom -> localization/gps/odom, navsat's placeholders \
-         held back, covariance x {}^2",
+         held back; for the EKF (odom_ekf) covariance x {}^2",
         scale.get()
     );
     let commands = Arc::clone(executor.commands());

@@ -128,7 +128,7 @@ The car tells the software what it really did. This closes the loop.
 | 2 | IMU: `imu_node` (Yahboom) | `/sensors/imu/data_raw` | `sensor_msgs/Imu` | as the device sends | `imu_filter_madgwick` |
 | 3 | `imu_filter_madgwick` | `/sensors/imu/data` | `sensor_msgs/Imu`, with an orientation | the same | both EKFs |
 | 4 | GPS: `ublox_gps` | `/sensors/gps/fix` | `sensor_msgs/NavSatFix` | 1 Hz | `navsat_transform` |
-| 5 | `navsat_transform` | `/localization/gps/odom` | `Odometry`, in map x and y | with each fix | `ekf_global` |
+| 5 | `navsat_transform`, `gps_guard` | `/localization/gps/odom_ekf` | `Odometry`, in map x and y | with each fix | `ekf_global` |
 | 6 | `ekf_local` | `/localization/odom/local`, TF `odom → base_link` | `Odometry` | 30 Hz | the path follower, the scripted driver |
 | 7 | `ekf_global` | `/localization/odom/global`, TF `map → odom` | `Odometry` | 30 Hz | `navsat_transform`, the planner (through TF) |
 | 8 | `navsat_transform` | `/localization/gps/fix` | `NavSatFix` | 30 Hz | the HUD's map |

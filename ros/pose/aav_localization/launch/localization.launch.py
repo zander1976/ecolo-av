@@ -9,16 +9,17 @@ slot's part (the digital twin, step 2), so it can also start alone.
   ros2 launch aav_localization localization.launch.py [gps:=true] [gps_heading:=true]
       [health:=true] [localization_health_impl:=rust] [gps_heading_impl:=rust]
       [ndt_ekf:=false]
-      [pose_source:=gps] [pose_trust_score:=] [gps_cov_scale:=1.0]
+      [pose_source:=gps] [pose_trust_score:=] [gps_cov_scale:=3.0]
       [lane_pose:=false] [lane_map:=] [lanemap:=] [lane_pose_impl:=rust]
       [start_x:=0.0] [start_y:=0.0]
       [start_yaw:=0.0] [use_sim_time:=false]
 
   /vehicle/odom, /sensors/imu/data ──> ekf_local ──> /localization/odom/local, TF odom -> base_link
-  /vehicle/odom, /sensors/imu/data, /localization/gps/odom, /localization/gps/heading
+  /vehicle/odom, /sensors/imu/data, /localization/gps/odom_ekf, /localization/gps/heading
       ──> ekf_global ──> /localization/odom/global, TF map -> odom
   /sensors/gps/fix, /localization/odom/global ──> navsat_transform ──> gps_guard (aav_gps_guard)
-      ──> /localization/gps/odom, /localization/gps/fix
+      ──> /localization/gps/odom_ekf (ekf_global), /localization/gps/odom (the checks),
+          /localization/gps/fix
   /sensors/gps/fix_velocity, /vehicle/odom ──> gps_heading (aav_gps_heading)
       ──> /localization/gps/heading: the heading from the receiver's velocity, while the
       car moves (TODO 13). gps_heading:=false leaves it out
@@ -236,10 +237,10 @@ def generate_launch_description():
                               description="the start heading's doubt, rad: empty, "
                                           "ekf_global.yaml's"),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
-        DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
+        DeclareLaunchArgument('gps_cov_scale', default_value='3.0',
                               description="gps_guard's cov_scale: each GPS pose's sigma "
-                                          'times this for ekf_global (1: as navsat says; '
-                                          'at least 1; the GPS drift league, 12 Dec)'),
+                                          'times this for ekf_global, not for the checks '
+                                          '(1: as navsat says; at least 1; 3 since 26 Dec)'),
 
         OpaqueFunction(function=local_ekf),
         # ekf_global is the localization slot's part (the digital twin, step 2): its own

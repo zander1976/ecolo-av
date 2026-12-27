@@ -6,7 +6,8 @@
 (4 Dec). Ours, in Rust.
 
 ```
-/localization/navsat/odom ──▶ gps_guard ──▶ /localization/gps/odom ──▶ ekf_global, geofence, pose_check
+/localization/navsat/odom ──▶ gps_guard ─┬▶ /localization/gps/odom ──────▶ geofence, pose_check
+                                         └▶ /localization/gps/odom_ekf ──▶ ekf_global
  (navsat_transform)           drops (0, 0), the identity
 ```
 
@@ -35,8 +36,8 @@ nanometre, doesn't happen; a fix near it passes.
 | Item | What |
 |---|---|
 | Subscribes | `/localization/navsat/odom` (nav_msgs/Odometry, map): navsat_transform's position of base_link for each fix |
-| Publishes | `/localization/gps/odom` (nav_msgs/Odometry): the same messages, but for the placeholder (dropped, a warning every 5 s); each pose's covariance times `cov_scale`² |
-| Parameters | `cov_scale` (1.0: the covariance as navsat says, bit for bit; at least 1, read once). `localization.launch.py gps_cov_scale:=`. 12 Dec, the GPS drift league's choice C (`docs/designs/2026-12-12_world-systems.md`): trust a drifting GPS less. Everyone downstream sees the larger covariance: `ekf_global`, the geofence, `pose_check` |
+| Publishes | `/localization/gps/odom` (nav_msgs/Odometry): the same messages, but for the placeholder (dropped, a warning every 5 s); for the checks (the geofence, `pose_check`)<br>`/localization/gps/odom_ekf` (nav_msgs/Odometry): the same again for `ekf_global`, each pose's covariance times `cov_scale`² |
+| Parameters | `cov_scale` (1.0: the covariance as navsat says, bit for bit; at least 1, read once). `localization.launch.py gps_cov_scale:=`. 12 Dec, the GPS drift league's choice C (`docs/designs/2026-12-12_world-systems.md`): trust a drifting GPS less; the launch files' default is **3** since 26 Dec ([why](../../../docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). Only `ekf_global` sees the larger covariance: the checks judge the GPS by what it says of itself |
 
 | Crate | Holds |
 |---|---|
@@ -45,7 +46,7 @@ nanometre, doesn't happen; a fix near it passes.
 
 ## Invariants
 
-- Messages pass unchanged: frame, stamp, and (at `cov_scale` 1, the default) covariance.
+- Messages pass unchanged: frame, stamp, and (on `/localization/gps/odom`; on `odom_ekf` at `cov_scale` 1) covariance.
 - Only navsat's placeholder is dropped; no fix is judged here (`aav_pose_check` judges).
 
 ## Side Effects

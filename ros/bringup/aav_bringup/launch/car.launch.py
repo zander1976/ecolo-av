@@ -154,8 +154,8 @@ The real car. One launch file for every machine; a machine file picks the parts.
                           (amcl:=true: AMCL (aav_amcl) beside NDT, a check only (it never
                            drives the car), on amcl_map:= (the hall's ndt/map2d.yaml) and the
                            lidar's scan; the Hall page gives it its start from NDT)
-      [gps_cov_scale:=1.0] (gps_guard's cov_scale: each GPS pose's sigma times this for
-                           ekf_global; at least 1. 1, the car's default: as navsat says)
+      [gps_cov_scale:=3.0] (gps_guard's cov_scale: each GPS pose's sigma times this for
+                           ekf_global; at least 1. 3 since 26 Dec; 1: as navsat says)
       [level_body:=false] (true, where the machine runs localization: the level body,
                            aav_level_body, TODO 5c: the IMU's tilt as base_link -> body ->
                            body_lidar; its self-check on the watchdog, WARN only. Untested
@@ -1660,10 +1660,11 @@ def generate_launch_description():
                               description="with ndt_chunks: NDT's cubes from the chunks' "
                                           "points (pcd, the car's default) or the voxel "
                                           "map's baked levels (voxels, the simulator's)"),
-        DeclareLaunchArgument('gps_cov_scale', default_value='1.0',
+        DeclareLaunchArgument('gps_cov_scale', default_value='3.0',
                               description="gps_guard's cov_scale: each GPS pose's "
-                                          'sigma times this for ekf_global (1: as '
-                                          "navsat says; the GPS drift league's C: 3)"),
+                                          'sigma times this for ekf_global, not for '
+                                          'the checks (1: as navsat says, the default '
+                                          'until 26 Dec)'),
         DeclareLaunchArgument('ndt_ekf', default_value=car_files.CHOSEN,
                               description='auto (empty too; on with ndt_map:= given and '
                                           'there, and the lidar: NDT runs and ekf_global '

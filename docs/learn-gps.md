@@ -189,7 +189,7 @@ From the datum:
 
 ```text
 /sensors/gps/fix  ─┐
-/sensors/imu/data ─┼─► navsat_transform ─► /localization/gps/odom  (x, y in map) ─► ekf_global
+/sensors/imu/data ─┼─► navsat_transform ─► /localization/gps/odom_ekf  (x, y in map) ─► ekf_global
 /localization/odom/global ─┘                └► /localization/gps/fix  (the filtered position, as lat/lon)
 ```
 

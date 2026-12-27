@@ -5,7 +5,7 @@
 #   pose0  NDT's fits, passed on only while NDT is trusted (ekf_global_ndt.yaml's numbers:
 #          x, y, yaw; refused past 5 sigma; late poses put in at their own time)
 #   odom1  the GPS's fixes, passed on only while NDT isn't trusted and the GPS is
-#          (ekf_global.yaml's numbers: x, y; refused past 10 sigma, a jump)
+#          (x, y; the receiver's own covariance, so refused past 10 sigma, a jump)
 # So the two never reach the filter together, and a GPS that drifts slowly can't pull
 # the pose while NDT leads. The GPS heading (imu1, from the receiver's Doppler velocity)
 # stays as it is: a bias in the position leaves the velocity true.
@@ -14,3 +14,4 @@ ekf_global:
   ros__parameters:
     pose0: /localization/pose_check/ndt_pose
     odom1: /localization/pose_check/gps_odom
+    odom1_pose_rejection_threshold: 10.0
