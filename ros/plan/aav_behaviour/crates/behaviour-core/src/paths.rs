@@ -733,6 +733,33 @@ pub fn road_heading(road: &[Point], car: Car, x: f64, y: f64) -> f64 {
     yaw + hy.atan2(hx)
 }
 
+/// A pass under way, until the car is back in its lane.
+///
+/// A pass not yet begun waits for a gap; one begun is finished, as stopping in the other
+/// lane is worse. Judged by where the car is alone, a car on its way *back* counted as not
+/// yet out again: any new thing beside the road stopped it across the line for 3-5 s
+/// (26 Dec, Ravensim: 0.7 m out behind a parked car, nothing coming).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PassUnderWay(bool);
+
+impl PassUnderWay {
+    /// m left of its lane's centre: out in the other lane, the pass has begun.
+    pub const OUT: f64 = 1.0;
+    /// m the line ahead moves outwards along itself: it pulls out (again), a new pass.
+    pub const AGAIN: f64 = 0.3;
+
+    /// One look: the car `out` m left of its lane's centre; the line ahead moves `outward`
+    /// m further left along itself at most ([`crate::lanes::pulls_out`]). Whether the pass
+    /// under way is to be finished (no waiting for a gap).
+    ///
+    /// Not the line against the car: after a GPS correction the whole line may lie 1 m
+    /// left of the car, though it only comes back in.
+    pub fn update(&mut self, out: f64, outward: f64) -> bool {
+        self.0 = out >= Self::OUT || (self.0 && outward <= Self::AGAIN);
+        self.0
+    }
+}
+
 /// The metres to the nearest oncoming thing that a pass would meet, or infinity
 /// (`oncoming_near`).
 ///
@@ -798,6 +825,18 @@ pub fn oncoming_near(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pass_begun_is_finished_until_the_line_pulls_out_again() {
+        let mut pass = PassUnderWay::default();
+        assert!(!pass.update(0.0, 3.0), "in its lane: wait for a gap");
+        assert!(!pass.update(0.9, 2.1), "pulling out, not out yet");
+        assert!(pass.update(1.0, 2.0) && pass.update(3.0, 0.0), "out");
+        assert!(pass.update(0.7, 0.0), "coming back: not stopped there");
+        assert!(pass.update(0.0, 0.1), "back, nothing ahead");
+        assert!(!pass.update(0.0, 3.0), "the next pass waits again");
+        assert!(!pass.update(0.6, 0.0), "and stays a new one");
+    }
 
     #[test]
     fn a_long_hold_by_something_moving_turns_into_a_gap_rule() {

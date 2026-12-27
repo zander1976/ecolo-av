@@ -501,6 +501,10 @@ pub fn in_lane(things: &[Standing], road: &Road, body: &Body, s: &TrafficSetting
                 // passes is worse (19 Dec, Ravensim: a parked car seen anew as the car
                 // drew beside).
                 Verdict::Wait(Why::Unsure) if road.out && !shaped => Verdict::GoRound,
+                // Nor for what looks like a queue only once the car is beside it: the place
+                // on the map drifts (26 Dec: a parked car 8 m before the stop line). A
+                // queue further on is still waited for.
+                Verdict::Wait(Why::Queue) if road.out && close => Verdict::GoRound,
                 // A person or animal who never moved, close by: passed slowly from
                 // there, not stood beside in the oncoming lane. Further on, still a
                 // wait (19 Dec: the car drifted out while it came up behind one).
@@ -1067,6 +1071,16 @@ mod tests {
         assert!(one(new, &[]).wait.is_some());
         let stopped = thing(2, "car", 20.0, true, 5.0);
         assert!(decide(&[stopped], &out, &BODY, &s).wait.is_some());
+        // At a stop line: a queue ahead is waited for; what the car is beside is passed.
+        let at_line = |x: f64| {
+            let out = Road {
+                marks: &[x + 3.0],
+                ..out
+            };
+            decide(&[thing(4, "car", x, false, 5.0)], &out, &BODY, &s).wait
+        };
+        assert!(at_line(20.0).is_some());
+        assert!(at_line(3.0).is_none());
         // A person standing close: slowly from there; further on, or one who walked and
         // stopped: wait.
         let person = thing(3, "person", 4.0, false, 5.0);

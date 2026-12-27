@@ -179,15 +179,18 @@ the gap.
 |---|---|---|
 | 1 | The planner is passing (its status's `how` is `pass`) | |
 | 2 | The road ahead's line goes left of its lane, on a two-way road: the pass stretch | 0.2 m left (`PASS_LEFT`) |
-| 3 | The car is not out yet | under 1 m left of its lane (`PULLED_OUT`) |
+| 3 | The pass hasn't begun: the car has not yet been 1 m left of its lane (`PassUnderWay`) | begun at 1 m; over once the line ahead pulls out again |
 | 4 | Something comes towards the car, beside the line (or straight on past its end) | 1 m/s; 5 m left, 1 m right; 60 m on |
 | 5 | It would reach the pass's end before the car is back in its lane, plus a margin | the car at its speed (at least 1 m/s), + 2 s |
 
 If all five hold: **WAIT, reason `oncoming lane`**. The road ahead ends at the car, as
 for `moving`. It goes 1 s (`release_hold`) after the gap is clear.
 
-- **Once out, the car carries on:** stopping in the other lane is worse. The moving
-  hold still covers anything that comes near.
+- **Once out, the car carries on until it is back in its lane:** stopping in the other
+  lane is worse. The moving hold still covers anything that comes near. Until 26 Dec a
+  car on its way back counted as "not out yet" again under 1 m: a new thing beside the
+  road stopped it across the line for 3-5 s with nothing coming (Ravensim). A line that
+  moves outwards again (0.3 m or more along itself) is a new pass, and waits again.
 - **Something moving near outranks it:** if both, the reason is `moving`.
 - **Off:** `oncoming_hold:=false` (the node's parameter). It needs the lane map
   (`lane_map:=world`, or a lanes.yaml): without lanes, no pass stretch.

@@ -625,6 +625,22 @@ pub fn pass_stretch(lanes: &LaneMap, line: &[Point]) -> Option<(f64, f64)> {
     stretch
 }
 
+/// The most (m) a line moves left along itself, against its lane's centre: 0 for one that
+/// only comes back into its lane, a pass's width for one that pulls out.
+#[must_use]
+pub fn pulls_out(lanes: &LaneMap, line: &[Point]) -> f64 {
+    let mut least = f64::INFINITY;
+    line.windows(2)
+        .filter_map(|w| {
+            let (a, b) = (w[0], w[1]);
+            left_of_lane(lanes, a.0, a.1, (b.1 - a.1).atan2(b.0 - a.0))
+        })
+        .fold(0.0, |most, left| {
+            least = least.min(left);
+            f64::max(most, left - least)
+        })
+}
+
 /// Whether a line (the plan ahead, from the car) is on no road of the map for its first
 /// `upto` m: a lot's, not a road's, from where the car is (22 Dec). Each point's heading
 /// is the line's own there. An empty line is on none.
@@ -1035,6 +1051,10 @@ mod tests {
             })
             .collect();
         let ramp = hypot(1.0, 0.875);
+        // It pulls out once; the way back in alone does not.
+        assert!(pulls_out(&map, &line) > 1.0);
+        let back = line.len() * 2 / 3;
+        assert!(pulls_out(&map, &line[back..]) < 0.05);
         let (s0, s1) = pass_stretch(&map, &line).unwrap();
         assert!((s0 - (6.0 + ramp)).abs() < 1e-9, "{s0}");
         assert!(

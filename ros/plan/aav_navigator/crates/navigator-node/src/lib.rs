@@ -206,7 +206,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
                 resolution: f64::from(m.resolution),
                 origin: (m.origin.position.x, m.origin.position.y),
                 width: m.size_x as usize,
-                cells: msg.data.to_vec(),
+                cells: msg.data.clone(),
             };
             c.costs = Some((costs, c.now()));
         }),

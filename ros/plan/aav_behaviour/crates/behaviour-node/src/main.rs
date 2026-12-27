@@ -126,7 +126,8 @@ use behaviour_core::machine::{
 use behaviour_core::paths::{
     active_plan, along_until, as_oncoming, kerb_ahead, lane_ahead, moving_ahead, moving_near,
     oncoming_near, path_left, road_heading, Car, Coming, Crossing, CrossingGap, HoldPatience, Lane,
-    MovingFor, Nearby, Oncoming, Point, Seen, Whose, MOVING, ONCOMING_KEEP, REACH, SETTLED_CLOUDS,
+    MovingFor, Nearby, Oncoming, PassUnderWay, Point, Seen, Whose, MOVING, ONCOMING_KEEP, REACH,
+    SETTLED_CLOUDS,
 };
 use behaviour_core::people::{self, Braking, Person, Reach, SafeSpeed, Seconds, Speed, Who};
 use behaviour_core::py_min;
@@ -152,9 +153,10 @@ use watch_rclrs::Watch;
 
 /// s a sign point counts for.
 const SIGN_FRESH: f64 = 5.0;
-/// m: the car this far left of its lane's centre is out in the other lane: the pass has
-/// begun.
-const PULLED_OUT: f64 = 1.0;
+/// Clouds: a thing seen in fewer and then lost is no reason to wait in the lane: a bit of a
+/// parked car's roof, seen for 0.3 s, slowed the car (26 Dec, Ravensim). Only for pass or
+/// wait: the people stop, the moving hold and the stop zone still count it.
+const GLIMPSED: u32 = 5;
 /// m: a wait behind something the planner's pass would go beside ends this far short of
 /// where the pass leaves the lane (TODO 0.8 5e): no pull-out.
 const PASS_BACK: f64 = 1.0;
@@ -260,6 +262,10 @@ struct BehaviourNode {
     crossing_free: bool,
     /// m along the plan where it runs in the oncoming lane (from, to), any planner.
     plan_pass: Option<(f64, f64)>,
+    /// m: the most the plan ahead moves left along itself.
+    plan_outward: f64,
+    /// A pass begun, until the car is back in its lane.
+    under_way: PassUnderWay,
     /// An episode of holds by something moving: the gap rule once it has lasted.
     hold_patience: HoldPatience,
     /// The gap rule applied last tick (said once each time it starts).
@@ -639,6 +645,8 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         people: People::new(),
         map_yaw: None,
         plan_pass: None,
+        plan_outward: 0.0,
+        under_way: PassUnderWay::default(),
         hold_patience,
         gap_rule: false,
         virtual_tracker: VirtualTracker::new(moving_settle),
@@ -1100,17 +1108,23 @@ impl BehaviourNode {
             f64::INFINITY
         };
         // A pass not yet begun waits for a gap in the oncoming lane; once the car is out
-        // there, it carries on (stopping in the other lane is worse), with the moving hold.
+        // there, it carries on until it is back in its lane (stopping in the other lane is
+        // worse), with the moving hold.
         // The planner's pass, or any plan into the oncoming lane (19 Dec: the lattice round
         // two parked cars pulled out with a car coming; TODO 0.8 5e).
         self.near_oncoming = match (&self.lanes, self.pose, self.p.oncoming_hold) {
             (Some(lanes), Some((x, y)), true) => {
                 let out = lanes::left_of_lane(lanes, x, y, self.pose_yaw).unwrap_or(0.0);
-                let stretch = lanes::pass_stretch(lanes, &self.road_line)
-                    .filter(|_| self.passing)
-                    .or(self.plan_pass);
-                match stretch {
-                    Some(stretch) if out < PULLED_OUT => oncoming_near(
+                let passing = lanes::pass_stretch(lanes, &self.road_line).filter(|_| self.passing);
+                let outward = match passing {
+                    Some(_) => lanes::pulls_out(lanes, &self.road_line),
+                    None => self.plan_outward,
+                };
+                let begun = self.under_way.update(out, outward);
+                let stretch = passing.or(self.plan_pass);
+                let held = self.near_oncoming.is_finite();
+                let near = match stretch {
+                    Some(stretch) if !begun => oncoming_near(
                         &for_oncoming,
                         car,
                         &road,
@@ -1124,7 +1138,14 @@ impl BehaviourNode {
                         },
                     ),
                     _ => f64::INFINITY,
+                };
+                if let (Some((from, to)), true, false) = (stretch, near.is_finite(), held) {
+                    log_info!(
+                        &self.logger,
+                        "the pass waits for the oncoming lane: something {near:.0} m along; the car {out:.1} m out, the line {outward:.1} m further out ahead, in that lane from {from:.0} to {to:.0} m on"
+                    );
                 }
+                near
             }
             _ => f64::INFINITY,
         };
@@ -1199,6 +1220,7 @@ impl BehaviourNode {
         let mut standing: Vec<traffic::Standing> = msg
             .things
             .iter()
+            .filter(|t| !(t.coasting && t.seen < GLIMPSED))
             .map(|t| {
                 let (dx, dy) = (f64::from(t.x) - cx, f64::from(t.y) - cy);
                 let name = if Kind::of(&t.kind) == Kind::Unknown {
@@ -1357,6 +1379,10 @@ impl BehaviourNode {
             &settings,
         );
         self.plan_pass = plan_pass;
+        self.plan_outward = self
+            .lanes
+            .as_ref()
+            .map_or(0.0, |lanes| lanes::pulls_out(lanes, &ahead));
         (answer, departure)
     }
 
