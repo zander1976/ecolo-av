@@ -10,10 +10,30 @@ without #652). #660 is not in it (below).
 
 **Posted so far:** [#753](https://github.com/ros2-rust/ros2_rust/pull/753) (22 Dec), only the
 ready entities run: approved by a maintainer, all checks green, open for a second look (27
-Dec). **Ben posts upstream himself**, in Ben's own words: their
+Dec). [#755](https://github.com/ros2-rust/ros2_rust/pull/755) (27 Dec), wait again after an early
+timeout: open, no answer yet ([its checks](#755-the-humble-checks)). **Ben posts upstream himself**, in Ben's own words: their
 [AI policy](https://github.com/ros2-rust/ros2_rust/blob/main/docs/AI_POLICY.md) wants every
 pull request's text and every comment written by a person. The test branches below are
-local, in `~/Code/ros2_rust`; only `aav/0.8-fixes` is pushed, to Ben's fork.
+local, in `~/Code/ros2_rust`.
+
+**Ready on Ben's fork, not posted (27 Dec):** each one commit on their latest `main`, with
+tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS, Cyclone DDS).
+
+| Branch | Fixes | For us today |
+|---|---|---|
+| `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | worked around: `namespace='/'` on every Rust node ([Launch overrides](languages.md)) |
+| `fix/read-only-parameter-lifetime` | a read-only parameter stays in `ros2 param` once read ([#720](https://github.com/ros2-rust/ros2_rust/issues/720)); the maintainers have not agreed to it yet | our 25 read-only parameters vanish; nothing breaks |
+
+### #755: the Humble checks
+
+| Check | Why it failed | Ours? |
+|---|---|---|
+| Humble | two of our new tests: Humble's `rcl_wait` says OK, not timeout, when it wakes early | **yes**: the tests now skip Humble (`9f402a9`, local until Ben says push) |
+| Kilted | a download failed (HTTP 503) | no |
+| Rolling | a broken ROS package; their own `main` fails there too | no |
+| the rest | cancelled when one failed | no |
+
+On Humble the spin just goes round again, so the bug doesn't happen there.
 
 ## The answer in one table
 
@@ -228,7 +248,7 @@ Our rev + #753 + #719 + #751 + #638 + #726, plus two fixes already in `main`: #7
 - **Ours:** `fix/wait-timeout-retry` (on `main`, `3118625`; our rev on 0.8) already does
   what the reviewer asked: wait again for the time left. Its tests count `rcl_wait`
   calls, so the cancel provably lands during the wait.
-- **Verdict: skip #742**; offer our branch to it.
+- **Verdict: skip #742**; ours is #755 (27 Dec).
 
 ### #732: dynamic sequences
 
@@ -325,7 +345,7 @@ reuses the last build and tests the wrong code), a `ROS_DOMAIN_ID` of your own a
    (`a3aedca`), after its own test round: it changes the same wait-set code as #719.
 2. **#742:** offer `fix/wait-timeout-retry` to its author, or as a review answer. 27 Dec: its
    review (15 Dec) asks for what our branch does, no answer yet; ours still merges with their
-   `main` cleanly. Not a second pull request.
+   `main` cleanly. ✅ 27 Dec: our own #755 (Ben's choice), with a comment on #742 pointing to it.
 3. **#660:** comment that the `UnwindSafe` bound breaks real code (a node timer holding
    a `Clock` and a `Publisher`), and suggest `AssertUnwindSafe` inside rclrs.
 4. **#652:** say it fixes #725 too, with our test; it has had no review in 6 months.
