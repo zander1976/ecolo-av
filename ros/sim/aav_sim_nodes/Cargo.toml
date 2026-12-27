@@ -27,4 +27,4 @@ unused_self = "warn"
 # ends early waits again (issue 741; docs/languages.md, "rclrs from Ben's fork"). Every
 # workspace that builds rclrs has this block, the same rev: tools/tests/test_rclrs_patch.py.
 [patch.crates-io]
-rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = "a3aedca26f26486b571657f0537dbc8712952c11" }
+rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = "0b5741dc3016a26c052a4c21bd94d2b60bec2d1e" }

@@ -1091,7 +1091,7 @@ checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
 [[package]]
 name = "rclrs"
 version = "0.8.0"
-source = "git+https://github.com/zander1976/ros2_rust?rev=a3aedca26f26486b571657f0537dbc8712952c11#a3aedca26f26486b571657f0537dbc8712952c11"
+source = "git+https://github.com/zander1976/ros2_rust?rev=0b5741dc3016a26c052a4c21bd94d2b60bec2d1e#0b5741dc3016a26c052a4c21bd94d2b60bec2d1e"
 dependencies = [
  "ament_rs",
  "async-std",

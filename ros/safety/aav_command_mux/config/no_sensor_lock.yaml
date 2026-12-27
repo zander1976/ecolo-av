@@ -5,7 +5,7 @@
 #
 # A file, not a dict in the launch file: under sim.launch.py's SetParameter, launch_ros
 # hands the dict to every node (/**), and rclcpp lets a node's own name (twist_mux: in
-# twist_mux.yaml) win over /**, whatever the order. Seen 15 Oct: Gazebo with
+# twist_mux.yaml) win, as SetParameter already put a /** before it. Seen 15 Oct: Gazebo with
 # watchdog:=false kept the 1 s timeout, and Nav2 never drove.
 twist_mux:
   ros__parameters:

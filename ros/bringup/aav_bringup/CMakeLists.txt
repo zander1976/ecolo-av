@@ -36,6 +36,11 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_rust_overrides test/test_rust_overrides.py
     APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX}
     TIMEOUT 180)
+  # rclrs's two parameter bugs, on our nodes (docs/rclrs-upstream.md): a later wildcard
+  # wins, wildcard names match, and a parameter read once stays in `ros2 param`.
+  ament_add_pytest_test(test_rclrs_parameters test/test_rclrs_parameters.py
+    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX}
+    TIMEOUT 180)
   # The parts keeper in a running virtual car (the digital twin, step 3): a GPS swap
   # pauses the car and lets it go on; a late announcement fails the slot, latching nothing.
   # Here, not in aav_parts: aav_bringup depends on aav_parts, so the reverse would loop.

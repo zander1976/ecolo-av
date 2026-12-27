@@ -123,7 +123,7 @@ until ros2-rust releases it.
 | Our trigger | Cyclone DDS waits until a wall-clock (`CLOCK_REALTIME`) deadline; rclrs 0.8's timers count on the steady clock. When the wall clock runs a hair ahead, the wait ends just before the timer is due: "timeout" |
 | How often | Under load, about once a minute or two per node with a 1 ms timer (table below) |
 | The fix | `WaitSet::wait` waits again for the time that is left; a timeout comes back only once the asked-for time has passed, never with none asked |
-| Where | a `[patch.crates-io] rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = ... }` block at the end of each workspace's `Cargo.toml` that builds rclrs (59 of them): branch `aav/0.8-fixes` since 22 Dec, rev `a3aedca` since 23 Dec (v0.8.0 + the fix, and the upstream fixes we need: [rclrs issues](rclrs-upstream.md)); before it `rclrs-0.8.0-wait-retry` (v0.8.0 + the fix). The same fix on upstream's main, for Ben's pull request: branch `fix/wait-timeout-retry` |
+| Where | a `[patch.crates-io] rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = ... }` block at the end of each workspace's `Cargo.toml` that builds rclrs (59 of them): branch `aav/0.8-fixes-params`, rev `0b5741d`, since 27 Dec (before: `aav/0.8-fixes`, `a3aedca`) (v0.8.0 + the fix, and the upstream fixes we need: [rclrs issues](rclrs-upstream.md)); before it `rclrs-0.8.0-wait-retry` (v0.8.0 + the fix). The same fix on upstream's main, for Ben's pull request: branch `fix/wait-timeout-retry` |
 
 **What it means for us:**
 
@@ -174,8 +174,20 @@ its dicts under `/legacy_uart_bridge` too, and the later file wins in both langu
 and no namespace; `aav_bringup`'s `test_rust_overrides.py` starts ego, the legacy bridge and
 the output mux in both languages and reads the values back.
 
-**Also:** rclrs matches only `/**` and the exact name. A YAML key such as `/**/joy_alive`
-reaches the Python node and **not** the Rust one: name a Rust node in full.
+**Since 27 Dec our rclrs has the fix**: it takes the files in the order C++ and Python do,
+and names such as `/**/joy_alive` match. **Keep `namespace='/'` all the same.** All three
+languages put a second `/**` with the first, so in this order the node's own name still wins:
+
+| Files, in order | C++, Python and our rclrs use |
+|---|---|
+| the name, then `/**` | `/**` |
+| `/**`, then the name | the name |
+| `/**`, the name, then `/**` again (a launch file with `SetParameter`) | **the name** |
+
+`aav_bringup`'s `test_rclrs_parameters.py` checks all three beside a Python node.
+
+**Before that:** rclrs matched only `/**` and the exact name. A YAML key such as `/**/joy_alive`
+reached the Python node and **not** the Rust one.
 
 What the audit found (18 Nov, every launch profile run without starting anything):
 

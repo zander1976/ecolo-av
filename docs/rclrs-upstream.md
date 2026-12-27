@@ -4,7 +4,9 @@ Every open issue (74) and pull request (36) in ros2-rust (rclrs), checked on 22 
 against the rclrs we built then: 0.8.0 plus our wait fix (rev `97588cf`, see
 [Languages](languages.md#rclrs-from-bens-fork)).
 
-**Since 23 Dec we build rev `a3aedca`**: fork branch `aav/0.8-fixes`, 0.8.0 with our
+**Since 27 Dec we build rev `0b5741d`**: fork branch `aav/0.8-fixes-params`, the one below plus
+the two parameter fixes ([measured on our nodes](#the-two-parameter-fixes-on-our-nodes)).
+From 23 Dec it was rev `a3aedca`: fork branch `aav/0.8-fixes`, 0.8.0 with our
 wait fix and #753, #719, #751, #638, #726, #728, #716 and #652 (22 Dec: `15d1e8f`,
 without #652). #660 is not in it (below).
 
@@ -21,8 +23,23 @@ tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS
 
 | Branch | Fixes | For us today |
 |---|---|---|
-| `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | worked around: `namespace='/'` on every Rust node ([Launch overrides](languages.md)) |
+| `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | worked around: `namespace='/'` on every Rust node ([Launch overrides](languages.md)). Its code meets #638's: whichever lands second needs a small merge |
 | `fix/read-only-parameter-lifetime` | a read-only parameter stays in `ros2 param` once read ([#720](https://github.com/ros2-rust/ros2_rust/issues/720)); the maintainers have not agreed to it yet | our 25 read-only parameters vanish; nothing breaks |
+
+### The two parameter fixes on our nodes
+
+`aav_bringup`'s `test_rclrs_parameters.py` starts our real nodes and asks for their
+parameters, with none of our workarounds (27 Dec, Ben's Mac):
+
+| Asked | Before (`a3aedca`) | With the fixes |
+|---|---|---|
+| ESP32 bridge, launch says steering limit 0.42 rad | **0.5**, the YAML's | 0.42 |
+| ESP32 bridge, launch says a port | the YAML's port | launch's |
+| `joy_alive`, a value under `/**/joy_alive` | ignored | used |
+| `pose_check` and `run_info`, parameters read at start-up | unknown to `ros2 param` | shown; a new value is refused |
+
+Also run on it: `pixi run test` (2,241 tests, 0 failures), `sim-check --faults` (all pass,
+nothing touched), `rust-lint`.
 
 ### #755: the Humble checks
 
