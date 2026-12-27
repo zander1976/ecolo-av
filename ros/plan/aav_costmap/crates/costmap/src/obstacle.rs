@@ -44,6 +44,9 @@ pub struct Source {
     /// rad under level: the sensor's lowest beam. A mark whose top is under it from here is
     /// not cleared. `None` (Nav2's): every ray clears every mark.
     pub lowest_beam: Option<f64>,
+    /// Each message is everything it knows (the kerbs' own memory, `voxels`): the layer
+    /// holds the newest and nothing older. Silent, the marks stay.
+    pub replaces: bool,
 }
 
 impl Source {
@@ -62,6 +65,7 @@ impl Source {
             raytrace_max_range: 3.0,
             inf_is_valid: false,
             lowest_beam: None,
+            replaces: false,
         }
     }
 }
@@ -238,6 +242,15 @@ impl ObstacleLayer {
                 .flat_map(|(s, list)| list.iter().map(move |o| (s, *o)))
         };
         let clears: Vec<_> = seen().filter(|(s, _)| s.clearing).collect();
+        if seen().any(|(s, _)| s.replaces) {
+            let marks: Vec<usize> = (0..self.grid.data.len())
+                .filter(|&i| self.grid.data[i] == LETHAL)
+                .collect();
+            for &i in &marks {
+                self.grid.data[i] = self.default;
+            }
+            touched = Bounds::of_indices(marks, self.grid.width);
+        }
         let mut gone = Vec::new();
         for (source, obs) in clears {
             let tops = self.tops.as_ref();
@@ -461,6 +474,30 @@ mod tests {
         // Asked to forget (the navigator's recovery): it does.
         l.forget();
         assert_eq!(at(&l, 3.0), FREE);
+    }
+
+    #[test]
+    fn a_source_with_its_own_memory_is_the_layer() {
+        // The kerbs: the node forgot one it saw gone, and the mark went with it (26 Dec).
+        let g = Grid::new((-10.0, -10.0), 0.1, 200, 200, FREE);
+        let kerbs = Source {
+            clearing: false,
+            replaces: true,
+            obstacle_max_range: 12.0,
+            ..Source::named("steps")
+        };
+        let mut l = ObstacleLayer::new("kerb_layer", vec![kerbs], &g, false);
+        let at = |l: &ObstacleLayer, x: f64| l.grid.cost_at(x + 0.05, 0.05, 0);
+        let two = seen(vec![[3.0, 0.0, 0.0], [5.0, 0.0, 0.0]]);
+        l.update(&[vec![&two]], &[]);
+        assert_eq!((at(&l, 3.0), at(&l, 5.0)), (LETHAL, LETHAL));
+        // Silent: both stay.
+        assert_eq!(l.update(&[vec![]], &[]), None);
+        assert_eq!((at(&l, 3.0), at(&l, 5.0)), (LETHAL, LETHAL));
+        // It knows of one: the other goes, and the costmap hears both cells changed.
+        let b = l.update(&[vec![&seen(vec![[3.0, 0.0, 0.0]])]], &[]);
+        assert_eq!((at(&l, 3.0), at(&l, 5.0)), (LETHAL, FREE));
+        assert!(b.is_some_and(|b| b.width() >= 20), "{b:?}");
     }
 
     #[test]

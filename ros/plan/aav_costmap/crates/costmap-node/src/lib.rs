@@ -514,6 +514,7 @@ impl Spec {
                     raytrace_max_range: num(s, "raytrace_max_range")?,
                     inf_is_valid: flag(s, "inf_is_valid")?,
                     lowest_beam: s["lowest_beam"].as_f64(),
+                    replaces: s["replaces"].as_bool().unwrap_or(false),
                 });
             }
             let mut layer = ObstacleLayer::new(

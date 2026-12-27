@@ -178,6 +178,14 @@ Ben, 30 Nov: "Back up and look".
 `a_kerb_still_there_is_never_seen_gone`, `backing_up_too_little_never_shows_the_lidar_the_spot`).
 Not yet on the car: the car's lidar and road are noisier than the sim's 3 cm.
 
+### One memory, not two (26 Dec)
+
+With measured noise the check failed again: the car backed up, the memory forgot the kerb
+(right), and the car still stopped for it. **The costmap had kept its own copy.** Its kerb
+layer only ever added marks. Now each message from the memory replaces the layer
+(`replaces: true` on the source in `nav2.yaml`): what the memory forgets, the car may drive
+over. A silent memory changes nothing: the marks stay.
+
 ### When the odometry jumps (26 Dec, the audit's A26)
 
 The kerbs are kept in `odom`. When the local filter restarts, jumps (over 0.5 m or 0.2 rad

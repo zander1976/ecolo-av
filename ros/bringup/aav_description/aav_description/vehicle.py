@@ -1687,6 +1687,8 @@ def costmap_params(tuned, v, radar=False, camera=False, lidar_xyz=None):
                                         'obstacle_min_range', 'obstacle_max_range',
                                         'raytrace_min_range', 'raytrace_max_range',
                                         'observation_persistence', 'view_angle')}})
+                    if s.get('replaces'):
+                        sources[-1]['replaces'] = True
                     if lidar_xyz is not None and s['topic'] in ROOF_LIDAR_TOPICS:
                         sources[-1].update(lowest_beam=LIDAR_LOWEST_BEAM,
                                            eye=[float(a) for a in lidar_xyz])

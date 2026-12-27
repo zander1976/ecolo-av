@@ -290,10 +290,11 @@ local_costmap:
           raytrace_max_range: 15.0
           observation_persistence: 0.0  # s: the newest scan only
       # The kerbs (kerbs:=true, TODO 119): voxels' step finder (aav_voxels, steps:=true),
-      # the high side of every sudden step in the ground. Marks only, and nothing clears
+      # the high side of every sudden step in the ground. Marks only, and no ray clears
       # this layer: the roof lidar loses a kerb about 4 m before the bumper (its lowest
-      # beam), and the scan's inf rays would wipe it there. A kerb doesn't move; its mark
-      # goes when the window rolls past it, or the car drives over the cell.
+      # beam), and the scan's inf rays would wipe it there. The voxels node remembers the
+      # kerbs itself, and forgets one it sees gone: each of its messages replaces the
+      # layer (26 Dec; the costmap's own copy of a kerb taken away held the car for good).
       kerb_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         min_obstacle_height: -1.5   # m, in odom: the node already chose the points
@@ -308,7 +309,8 @@ local_costmap:
           max_obstacle_height: 4.0
           obstacle_min_range: 0.0
           obstacle_max_range: 12.0    # m: the step finder's own reach
-          observation_persistence: 0.0  # s: the newest cloud (the marks stay anyway)
+          observation_persistence: 0.0  # s: the newest cloud
+          replaces: true              # ours: the newest cloud is the whole layer
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         inflation_radius: 2.0     # m; at least the car's circumscribed radius, 1.93
