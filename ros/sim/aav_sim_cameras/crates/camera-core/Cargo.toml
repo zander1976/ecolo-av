@@ -11,6 +11,9 @@ serde-saphyr = "3"
 # The core simulator's world reader: the same SDF worlds, read once, for the rays and the
 # cameras (`core_world`). No ROS and no Bevy either.
 sim-core = { path = "../../../aav_simulator/crates/sim-core" }
+# The lane layer (the tiles' lanemap/) and its road paint (`paint_source`): the pictures'
+# paint from the lanes, in place of lanes.yaml's roads (the lane layer plan, step 11).
+lanelet-map = { path = "../../../../bringup/aav_description/lanelet-map" }
 
 [lints]
 workspace = true

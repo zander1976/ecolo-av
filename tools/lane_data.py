@@ -460,14 +460,21 @@ def fit(points: np.ndarray, x_min: float, x_max: float, min_points: int = 4) -> 
 
 # --- Making the data set ---
 
-def render(binary: Path, world: Path, poses: Sequence, out: Path, log: Path):
-    """Draw the front left camera at each pose with sim_cameras --poses."""
+def render(binary: Path, world: Path, poses: Sequence, out: Path, log: Path,
+           paint_from: str = 'lanes_yaml'):
+    """
+    Draw the front left camera at each pose with sim_cameras --poses.
+
+    paint_from: the pictures' road paint (sim_cameras --paint-from), the labels' own map:
+    lanes_yaml, or lanemap (the lane layer, sim_cameras' default since 22 Dec).
+    """
     out.mkdir(parents=True, exist_ok=True)
     pose_file = out / 'poses.csv'
     pose_file.write_text(''.join(f'{x:.3f},{y:.3f},{yaw:.5f}\n' for x, y, yaw, *_ in poses))
     with open(log, 'a') as f:
         subprocess.run([str(binary), '--world', str(world), '--cameras', 'front_left',
-                        '--poses', str(pose_file), '--save', str(out)],
+                        '--poses', str(pose_file), '--save', str(out),
+                        '--paint-from', paint_from],
                        check=True, stdout=f, stderr=f)
 
 
@@ -526,7 +533,8 @@ def main(argv=None) -> int:
         roads, paint = painted_lanemap(lanes) if args.lanemap else painted(lanes, centre)
         poses = sample_poses(roads, n, rng, paint)
         pictures = out / f'png-{name}'
-        render(args.sim_cameras, world, poses, pictures, log)
+        render(args.sim_cameras, world, poses, pictures, log,
+               'lanemap' if args.lanemap else 'lanes_yaml')
         grass = 0
         for k, pose in enumerate(poses):
             picture = crop(pictures / f'front_left_{k:05d}.png')

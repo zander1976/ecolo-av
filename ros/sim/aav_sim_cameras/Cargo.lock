@@ -1723,6 +1723,7 @@ checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
 name = "camera-core"
 version = "0.1.0"
 dependencies = [
+ "lanelet-map",
  "serde",
  "serde-saphyr",
  "sim-core",
@@ -2801,6 +2802,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanelet-map"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "rstar",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3676,6 +3688,18 @@ name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "rstar"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d95c33d01e9acee7be3363f99e9ef88b1a587186e81e03843fbe39d77d9a0c1f"
+dependencies = [
+ "heapless",
+ "num-traits",
+ "ordered-float",
+ "smallvec",
+]
 
 [[package]]
 name = "rustc-hash"
