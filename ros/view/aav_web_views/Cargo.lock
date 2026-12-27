@@ -2084,6 +2084,7 @@ dependencies = [
 name = "camera-core"
 version = "0.1.0"
 dependencies = [
+ "lanelet-map",
  "serde",
  "serde-saphyr",
  "sim-core",
