@@ -23,9 +23,15 @@ use std::{
 use ladder_core::process::{ask, Answer, Running, Signal};
 use serde::Serialize;
 
+use crate::behind::Behind;
+
 /// Bytes free below which REC refuses (the design's review, L14: 20 GB, about 14 min of a
 /// mapping drive at 87 GB an hour).
 pub const FLOOR: u64 = 20 * 1_000_000_000;
+/// Bytes free below which a recording is stopped: the stack runs from the same disk.
+pub const STOP_FLOOR: u64 = 5 * 1_000_000_000;
+/// The longest recording: one forgotten doesn't fill the disk for days.
+pub const LONGEST: Duration = Duration::from_secs(2 * 3600);
 /// Bytes: the small topics' pre-roll (IMU, odometry, commands, the car's state): about 60 s.
 pub const SMALL_CACHE: u64 = 64 * 1024 * 1024;
 /// Bytes: the lidar's and the compressed cameras' pre-roll: about 10 s (the lidar is about
@@ -253,6 +259,24 @@ pub fn rec_allowed(free: Option<u64>, recording: bool) -> Result<(), String> {
     }
 }
 
+/// Must a recording end by itself? `free` as last looked at (`None`: not known: it goes on,
+/// its time limit holds); `ran`: how long it has recorded.
+#[must_use]
+pub fn rec_must_end(free: Option<u64>, ran: Duration) -> Option<String> {
+    match free {
+        Some(b) if b < STOP_FLOOR => Some(format!(
+            "STOPPED: {:.1} GB free, under {:.0} GB. Copy the bags off",
+            gb(b),
+            gb(STOP_FLOOR)
+        )),
+        _ if ran >= LONGEST => Some(format!(
+            "STOPPED after {} h, the longest: REC again to go on",
+            LONGEST.as_secs() / 3600
+        )),
+        _ => None,
+    }
+}
+
 /// Bytes in GB, to the MB (enough for the strip).
 fn gb(bytes: u64) -> f64 {
     f64::from(u32::try_from(bytes / 1_000_000).unwrap_or(u32::MAX)) / 1000.0
@@ -415,11 +439,22 @@ pub struct Strip {
     free: Option<u64>,
     bytes: u64,
     looked: Option<Instant>,
+    /// The disk's look, on its own thread: bytes free, and the bag's size.
+    looking: Behind<Look>,
+    /// Why the recording was ended by itself, said again once its bag is closed.
+    ended_for: Option<String>,
     said: Option<String>,
     last: Option<String>,
     /// MARKs to publish.
     marks_out: Vec<String>,
     record: Vec<String>,
+}
+
+/// One look at the disk: bytes free, and a bag's size.
+#[derive(Debug)]
+struct Look {
+    free: Option<u64>,
+    bag: Option<(PathBuf, u64)>,
 }
 
 impl Strip {
@@ -435,6 +470,8 @@ impl Strip {
             free: None,
             bytes: 0,
             looked: None,
+            looking: Behind::default(),
+            ended_for: None,
             said: None,
             last: None,
             marks_out: Vec::new(),
@@ -519,7 +556,8 @@ impl Strip {
         if !self.on {
             return;
         }
-        let free = free_bytes(&self.bags()).or(self.free);
+        // The last look, 2 s old at most; before the first one, now.
+        let free = self.free.or_else(|| free_bytes(&self.bags()));
         if let Err(why) = rec_allowed(free, self.recording()) {
             self.said = Some(why);
             return;
@@ -553,6 +591,7 @@ impl Strip {
         ));
         self.said = Some(format!("recording {name}"));
         self.bytes = 0;
+        self.ended_for = None;
         self.rec = Some(Rec {
             place,
             step,
@@ -641,7 +680,33 @@ impl Strip {
         let due = self.looked.is_none_or(|t| now.duration_since(t) >= LOOK);
         if due {
             self.looked = Some(now);
-            self.free = free_bytes(&self.bags());
+            let bags = self.bags();
+            let bag = self.rec.as_ref().and_then(|r| r.bag.clone());
+            self.looking.ask(move || Look {
+                free: free_bytes(&bags),
+                bag: bag.map(|b| {
+                    let size = size_of(&b);
+                    (b, size)
+                }),
+            });
+        }
+        if let Some(look) = self.looking.take() {
+            self.free = look.free;
+            let bag = self.rec.as_ref().and_then(|r| r.bag.as_ref());
+            if let Some((_, size)) = look.bag.filter(|(of, _)| Some(of) == bag) {
+                self.bytes = size;
+            }
+        }
+        let over = self
+            .rec
+            .as_ref()
+            .filter(|r| !r.stopping)
+            .and_then(|r| rec_must_end(self.free, now.duration_since(r.began)));
+        if let Some(why) = over {
+            self.stop(stamp);
+            self.note(format!("{stamp} {why}"));
+            self.said = Some(why.clone());
+            self.ended_for = Some(why);
         }
         let Some(r) = self.rec.as_mut() else {
             return;
@@ -649,9 +714,6 @@ impl Strip {
         let bags = self.repo.join("bags");
         if r.bag.is_none() {
             r.bag = newest_bag(&bags, &r.name).filter(|b| Some(b) != r.older.as_ref());
-        }
-        if due {
-            self.bytes = r.bag.as_deref().map_or(0, size_of);
         }
         // The snapshots answered, and the bag's folder made: move the closed pre-roll files
         // into it.
@@ -731,6 +793,9 @@ impl Strip {
                 self.said = Some(format!("the recorder ended ({code:?}) with no bag"));
             }
         }
+        if let (Some(why), Some(said)) = (self.ended_for.take(), self.said.as_mut()) {
+            *said = format!("{why}; {said}");
+        }
         self.note(format!(
             "{stamp} the recording ended: {code:?} after {seconds:.0} s"
         ));
@@ -787,6 +852,16 @@ mod tests {
         assert!(rec_allowed(Some(u64::MAX), true)
             .unwrap_err()
             .contains("already"));
+    }
+
+    #[test]
+    fn a_recording_ends_before_the_disk_is_full_and_after_two_hours() {
+        let minute = Duration::from_secs(60);
+        assert_eq!(rec_must_end(Some(FLOOR), minute), None);
+        assert_eq!(rec_must_end(None, minute), None);
+        assert!(rec_must_end(Some(STOP_FLOOR - 1), minute)
+            .is_some_and(|w| w.contains("Copy the bags off")));
+        assert!(rec_must_end(Some(FLOOR), LONGEST).is_some_and(|w| w.contains("2 h")));
     }
 
     #[test]

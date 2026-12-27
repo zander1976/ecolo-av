@@ -22,6 +22,8 @@ use ladder_core::process::{ask, Answer, Running, Signal};
 use panel_core::rules::Kind;
 use serde::Serialize;
 
+use crate::behind::Behind;
+
 /// m/s: slower is standing (the design's parked rule).
 pub const PARKED_SPEED: f64 = 0.05;
 /// Standing and no driver this long: parked.
@@ -236,9 +238,9 @@ fn tags(dir: &Path) -> Option<(String, String, usize)> {
     ))
 }
 
-/// The newest recordings with tags in `bags`.
+/// The newest recordings with tags in `bags`, and the fits written in each.
 #[must_use]
-pub fn recordings(bags: &Path) -> Vec<(String, String, String, usize)> {
+pub fn recordings(bags: &Path) -> Vec<Recording> {
     let mut found: Vec<(String, String, String, usize)> = std::fs::read_dir(bags)
         .map(|d| {
             d.filter_map(Result::ok)
@@ -257,6 +259,37 @@ pub fn recordings(bags: &Path) -> Vec<(String, String, String, usize)> {
     found.sort_by(|a, b| b.0.cmp(&a.0));
     found.truncate(LISTED);
     found
+        .into_iter()
+        .map(|(name, place, step, marks)| {
+            let bag = bags.join(&name);
+            Recording {
+                place,
+                step,
+                marks,
+                jobs: None,
+                fits: std::fs::read_dir(bag.join("fit"))
+                    .map(|d| {
+                        d.filter_map(Result::ok)
+                            .map(|e| e.file_name().to_string_lossy().into_owned())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                verdicts: FitJob::ALL
+                    .into_iter()
+                    .filter_map(|j| written(&bag, j))
+                    .flatten()
+                    .collect(),
+                plot: bag.join("fit/allan/allan.svg").is_file(),
+                name,
+            }
+        })
+        .collect()
+}
+
+/// A job's verdict lines in a recording's folder, once its fit is written.
+fn written(bag: &Path, job: FitJob) -> Option<Vec<String>> {
+    let file = bag.join("fit").join(format!("{}.yaml", job.name()));
+    Some(verdict_lines(&std::fs::read_to_string(file).ok()?))
 }
 
 /// What the page shows of ⑤ Process.
@@ -292,7 +325,9 @@ pub struct Processing {
     running: Option<Job>,
     lines: Vec<String>,
     said: Option<String>,
-    listed: Vec<(String, String, String, usize)>,
+    listed: Vec<Recording>,
+    /// The list being read, on its own thread.
+    listing: Behind<Vec<Recording>>,
     listed_at: Option<Instant>,
     record: Vec<String>,
 }
@@ -310,6 +345,7 @@ impl Processing {
             lines: Vec::new(),
             said: None,
             listed: Vec::new(),
+            listing: Behind::default(),
             listed_at: None,
             record: Vec::new(),
         }
@@ -352,13 +388,7 @@ impl Processing {
     /// line, the rows against the file, and the line that would take it.
     #[must_use]
     pub fn result(&self, bag: &str, job: FitJob) -> Option<Vec<String>> {
-        let text = std::fs::read_to_string(
-            self.bag(bag)
-                .join("fit")
-                .join(format!("{}.yaml", job.name())),
-        )
-        .ok()?;
-        Some(verdict_lines(&text))
+        written(&self.bag(bag), job)
     }
 
     /// May a job run now (parked), or why not.
@@ -465,7 +495,11 @@ impl Processing {
             .is_none_or(|t| now.duration_since(t) >= Duration::from_secs(5))
         {
             self.listed_at = Some(now);
-            self.listed = recordings(&self.repo.join("bags"));
+            let bags = self.repo.join("bags");
+            self.listing.ask(move || recordings(&bags));
+        }
+        if let Some(listed) = self.listing.take() {
+            self.listed = listed;
         }
         if let Some((bag, rx)) = &self.asking {
             if let Ok(answer) = rx.try_recv() {
@@ -508,6 +542,7 @@ impl Processing {
             j.out.push('\n');
             self.lines.push(line);
         }
+        self.listed_at = None; // its fit shows at once
         let seconds = now.duration_since(j.began).as_secs_f64();
         if code == Some(0) {
             let dir = self.bag(&j.bag).join("fit");
@@ -550,25 +585,9 @@ impl Processing {
             recordings: self
                 .listed
                 .iter()
-                .map(|(name, place, step, marks)| Recording {
-                    name: name.clone(),
-                    place: place.clone(),
-                    step: step.clone(),
-                    marks: *marks,
-                    jobs: self.jobs.get(name).cloned(),
-                    fits: std::fs::read_dir(self.bag(name).join("fit"))
-                        .map(|d| {
-                            d.filter_map(Result::ok)
-                                .map(|e| e.file_name().to_string_lossy().into_owned())
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    verdicts: FitJob::ALL
-                        .into_iter()
-                        .filter_map(|j| self.result(name, j))
-                        .flatten()
-                        .collect(),
-                    plot: self.bag(name).join("fit/allan/allan.svg").is_file(),
+                .map(|r| Recording {
+                    jobs: self.jobs.get(&r.name).cloned(),
+                    ..r.clone()
                 })
                 .collect(),
             parked: self.parked_now.clone(),
@@ -700,9 +719,9 @@ mod tests {
         }
         let r = recordings(&dir);
         assert_eq!(r.len(), 2);
-        assert_eq!(r[0].0, "2026-12-18_3_lab-watch");
+        assert_eq!(r[0].name, "2026-12-18_3_lab-watch");
         assert_eq!(
-            (r[1].1.as_str(), r[1].2.as_str(), r[1].3),
+            (r[1].place.as_str(), r[1].step.as_str(), r[1].marks),
             ("hall", "test", 1)
         );
         let _ = std::fs::remove_dir_all(&dir);

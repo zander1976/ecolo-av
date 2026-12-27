@@ -112,15 +112,23 @@ fn xyz(m: &PointCloud2) -> Vec<[f64; 3]> {
         .unwrap_or_default()
 }
 
+/// What the page asks the thread to send, each where its page is on.
+pub struct Asks {
+    /// AMCL's start pose, from NDT.
+    pub amcl_starts: Option<Receiver<Pose>>,
+    /// The recording's marks.
+    pub marks: Option<Receiver<String>>,
+    /// The Lab's ARM and DISARM.
+    pub arms: Option<Receiver<bool>>,
+}
+
 /// Starts the thread: each cloud of cubes to `clouds` (dropped when the feed is behind),
 /// the Monitor's news into `monitor`.
 pub fn start(
     clouds: SyncSender<Cloud>,
     monitor: Arc<Mutex<Monitor>>,
     news: Arc<Mutex<places::News>>,
-    amcl_starts: Option<Receiver<Pose>>,
-    marks: Option<Receiver<String>>,
-    arms: Option<Receiver<bool>>,
+    asks: Asks,
     watch: Option<Arc<Mutex<Watch>>>,
     stop: Arc<AtomicBool>,
 ) -> Result<JoinHandle<()>> {
@@ -220,7 +228,7 @@ pub fn start(
         },
     )?;
     // Only with --places: AMCL's start, from NDT's pose, when a person asks.
-    let amcl_start = match &amcl_starts {
+    let amcl_start = match &asks.amcl_starts {
         Some(_) => Some(node.create_publisher::<PoseWithCovarianceStamped>(
             "/localization/amcl/initial_pose".qos(QoSProfile::topics_default().reliable()),
         )?),
@@ -284,14 +292,14 @@ pub fn start(
         None => None,
     };
     // Only with --places: the record strip's MARKs, reliable, kept for a late recorder.
-    let mark_out = match &marks {
+    let mark_out = match &asks.marks {
         Some(_) => Some(node.create_publisher::<ros_env::std_msgs::msg::String>(
             "/system/record/mark".qos(QoSProfile::topics_default().reliable().keep_last(10)),
         )?),
         None => None,
     };
     // Only with --lab: ARM and DISARM, a person's press, and what the bridge then sends.
-    let arm = match &arms {
+    let arm = match &asks.arms {
         Some(_) => Some(node.create_client::<SetBool>("/spine/arm")?),
         None => None,
     };
@@ -317,17 +325,17 @@ pub fn start(
         );
         while !stop.load(Ordering::SeqCst) {
             let _ = executor.spin(SpinOptions::default().timeout(SPIN));
-            if let (Some(rx), Some(publisher)) = (&marks, &mark_out) {
+            if let (Some(rx), Some(publisher)) = (&asks.marks, &mark_out) {
                 for text in rx.try_iter() {
                     let _ = publisher.publish(ros_env::std_msgs::msg::String { data: text });
                 }
             }
-            if let (Some(rx), Some(arm)) = (&arms, &arm) {
+            if let (Some(rx), Some(arm)) = (&asks.arms, &arm) {
                 for on in rx.try_iter() {
                     ask_arm(arm, on, &monitor);
                 }
             }
-            let (Some(rx), Some(publisher)) = (&amcl_starts, &amcl_start) else {
+            let (Some(rx), Some(publisher)) = (&asks.amcl_starts, &amcl_start) else {
                 continue;
             };
             for p in rx.try_iter() {

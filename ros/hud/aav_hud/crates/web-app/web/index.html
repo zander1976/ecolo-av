@@ -154,7 +154,7 @@ details.why code{white-space:pre-wrap}
 <body>
 <div id="gone">NO NEWS FROM aav_web: the page shows the last it heard</div>
 <div id="show-bar" hidden></div>
-<header class="bar"><a class="brand" href="/"><!--AAV_RAVEN-->AAV <small id="h-where">the car</small></a><label class="pick" title="The car every tab follows"><i id="pick-colour"></i><select id="pick" aria-label="Car"><option>this page's car</option></select></label><span class="st" id="h-car">CAR ?</span><span class="st" id="h-estop">E-STOP ?</span><span class="st" id="h-link">ESP32 ?</span><span class="st" id="h-ros">ROS ?</span><button class="st" id="h-sun" title="High contrast, for sunlight">SUN</button></header>
+<header class="bar"><a class="brand" href="/"><!--AAV_RAVEN-->AAV <small id="h-where">the car</small></a><label class="pick" title="The car every tab follows"><i id="pick-colour"></i><select id="pick" aria-label="Car"><option>this page's car</option></select></label><span class="st" id="h-car">CAR ?</span><span class="st" id="h-estop">E-STOP ?</span><span class="st" id="h-link">ESP32 ?</span><span class="st" id="h-ros">ROS ?</span><span class="st bad" id="h-rec" title="Recording: STOP is on the Places tab" hidden></span><button class="st" id="h-sun" title="High contrast, for sunlight">SUN</button></header>
 <div id="virtual-bar" hidden style="background:#7b2cbf;color:#fff;font-weight:700;text-align:center;padding:6px;letter-spacing:.05em"></div>
 <div id="watching"></div>
 <div class="layout">
@@ -783,6 +783,9 @@ function header(s) {
   const car = {SIM: ["SIM", "ok"], BENCH: ["BENCH", "ok"], REAL: ["CAR", "wait"], STANDS: ["CAR ON STANDS", "wait"], REPLAY: ["REPLAY", "wait"]}[s.source] || ["CAR ?", "wait"];
   aav.st("h-car", car[0], car[1]);
   if (s.estop === true) estopTrouble = null;
+  const rec = s.places && s.places.strip;
+  $("h-rec").hidden = !(rec && rec.recording);
+  if (rec && rec.recording) $("h-rec").textContent = `● REC ${Math.floor(rec.seconds / 60)} min, ${gb(rec.free)} free`;
   if (estopTrouble) aav.st("h-estop", estopTrouble, "stop");
   else aav.st("h-estop", s.estop === true ? "E-STOP ON" : s.estop === false ? "E-STOP OFF" : "E-STOP ?", s.estop ? "stop" : s.estop === false ? "ok" : "wait");
   // "off": this page reads no status lines from this car's ESP32; that says nothing of the board.

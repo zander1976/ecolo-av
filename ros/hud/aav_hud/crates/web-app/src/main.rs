@@ -46,6 +46,7 @@
 #![cfg_attr(not(feature = "ros"), allow(dead_code))]
 
 mod about;
+mod behind;
 mod cars;
 #[cfg(feature = "ros")]
 mod cars_ros;
@@ -2408,9 +2409,11 @@ mod feed {
                 cloud_tx,
                 Arc::clone(&monitor),
                 Arc::clone(&places_news),
-                opts.places.is_some().then_some(amcl_rx),
-                opts.places.is_some().then_some(mark_rx),
-                opts.lab.is_some().then_some(arm_rx),
+                lab_ros::Asks {
+                    amcl_starts: opts.places.is_some().then_some(amcl_rx),
+                    marks: opts.places.is_some().then_some(mark_rx),
+                    arms: opts.lab.is_some().then_some(arm_rx),
+                },
                 opts.places.is_some().then(|| Arc::clone(&watch)),
                 Arc::clone(&stop),
             )?)

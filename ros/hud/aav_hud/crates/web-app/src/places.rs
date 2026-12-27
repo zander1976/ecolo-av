@@ -819,6 +819,8 @@ pub struct Places {
     trace: Option<(Trace, Instant, Instant)>,
     last_trace: Option<Trace>,
     running: Option<Tool>,
+    /// The hall's scene being baked, on its own thread.
+    baking: crate::behind::Behind<Result<String, String>>,
     lines: VecDeque<String>,
     last_job: Option<JobView>,
     passes: Vec<String>,
@@ -877,6 +879,7 @@ impl Places {
             trace: None,
             last_trace: None,
             running: None,
+            baking: crate::behind::Behind::default(),
             lines: VecDeque::new(),
             last_job: None,
             passes,
@@ -1089,7 +1092,7 @@ impl Places {
         if seen.lab_sending {
             return Err("the Lab's pedals are sending: one or the other".into());
         }
-        if self.running.as_ref().is_some_and(|r| r.job == Job::Bake) {
+        if self.baking.busy() || self.running.as_ref().is_some_and(|r| r.job == Job::Bake) {
             return Err("the bake is running: wait for it".into());
         }
         located(news, now, None, &self.ndt_speed).map(|(n, _)| n)
@@ -1390,6 +1393,19 @@ impl Places {
     }
 
     fn watch_job(&mut self, now: Instant, stamp: &str) {
+        if let Some(answer) = self.baking.take() {
+            self.said = Some(match answer {
+                Ok(said) => {
+                    self.baked = Some(said.clone());
+                    format!(
+                        "{said}. Restart the car with ndt_map:={0}/ndt/ndt.pcd \
+                         amcl_map:={0}/ndt/map2d.yaml",
+                        self.scene.display()
+                    )
+                }
+                Err(e) => format!("the SLAM map is made, but NOT baked: {e}"),
+            });
+        }
         let Some(r) = self.running.as_mut() else {
             return;
         };
@@ -1458,17 +1474,9 @@ impl Places {
                 }
             }
             Job::Bake if code == Some(0) => {
-                self.said = Some(match bake_hall(&self.scene, stamp) {
-                    Ok(said) => {
-                        self.baked = Some(said.clone());
-                        format!(
-                            "{said}. Restart the car with ndt_map:={0}/ndt/ndt.pcd \
-                             amcl_map:={0}/ndt/map2d.yaml",
-                            self.scene.display()
-                        )
-                    }
-                    Err(e) => format!("the SLAM map is made, but NOT baked: {e}"),
-                });
+                let (scene, stamp) = (self.scene.clone(), stamp.to_owned());
+                self.baking.ask(move || bake_hall(&scene, &stamp));
+                self.said = Some("the SLAM map is made: baking the hall".into());
             }
             _ if stopped => self.said = Some(format!("{} stopped", job.label())),
             _ if code == Some(0) => self.said = Some(format!("{} done", job.label())),

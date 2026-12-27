@@ -279,7 +279,7 @@ lots, the courses, their cones, gates and `people:`); Virtual RUN starts
 **The record strip** (18 Dec; Places as the home, step 2; `web-app/src/record.rs`): with
 `--places`, at the top of the Places tab, on every step (① Map, ② Watch, ③ Test, ⑤ Process):
 REC (`do=rec&place=&step=`: `tools/record.sh --lidar <place>-<step>`, or `--mapping` on ① Map;
-refused under 20 GB free), MARK (`do=mark&text=`: the words on `/system/record/mark`, node
+refused under 20 GB free, stopped by itself under 5 GB or after 2 h, a red mark on every tab), MARK (`do=mark&text=`: the words on `/system/record/mark`, node
 `web_lab`), STOP (`do=rec_stop`: Ctrl-C to the recorder's group); the time, the size, the disk
 left. With `--preroll` (`web.launch.py preroll:=true`; on with `car.launch.py places:=true`)
 two snapshot recorders (`tools/record.sh --preroll small|big`, 64 MB and 256 MB) keep the
