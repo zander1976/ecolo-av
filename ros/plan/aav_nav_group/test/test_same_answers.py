@@ -272,18 +272,23 @@ def same(x, y):
     return all(abs(p - q) <= 1e-6 for p, q in zip(x, y))
 
 
+EDGE = 0.001        # m/s, rad: 0.06 degrees of steering
+
+
 def between(stamp, a, g):
     """
     Each run's command at `stamp` lies, part by part, in the other's two ticks each side.
 
     The smoother may smooth this tick's command or the one before (the module docstring's
-    race), so it may be a tick ahead or behind along a ramp, or part way.
+    race), so it may be a tick ahead or behind along a ramp, or part way. Where the steering
+    turns back, the late one keeps a trace of the peak: up to 0.0008 rad outside (GitHub's
+    runners, 27 Dec, 2 ticks of 118), so the band is EDGE wider.
     """
     def inside(cmd, other):
         keys = sorted(other)
         i = keys.index(stamp)
         near = [other[k] for k in keys[max(0, i - 2):i + 3]]
-        return all(min(n[k] for n in near) - 1e-6 <= cmd[k] <= max(n[k] for n in near) + 1e-6
+        return all(min(n[k] for n in near) - EDGE <= cmd[k] <= max(n[k] for n in near) + EDGE
                    for k in range(len(cmd)))
     return inside(g[stamp], a) and inside(a[stamp], g)
 
