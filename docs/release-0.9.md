@@ -171,8 +171,9 @@ They would have happened on the real car too (the last one once it may pass).
 | With GPS alone the car's place drifts by about 1 m in the simulator, so it may pass wider than it needs (up to 4 m out, once) | NDT's map holds it better; passing is off on the real car |
 | **Before** it pulls out, the car may wait a moment for a new thing by the road with nothing coming | meant so: unsure = wait (Ben, 19 Dec) |
 | Going round a person keeps 0.68-1.08 m clear; the check asks 0.7 m | 1 fail in 8 runs (23 Dec): a thin margin, not a touch |
+| **On a car with hidden differences** (27 Dec, `AAV_HIDDEN_CAR=draw`), `--pass-wait` is weaker: behind a car queued at a stop line it began to pull out (1.2 and 2.3 m) before that car went, 2 runs of 4; a standing person passed at 0.66 and 0.69 m, 2 of 4 | nothing touched; passing is **off on the real car**, and stays off until this passes. To see it again: hidden car 67685 with noise 3680, and 42915 with 81494 ([TODO](../TODO.md#safety-and-driving), A30) |
 | Behind traffic, a stop-line wait first can leave only 5 s of standing before the car ahead drives off | 1 fail in 8 runs: the check's timing, the car stood |
-| Removing lanes.yaml waits for the cameras' paint, the street maps and the tiles' stops | [TODO](../TODO.md#maps-the-page-the-tools), row 1 |
+| Removing lanes.yaml waits for the street maps and the tiles' stops | [TODO](../TODO.md#maps-the-page-the-tools), row 1 |
 | The sim's CPU numbers overstate the car's: every node wakes for each of `/clock`'s 1000 ticks a second | measured above (CPU); the car has no `/clock` |
 
 ## Before 0.9 is done
