@@ -68,26 +68,33 @@ def test_ndt_leads_then_the_gps_takes_over_when_ndt_is_lost():
         fix = me.create_publisher(NavSatFix, '/sensors/gps/fix', 10)
         fused = me.create_publisher(Odometry, '/localization/odom/global', 10)
 
-        def run(seconds, lost):
+        def run(done, lost, seconds=20.0):
+            """
+            Send at 20 Hz until done(), up to this long; return whether it came.
+
+            Paced: sent as fast as it could, thousands a second, a slow computer was still
+            working through the old ones when the test looked (#78).
+            """
             end = time.monotonic() + seconds
             k = 0
-            while time.monotonic() < end and node.poll() is None:
+            while not done() and time.monotonic() < end and node.poll() is None:
                 status.publish(ndt_status('LOST' if lost else 'TRACKING'))
                 if not lost:
                     ndt.publish(stamped(PoseWithCovarianceStamped(), me, 1.0, 2.0, 1e-4))
                 fused.publish(stamped(Odometry(), me, 1.0, 2.0, 0.01))
-                if k % 2 == 0:
+                if k % 2 == 0 and k >= 10:      # NDT first, so it leads from the start
                     fix.publish(NavSatFix(latitude=45.0, longitude=-75.0, status=NavSatStatus(
                         status=NavSatStatus.STATUS_FIX)))
                     gps.publish(stamped(Odometry(), me, 1.2, 1.9, 0.25))
                 k += 1
-                for _ in range(2):
-                    rclpy.spin_once(me, timeout_sec=0.05)
+                drain(0.05)
+            return done()
 
         # Until the node hears us and we hear it (discovery can take seconds).
         end = time.monotonic() + 20.0
         while time.monotonic() < end and node.poll() is None and not (
-                ndt.get_subscription_count() and got['status']):
+                all(p.get_subscription_count() for p in (ndt, status, gps, fix, fused))
+                and got['status']):
             rclpy.spin_once(me, timeout_sec=0.1)
 
         def drain(seconds=0.5):
@@ -95,9 +102,9 @@ def test_ndt_leads_then_the_gps_takes_over_when_ndt_is_lost():
             # before counting (21 Nov: ARM's CI counted 5358 poses and 5357 fixes).
             end = time.monotonic() + seconds
             while time.monotonic() < end:
-                rclpy.spin_once(me, timeout_sec=0.05)
+                rclpy.spin_once(me, timeout_sec=max(0.0, end - time.monotonic()))
 
-        run(4.0, lost=False)
+        run(lambda: len(got['ndt']) >= 60, lost=False)
         drain()
         assert got['ndt'], 'no NDT fit passed: ' + (
             node.stdout.read().decode() if node.poll() is not None else '')
@@ -105,10 +112,10 @@ def test_ndt_leads_then_the_gps_takes_over_when_ndt_is_lost():
         assert got['status'][-1].message.startswith('NDT'), got['status'][-1].message
         assert got['status'][-1].level == DiagnosticStatus.OK
         n_fix = len(got['fix'])
-        # Each pose passed is also a fix; a queue of 10 may drop one or two of thousands
-        # (CI on 21 Nov: 5590 fixes for 5591 poses, even after the drain).
-        assert n_fix >= 0.99 * len(got['ndt'])
-        run(3.0, lost=True)
+        # Each pose passed is also a fix, but for one or two a queue of 10 may drop.
+        assert n_fix >= len(got['ndt']) - 2
+        run(lambda: got['gps'] and got['seed'] and len(got['fix']) > n_fix
+            and got['status'][-1].message.startswith('GPS: NDT lost'), lost=True)
         last = got['status'][-1]
         assert last.message.startswith('GPS: NDT lost'), last.message
         assert last.level == DiagnosticStatus.WARN

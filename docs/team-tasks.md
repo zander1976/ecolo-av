@@ -5,7 +5,7 @@
 > say "I'm on it", and do the card's steps. Stuck for more than an hour? Ask on the issue.
 > One card at a time; no card needs the whole stack.
 
-**26 December: the software is ready to go on the car.** From here the work is putting it on the
+**27 December: the software is ready to go on the car.** From here the work is putting it on the
 car, testing it one step at a time, and fixing what the car shows us. Every card below
 was checked against that version.
 
@@ -153,17 +153,19 @@ found.
 
 ### Problems already known
 
-The team's [open issues](https://github.com/AAV-2025-2026/ecolo-av/issues), as of 26 December:
+The team's [open issues](https://github.com/AAV-2025-2026/ecolo-av/issues), as of 27 December:
 
 | Issue | What is left | Who can take it |
 |---|---|---|
 | [#53](https://github.com/AAV-2025-2026/ecolo-av/issues/53) the ESP32's log was scrambled, its tick late | the fix is merged (#64); look at the log on the car once more, then close it | anyone at the car, in card 18 |
 | [#68](https://github.com/AAV-2025-2026/ecolo-av/issues/68) the steering actuator sits off-centre: little left lock | a mechanical fix | the hardware lead; the angles: card 22 |
 | [#77](https://github.com/AAV-2025-2026/ecolo-av/issues/77) two measurements of the lidar's height differ by 20 cm | measure again, two people | taken: ask on the issue |
-| [#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78) two timing tests sometimes fail in CI | find the race, fix the tests | **free**: card 27 |
+| [#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78) tests that sometimes fail in CI | the two that stopped pull requests are fixed (27 Dec); the Mac's nightly run is left | **free**: card 27 |
+| [#50](https://github.com/AAV-2025-2026/ecolo-av/issues/50) publish the docs as a website | done: <https://aav-2025-2026.github.io/ecolo-av/>. Look, then close it | Arsh |
 
 And what the simulator still shows: [Known issues](release-0.9.md#known-issues). The rest of
-the work, with who can move it: [TODO](../TODO.md).
+the work, with who can move it: [TODO](../TODO.md); the longer software jobs, with where to start:
+[Bigger jobs](#bigger-jobs-and-where-to-start).
 
 ## What hasn't been tested yet
 
@@ -174,7 +176,7 @@ not been tried where it matters. Pick a row, then its card. From [Status](status
 
 | Area | Where it stands | Card |
 |---|---|---|
-| **Our stack on the car's computers** (the car kit) | the kit builds (2.2 GB); never installed on the real Orin or the Pis | 5, 7 |
+| **Our stack on the car's computers** (the car kit) | the kit builds (3.1 GB); never installed on the real Orin or the Pis | 5, 7 |
 | **The Orin on JetPack 7.2** (Ubuntu 24.04) | planned; the Orin is still on JetPack 6. The reflash: hardware lead | 5 |
 | **The real lidar** (VLP-16) through our stack | only a pretend lidar (`tools/fake_vlp16.py`) and Ravensim | 2 |
 | **Perception on real cameras**: the camera Pi's stream and the detector | in Ravensim and on the bench; a laptop camera not yet tried | 1, 15 |
@@ -200,7 +202,7 @@ not been tried where it matters. Pick a row, then its card. From [Status](status
 | **Passing a parked car** on the road | Ravensim only, and **off on the real car** on purpose ([why](stopping.md)) | later, after 17 |
 | **The stop zone with real sensors** | Ravensim and the bench | 17, 20 |
 | The MPC at walking pace, goals on the lot | Ravensim only | 17 |
-| Driving in cases nobody wrote down: random people, a car with hidden differences | Ravensim: 10 random people and one hidden car (26 Dec). Every new seed is a new test | 9 |
+| Driving in cases nobody wrote down: random people, a car with hidden differences | Ravensim: 16 random people and three hidden cars (26-27 Dec). Every new seed is a new test | 9 |
 | A map of a real place | nobody has driven one yet | 12 |
 | The Lab's checklist, the Hall's runs, the Test track with real cones | rehearsed in Ravensim; never on the car | 20 |
 | The car's numbers: speed-up, braking, top speed, stopping distance | sizes measured (5 Dec); the driving numbers are guesses in `vehicle.yaml` | 21 |
@@ -222,7 +224,7 @@ the hardware lead for anything on the car's hardware; Arsh for GitHub, CI and pu
 | **Localization** | the IMU, the GPS, the two EKFs, NDT, AMCL | all of it, in Ravensim; the IMU's noise measured | the real GPS standing still; the gyro's drift; NDT on a real map | 3, 4, 10 | [RavenPose](arch-pose.md), [Learn: GPS](learn-gps.md), [Learn: localization](learn-localization.md) |
 | **Planning and control** | the MPC, behaviour, the courses | the navigation group, the MPC, pass or wait, the courses | anything on the real car | 9, 21, 17 | [RavenPlan](arch-plan.md), [RavenControl](arch-control.md), [Control, explained](control-explained.md), [Stopping](stopping.md) |
 | **Safety and firmware** (with the hardware lead) | the ESP32, the RC, the stop zone, the watchdog, the e-stops | the Rust ESP32, the RC rules, the locks | the stop timed on the car; the RC taking over; the stop zone with real sensors | 18, 19, 22 | [RavenSafety](arch-safety.md), [The ESP32's safety rules](esp32-safety.md), [Firmware](firmware.md) |
-| **Car and computers** | the Orin's upgrade, the car kit, the Pis, the network | the car kit (2.2 GB), the setup script | every install on the car | 5, 7, 26 | [Car setup](car-setup.md), [Car install](car-install.md), [After the install](after-install.md) |
+| **Car and computers** | the Orin's upgrade, the car kit, the Pis, the network | the car kit (3.1 GB), the setup script | every install on the car | 5, 7, 26 | [Car setup](car-setup.md), [Car install](car-install.md), [After the install](after-install.md) |
 | **Maps and world** | the bakes, the map editor, campus areas, the map joiner | the Places tab; the editor; RavenTiles; the map joiner's steps 1-7 | every bake on real data; the editor by a person | 2, 16, 11 | [RavenWorld](arch-world.md), [Map tiles](map-tiles.md), [Maps from drives](maps-from-drives.md) |
 | **Screens** | the web page, the HUD, the views | the web page, the HUD's new face, the views in a browser, the little robot | Safari; the HUD on the dash's screens | 8, 7, 14 | [RavenView](arch-view.md), [HUD](hud.md), [Try the car, the web pages](try-the-car.md#the-web-pages) |
 | **Simulation and P2P** | Ravensim, virtual cars, the shared world | up to 4 virtual cars on one computer; the world link | two computers; the real car joining | 6, 9, 11 | [RavenBody](arch-virtual.md), [The real car = the virtual car](arch-real-and-virtual.md), [aav_peer](../ros/sim/aav_peer/README.md) |
@@ -1188,26 +1190,61 @@ another. We time the whole, then find the slowest part in the launch log.
 
 | | |
 |---|---|
-| **Goal** | two tests that pass on a laptop but sometimes fail on GitHub's computers pass every time |
-| **Why** | when one fails, somebody else's finished pull request is thrown out of the merge queue ([#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78)) |
+| **Goal** | the nightly run on GitHub's Mac passes, ten nights in a row |
+| **Why** | GitHub's computers are slow and shared; a test that only passes on a fast laptop hides the day something really breaks ([#78](https://github.com/AAV-2025-2026/ecolo-av/issues/78)) |
 | **Suits** | Python, and some patience |
 | **Time** | 1-2 days |
 | **Needs** | a laptop |
-| **Code** | `aav_legacy`'s `test_heartbeat_chain.py`, `aav_pose_check`'s `test_pose_check_node.py` ([code map](codemap.md)) |
+| **Code** | `aav_legacy`'s `test_uplink_chain.py`, `test_steering_calibration_chain.py`, `test_heartbeat_chain.py` ([code map](codemap.md)) |
 
-**How we test it.** The tests are right about the car; they are wrong about time. GitHub's
-computers are slow and shared, so a message comes later than the test expects. The fix is to
-wait **for the thing itself**, never for a number of seconds.
+**Done already (27 Dec):** the two tests that threw pull requests out of the merge queue
+(`test_heartbeat_chain.py`, `test_pose_check_node.py`): 20 of 20 on a Mac with twice the work
+it can do. Read them first: they are the pattern (`until`, `arm_once_heard`).
 
-1. Read the issue: it lists each failure and what it said.
-2. Make it fail at home, on a busy laptop: run the package's tests in a loop
-   (`pixi run tools/colcon_test.sh --packages-select aav_pose_check`) while something heavy
+**How we test it.** The tests are right about the car; they are wrong about time. On a slow
+computer a message comes later than the test expects. The fix is to wait **for the thing
+itself**, never for a number of seconds.
+
+1. On GitHub, **Actions → test**, the runs started by the schedule: which tests failed on the
+   Mac, and what they said.
+2. Make one fail at home, on a busy laptop: run its package's tests in a loop
+   (`pixi run tools/colcon_test.sh --packages-select aav_legacy`) while something heavy
    runs beside it, such as `pixi run build` in another clone.
 3. Find the wait that is too short, or the message sent before anybody listens.
 4. Fix it, then run it 20 times on the busy laptop.
 
 **Pass:** 20 of 20 on a busy laptop. **Not a fix:** a longer timeout alone, a retry, or
 switching the test off. **Report:** a pull request that says `Closes #78`.
+
+## Bigger jobs, and where to start
+
+Longer than a card: a week or more each. Nothing here holds up the car. Take one once you have
+done a card or two; open an issue first, so we can talk about it. The row names are
+[TODO](../TODO.md#after-car-day)'s.
+
+**Once there are recordings from the car** (they answer most of these):
+
+| Job | Why | Start here | First step | Done when |
+|---|---|---|---|---|
+| **The watchdog's limits from a real drive** (At the car, row 9) | they come from the simulator. Too tight stops a good car; too loose misses a bad sensor | `ros/safety/aav_safety/config/sensor_watchdog.yaml` (`cross_*`); [how the wheels are checked](simulation.md#sensor-failures-on-purpose) | after a normal drive: `ros2 topic echo /diagnostics`, and read the `worst_*` gaps | each limit is about twice the worst gap of a good drive, and `pixi run sim-check --faults` still passes |
+| **The gyro's drift while the car waits** | after 30 s standing, the heading can be 20° wrong for a moment in Ravensim | [why](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec); `ros/pose/aav_localization` | measure the real drift: card 4 | the car sets off straight after a 60 s wait, in Ravensim and on the lot |
+| **Passing on the real car** (A30) | off today: the car doesn't know how far it can see, and can't give a pass up | [Stopping](stopping.md); `ros/plan/aav_behaviour/crates/behaviour-core/src/traffic.rs` and `lanes.rs` | `pixi run sim-check --pass-wait`: watch what it decides now | it gives up a pass when a car appears, 20 of 20 in Ravensim, before anyone tries it outside |
+| **A person beside a long thing** (A22) | a person next to a wall can be seen as part of the wall. The fix is built (`split_gap`), off | `ros/perception/aav_things/crates/things-core/src/groups.rs` | record someone standing beside a car (card 2's setup) | found in every recording, and nothing new made up |
+| **Parked cars that seem to move** (row 6) | 30 m away, one can read 1 m/s for a few looks | `ros/perception/aav_things/crates/things-core/src/tracker.rs` | record a parked car from 40 m to 10 m | under 0.3 m/s all the way in |
+| **Perception scored on real pictures** (row 7) | the scores we have are the simulator's | `tools/label_drive.py` (`pixi run label-drive`), [ONNX](onnx.md) | label 50 frames by hand | a few hundred frames, and how many people were found and missed |
+| **The map joiner on real drives** (row 2) | proven on virtual drives only | [the design](designs/2026-12-15_map-joiner.md), step 8; [Maps from drives](maps-from-drives.md) | card 11, then card 12 | two real drives join into one map a person approves |
+
+**Any time, on a laptop:**
+
+| Job | Why | Start here | First step | Done when |
+|---|---|---|---|---|
+| **One map of the lanes, not two** (row 1) | the lanes are in the map tiles and again in `lanes.yaml`; two copies drift apart. The simulator's cameras already read the tiles (27 Dec) | [what still reads `lanes.yaml`](designs/2026-12-15_lane-layer-plan.md#step-11-what-blocks-it-22-dec); how the cameras did it: `ros/sim/aav_sim_cameras/crates/camera-core/src/paint_source.rs` | the HUD's street map: `ros/hud/aav_hud/crates/map-core/src/campus.rs` | nothing reads `lanes.yaml`, and it is gone |
+| **A more honest simulator** (A55) | no slopes, no sensor delay, a lidar that sees all round in one instant, and a speed that changes in 50 small jumps a second, so the IMU's reading comes in spikes | `ros/sim/aav_simulator/crates/sim-core/src/sim.rs` and `lidar.rs`; [Simulation](simulation.md) | the jumps: print the IMU's forward reading while the car speeds up | each one has a switch and a test, and the driving scores are still good |
+| **Watching ROS: the safety programs** (row 5) | we time every program but the safety ones | [the design](designs/2026-12-21_watching-ros.md), W10; `ros/bringup/aav_watch` (an example: `ros/pose/aav_localization_health`) | read W10 and ask Ben: they are safety programs | they show on the page's Health tab, no slower |
+| **Another team's robot in our simulator** (row 4) | RavenBody can drive bodies that are not our car | `pixi run robot`; [step 14](designs/2026-12-15_raven-body.md#step-14-plan-the-rest-of-a-robots-parts-for-pq6) | get their robot's URDF | it drives a square in our world with its own sensors |
+| **Recording always on** (A63) | the drive you didn't record is the one that goes wrong | `tools/record.sh`; `ros/hud/aav_hud/crates/web-app/src/record.rs` (it already keeps the last minute) | how many GB an hour, against the Orin's disk | every drive leaves a bag with its commit and launch line, and the disk never fills |
+| **A simulated drive in CI** (A50) | GitHub runs our tests, never a drive | [Infrastructure](infrastructure.md); `.github/workflows/test.yml` (its `sim` job) | ask Arsh: it needs a computer with a graphics card | a pull request that breaks driving turns red |
+| **Our tools as open source** | some parts would help other teams | [TODO, Give back](../TODO.md#at-the-end-give-back-and-open-source) | the licence: the team, the supervisor and Carleton's rules decide | the first crate published |
 
 ## What is needed to make everything work
 

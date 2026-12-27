@@ -141,6 +141,27 @@ class Run:
         answer = future.result()
         return answer.success, answer.message
 
+    def until(self, done, seconds=10.0):
+        """Spin, ego driving, until `done()` or this long; return whether it came."""
+        deadline = time.monotonic() + seconds
+        while not done() and time.monotonic() < deadline:
+            self.spin(0.1, drive=True)
+        return done()
+
+    def arm_once_heard(self, seconds=10.0):
+        """
+        Arm as a person does: when it says no, press again, up to this long.
+
+        The gate can be OPEN before the bridge has heard its first command (each finds the
+        others in its own time), and it rightly refuses until then.
+        """
+        deadline = time.monotonic() + seconds
+        ok, message = self.arm()
+        while not ok and time.monotonic() < deadline:
+            self.spin(0.2, drive=True)
+            ok, message = self.arm()
+        return ok, message
+
     def close(self):
         for n in self.nodes:
             n.destroy_node()
@@ -165,17 +186,13 @@ def test_the_counter_comes_from_the_mux_and_the_bridge_only_relays_it(run):
     # The gate opens after 0.5 s of all clear. The Rust nodes are processes that must
     # start and find each other first (once 1.5 s wasn't enough under load, 18 Nov), so
     # wait for OPEN, up to 10 s, rather than a fixed time.
-    deadline = time.monotonic() + 10.0
-    while not run.state.startswith('OPEN') and time.monotonic() < deadline:
-        run.spin(0.25, drive=True)
-    assert run.state.startswith('OPEN'), run.state
+    assert run.until(lambda: run.state.startswith('OPEN')), run.state
     # Nobody has armed it: ego drives, the gate is open, and every frame is still a stop.
     waiting = run.spin(0.5, drive=True)
     assert waiting and not any(f.armed for f in waiting)
-    ok, message = run.arm()
+    ok, message = run.arm_once_heard()
     assert ok, message
     run.spin(0.3, drive=True)
-    run.heartbeats.clear()
     # What it proves: while the mux passes commands on, the counter in the frames moves
     # (most frames carry a new one), and every counter is one the mux sent. Counted over
     # 100 frames, not over a fixed 2 s: under load a frame or a heartbeat comes late, and
@@ -189,12 +206,12 @@ def test_the_counter_comes_from_the_mux_and_the_bridge_only_relays_it(run):
     assert len(driving) / took > 15         # ~50 frames a second; it keeps sending
     assert changes(driving) > 0.4 * len(driving), f'{changes(driving)} of {len(driving)}'
     assert all(f.armed and not f.estop for f in driving[5:])
-    # Every counter in a frame is one the mux sent: the bridge makes none up.
-    sent = set(run.heartbeats)
-    assert {f.counter for f in driving[5:]} <= sent
 
     # Ego stops: the bridge keeps sending, stops now, and the counter stays put.
     run.spin(0.5)
+    # Every counter in a frame is one the mux sent: the bridge makes none up. Against all it
+    # sent since the start, and after a wait: a frame or a counter may come late (#78).
+    assert {f.counter for f in driving} <= set(run.heartbeats)
     quiet = run.spin(1.0)
     # 50 a second on a laptop; GitHub's Mac (a slow VM, one executor for four nodes) wrote
     # 12 and 23 (25 Oct). What matters: it keeps sending, and the counter stays put.
@@ -207,7 +224,7 @@ def test_the_counter_comes_from_the_mux_and_the_bridge_only_relays_it(run):
     back = run.spin(1.0, drive=True)
     assert back and not any(f.armed for f in back)
     # Armed again; then an e-stop pressed and let go leaves it disarmed too.
-    ok, message = run.arm()
+    ok, message = run.arm_once_heard()
     assert ok, message
     run.spin(0.3, drive=True)
     assert all(f.armed for f in run.spin(0.5, drive=True))
@@ -234,21 +251,18 @@ def test_a_shut_gate_sends_no_heartbeat(run):
 
 def test_a_bag_that_plays_the_commands_beside_the_car_disarms_it(run):
     # The audit of 23 Dec, 1.9: ros2 bag play of /control/car/* beside a running car.
-    deadline = time.monotonic() + 10.0
-    while not run.state.startswith('OPEN') and time.monotonic() < deadline:
-        run.spin(0.25, drive=True)
-    ok, message = run.arm()
+    assert run.until(lambda: run.state.startswith('OPEN')), run.state
+    ok, message = run.arm_once_heard()
     assert ok, message
     assert any(f.armed for f in run.spin(1.0, drive=True))
     player = rclpy.create_node('rosbag2_player')
     try:
         player.create_publisher(Heartbeat, '/control/car/heartbeat', 10)
-        run.spin(2.0, drive=True)
+        assert run.until(lambda: run.frames and not run.frames[-1].armed), 'still armed'
         assert not any(f.armed for f in run.spin(0.5, drive=True))
         ok, message = run.arm()
         assert not ok and 'rosbag2_player' in message, message
     finally:
         player.destroy_node()
-    run.spin(2.0, drive=True)
-    ok, message = run.arm()      # gone: a person may arm it again
+    ok, message = run.arm_once_heard()      # gone: a person may arm it again
     assert ok, message

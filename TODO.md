@@ -14,7 +14,7 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
 | the hardware lead | [The hardware lead's items](#the-hardware-leads-items) |
-| software, later | [After car day](#after-car-day), [Give back](#at-the-end-give-back-and-open-source) |
+| software, later | [After car day](#after-car-day), [Give back](#at-the-end-give-back-and-open-source); where to start on each: [Bigger jobs](docs/team-tasks.md#bigger-jobs-and-where-to-start) |
 
 ## Before car day
 
@@ -40,7 +40,7 @@ page (Places → Lab), rehearsed whole in Ravensim with `pixi run lab-sim`.
 | 6 | From the recordings: the level body's `wheels_lag`, the springs and pivots (`car-fit`) | ⬜ |
 | 7 | The steering's lag, from the Lab's steering steps ([step 8](docs/car-day.md#step-8-the-steerings-lag)). At 0.2-0.3 s, slower steering sweeps in RUN ALL's turn-arounds; slower than that is the steering itself | ⬜ |
 | 8 | On the Orin, after JetPack 7.2: the Jetson ONNX Runtime built ([steps](docs/onnx.md#the-jetson-build-jetpack-72-no-download-yet)), the Rust detector on TensorRT, `perf` flame graphs, `tegrastats` in a drive | ⬜ |
-| 9 | After a normal drive: read the watchdog's `worst_*` gaps and set its limits from them; NDT's poor-fit floor on the lot | ⬜ |
+| 9 | After a normal drive: read the watchdog's `worst_*` gaps and set its limits from them, and how late the wheels' speed really is (`cross_wheel_delay`, 0.25 s is worked out, not measured); NDT's poor-fit floor on the lot | ⬜ |
 | 10 | The navigation's real `max_speed`: the stack starts at 0.3 m/s | ⬜ |
 
 ## The real-car testing ladder
@@ -104,13 +104,13 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 |---|---|---|
 | A50 | A simulated drive in CI: needs a runner with a GPU (Arsh) | ⬜ |
 | A53 | Mutation tests on the safety cores: tried 26 Dec on four crates, 49 of 835 changes missed. Now a card for anyone ([card 13](docs/team-tasks.md#13-first-rust-change)); three crates don't build under the tool yet | 🔧 |
-| A55 | Slopes, the sensors' delay, and the lidar's skew within a sweep | ⬜ |
+| A55 | Slopes, the sensors' delay, the lidar's skew within a sweep; and the car's speed in small steps, not 50 jumps a second (the IMU's forward reading comes in spikes, 27 Dec) | ⬜ |
 
 ### Maps, the page, the tools
 
 | # | What | Status |
 |---|---|---|
-| 1 | The lane layer's step 11: the cameras' paint, the street maps and the tiles' stops off `lanes.yaml`, then `lanes.yaml` goes ([what blocks it](docs/designs/2026-12-15_lane-layer-plan.md#step-11-what-blocks-it-22-dec)) | ⬜ |
+| 1 | The lane layer's step 11: the street maps and the tiles' stops off `lanes.yaml`, then `lanes.yaml` goes ([what blocks it](docs/designs/2026-12-15_lane-layer-plan.md#step-11-what-blocks-it-22-dec)). ✅ the cameras' paint (27 Dec) | 🔧 |
 | 2 | The [map joiner](docs/designs/2026-12-15_map-joiner.md)'s step 8, on real drives; its kerbs (step 9) checked in Ravensim | ⬜ |
 | 3 | RUN ALL on the real car, from the Test track's page; its pivots, and the replay through the whole car model ([places](docs/designs/2026-12-18_places-home.md#sim-against-real)) | ⬜ |
 | 4 | [RavenBody](docs/designs/2026-12-15_raven-body.md): a partner team's robot (PQ6) and its last sensor nodes (step 14) | ⬜ |
@@ -128,5 +128,5 @@ Ben, 19 Dec: "Do we have any patches to go back to the ros2 rust implementation 
 | # | Work | Status |
 |---|---|---|
 | 1 | **A licence first**: the repo has none (public, but all rights reserved); the crates say `license = "TODO"`. The team, the supervisor and Carleton's rules decide; inherited code keeps its own (`PROVENANCE.md`) | ⬜ |
-| 2 | **Back to ros2-rust (rclrs)**: `executor.spin` returning RCL_RET_TIMEOUT with no timeout asked (5b: an issue with a small test, then a fix); a parameter under both the node's name and `/**`: rclrs takes the node's, rclpy the later (an issue); 0.9's tracing hooks, offered as an rclrs feature | ⬜ |
+| 2 | **Back to ros2-rust (rclrs)** ([every issue and us](docs/rclrs-upstream.md)): [#753](https://github.com/ros2-rust/ros2_rust/pull/753), only the ready entities run: approved, waiting for a second look. The wait that times out with no timeout asked: somebody else's [#742](https://github.com/ros2-rust/ros2_rust/pull/742) is open for it, so offer our `fix/wait-timeout-retry` there, not a second pull request. Then: a parameter under both the node's name and `/**` (an issue); 0.9's tracing hooks | 🔧 |
 | 3 | **Crates and packages to break out** (each no-ROS core its own crate, its node beside it): `lanelet-map` (Lanelet2 read in Rust), `car-fit` (Allan deviation, the car's fits; Betsi's method), `voxel-map-core`, `ndt-core`, `things-core` (the tracker), `lattice-planner`, `detector-core` (ONNX, Core ML), `spine-core` and the CAN contract, Ravensim and RavenBody, RavenTiles, 0.9's tracing crate. Each: its own README, docs, tests, examples, a version; crates.io | ⬜ |

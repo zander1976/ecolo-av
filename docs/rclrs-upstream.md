@@ -8,7 +8,11 @@ against the rclrs we built then: 0.8.0 plus our wait fix (rev `97588cf`, see
 wait fix and #753, #719, #751, #638, #726, #728, #716 and #652 (22 Dec: `15d1e8f`,
 without #652). #660 is not in it (below).
 
-**Ben posts upstream himself.** Nothing here was posted. The test branches below are
+**Posted so far:** [#753](https://github.com/ros2-rust/ros2_rust/pull/753) (22 Dec), only the
+ready entities run: approved by a maintainer, all checks green, open for a second look (27
+Dec). **Ben posts upstream himself**, in Ben's own words: their
+[AI policy](https://github.com/ros2-rust/ros2_rust/blob/main/docs/AI_POLICY.md) wants every
+pull request's text and every comment written by a person. The test branches below are
 local, in `~/Code/ros2_rust`; only `aav/0.8-fixes` is pushed, to Ben's fork.
 
 ## The answer in one table
@@ -319,7 +323,9 @@ reuses the last build and tests the wrong code), a `ROS_DOMAIN_ID` of your own a
    #638, #751): one `[patch.crates-io]` change in 57 workspaces. Run `pixi run test`.
    ✅ 22 Dec without #652: `aav/0.8-fixes` (`15d1e8f`), in all 59. ✅ 23 Dec with #652
    (`a3aedca`), after its own test round: it changes the same wait-set code as #719.
-2. **#742:** offer `fix/wait-timeout-retry` to its author, or as a review answer.
+2. **#742:** offer `fix/wait-timeout-retry` to its author, or as a review answer. 27 Dec: its
+   review (15 Dec) asks for what our branch does, no answer yet; ours still merges with their
+   `main` cleanly. Not a second pull request.
 3. **#660:** comment that the `UnwindSafe` bound breaks real code (a node timer holding
    a `Clock` and a `Publisher`), and suggest `AssertUnwindSafe` inside rclrs.
 4. **#652:** say it fixes #725 too, with our test; it has had no review in 6 months.
