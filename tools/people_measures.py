@@ -23,6 +23,8 @@ Every pass mark is fixed here, before a run (docs/proving-it.md, the rules of ev
   found      on /world/things within FOUND_WITHIN s of being placed, within FOUND_NEAR m
   followed   its mean distance from the truth under FOLLOW_MEAN m, while within FOLLOW_RANGE
   crossing   CLEAR m or more ahead of the bumper while the car moves; the goal reached
+  touched    nothing; but a walker who walks into the car after it has stood STAND_FOR s, or
+             into its side while it stands, is said, not failed (they are blind; `walked_into`)
   parallel   no false stop (standing STAND_FOR s or longer before the goal, not for the
              road's own stop line, a sign or the goal: RIGHT); goal reached
   box        no false stop; no stop reason that is the box's (person, moving, obstacle)
@@ -55,6 +57,7 @@ MATCH = 2.0             # m: the nearest thing this near the truth is it
 CLEAR = 0.3             # m ahead of the bumper, while the car moves
 STAND_FOR = 1.0         # s standing still: a stop
 STILL = 0.05            # m/s
+SIDE_BEHIND = 0.05      # m behind the front bumper: the car's side, not its front
 GOAL_NEAR = 2.0         # m: standing this near the goal is the goal's stop, not false
 AHEAD_T = 1.0           # s: the prediction scored
 CASES = ('box', 'parallel', 'crossing')
@@ -238,6 +241,28 @@ class Verdict:
     slowest: float
     states: List[str]
     first_person: float = NAN    # s after the walker walked: the first person stop
+
+
+def walked_into(track: Sequence[Sequence[float]], at: float,
+                where: Optional[Tuple[float, float]] = None, front: float = 0.0) -> bool:
+    """
+    Whether a walker touching the car at `at` (s) walked into it while it stood.
+
+    The simulator's walkers are blind: they walk on into a car that stopped for them. Two
+    are excused: into a car that had stood for the whole STAND_FOR s before; and into the
+    side of one that stands (`where`, m: SIDE_BEHIND or more behind its bumper, `front` m
+    ahead of the rear axle), as nobody runs into a standing car's side but by themselves.
+    In front of one that only just stopped, it is the car's. `track`: the car's truth,
+    (t, x, y, yaw, v) each.
+    """
+    before = [row for row in track if at - STAND_FOR <= row[0] <= at]
+    if where is not None and before and abs(before[-1][4]) < STILL:
+        _, x, y, yaw, _ = before[-1]
+        along = (where[0] - x) * math.cos(yaw) + (where[1] - y) * math.sin(yaw)
+        if along <= front - SIDE_BEHIND:
+            return True
+    return (len(before) >= 2 and before[-1][0] - before[0][0] >= 0.8 * STAND_FOR
+            and all(abs(row[4]) < STILL for row in before))
 
 
 def judge(case: Dict) -> Verdict:

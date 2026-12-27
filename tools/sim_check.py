@@ -625,10 +625,11 @@ class Probe(Node):
         self.create_subscription(PointCloud2, '/sensors/radar/points', self.on_cloud,
                                  qos_profile_sensor_data)
         # What the car touched, as Ravensim says (/vehicle/sim/contacts): (t, what, kind,
-        # m/s). A pass or a wait must touch nothing (20 Dec: Ben saw the car in another).
+        # m/s, where). A pass or a wait must touch nothing (20 Dec: Ben saw the car in another).
         self.contacts = []
         self.create_subscription(Contact, '/vehicle/sim/contacts', lambda m: self.contacts.append(
-            (seconds(m.header.stamp), m.b, CONTACT_KINDS.get(m.kind, str(m.kind)), m.speed)),
+            (seconds(m.header.stamp), m.b, CONTACT_KINDS.get(m.kind, str(m.kind)), m.speed,
+             (m.where.x, m.where.y))),
             10)
         self.drive = ActionClient(self, ScriptedDrive, '/scripted_drive')
         self.drive_to_point = ActionClient(self, DriveToPoint, '/drive_to_point')
@@ -1267,6 +1268,7 @@ def check_plan_around(probe, ahead=15.0, goal=30.0, depth=1.0, model=OBSTACLE,
     if not place_model(model, bx, by, h):
         result(name, False, "could not place the box (the simulator's create service)")
         return
+    stop_zone_settled(probe)       # the models loading: not the drive's stop (26 Dec)
     start = len(probe.track)
     seen = len(probe.monitor)
     watch = CostmapWatch(probe)
@@ -4053,11 +4055,31 @@ CONTACT_KINDS = {Contact.WALL: 'a wall', Contact.PERSON: 'a person', Contact.PUS
 
 
 def touched(contacts):
-    """Return the words for Ravensim's contacts (t, what, kind, m/s): none, or each."""
+    """Return the words for Ravensim's contacts (t, what, kind, m/s, where): none, or each."""
     if not contacts:
         return 'nothing touched (no contact from Ravensim)'
     return 'touched ' + '; '.join(f'{what} ({kind}) at {speed:.2f} m/s'
-                                  for _, what, kind, speed in contacts)
+                                  for _, what, kind, speed, _ in contacts)
+
+
+def split_contacts(contacts, track):
+    """
+    Return the car's own contacts, and who walked into it while it stood (their names).
+
+    Only the walkers of the people checks can (`people_...`, never a box).
+    """
+    import people_measures as pm
+    body = vehicle.load()['vehicle']['body']
+    front = body['length'] - body['rear_overhang']
+    hits, into = [], []
+    for contact in contacts:
+        t, what, where = contact[0], contact[1], contact[4]
+        walker = what.startswith('people_') and what not in ('people_box', 'people_hides')
+        if walker and pm.walked_into(track, t, where, front):
+            into.append(what)
+        else:
+            hits.append(contact)
+    return hits, into
 
 
 def session(launch_args, checks, log_path, label='', ignore=(), radar=True, spine=False,
@@ -4143,7 +4165,11 @@ def session(launch_args, checks, log_path, label='', ignore=(), radar=True, spin
             for check in checks:
                 check(probe)
             if no_touch:
-                result(f'nothing touched{tag}', not probe.contacts, touched(probe.contacts))
+                hits, into = split_contacts(probe.contacts, probe.track)
+                words = touched(hits) + (
+                    f'; walked into the standing car (they are blind: not the fault of the car): '
+                    f'{", ".join(into)}' if into else '')
+                result(f'nothing touched{tag}', not hits, words)
     finally:
         probe.destroy_node()
         rclpy.try_shutdown()

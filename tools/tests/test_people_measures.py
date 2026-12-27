@@ -108,3 +108,17 @@ def test_the_graph_reads_the_behaviour_rows_sim_check_keeps():
     c = case('box', [3.0] * 60, states=rows)
     g = rung_ground.case_graph(c, pm.judge(c), 40)
     assert g['rows']
+
+
+def test_only_a_car_that_stood_a_while_was_walked_into():
+    standing = [[k * 0.1, 0.0, 0.0, 0.0, 0.0] for k in range(40)]
+    assert pm.walked_into(standing, 3.0)
+    assert not pm.walked_into(standing, 0.3), 'too little seen to know'
+    braking = [[k * 0.1, 0.0, 0.0, 0.0, max(0.0, 2.5 - k * 0.1)] for k in range(40)]
+    assert not pm.walked_into(braking, 3.0), 'stopped half a second before'
+    assert pm.walked_into(braking, 3.8)
+    assert not pm.walked_into([], 3.0)
+    # Just stopped: in front is the car's, its side is the walker's own.
+    assert not pm.walked_into(braking, 3.0, (1.72, 0.2), 1.72)
+    assert pm.walked_into(braking, 3.0, (1.5, 0.5), 1.72)
+    assert not pm.walked_into(braking, 1.0, (1.5, 0.5), 1.72), 'its side, but still moving'

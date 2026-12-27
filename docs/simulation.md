@@ -434,7 +434,7 @@ scored run is harder than `virtualcar`:
 | **The sensors' noise** | as measured; a new seed each launch, printed. `AAV_NOISE_SEED=<seed>`: that run again. `AAV_SENSOR_NOISE=plain`: as the older scores | on |
 | **A car nobody was told about** | `AAV_HIDDEN_CAR=draw`: its throttle, brake and steering drawn round `vehicle.yaml`'s; a seed instead of `draw`: that car again | off |
 | **Today's car in the loop** | `--esp32 open` (or `pi`): the ESP32's own code, stood in for | off |
-| **People nobody planned** | `--people-drawn 4`: a child or an adult, slow or jogging, at an angle, some from behind a box, each stepping out as the car comes. `--people-seed`: those again | off |
+| **People nobody planned** | `--people-drawn 4`: a child or an adult, slow or jogging, at an angle, some from behind a box, each stepping out as the car comes. `--people-seed`: those again. The walkers are blind: one who walks into a car that has stood for 1 s, or into its side while it stands, is said, not failed | off |
 | **Its odometry** | `--launch odometry:=car`: the front wheels' mean, no turn rate | off |
 
 Its runs in Gazebo, 15-24 Oct (every check passing by 24 Oct, three times out of three):
