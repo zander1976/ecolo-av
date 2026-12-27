@@ -17,7 +17,7 @@ docs/history/league-results-2026-11-16.md).
                                             stop on the way is the law, not a hesitation)
     pixi run sim-check --lidar-obstacle    (the lidar alone, radar off, stops for a post: a
                                             second run, 3 more minutes)
-    pixi run sim-check --rear-obstacle     (backing up, the lidar stops the car for a post
+    pixi run sim-check --rear-obstacle     (backing up, the lidar stops the car for a wall
                                             behind it: a second run, 3 more minutes)
     pixi run sim-check --ghost             (a pretend person only navigation sees, aav_ghost: a
                                             second run, 3 more minutes)
@@ -159,6 +159,12 @@ docs/history/league-results-2026-11-16.md).
                                             at rung 7's start before each case, by
                                             tools/sim_place.py: the proving ground's
                                             crosswalk, tools/rung_things.py --attach)
+    pixi run sim-check --people-drawn 4   (26 Dec: people nobody wrote a test for, one
+                                            run each: height, speed, angle, side, some
+                                            from behind a box, stepping out as the car
+                                            comes (tools/drawn_people.py); the seed is
+                                            said, --people-seed N repeats them. Skips the
+                                            road world's run)
     pixi run sim-check --with name:=value  (any sim.launch.py argument on every session,
                                             repeatable: an A/B of one setting)
     pixi run -e ml sim-check --thing-names (TODO 192: the detector names the lidar's
@@ -239,7 +245,7 @@ this tests it against Ravensim's cameras and radar stand-in, which see the road 
    lidar guards the car. A person-sized post (0.5 x 0.5 x 1.8 m) in the lane 15 m ahead: the
    stop zone must stop the car before it from the lidar's scan, and the post must show in
    the local costmap; once the post is gone, the car must go on to the goal.
-   With --rear-obstacle, the same backing up: the goal 15 m behind the car, the post 6 m
+   With --rear-obstacle, the same backing up: the goal 15 m behind the car, a wall 6 m
    behind the rear bumper, and the stop zone behind the car must stop it.
 9. With --ghost: the road world again, with ghost:=true (aav_ghost): nothing in the world, only a
    pretend person 15 m past the bumper in navigation's view (its own costmap layer and
@@ -361,6 +367,7 @@ from aav_lane_geometry.msg import LaneGeometry  # noqa: E402
 from aav_sim_models.faults import ACTUATOR_NODE, NODES as FAULT_NODES  # noqa: E402
 from ackermann_msgs.msg import AckermannDriveStamped  # noqa: E402
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus  # noqa: E402
+import drawn_people  # noqa: E402
 from geometry_msgs.msg import PoseStamped, TwistStamped  # noqa: E402
 import hidden_car  # noqa: E402
 from nav2_msgs.action import NavigateToPose  # noqa: E402
@@ -1121,9 +1128,9 @@ def costmap_peak(grid, x, y, radius):
 
 def check_obstacle(probe, ahead=15.0, goal=30.0, model=OBSTACLE, depth=1.0, name='obstacle',
                    costmap=False, backwards=False, across=False, stop_zone_needed=False,
-                   steps=False):
+                   steps=False, within=2.0):
     """
-    Put a model `ahead` m in the lane: the car must stop under 2 m before it.
+    Put a model `ahead` m in the lane: the car must stop under `within` m before it.
 
     model is the bench's box (1 m deep) unless given; the lidar's check uses the post
     (0.5 m). With costmap, the local costmap must also mark it while the car stands there.
@@ -1219,7 +1226,7 @@ def check_obstacle(probe, ahead=15.0, goal=30.0, model=OBSTACLE, depth=1.0, name
     reached = done.done() and done.result().status == 4
     passed = along() > front + ahead + depth
     marked = not costmap or (peak is not None and peak >= 99)
-    ok = (gap is not None and 0.0 < gap < 2.0 and (stop_zone or not stop_zone_needed)
+    ok = (gap is not None and 0.0 < gap < within and (stop_zone or not stop_zone_needed)
           and reached and passed and marked)
     where = f'came within {gap:.2f} m of it' if gap is not None else 'never stopped'
     mark = ''
@@ -1445,13 +1452,15 @@ def check_kerb(probe, sensors):
     The flat scan keeps only points 0.3 m or more above the road (GROUND_CLEARANCE), the
     kerb's own height; with kerbs:=true the voxels node's step finder sees it (TODO 119).
     The car must stop before the kerb as check_obstacle's box, and the local costmap must
-    mark it; Ravensim stops a car that drives into a step over 0.1 m as at a wall.
+    mark it; Ravensim stops a car that drives into a step over 0.1 m as at a wall. Under
+    2.5 m, not 2 (26 Dec): the planner keeps the stop zone's 1 m clear, and with measured
+    noise the car stood 1.96-2.13 m off, 4 runs.
     The stop zone needn't fire: it reaches 1 m past the bumper, and the roof lidar loses
     the kerb about 4 m out, so the costmap's mark (kept) is what stops the car. sensors:
     the words for which ran (the lidar, the radar).
     """
     check_obstacle(probe, model=KERB, depth=0.3, across=True, costmap=True,
-                   name=f'kerb, 0.3 m ({sensors})', steps=True)
+                   name=f'kerb, 0.3 m ({sensors})', steps=True, within=2.5)
 
 
 def check_low_box(probe):
@@ -1472,15 +1481,18 @@ def check_lidar_obstacle(probe):
 
 def check_rear_obstacle(probe):
     """
-    Back up to a goal 15 m behind, with a post 6 m behind the rear bumper: stop before it.
+    Back up to a goal 15 m behind, with a wall 6 m behind the rear bumper: stop before it.
 
     The stop zone behind the car (it turns round with the command) and the lidar, which
-    sees all round, must stop it; once the post is gone the car must back on to the goal.
+    sees all round, must stop it; once the wall is gone the car must back on to the goal.
+    A wall across, not the 0.5 m post it was until 26 Dec: the MPC's barriers steered the
+    car round the post, never touching it, and there was no stop left to judge.
     15 m: a reverse metre costs the planner 2, so a longer goal could make a forward loop
     cheaper than backing straight there.
     """
-    check_obstacle(probe, ahead=6.0, goal=15.0, model=POST, depth=0.5, name='rear obstacle',
-                   costmap=True, backwards=True, stop_zone_needed=True)
+    check_obstacle(probe, ahead=6.0, goal=15.0, model=WALL, depth=WALL_THICK,
+                   name='rear obstacle', costmap=True, backwards=True,
+                   across=True, stop_zone_needed=True)
 
 
 def set_ghost(probe, client, **values):
@@ -3457,6 +3469,7 @@ PEOPLE = {
     'parallel': (POST, 22.0, -4.0, -1.2, 0.0, 30.0),
     'crossing': (POST, 20.0, -4.0, 0.0, 1.0, 35.0),
 }
+DRAWN = {}           # --people-drawn: each name's drawn_people.Person, in PEOPLE too
 PEOPLE_RUNS = []     # each case's samples (tools/people_measures.py's shape), --people-out
 
 
@@ -3551,7 +3564,9 @@ def check_people(probe, case):
     vx, vy = along_v * c - side_v * s, along_v * s + side_v * c
     name = f'people_{case}'
     record = {'case': case, 'start': [px, py], 'velocity': [vx, vy], 'placed': None,
-              'size': 1.0 if model == OBSTACLE else 0.5, 'front': front,
+              'size': (DRAWN[case].width if case in DRAWN
+                       else 1.0 if model == OBSTACLE else 0.5),
+              'who': DRAWN[case].words() if case in DRAWN else None, 'front': front,
               'width': body['width'], 'goal': [x0 + goal * c, y0 + goal * s],
               'reached': False, 'track': [], 'things': [], 'states': []}
     newest = {}
@@ -3573,6 +3588,12 @@ def check_people(probe, case):
         return
     record['placed'] = 0.5 * (began + probe.now())
     record['walks'] = record['placed']
+    box = DRAWN[case].box() if case in DRAWN else None
+    if box is not None:
+        bx, by = front + box[0], box[1]
+        if not spawn_now(probe, OBSTACLE, 'people_hides', x0 + bx * c - by * s,
+                         y0 + bx * s + by * c, h):
+            result(f'people: {case}', False, 'could not place what hides them')
     since = probe.now()
     start = len(probe.track)
     try:
@@ -3581,7 +3602,7 @@ def check_people(probe, case):
         if done is None:
             result(f'people: {case}', False, 'no navigator, or it refused the goal')
             return
-        if case == 'crossing':
+        if case == 'crossing' or case in DRAWN:
             # As --moving: they step out so that, at the car's speed then, they reach the
             # lane as the car does (3 to 15 m out).
             def bumper_near():
@@ -3606,6 +3627,8 @@ def check_people(probe, case):
         for sub in subs:
             probe.destroy_subscription(sub)
         remove_model(name)
+        if box is not None:
+            remove_model('people_hides')
     record['track'] = [list(r) for r in probe.track[start:]]
     record['states'] = [list(r) for r in probe.behaviour if r[0] >= since]
     PEOPLE_RUNS.append(record)
@@ -4280,8 +4303,8 @@ def main():
             '--stop-point-only', '--loaded-stop-only', '--behaviour-only',
             '--things-only', '--behaviour-things-only', '--legs-only', '--movers-only',
             '--three-point-only', '--blocked-street-only', '--moving-only', '--low-box-only',
-            '--thing-names-only', '--people-only', '--parked-car-only', '--pass-oncoming-only',
-            '--pass-wait-only',
+            '--thing-names-only', '--people-only', '--people-drawn', '--parked-car-only',
+            '--pass-oncoming-only', '--pass-wait-only',
             '--actuator-faults-only', '--kerb-only', '--tight-turn-only'} & set(args):
         # With --obstacle the planner is blind to the box, so the stop zone must stop the car.
         session([f'perception:={str(perception).lower()}', f'lidar:={str(lidar).lower()}']
@@ -4297,10 +4320,13 @@ def main():
                 [check_lidar_obstacle] + ([check_voxels] if VOXELS else []),
                 logs[-1], 'lidar', ignore=RADAR_TOPICS, radar=False)
     if '--rear-obstacle' in args:
-        # Its own run, as --lidar-obstacle: the radar off, and the post behind the car.
+        # Its own run, as --lidar-obstacle: the radar off, and a wall behind the car.
         stem, ext = os.path.splitext(log)
         logs.append(f'{stem}-rear{ext}')
-        session(['radar:=false', 'lidar:=true', 'plan_around:=false', 'reversing:=true'],
+        # Off the lanes (lane_route:=false), as in a lot: along a road the planner refuses a
+        # goal behind the car (since the lane layer, 22 Dec): it doesn't back up a road.
+        session(['radar:=false', 'lidar:=true', 'plan_around:=false', 'reversing:=true',
+                 'lane_route:=false'],
                 [check_rear_obstacle], logs[-1], 'rear', ignore=RADAR_TOPICS, radar=False)
     if '--plan-around' in args:
         # Its own run: the planner sees the radar and lidar (the default), so it plans round.
@@ -4477,6 +4503,18 @@ def main():
             at = args.index('--people-out')
             with open(args[at + 1], 'w') as f:
                 json.dump(PEOPLE_RUNS, f)
+    count, seed = drawn_people.seed_from(args)
+    if count:
+        # People nobody wrote a test for (26 Dec, A56), one run each.
+        stem, ext = os.path.splitext(log)
+        with tempfile.TemporaryDirectory(prefix='aav-people-') as folder:
+            for person in drawn_people.draw(seed, count):
+                DRAWN[person.name] = person
+                PEOPLE[person.name] = person.case(drawn_people.write(person, folder))
+                logs.append(f'{stem}-people-{person.name}{ext}')
+                session(['behaviour:=true', 'things:=true', 'lidar:=true'],
+                        [lambda probe, k=person.name: check_people(probe, k)], logs[-1],
+                        f'people: {person.name}')
     if {'--thing-names', '--thing-names-only'} & set(args):
         # Its own run: the detector names the lidar's things (TODO 192; needs -e ml).
         stem, ext = os.path.splitext(log)

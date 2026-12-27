@@ -11,6 +11,7 @@ pixi run tools/ros.sh --local python3 tools/heading_check.py [options]
     --gps-every 5       one GPS fix a second, the receiver's factory rate
     --wrong-start 30    the global EKF told the car faces 30 deg off, just before the
                         drive: how soon is it right?
+    --stand 30          stand 30 s, not 3, at each stop: the first metres after a wait
     -- gps_heading:=false   anything after -- goes to sim.launch.py
 
 TODO 13. Starts Ravensim's empty world headless (no Nav2, lidar or radar: a light run) on
@@ -77,6 +78,12 @@ def summarise(samples, moving=MOVING):
     return out
 
 
+def standing(seconds, profile=PROFILE):
+    """Return the profile with each stop after the first `seconds` long."""
+    return [(seconds if i and not speed else s, speed, turn)
+            for i, (s, speed, turn) in enumerate(profile)]
+
+
 def command_at(t, profile=PROFILE):
     """Return (m/s, rad/s) the profile asks for t s after it starts; None once it's done."""
     for seconds, speed, turn in profile:
@@ -98,7 +105,8 @@ def recovered_after(track, within=5.0):
     return math.inf
 
 
-def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_every=1):
+def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_every=1,
+             profile=PROFILE):
     """Start Ravensim, drive the profile twice, stop it; return summarise()'s numbers or None."""
     import rclpy
     from geometry_msgs.msg import PoseWithCovarianceStamped
@@ -121,7 +129,7 @@ def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_ever
         cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     rclpy.init()
     node = Node('heading_check', parameter_overrides=[Parameter('use_sim_time', value=True)])
-    truth, samples, course, track = {}, [], [], []
+    truth, samples, course, track, place = {}, [], [], [], []
     # AAV_HEADING_DUMP=file: every sample as "t speed believed true" (rad), to look at.
     dump = open(os.environ['AAV_HEADING_DUMP'], 'w') if 'AAV_HEADING_DUMP' in os.environ else None
 
@@ -136,6 +144,8 @@ def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_ever
             if dump is not None:
                 dump.write(f"{now():.2f} {truth['v']:.2f} {samples[-1][1]:.4f} "
                            f"{truth['yaw']:.4f}\n")
+            at = msg.pose.pose.position
+            place.append(math.hypot(at.x - truth['xy'][0], at.y - truth['xy'][1]))
             track.append((now(), abs(math.degrees(angle_diff(samples[-1][1], truth['yaw'])))))
 
     def on_course(msg):
@@ -195,7 +205,7 @@ def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_ever
         for _ in range(2):
             start = now()
             while True:
-                asked = command_at(now() - start)
+                asked = command_at(now() - start, profile)
                 if asked is None:
                     break
                 msg = TwistStamped()
@@ -205,6 +215,8 @@ def run_once(domain, launch_args, gyro_bias, log_path, wrong_start=0.0, gps_ever
                 cmd.publish(msg)
                 spin_until(lambda: False, 0.05)
         out = summarise(samples)
+        if place:
+            out['place'] = {'median': statistics.median(place), 'worst': max(place)}
         if wrong_start:
             out['recovered_s'] = recovered_after(track)
         if course:      # gps_heading's own headings, before the EKF: what it feeds in
@@ -241,6 +253,8 @@ def main():
     bias = float(args[args.index('--gyro-bias') + 1]) if '--gyro-bias' in args else 0.0
     wrong = float(args[args.index('--wrong-start') + 1]) if '--wrong-start' in args else 0.0
     every = int(args[args.index('--gps-every') + 1]) if '--gps-every' in args else 1
+    stand = float(args[args.index('--stand') + 1]) if '--stand' in args else 0.0
+    profile = standing(stand) if stand else PROFILE
     domain = int(os.environ.get('AAV_SIM_DOMAIN', '69'))
     log = os.environ.get('AAV_SIM_LOG', f'/tmp/aav-heading-check-{domain}.log')
     for i in range(runs):
@@ -248,7 +262,7 @@ def main():
               f'{f", gyro bias {bias:g} deg/s" if bias else ""}'
               f'{f", wrong start {wrong:g} deg" if wrong else ""}'
               f'{f", one GPS fix in {every}" if every > 1 else ""}', flush=True)
-        out = run_once(domain, launch_args, bias, log, wrong, every)
+        out = run_once(domain, launch_args, bias, log, wrong, every, profile)
         if out is None:
             continue
         if 'recovered_s' in out:
@@ -259,7 +273,10 @@ def main():
             if s['n']:
                 print(f"  {name:9s} heading off: median {s['median']:.1f} deg, 95% "
                       f"{s['p95']:.1f}, worst {s['worst']:.1f} ({s['n']} samples)")
-        record = {'args': launch_args, 'gyro_bias': bias, 'wrong_start': wrong,
+        if 'place' in out:
+            print(f"  position off: median {out['place']['median']:.2f} m, worst "
+                  f"{out['place']['worst']:.2f} m")
+        record = {'stand': stand, 'args': launch_args, 'gyro_bias': bias, 'wrong_start': wrong,
                   'gps_every': every, **out}
         print('  JSON ' + json.dumps(record), flush=True)
     return 0

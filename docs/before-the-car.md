@@ -70,7 +70,7 @@ Each one is a weak point the simulator can't settle ([weak points](history/weak-
 | **The stop at B** | 10 point drives to a tape mark; measure the bumper to the tape | the sim stops 0.03-0.20 m from B, but its GPS has no bias (weak point 1) |
 | **The GPS's offset** | park on a measured mark for 2 min; log `/sensors/gps/fix`; repeat after 10 min | the error drifts slowly: if it holds, subtracting it fixes the stop at B |
 | **The speed overshoot** | rung 3's hold at 1 m/s: the peak and the time to settle | the sim peaks at 1.14 m/s and settles in 11-13 s (weak point 2) |
-| **The heading as it sets off** | rung 4: the map window's heading beside the car's, the first 5 m | the GPS-only EKF was 8-17° off in the sim (weak point 3) |
+| **The heading as it sets off** | rung 4: the map window's heading beside the car's, the first 5 m | up to 35° off in the sim until 26 Dec; now under 6° backing off from a stop, and up to 20° after a long wait with a drifting gyro (weak point 3) |
 | **The e-stop's distance** | rung 1, then the ground at 1 m/s | never measured |
 | **`free_wheel_mass`**, the creep floor | the stands, the throttle in percent | for the car model and the new throttle |
 
@@ -80,7 +80,7 @@ Each one is a weak point the simulator can't settle ([weak points](history/weak-
 |---|---|---|---|
 | 1 | The stop at B | open | measure it (section 4) |
 | 2 | The speed loop overshoots 10-16 % | open | measure it on rung 3 |
-| 3 | The heading as the car sets off | a challenger (`ekf_noise:=motion`), off by default | watch it on rung 4 |
+| 3 | The heading as the car sets off | **better** since 26 Dec (sim): the EKF trusts the GPS's place 3 times less ([why](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)) | watch it on rung 4; a gyro that drifts still turns the heading in a long wait |
 | 4 | Something that went away holds the car | **fixed** 30 Nov (sim) | keep 6 m clear behind |
 | 5 | The global costmap: 82 MB/s on the campus | open | the lot's map is small: not on the day |
 

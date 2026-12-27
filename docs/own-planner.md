@@ -879,6 +879,18 @@ the worst metres off the car's line in the last 15 m before the goal.
 
 The scores in the simulator: [league results, 29 Nov](history/league-results-2026-11-29.md#the-goal-snap-29-nov-late).
 
+## A goal behind the car (26 Dec)
+
+| Where | What the planner does |
+|---|---|
+| both ends on the lanes, the goal behind on the same lane | **no plan**: "no lane path for road route". The car doesn't back up a road |
+| off the lanes (a lot, a hall) | backs straight to it, the rear stop zone watching |
+
+So `sim-check --rear-obstacle` runs with `lane_route:=false`: until 26 Dec it still asked for
+15 m backwards along the road, which the lane layer has refused since 22 Dec. And it backs
+towards a **wall**, not the 0.5 m post: the MPC's barriers steered the car round the post
+(safe, but then there was no stop to check).
+
 ## The stop box (21 Dec)
 
 **The problem.** The planner checked only the car's outline, padded 0.05 m. The stop zone

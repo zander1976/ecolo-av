@@ -519,7 +519,7 @@ These have no card here yet. Each package's README answers the same questions.
 | `aav_drive_to_point` | `point_driver` and `drive_to_point` in Rust, the default (the Python removed 22 Nov) | `ros/inputs/aav_drive_to_point/README.md`, then [A to B](a-to-b.md) |
 | `aav_detector` | the detector in Rust: Core ML on a Mac, ONNX Runtime elsewhere ([card](#aav_detector)) | `ros/perception/aav_detector/README.md`, then [ONNX](onnx.md) |
 | `aav_amcl` | AMCL in Rust, the default AMCL (stock `nav2_amcl` removed 20 Nov); a trial, `amcl:=true` | `ros/pose/aav_amcl/README.md`, then [Trials](history/trials-log.md#18-nov-amcl-in-rust-against-stock) |
-| `aav_lane_pose` | `lane_pose` in Rust, the default (`lane_pose_impl:=python` falls back) | `ros/pose/aav_lane_pose/README.md` |
+| `aav_lane_pose` | `lane_pose` in Rust, the only one (the Python went 15 Dec) | `ros/pose/aav_lane_pose/README.md` |
 | `aav_mpc` | `mpc`: the one MPC in Rust, a challenger (`tracker:=mpc`) | `ros/control/aav_mpc/README.md`, then [Trials](trials.md) |
 | `aav_things` | the things near the car: the cubes grouped and tracked, on `/world/things` (`things:=true`) | `ros/perception/aav_things/README.md`, then [How the car stops](stopping.md) |
 | `aav_stop_zone` | the stop zone in Rust: the lock that zeroes navigation's command for points just ahead or behind | `ros/safety/aav_stop_zone/README.md`, then [The safety case](safety-case.md) |

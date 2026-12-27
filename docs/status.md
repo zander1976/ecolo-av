@@ -2,7 +2,7 @@
 
 The one-page version, with pictures: [Status in pictures](status-pictures.md).
 
-Where things stand on 23 December 2026: 0.9, the release candidate for car day,
+Where things stand on 26 December 2026: 0.9, the release candidate for car day,
 [what's in it](release-0.9.md), on Ben's fork, branch `next-09`, waiting for review (the
 next car day: [Before the live car test](before-the-car.md)). Read [How it fits](how-it-fits.md)
 and the parts first; this page says how far each part has got. Each row carries the date
@@ -25,7 +25,7 @@ and November, many of them run in Gazebo before it went on 16 Nov) are in
 |---|---|---|
 | [RavenPerception](arch-perception.md) | the lidar group, cubes, kerbs, things, stop signs and the detector, in Ravensim and on the bench | the real VLP-16, radar and camera Pi together; cameras name a parked car 3 times in 4 |
 | [RavenPose](arch-pose.md) | the two EKFs on the turtle and the bench; NDT's wide gate in Ravensim; the lane pose | the real IMU, GPS and wheels together; a lidar map of anywhere real |
-| [RavenWorld](arch-world.md) | the campus from OpenStreetMap; maps from Ravensim drives; the Lab and Hall bakes; the lane layer the default (22 Dec); the map joiner, steps 1-7 | a real lidar drive; the cameras' lane paint in the layer (TODO 4b) |
+| [RavenWorld](arch-world.md) | the campus from OpenStreetMap; maps from Ravensim drives; the Lab and Hall bakes; the lane layer the default (22 Dec); the map joiner, steps 1-7 | a real lidar drive; the cameras' lane paint in the layer |
 | [RavenPlan](arch-plan.md) | route, behaviour, lattice and lane paths; replan round a parked car in 1-2 s; pass or wait behind what stands in the lane: 18 of 18 (22 Dec) | a goal on the real car |
 | [RavenControl](arch-control.md) | the MPC, the default since 13 Dec: 30 of 30 legs; the only follower (MPPI removed 15 Dec, git tag `save/mppi-2026-12-15`); ego on the bench | the MPC on the car at walking pace |
 | [RavenSafety](arch-safety.md) | every lock in its tests, in Ravensim (`sim-check --faults`) and on the bench | the whole chain timed on stands |
@@ -60,6 +60,7 @@ car, in what order: [Rolling out](history/rollout.md).
 | rclrs from our fork's `aav/0.8-fixes` (8 upstream fixes) | [[works]]: rclrs's own tests, then the whole stack (23 Dec) |
 | The ROS watcher in every Rust node, on by default | [[works]]: about 2 % of a core more (23 Dec) |
 | A panic ends a program at once (`panic = "abort"`) | [[works]] in the build and tests (23 Dec) |
+| The audit's fixes (24-26 Dec): the e-stop kept, arming, the guard, the watching, reversing, the boards | [[works]] in the tests; the simulator's part in [Release 0.9](release-0.9.md#audit-fixes-24-26-dec). [[untested]] on the car and on a board |
 
 ## Since 13 December
 
@@ -143,7 +144,7 @@ The work list is [TODO.md](../TODO.md); what 0.9 still needs is in
 
 | # | Next |
 |---|---|
-| 1 | #86 (0.5 to 0.8) reviewed and merged, then `next-09` as its own pull request |
+| 1 | [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) (0.5 to 0.9 in one) reviewed and merged |
 | 2 | The car: the car kit on the Orin and the Motor Pi, then the ladder on stands |
 | 3 | The safety questions for the hardware lead (B3, B4, Q3, Q6) |
 | 4 | Gate 3, closed loop: steering, wheel speed and brake read back |

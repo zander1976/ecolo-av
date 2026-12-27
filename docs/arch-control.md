@@ -69,7 +69,7 @@ real car or a virtual one: [The real car = the virtual car](arch-real-and-virtua
 |---|---|---|---|
 | Follower | the MPC (`tracker:=mpc`, since 13 Dec) | none: MPPI removed 15 Dec, git tag `save/mppi-2026-12-15` | MPC sway 0.021 lot / 0.038 University against MPPI's 0.038 / 0.069; half the CPU ([13 Dec](league-results-2026-12-13.md)) |
 | Command limiter | ours | none | the only one |
-| ego | Rust | `ego_impl:=python` | the fall-back until car day |
+| ego | Rust | none | the Python removed 20 Nov |
 | Joystick to ego | twist (`teleop_twist_joy`) | `joy_teleop:=ackermann` | untested on the car |
 | Navigation to ego | twist | `car_command:=true` (the steering angle beside the twist) | a challenger |
 

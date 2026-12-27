@@ -144,7 +144,7 @@ reversing at the same number, whoever drives.
 | `vehicle.yaml` | `max_reverse_speed: 0.50` |
 | `aav_description/vehicle.py` | `nav2_rewrites(...)` and `nav2_tuned(...)` write it into a copy of `nav2.yaml`, the settings our nodes read |
 | `car.launch.py`, `sim.launch.py`, `bench.launch.py` | `reversing:=true` by default in each; on the car it needs the lidar running, or it stays forward only |
-| Ravensim check | `pixi run sim-check --rear-obstacle`: backing up, the car stops for a post behind it |
+| Ravensim check | `pixi run sim-check --rear-obstacle`: backing up, the car stops for a wall behind it |
 | Tests | `test_vehicle.py` (the values, and that each rewrite lands on a real key) |
 
 People can always reverse (joystick, keyboard, RC): this switch is navigation's only.

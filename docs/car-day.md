@@ -148,7 +148,7 @@ Step 4 puts the ESP32 firmware here, out of git:
 
 | File | What |
 |---|---|
-| `car-day/esp32/spine-esp32-umod-v2.elf` | the Rust firmware, version 2 frames (the Orin's heartbeat): **the one to flash** |
+| `car-day/esp32/spine-esp32-umod-v2.elf` | the Rust firmware, version 2, 3 and 4 frames (the Orin's heartbeat): **the one to flash** |
 | `car-day/esp32/spine-esp32-umod-v1.elf` | the same, 13-byte frames: if the Motor Pi must stay on version 1 |
 | `car-day/esp32/spine-esp32-umod-v2-uplink.elf` | version 2 with the uplink on TX1 and the three-position RC switch: **only once H9 and H10 say yes** (6e) |
 | `car-day/esp32/qemu-check.log` | the emulator's proof: it brakes 111-120 ms after the heartbeat stops |
@@ -563,7 +563,7 @@ The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 | # | Do | You should see | If not |
 |---|---|---|---|
 | 1 | On the Motor Pi: theirs off (A7b step 4); check `systemctl status aav_serial_bridge` | inactive, and disabled | never two drive paths: do A7b first |
-| 2 | `vendor/cargo-tools/bin/espflash flash --chip esp32 --monitor car-day/esp32/spine-esp32-umod-v2.elf` | `spine-esp32-umod 0.1.0, link: Motor-Pi UART, version 2 frames (the Orin's heartbeat)` | roll back (6d) |
+| 2 | `vendor/cargo-tools/bin/espflash flash --chip esp32 --monitor car-day/esp32/spine-esp32-umod-v2.elf` | `spine-esp32-umod 0.1.0, link: Motor-Pi UART, version 2 frames (the Orin's heartbeat)` (its name; it reads 3 and 4 too) | roll back (6d) |
 | 3 | On the Motor Pi: `grep frame_version ~/.config/aav/car.env` | `frame_version:=4`, or nothing (4 is the default) | change it there; then `systemctl --user restart aav-car` |
 | 4 | Start the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.3 gps:=false lidar:=false stands:=true` | the output mux makes the heartbeat. | |
 | 5 | Start the Motor Pi: `~/aav-jazzy/aav.sh car motor_pi` | the ESP32's log: `LINK frames=` rising, `bad=0` | `bad=` rising: the speed or the wire (H1) |
@@ -871,7 +871,7 @@ starts: the lane parts step back, and the log says so in one line.
 | # | Check | Do | Pass | If not |
 |---|---|---|---|---|
 | 1 | The stack | start the car; read the launch log | `stack:=car - pose ekf_lane, ...` and `lane map: ~/aav/maps/campus/lanes.yaml: lane_pose, lane_route, road ahead on it` | the lane map: `pixi run campus --to-orin`; or `stack:=best` |
-| 2 | The lane pose, in Rust | `ros2 node list` on the Orin | `/lane_pose`; every 10 s a `pictures in 10 s:` line | `lane_pose_impl:=python`; or `lane_pose:=false` |
+| 2 | The lane pose, in Rust | `ros2 node list` on the Orin | `/lane_pose`; every 10 s a `pictures in 10 s:` line | `lane_pose:=false` |
 | 3 | The lane finder on the Orin | `ros2 topic hz /perception/lane/geometry` | about the camera's rate | `lane_pose:=false` |
 | 4 | The behaviour planner and the things | `ros2 topic hz /drivers/nav/behaviour/state` and `/world/things` | 5 Hz; `/world/things` publishes | `behaviour:=false things:=false` |
 | 5 | The kerbs | `ros2 topic hz /perception/voxels/steps` | it publishes | `kerbs:=false` |

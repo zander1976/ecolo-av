@@ -434,6 +434,7 @@ scored run is harder than `virtualcar`:
 | **The sensors' noise** | as measured; a new seed each launch, printed. `AAV_NOISE_SEED=<seed>`: that run again. `AAV_SENSOR_NOISE=plain`: as the older scores | on |
 | **A car nobody was told about** | `AAV_HIDDEN_CAR=draw`: its throttle, brake and steering drawn round `vehicle.yaml`'s; a seed instead of `draw`: that car again | off |
 | **Today's car in the loop** | `--esp32 open` (or `pi`): the ESP32's own code, stood in for | off |
+| **People nobody planned** | `--people-drawn 4`: a child or an adult, slow or jogging, at an angle, some from behind a box, each stepping out as the car comes. `--people-seed`: those again | off |
 | **Its odometry** | `--launch odometry:=car`: the front wheels' mean, no turn rate | off |
 
 Its runs in Gazebo, 15-24 Oct (every check passing by 24 Oct, three times out of three):
@@ -595,9 +596,9 @@ counts them wrong only once they're off by more than these limits.
 
 ### The global EKF and a GPS jump
 
-`ekf_global` now refuses a GPS fix more than 10 sigma from where it thinks the car is
+`ekf_global` refuses a GPS fix more than about 10 of the receiver's own sigma from where it thinks the car is
 (`odom1_pose_rejection_threshold`, Mahalanobis distance). The first fix on the car could
-be far from `start_x, start_y` (or the datum): so x and y start 100 m unsure, and the
+be far from `start_x, start_y` (or the datum): so x and y start 200 m unsure, and the
 first fix always gets in. `tools/tests/test_ekf_config.py` checks the numbers.
 
 | 20 m jump (`gps jump`) | The global EKF, 10 s on |

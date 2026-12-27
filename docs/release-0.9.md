@@ -1,6 +1,6 @@
 # 0.9: the release candidate for car day
 
-<p class="release-line">The AAV 2026–27 autonomy stack · 23 December 2026</p>
+<p class="release-line">The AAV 2026–27 autonomy stack · 26 December 2026</p>
 
 > **0.9 is a phase, not a tag** (Ben, 17 Nov: the numbers are "just for me to make sense of
 > the phases"). It is 0.6 to 0.9 together, on Ben's fork, branch `next-09`, waiting for the
@@ -85,7 +85,7 @@ same code measured 18 % higher on a busy evening.
 ## Audit fixes, 23 Dec
 
 [The audit](history/audit-2026-12-23-code-and-design.md) (Ben, 23 Dec). The small,
-confirmed fixes are in 0.9; the rest are in [TODO.md](../TODO.md)'s "Audit, 23 Dec".
+confirmed fixes came the same day (below), the larger ones on 24-26 Dec ([next](#audit-fixes-24-26-dec)).
 
 | Fix | Audit |
 |---|---|
@@ -108,6 +108,35 @@ confirmed fixes are in 0.9; the rest are in [TODO.md](../TODO.md)'s "Audit, 23 D
 
 Reversing stays on the car (Ben, 23 Dec: "We need reverse on the car becasue it has
 terrible turning").
+
+## Audit fixes, 24-26 Dec
+
+Ben went through every group on 24 Dec and chose. **None of it changes normal driving**: only
+what happens when something breaks, and how honestly the simulator tests it. Every row, with
+its number: [the list](history/todo-done.md#the-whole-list-as-it-was-on-26-dec-before-the-finish).
+
+| Group | What the car does now |
+|---|---|
+| **Stopping** | an e-stop is a state one node keeps: only a person clears it, and a restart doesn't. After an e-stop or a fault every goal ends. A person arms the UART car. From stale to braking in 0.5 s, written down |
+| **Who may drive** | only `ego` may command the backend. A guard stops **every** program for an obstacle, not only navigation. A scripted drive ends if it takes too long or the car doesn't move. Two stacks at once: refused |
+| **Watching** | the joystick, each camera, the detector and NDT against the GPS are watched, and stop the car when they fail |
+| **The boards** | the ESP32 limits its own speed; idle means full brake; a repeated wheel count means nothing; the RC taking over means a person arms the computer again. **Needs one flash** |
+| **Reversing** | the car waits 20 s before it backs up, and never into anything on its map |
+| **Where it is** | one map projection, in true metres; the lidar's cloud corrected for the car's own motion |
+| **Seeing** | a low thing stays on the map when the lidar passes over it; a stop sign needs 3 pictures; a new thing shaped like a person is one at once |
+| **Junctions and passing** | a gap in the traffic before it crosses; no pass when it isn't sure what is coming; no passing at all on the real car yet |
+| **Car day** | the installer keeps the version before, and goes back to it (`car_install.sh --back`). The car starts at 0.3 m/s |
+| **The simulator** | the sensors' measured noise, a new seed each run; a car the stack wasn't told about; today's ESP32 in the loop ([an honest car](simulation.md#an-honest-car-26-dec)) |
+
+### What the honest simulator found (26 Dec)
+
+All three would have happened on the real car. No older run had shown them.
+
+| Found | Fixed |
+|---|---|
+| **Normal driving stopped the car.** The car's wheels count 8 pulses a turn, so their speed moves in steps of 0.28 m/s; the wheel check took the steps for a fault | it compares half a window with the next ([how](simulation.md#frozen-wheels)) |
+| **After a wait the car set off crooked**, its heading up to 35° wrong for a few metres: the filter turned the car to explain the GPS's slow drift | it trusts the GPS 3 times less: under 3° for 95 % of the time ([how](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). A long wait with a gyro that drifts can still give 20° for a moment |
+| **A kerb that was gone still held the car**: the costmap kept its own copy of the mark | the kerbs' memory is the only one ([kerbs](kerbs.md#one-memory-not-two-26-dec)) |
 
 ## Run it
 
@@ -133,17 +162,17 @@ terrible turning").
 
 | Issue | Where it stands |
 |---|---|
-| The oncoming hold waits briefly beside a parked box with nothing coming | TODO 5e: a little over-careful, seen on lanes.yaml too |
+| The oncoming hold waits briefly beside a parked box with nothing coming | a little over-careful, seen on lanes.yaml too |
 | Going round a person keeps 0.68-1.08 m clear; the check asks 0.7 m | 1 fail in 8 runs (23 Dec): a thin margin, not a touch |
 | Behind traffic, a stop-line wait first can leave only 5 s of standing before the car ahead drives off | 1 fail in 8 runs: the check's timing, the car stood |
-| Removing lanes.yaml waits for the cameras' paint, the street maps and the tiles' stops | TODO 4b, step 11 |
+| Removing lanes.yaml waits for the cameras' paint, the street maps and the tiles' stops | [TODO](../TODO.md#maps-the-page-the-tools), row 1 |
 | The sim's CPU numbers overstate the car's: every node wakes for each of `/clock`'s 1000 ticks a second | measured above (CPU); the car has no `/clock` |
 
 ## Before 0.9 is done
 
 | # | What | State |
 |---|---|---|
-| 1 | One pull request, 0.5 to 0.9 (`next-09`; #86 closed into it, 23 Dec), reviewed and merged | ⬜ needs a teammate (winter break) |
+| 1 | One pull request, 0.5 to 0.9 ([#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87), `next-09`), reviewed and merged | ⬜ needs a teammate (winter break) |
 | 2 | The car kit on the Orin and the Motor Pi, then the ladder on stands | ⬜ needs the car |
 | 3 | The safety questions for the hardware lead: what each stop cuts, the brake on power loss, the e-stop input (B3, B4, Q3, Q6) | ⬜ |
 | 4 | A licence (TODO, upstream 1) | ⬜ the team decides |

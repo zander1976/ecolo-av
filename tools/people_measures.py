@@ -15,6 +15,9 @@ and asks of the things (/world/things) about each: found (how soon), followed (h
 off), and where they would be 1 s on (`ahead`: the error, and how often the truth was
 inside 2 sigma; shown, not judged).
 
+A person drawn at random (`drawn-<n>`, tools/drawn_people.py) is judged on the crossing's
+clearance and the goal alone.
+
 Every pass mark is fixed here, before a run (docs/proving-it.md, the rules of evidence):
 
   found      on /world/things within FOUND_WITHIN s of being placed, within FOUND_NEAR m
@@ -254,7 +257,14 @@ def judge(case: Dict) -> Verdict:
     follow_words = (f'{tr.mean:.2f} m off on average ({tr.worst:.2f} m at worst)'
                     if finite(tr.mean) else 'never followed')
     marks = [('found', tr.found), ('followed', tr.follows), ('reached the goal', reached)]
-    if name == 'crossing':
+    if name.startswith('drawn'):
+        # Drawn people (drawn_people.py) may step out from behind something: how soon they
+        # were found is said, not judged.
+        marks = [('reached the goal', reached),
+                 (f'{CLEAR:g} m clear', not finite(clear) or clear >= CLEAR)]
+        did = (f'{clear:.2f} m clear ahead of the moving car' if finite(clear)
+               else 'never ahead of the moving car')
+    elif name == 'crossing':
         marks.append((f'{CLEAR:g} m clear', finite(clear) and clear >= CLEAR))
         did = (f'{clear:.2f} m clear ahead of the moving car' if finite(clear)
                else 'never ahead of the moving car')
@@ -269,7 +279,7 @@ def judge(case: Dict) -> Verdict:
         did = (f'{len(st)} false stops' if st else 'no false stop') + (
             f"; stop reasons: {', '.join(theirs)}" if theirs else '; no stop reason for it')
     failed = [m for m, ok in marks if not ok]
-    words = (f'{TITLES[name]}: {seen_words}, {follow_words}; {did}; '
+    words = (f'{case.get("who") or TITLES.get(name, name)}: {seen_words}, {follow_words}; {did}; '
              f"{'reached' if reached else 'did NOT reach'} the goal"
              + (f" (NOT: {', '.join(failed)})" if failed else ''))
     return Verdict(name, not failed, words, tr, st, clear, low, states, first)

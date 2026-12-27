@@ -224,7 +224,7 @@ Short; the words are in `docs/history/messages-*.md`, the work in `TODO.md`.
 | 16 Nov | **The sim's `ours` plans the lane's centre** (`path:=lane`, TODO 148): 3 clean runs each of the `university` tour, no worse on any column than as now or the ramp (9/9 legs each, the same 512 s; sway 0.055 against 0.087-0.090 m/s², never over the centre line against 61 % and 1 %). Off the lane map it is the lattice, as before. The champions, the car and `stack:=stock` are unchanged ([why](own-planner.md#the-swap-16-nov-3-clean-runs-each)) | Ben's rule (5 Nov): a challenger that wins on the same routes; the swap asked for in TODO 148 |
 | 16 Nov | **The sim's `ours` builds its global costmap from map chunks** (`costmap:=ours_chunks`, TODO 175): only the chunks round the car and along the route, each read and inflated on its own core (rayon); a goal off them planned in steps. Lot, campus and University Drive, 2 runs each: 20/20 legs as the whole map, the same time and sway, the costmap 474 to 145 MB. Nav2's costmap, `costmap:=ours`, the champions and the car are unchanged ([why](own-costmap.md#from-map-chunks-on-every-core-16-nov-todo-175-195)) | Ben: "Lets turn on chunking for sure"; no worse on legs and driving |
 | 16 Nov | **`ours` passes something parked on the lane** (TODO 208): only the blocked stretch moves left, the least that clears it plus 0.5 m, never past the kerb, then back; the planner's lidar layer marks to 18 m (was 12). University Drive with a 1 m box, 3 runs each: over the centre line 4.8 s against 13.2, back in 9 m against 18.5, no stops; a person crossing still waited for; no worse with no obstacles. `lane_pass:=false` keeps the old way ([why](own-planner.md#passing-something-parked-16-nov)) | Ben: "stick to the right side of the lane unless we need to for obstical avoidance" |
-| 16 Nov | **Rust is the default on the car too** for ego + look_ahead, behaviour, the sensor watchdog and localization_health (`aav_ego`, `aav_behaviour`, `aav_watchdog`, `aav_localization_health`). The Python stays installed, one switch each (`*_impl:=python`), until a car day proves the Rust ([car day, 4f](car-day.md#4f-the-rust-nodes-are-the-ones-running)) | Ben: "watchdog in rust sure"; the same answers as the Python, in the simulator first |
+| 16 Nov | **Rust is the default on the car too** for ego + look_ahead, behaviour, the sensor watchdog and localization_health (`aav_ego`, `aav_behaviour`, `aav_watchdog`, `aav_localization_health`). The Python stays installed, one switch each (`*_impl:=python`), until a car day proves the Rust ([car day, 4f](car-day.md#4f-the-rust-nodes-are-the-ones-running)). **Later:** the Python nodes were removed from 20 Nov to 17 Dec, and the switches take only `rust` | Ben: "watchdog in rust sure"; the same answers as the Python, in the simulator first |
 | 16 Nov | **New ROS nodes are Rust** (rclrs), replacing decision 8's "Python for the ROS nodes we write". Still Python: ML on the GPU (train in PyTorch; inference later through ONNX), launch files, tools and tests | Ben: "lets remove python were possible. I trust rust more then python" |
 
 ## Decided on 17 November
@@ -400,3 +400,18 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | Decision | Why | By |
 |---|---|---|
 | **The Motor Pi sends serial frame version 2 by default** (`legacy.yaml` `frame_version: 2`, was 1). The C++ roll-back sets 1 by hand | Ben: "We should go to version 2 of the frame between the esp32 and the motor pi". The Rust firmware has been on the car since 28 Nov and reads 2 by default: with the Orin's counter the ESP32 brakes 100 ms after the Orin stops. Software only, no new wire; the hardware lead confirms it on the bench | Ben |
+
+## Decided on 24 and 26 December
+
+After [the audit](history/audit-2026-12-23-code-and-design.md). Every row that followed:
+[the list](history/todo-done.md#the-whole-list-as-it-was-on-26-dec-before-the-finish).
+
+| Decision | Why | By |
+|---|---|---|
+| **After an e-stop or a fault the car waits for a person**; after a normal stop (a sign, someone crossing) it carries on | a car that starts again by itself after a fault is the worst surprise | Ben, 24 Dec |
+| **An obstacle stops every program**, by a second stop zone after twist_mux (the guard); never a person driving | three programs each checking for themselves is three places to get right | Ben, 24 Dec (option 1 of 3) |
+| **The RC stick's middle is a light hold brake; idle is full brake** within `safe_max` | the code and the pages disagreed; a parked car must not roll | Ben, 24 Dec |
+| **Reversing stays**, with a 20 s wait and the way behind checked | "We need reverse on the car becasue it has terrible turning" | Ben, 23 Dec |
+| **No passing on the real car yet** (`go_round:=false`) | it can't yet tell how far it sees, or give a pass up | 26 Dec, on Ben's go-ahead |
+| **Scored simulator runs use measured noise and a new seed** | perfect sensors hid three faults | 26 Dec, on Ben's go-ahead |
+| **The global filter trusts the GPS 3 times less, and its heading's doubt grows 10 times slower** ([why](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)) | it turned the car to explain the GPS's drift: up to 35° crooked setting off | 26 Dec, on Ben's go-ahead |
