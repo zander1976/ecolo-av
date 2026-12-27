@@ -10,12 +10,12 @@ import json
 import os
 
 import pytest
-from test_web_page_tabs import browser, page_html, sync_playwright, WEB  # noqa: F401
+from test_web_page_tabs import page_html, sync_playwright, WEB
 
 pytestmark = pytest.mark.skipif(sync_playwright is None, reason='no Playwright here')
 
 
-def open_robot(browser, query='?robot=now', width=1440, **said):   # noqa: F811
+def open_robot(browser, query='?robot=now', width=1440, **said):
     """Open the page on a pretend parked car; `said` goes over what its snapshot says."""
     page = browser.new_page(viewport={'width': width, 'height': 900})
     html = page_html().replace('/*ROBOT_JS*/', (WEB.parent / 'robot.js').read_text(), 1)
@@ -45,7 +45,7 @@ def shows(page):
                          ' !== "none"')
 
 
-def test_it_peeks_on_a_quiet_page_and_hides_at_a_touch(browser):   # noqa: F811
+def test_it_peeks_on_a_quiet_page_and_hides_at_a_touch(browser):
     page = open_robot(browser)
     assert shows(page)
     # It covers no word of the side bar, and takes no tap.
@@ -65,11 +65,11 @@ def test_it_peeks_on_a_quiet_page_and_hides_at_a_touch(browser):   # noqa: F811
 
 
 @pytest.mark.parametrize('said', [{'calm': False}, {'estop': True, 'calm': False}])
-def test_never_while_the_car_moves_or_warns(browser, said):   # noqa: F811
+def test_never_while_the_car_moves_or_warns(browser, said):
     assert not shows(open_robot(browser, **said))
 
 
-def test_it_waits_a_minute_and_a_phone_has_no_room(browser):   # noqa: F811
+def test_it_waits_a_minute_and_a_phone_has_no_room(browser):
     assert not shows(open_robot(browser, query=''))
     assert not shows(open_robot(browser, width=420))
     page = open_robot(browser, query='?robot=off')

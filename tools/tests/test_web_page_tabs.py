@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 try:
-    from playwright.sync_api import Error as BrowserError, sync_playwright
+    from playwright.sync_api import sync_playwright
 except ImportError:   # the default environment: no browser
     sync_playwright = None
 
@@ -39,17 +39,6 @@ def page_html():
             .replace('<!--AAV_RAVEN-->', (LOOK / 'raven.svg').read_text().rstrip(), 1)
             .replace('/*AAV_JS*/', (LOOK / 'aav.js').read_text(), 1)
             .replace('/*RESULTS_JS*/', (WEB.parent / 'results.js').read_text(), 1))
-
-
-@pytest.fixture(scope='module')
-def browser():
-    with sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except BrowserError as e:   # no Chromium downloaded here
-            pytest.skip(f'no headless Chromium: {e}')
-        yield b
-        b.close()
 
 
 def open_page(browser, hash_='', about=None):

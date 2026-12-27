@@ -13,6 +13,8 @@ import shutil
 import sys
 import tempfile
 
+import pytest
+
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 importlib.import_module('_source_tree')   # our ROS packages' source folders
@@ -27,3 +29,16 @@ if 'AAV_RESULTS_DIR' not in os.environ:
     _store = tempfile.mkdtemp(prefix='aav-results-test-')
     os.environ['AAV_RESULTS_DIR'] = _store
     atexit.register(shutil.rmtree, _store, True)
+
+
+@pytest.fixture(scope='module')
+def browser():
+    """Headless Chromium for the web page's tests; skips where there is none."""
+    sync = pytest.importorskip('playwright.sync_api', reason='no Playwright here')
+    with sync.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except sync.Error as e:   # no Chromium downloaded here
+            pytest.skip(f'no headless Chromium: {e}')
+        yield b
+        b.close()
