@@ -203,9 +203,13 @@ def test_a_destination_becomes_a_route_and_goes_to_nav2_only_when_asked(router):
 def test_no_fix_no_route(router):
     ros = Ros(router_url=router)
     try:
-        assert ros.wait(lambda: ros.dest.get_subscription_count() > 0)
-        ros.go_to(LANSDOWNE)
-        assert ros.wait(lambda: any('no recent GPS fix' in m.data for m in ros.got['status']))
+        # Asked again until it answers: we can see the node before it listens to us, and a
+        # destination sent then is lost (CI's ARM, 27 Dec).
+        def answered():
+            ros.go_to(LANSDOWNE)
+            return ros.wait(lambda: any('no recent GPS fix' in m.data
+                                        for m in ros.got['status']), timeout=0.5)
+        assert ros.wait(answered)
         assert FakeRouter.asked == [] and ros.got['waypoints'] == []
     finally:
         ros.close()
