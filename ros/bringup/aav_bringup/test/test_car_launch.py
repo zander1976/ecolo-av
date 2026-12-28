@@ -330,6 +330,19 @@ def test_the_geofence_runs_wherever_the_mux_does():
     assert hall['navigation.launch.py']['program_zone'] == 'true'     # the guard stays
 
 
+def test_the_mux_wants_the_guards_heartbeat_exactly_where_the_guard_runs():
+    # 27 Dec: the guard's lock is fail-safe, so the two must agree: a guard with no
+    # heartbeat asked for could die unseen; a heartbeat nobody sends holds every program.
+    for args in ({}, {'stands': 'true'}, {'target': 'stands'}, {'radar': 'false'}):
+        for machine in MACHINES:
+            sent = included(started(CAR, machine=machine, **args))
+            if 'mux.launch.py' not in sent:
+                continue
+            guard = sent.get('navigation.launch.py', {}).get('program_zone', 'false')
+            assert sent['mux.launch.py']['programs_lock'] == guard, (machine, args)
+    assert included(started(CAR, machine='orin'))['mux.launch.py']['programs_lock'] == 'true'
+
+
 def test_navigation_on_the_ground_needs_a_sensor_that_looks_ahead():
     # The audit of 23 Dec, 1.10: lidar:=false started navigation that saw nothing.
     with pytest.raises(ValueError, match='no forward sensor'):

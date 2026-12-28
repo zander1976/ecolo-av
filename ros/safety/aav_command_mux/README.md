@@ -21,7 +21,7 @@ the e-stop button, or publish `/safety/estop` true; only a person clears it
 
 | Item | What |
 |---|---|
-| Launch | `ros2 launch aav_command_mux mux.launch.py geofence_lock:=true\|false [use_sim_time:=false] [sensor_lock:=true]` |
+| Launch | `ros2 launch aav_command_mux mux.launch.py geofence_lock:=true\|false programs_lock:=true\|false [use_sim_time:=false] [sensor_lock:=true]` |
 | Node | `twist_mux` (package twist_mux), output `cmd_vel_out` remapped to `/control/cmd_vel` |
 | Node | `command_mux_state` ([`aav_mux_state`](../aav_mux_state/README.md)), given the same files in the same order: who is driving |
 | Node | `estop_keeper` ([`aav_safety`](../aav_safety/README.md)): the e-stop's one owner; `estop_state_file:=` keeps a press across a restart (the real car's `~/.local/state/aav/estop`) |
@@ -52,13 +52,14 @@ Locks (`std_msgs/Bool`; a lock holds every input below its priority):
 | stop_sign | `/perception/stop_sign` | 30 | 0 | `aav_stop_sign`; holds point, navigation and AI |
 | sensors | `/safety/sensor_watchdog/lock` | 30 | 1.0 s | `aav_safety`; silence locks too |
 | stop_zone | `/safety/stop_hold/lock` | 21 | 0 | `aav_safety`'s `stop_hold`: holds the stop zone's stops until the zone stays clear 1 s; holds navigation and AI only |
-| programs_zone | `/safety/program_stop_hold/lock` | 61 | 0 | the guard (Ben, 24 Dec): the stop zone on `/control/cmd_vel` (`program_stop_zone`) and its hold (`program_stop_hold`); holds every program, the actuator tests too, never a person. Off on stands |
+| programs_zone | `/safety/program_stop_hold/lock` | 61 | 1.0 s (silence locks) | the guard (Ben, 24 Dec): the stop zone on `/control/cmd_vel` (`program_stop_zone`) and its hold (`program_stop_hold`); holds every program, the actuator tests too, never a person. Off on stands |
 
 Launch arguments:
 
 | Name | Default | Meaning |
 |---|---|---|
 | `geofence_lock` | **required** | `true`: every program needs the geofence's heartbeat. `false` (no geofence: the turtle): loads `config/no_geofence_lock.yaml` after the others, geofence timeout 0 |
+| `programs_lock` | **required** | `true`: every program needs the guard's heartbeat (`program_stop_hold`). `false` (no guard: no navigation, no sensor ahead, stands): loads `config/no_programs_lock.yaml`, programs_zone timeout 0 |
 | `sensor_lock` | `true` | `true`: navigation, the point driver and AI need the watchdog's heartbeat. `false` (no watchdog, the turtle): loads `config/no_sensor_lock.yaml`, sensors timeout 0 |
 | `use_sim_time` | `false` | the simulator's clock |
 | `estop_state_file` | `''` | a file keeping a pressed e-stop across a restart; `car.launch.py` sets one |
@@ -76,12 +77,13 @@ Launch arguments:
 - `stop_zone` (21) holds only navigation (20) and AI (10): the stop zone guards only navigation.
   Timeout 0: profiles without the stop zone never send it.
 - `programs_zone` (61) holds every program for an obstacle (RUN ALL, the drive server, the
-  Hall's held moves...), never a person. Timeout 0; off on stands.
+  Hall's held moves...), never a person; off on stands. Fail-safe since 27 Dec: the guard
+  stops a program only by this lock, so 1 s of its silence holds them all.
 - `sensors` is fail-safe: the watchdog sends false 10 times a second, so 1 s of silence
   locks navigation, the point driver and AI.
 - `geofence` (51) holds every program (the buttons, 45, too), never a person or the actuator tests (60), and
   is fail-safe like `sensors`. `geofence_lock` has no default, so every profile says it.
-- `sensor_lock` and `geofence_lock` must be `true` or `false`; anything else raises.
+- `sensor_lock`, `geofence_lock` and `programs_lock` must be `true` or `false`; anything else raises.
 - The override is a second file, not a dict: a dict in the launch file silently loses
   to `twist_mux.yaml` (seen 15 Oct; `docs/conventions.md`).
 - Every input topic must be a `/drivers/` topic in `docs/interfaces.yaml`.

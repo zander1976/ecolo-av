@@ -11,3 +11,6 @@ program_stop_hold:
   ros__parameters:
     clear_time: 1.0
     rate_hz: 10.0
+    zone_timeout: 1.0   # s: the guard repeats its state at 10 Hz, so silent this long it is
+                        # dead or hung, and the programs are held (27 Dec: this lock is all
+                        # that stops them). stop_hold has none: its zone stops the command

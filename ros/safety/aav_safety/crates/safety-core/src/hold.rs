@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-/// A `clear_time` that is not a finite number of seconds >= 0.
+/// A `clear_time` (or a zone's timeout) that is not a finite number of seconds >= 0.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BadClearTime(pub f64);
 
@@ -78,9 +78,74 @@ impl StopHold {
     }
 }
 
+/// Whether the stop zone still speaks, counted in the hold's own ticks (so slow or jumping
+/// simulated time counts the same for both). Silent until its first word.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneWatch {
+    /// Ticks without a word that make it silent.
+    limit: u32,
+    quiet: u32,
+}
+
+impl ZoneWatch {
+    /// A watch for a zone that may be quiet for `timeout` s, ticked at `rate` Hz; `None`
+    /// for a timeout of 0: a zone that speaks only on a change, whose silence says nothing.
+    ///
+    /// # Errors
+    /// [`BadClearTime`] unless `timeout` is finite and >= 0.
+    pub fn new(timeout: f64, rate: f64) -> Result<Option<Self>, BadClearTime> {
+        if !timeout.is_finite() || timeout < 0.0 {
+            return Err(BadClearTime(timeout));
+        }
+        let limit = (timeout * rate).ceil().max(1.0) as u32;
+        Ok((timeout > 0.0).then_some(Self {
+            limit,
+            quiet: limit,
+        }))
+    }
+
+    /// The zone spoke.
+    pub fn heard(&mut self) {
+        self.quiet = 0;
+    }
+
+    /// One tick went by.
+    pub fn tick(&mut self) {
+        self.quiet = self.quiet.saturating_add(1);
+    }
+
+    /// Whether the zone has been quiet too long.
+    #[must_use]
+    pub fn silent(&self) -> bool {
+        self.quiet >= self.limit
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_zone_is_silent_until_it_speaks_and_after_its_timeout() {
+        let mut w = ZoneWatch::new(1.0, 10.0).expect("ok").expect("on");
+        assert!(w.silent(), "never heard: not clear");
+        w.heard();
+        for _ in 0..9 {
+            w.tick();
+        }
+        assert!(!w.silent());
+        w.tick();
+        assert!(w.silent());
+        w.heard();
+        assert!(!w.silent());
+    }
+
+    #[test]
+    fn no_timeout_is_no_watch_and_a_bad_one_is_refused() {
+        assert_eq!(ZoneWatch::new(0.0, 10.0), Ok(None));
+        assert!(ZoneWatch::new(-1.0, 10.0).is_err());
+        assert!(ZoneWatch::new(f64::NAN, 10.0).is_err());
+    }
 
     #[test]
     fn keeps_its_clear_time_and_says_why_it_refuses_one() {

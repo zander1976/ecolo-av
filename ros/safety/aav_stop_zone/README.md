@@ -56,6 +56,13 @@ passes. It sends no command (`cmd_out` `''`). Its state goes to a second stop ho
 (`program_stop_hold`), whose lock (twist_mux's `programs_zone`, priority 61) holds every
 program, never a person.
 
+That lock is all that stops a program, so a dead guard must hold them too (27 Dec):
+
+| What dies or hangs | What holds the programs |
+|---|---|
+| the guard | it repeats its state at 10 Hz; 1 s without it and its hold locks (`zone_timeout`) |
+| its hold | twist_mux's `programs_zone` lock, after 1 s of silence |
+
 | Comes in | Judged |
 |---|---|
 | a moving command | that command; it is remembered |

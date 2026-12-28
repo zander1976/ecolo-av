@@ -20,7 +20,9 @@
 //!                                         nav2_msgs/CollisionMonitorState, on each change
 //!                                         (as collision_monitor's): STOP with the box's
 //!                                         polygon name, or "invalid source" for a silent
-//!                                         sensor; DO_NOTHING when clear. stop_hold reads it
+//!                                         sensor; DO_NOTHING when clear. stop_hold reads it.
+//!                                         The guard repeats it at 10 Hz: its hold takes
+//!                                         silence as a stop (zone_timeout)
 //!             status (/safety/stop_zone/status; shadow: /safety/stop_zone/shadow/status)
 //!                                         diagnostic_msgs/DiagnosticStatus, each command:
 //!                                         OK or WARN and why; the box; the stop
@@ -393,8 +395,21 @@ impl Core {
         self.judge(now, cmd, &msg.header);
     }
 
-    /// The guard's tick: after a stop, the last moving command judged again.
+    /// The guard's tick: after a stop, the last moving command judged again; and the state
+    /// said again, so its hold knows the guard lives.
     fn on_tick(&mut self) {
+        self.judge_again();
+        let (action_type, polygon_name) = self
+            .last_state
+            .clone()
+            .unwrap_or_else(|| monitor_state(None, &self.polygon));
+        let _ = self.state.publish(CollisionMonitorState {
+            action_type,
+            polygon_name,
+        });
+    }
+
+    fn judge_again(&mut self) {
         let now = self.now();
         let Some(cmd) = self.guard.as_ref().and_then(|g| g.due(now)) else {
             return;

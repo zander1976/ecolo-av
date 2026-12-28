@@ -1,0 +1,9 @@
+# twist_mux without the guard's heartbeat: for profiles where no guard runs (no navigation,
+# no sensor ahead, the car on stands). mux.launch.py programs_lock:=false loads it after
+# twist_mux.yaml. Timeout 0: the programs_zone lock never expires on silence, so with
+# nobody publishing it, it stays open. A file, not a dict: see no_sensor_lock.yaml.
+twist_mux:
+  ros__parameters:
+    locks:
+      programs_zone:
+        timeout: 0.0

@@ -468,7 +468,7 @@ MUX = load('aav_command_mux', 'mux.launch.py')
 
 def mux_files(**args):
     """Return the parameter files mux.launch.py gives twist_mux, in order."""
-    context = context_for(MUX, **{'geofence_lock': 'true', **args})
+    context = context_for(MUX, **{'geofence_lock': 'true', 'programs_lock': 'true', **args})
     node = MUX.mux(context)[0]
     return [os.path.basename(str(p))
             for p in evaluate_parameters(context, node._Node__parameters)
@@ -513,7 +513,20 @@ def test_the_mux_geofence_lock_file():
     assert mux_files(sensor_lock='false', geofence_lock='false') == [
         'twist_mux.yaml', 'no_sensor_lock.yaml', 'no_geofence_lock.yaml']
     with pytest.raises(ValueError, match='geofence_lock'):
-        MUX.mux(context_for(MUX, geofence_lock='maybe'))
+        MUX.mux(context_for(MUX, geofence_lock='maybe', programs_lock='true'))
+
+
+def test_the_mux_wants_the_guards_heartbeat_only_where_the_guard_runs():
+    # 27 Dec: the guard stops a program only by its lock, so its silence must hold them;
+    # but a lock nobody sends would hold every program for good.
+    assert mux_files(programs_lock='false') == ['twist_mux.yaml', 'no_programs_lock.yaml']
+    with pytest.raises(ValueError, match='programs_lock'):
+        MUX.mux(context_for(MUX, geofence_lock='true', programs_lock='maybe'))
+    road = {'world': 'road'}
+    assert included(started(SIM, **road))['mux.launch.py']['programs_lock'] == 'true'
+    for off in ({**road, 'nav': 'false'}, {**road, 'radar': 'false', 'lidar': 'false'},
+                {'world': 'empty'}):    # no sensors there
+        assert included(started(SIM, **off))['mux.launch.py']['programs_lock'] == 'false', off
 
 
 def test_the_mux_lock_is_fail_safe_unless_told_no_watchdog_runs():
@@ -522,7 +535,8 @@ def test_the_mux_lock_is_fail_safe_unless_told_no_watchdog_runs():
     # After it, under the same node name, so it wins: a dict (/**) would lose to it.
     assert mux_files(sensor_lock='false') == ['twist_mux.yaml', 'no_sensor_lock.yaml']
     with pytest.raises(ValueError, match='sensor_lock'):
-        MUX.mux(context_for(MUX, sensor_lock='maybe', geofence_lock='true'))
+        MUX.mux(context_for(MUX, sensor_lock='maybe', geofence_lock='true',
+                            programs_lock='true'))
 
 
 @pytest.fixture
@@ -1011,7 +1025,8 @@ def test_the_global_ekf_reads_ndt_only_with_ndt_ekf():
     assert p['smooth_lagged_data'] is True and p['history_length'] >= 0.5
 
 
-def test_ndt_leads_only_with_pose_source_ndt(tmp_path):
+def test_ndt_leads_only_with_pose_source_ndt(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)     # maps/ndt/ is looked for here: not this computer's own
     # TODO 210, a challenger: off by default (today's GPS-led EKF, the GPS watched as ever).
     sent = included(started(SIM, world='test_lot'))
     assert sent['localization.launch.py']['pose_source'] == 'gps'

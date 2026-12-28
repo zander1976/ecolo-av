@@ -1026,12 +1026,22 @@ def launch_setup(context):
     if watched:
         get_logger('car.launch.py').info(
             f'watching ROS itself: {":=true ".join(watched)}:=true')
-    stop_zone = False   # where navigation runs its stop zone: the self-test watches it
+    # The rear camera counts once its detector reads it and keeps people (machine file:
+    # detector: {extra_images: /sensors/camera/rear/image_raw, labels: ""}).
+    rear_camera = (on('camera_obstacles') and bool(started)
+                   and watches_behind(config.get('detector')))
+    # Where navigation runs its stop zone: the self-test watches it.
+    stop_zone = bool(on('navigation') and (on('radar') or on('lidar') or flag('ghost')
+                                           or rear_camera or flag('virtual_things')))
+    # The guard, every program judged (Ben, 24 Dec): on the ground only. On stands the lidar
+    # sees the garage, and the tests there would never pass. The mux needs its heartbeat.
+    guard = stop_zone and mux_target == 'car' and not flag('stands')
     if on('description'):
         actions.append(include('aav_description', 'description.launch.py'))
     if on('mux'):
         # The real car keeps a pressed e-stop across a restart (23 Dec audit 1.3).
         actions.append(include('aav_command_mux', 'mux.launch.py', geofence_lock='true',
+                               programs_lock=guard,
                                estop_state_file='~/.local/state/aav/estop'))
         # The sensor watchdog, next to the mux: twist_mux's sensors lock stops navigation and the
         # AI slot when the wheels, the IMU, the GPS or an EKF fail (aav_safety), and when
@@ -1255,14 +1265,8 @@ def launch_setup(context):
         # The car backs up only if something here sees behind it (Ben, 22 Oct: "Yes the
         # car can reverse"); the stop zone then watches a box behind the rear bumper.
         reversing = flag('reversing')
-        # The rear camera counts once its detector reads it and keeps people (machine file:
-        # detector: {extra_images: /sensors/camera/rear/image_raw, labels: ""}).
-        rear_camera = (on('camera_obstacles') and bool(started)
-                       and watches_behind(config.get('detector')))
         blind = vehicle.blind_behind(reversing, radar=on('radar'), lidar=on('lidar'),
                                      rear_camera=rear_camera)
-        stop_zone = (on('radar') or on('lidar') or flag('ghost') or rear_camera
-                     or flag('virtual_things'))
         if not (on('radar') or on('lidar') or flag('stands') or stands_twin):
             raise ValueError('navigation with no forward sensor (lidar and radar both off): '
                              'nothing would stop it for a person. Start one; with the wheels '
@@ -1290,10 +1294,7 @@ def launch_setup(context):
                                things_impl=impls['things_impl'],
                                behaviour_impl=impls['behaviour_impl'],
                                stop_zone=stop_zone,
-                               # The guard, every program judged (Ben, 24 Dec): on the
-                               # ground only. On stands the lidar sees the garage, and the
-                               # tests there would never pass.
-                               program_zone=mux_target == 'car' and not flag('stands'),
+                               program_zone=guard,
                                camera_obstacles=on('camera_obstacles'),
                                camera_guard=rear_camera,
                                # Ours, since Nav2 went (17 Nov, TODO 184): the only

@@ -1,7 +1,7 @@
 """
 The command mux: every /drivers/<driver>/cmd_vel in, one /control/cmd_vel out (to ego).
 
-  ros2 launch aav_command_mux mux.launch.py geofence_lock:=true|false
+  ros2 launch aav_command_mux mux.launch.py geofence_lock:=true|false programs_lock:=true|false
       [use_sim_time:=true] [sensor_lock:=true] [estop_state_file:=]
 
 See config/twist_mux.yaml for the inputs and their priorities.
@@ -20,6 +20,11 @@ program is held unless the geofence says "false" at least once a second; start i
 this runs with it (car, bench, sim). false (config/no_geofence_lock.yaml, loaded after
 twist_mux.yaml and no_sensor_lock.yaml) is for profiles that run no geofence (the turtle).
 No default, so a new user of this file can't silently get a lock that never opens.
+
+programs_lock (no default either) does the same for the guard (navigation.launch.py's
+program_stop_zone and program_stop_hold): true wherever they run; false
+(config/no_programs_lock.yaml) where they don't. The guard stops a program only through
+this lock, so its silence must hold them (27 Dec).
 
 Beside twist_mux also runs estop_keeper (aav_safety, 23 Dec audit 1.3): the one owner of
 the e-stop. A press on /safety/estop latches it; only a person's clear lets go (pixi run
@@ -51,7 +56,8 @@ def mux(context):
     # see the file (and docs/conventions.md, "A launch override that silently loses").
     files = ([config('twist_mux.yaml')]
              + ([] if flag(context, 'sensor_lock') else [config('no_sensor_lock.yaml')])
-             + ([] if flag(context, 'geofence_lock') else [config('no_geofence_lock.yaml')]))
+             + ([] if flag(context, 'geofence_lock') else [config('no_geofence_lock.yaml')])
+             + ([] if flag(context, 'programs_lock') else [config('no_programs_lock.yaml')]))
     sim_time = {'use_sim_time': LaunchConfiguration('use_sim_time')}
     return [
         Node(
@@ -94,6 +100,10 @@ def generate_launch_description():
         DeclareLaunchArgument('geofence_lock',
                               description="true: every program needs the geofence's "
                                           'heartbeat; false: no geofence runs (the turtle). '
+                                          'No default'),
+        DeclareLaunchArgument('programs_lock',
+                              description="true: every program needs the guard's heartbeat "
+                                          '(program_stop_hold); false: no guard runs. '
                                           'No default'),
         OpaqueFunction(function=mux),
     ])

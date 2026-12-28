@@ -102,7 +102,9 @@ def launch_setup(context):
     actions = [
         # The car's own software, as car.launch.py starts it.
         include('aav_description', 'description.launch.py'),
-        include('aav_command_mux', 'mux.launch.py', geofence_lock='true'),
+        # The guard runs in navigation, whose radar (mock_radar) always feeds it.
+        include('aav_command_mux', 'mux.launch.py', geofence_lock='true',
+                programs_lock=str(flag['nav']).lower()),
         # The models' loop (spine_sim's unless told), for ego's trace (TODO 163).
         include('aav_ego', 'ego.launch.py', speed_loop=model_loop),
         # ego's commands go to spine_bridge (source bench) only while everything is BENCH.

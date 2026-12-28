@@ -195,7 +195,7 @@ topics:
     type: nav2_msgs/msg/CollisionMonitorState
     pub: [program_stop_zone]
     sub: [program_stop_hold]
-    note: The guard (Ben, 24 Dec - the audit's A14, A16, A57) - aav_stop_zone's stop_zone with guard true, named program_stop_zone, the same box and sensors as the stop zone, judging /control/cmd_vel (what twist_mux passes - every program and every person) rather than navigation's command. Moving commands only - a zero one is no danger; after a stop, while twist_mux is silent, it judges the last moving command again at 10 Hz, so the lock lets go once that box stays clear. It sends no command. Off on stands (car.launch.py - the lidar sees the garage).
+    note: The guard (Ben, 24 Dec - the audit's A14, A16, A57) - aav_stop_zone's stop_zone with guard true, named program_stop_zone, the same box and sensors as the stop zone, judging /control/cmd_vel (what twist_mux passes - every program and every person) rather than navigation's command. Moving commands only - a zero one is no danger; after a stop, while twist_mux is silent, it judges the last moving command again at 10 Hz, so the lock lets go once that box stays clear. It sends no command. Off on stands (car.launch.py - the lidar sees the garage). Repeated at 10 Hz, so its hold takes silence as a stop.
   /safety/program_stop_zone/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [program_stop_zone]
@@ -210,7 +210,7 @@ topics:
     type: std_msgs/msg/Bool
     pub: [program_stop_hold]
     sub: [twist_mux, language_drive]
-    note: true from the guard's STOP (/safety/program_stop_zone/state) until it has said anything else for 1 s (aav_safety stop_hold, named program_stop_hold, its topics remapped; 10 Hz). twist_mux's programs_zone lock at priority 61 - it holds every program (the actuator tests 60, scripted 50, the buttons 45, replay, point, navigation, AI), never a person (100, 95, 90). Timeout 0 - profiles without the guard never publish it.
+    note: true from the guard's STOP (/safety/program_stop_zone/state) until it has said anything else for 1 s (aav_safety stop_hold, named program_stop_hold, its topics remapped; 10 Hz). twist_mux's programs_zone lock at priority 61 - it holds every program (the actuator tests 60, scripted 50, the buttons 45, replay, point, navigation, AI), never a person (100, 95, 90). Also true while the guard has said nothing for 1 s (zone_timeout). Timeout 1 s - its silence holds them too; profiles without the guard start the mux with programs_lock false (timeout 0).
   /drivers/language/heartbeat:
     type: std_msgs/msg/UInt64
     pub: [language_drive]

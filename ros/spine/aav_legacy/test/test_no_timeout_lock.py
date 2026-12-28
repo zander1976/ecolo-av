@@ -94,6 +94,7 @@ class Run:
             [exe, '--ros-args', '--params-file', os.path.join(config, 'twist_mux.yaml'),
              '--params-file', os.path.join(config, 'no_sensor_lock.yaml'),
              '--params-file', os.path.join(config, 'no_geofence_lock.yaml'),
+             '--params-file', os.path.join(config, 'no_programs_lock.yaml'),
              '-r', 'cmd_vel_out:=/control/cmd_vel'],
             env=env, start_new_session=True, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL)

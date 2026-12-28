@@ -83,7 +83,8 @@ SPEED = {
 class Run:
     """A test ROS node and a real twist_mux process."""
 
-    def __init__(self):
+    def __init__(self, guarded=False):
+        self.guarded = guarded      # the guard runs: its lock's silence holds the programs
         os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
         self.domain = int(os.environ.get('AAV_TEST_DOMAIN') or random.randint(150, 230))
 
@@ -123,7 +124,8 @@ class Run:
         config = os.path.join(get_package_share_directory(
             'aav_command_mux'), 'config')
         files = [os.path.join(config, f) for f in
-                 ('twist_mux.yaml', 'no_sensor_lock.yaml', 'no_geofence_lock.yaml')]
+                 ('twist_mux.yaml', 'no_sensor_lock.yaml', 'no_geofence_lock.yaml',
+                  *(() if self.guarded else ('no_programs_lock.yaml',)))]
         exe = os.path.join(get_package_prefix('twist_mux'),
                            'lib', 'twist_mux', 'twist_mux')
         env = dict(os.environ, ROS_DOMAIN_ID=str(self.domain))
@@ -166,11 +168,17 @@ class Run:
         hold = workspace_command('aav_command_mux', 'aav_safety', 'stop_hold', (
             '--ros-args', '-r', '__node:=program_stop_hold',
             '-r', '/safety/stop_zone/state:=/safety/program_stop_zone/state',
-            '-r', '/safety/stop_hold/lock:=/safety/program_stop_hold/lock'))
+            '-r', '/safety/stop_hold/lock:=/safety/program_stop_hold/lock',
+            '-p', 'zone_timeout:=1.0'))
         for command in (zone, hold):
             self.guard.append(subprocess.Popen(
                 command, env=env, start_new_session=True, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL))
+
+    def crash_guard(self, which):
+        """End the guard's zone (0) or its hold (1) as a panic would."""
+        os.killpg(self.guard[which].pid, signal.SIGABRT)
+        self.guard[which].wait()
 
     def send_scan(self, ahead):
         """One scan: a wall 1 m ahead (`ahead`), or nothing within 20 m."""
@@ -264,8 +272,8 @@ class Run:
 
 
 @pytest.fixture
-def run():
-    r = Run()
+def run(request):
+    r = Run(guarded=getattr(request, 'param', False))
 
     try:
         r.start_mux()
@@ -364,15 +372,36 @@ def test_a_silent_estop_keeper_locks_everyone(run):
     assert run.spin(0.7, 'joy') == set(), 'a dead keeper must lock everyone'
 
 
+def guard_up(run):
+    """Start the guard and wait until its lock is open."""
+    run.start_guard()
+    end = time.monotonic() + 15.0
+    while time.monotonic() < end and not (run.guard_lock and not run.guard_lock[-1]):
+        run.drive_seeing(0.3, False)
+    assert run.guard_lock and not run.guard_lock[-1], "the guard's hold never opened"
+
+
+@pytest.mark.parametrize('run', [True], indirect=True)
+@pytest.mark.parametrize('which', [0, 1], ids=['zone', 'hold'])
+def test_a_crashed_guard_holds_every_program_never_a_person(run, which):
+    # 27 Dec: the guard stops a program only by its lock. Its zone or its hold dead, the
+    # last word was "clear": a script drove on at a wall. Silence must hold it.
+    guard_up(run)
+    assert SPEED['scripted'] in run.drive_seeing(1.5, False, 'scripted'), 'clear: it drives'
+    run.crash_guard(which)
+    run.drive_seeing(2.0, True, 'scripted')
+    for driver in ('tests', 'scripted', 'buttons'):
+        out = run.drive_seeing(0.8, True, driver)
+        assert out == set(), f'{driver} drove at a wall with the guard dead: {out}'
+    assert SPEED['keyboard'] in run.drive_seeing(0.8, True, 'keyboard'), 'a person still drives'
+
+
+@pytest.mark.parametrize('run', [True], indirect=True)
 def test_the_guard_holds_every_program_never_a_person(run):
     # Ben, 24 Dec (the audit's A14, A16, A57): the stop zone judges what twist_mux passes,
     # so the actuator tests (60), a script (50) and the buttons (45) stop for an obstacle,
     # as navigation does; a person (90) still drives.
-    run.start_guard()
-    end = time.monotonic() + 15.0
-    while time.monotonic() < end and not run.guard_lock:
-        run.drive_seeing(0.3, False)
-    assert run.guard_lock and not run.guard_lock[-1], "the guard's hold never spoke"
+    guard_up(run)
     for driver in ('tests', 'scripted', 'buttons'):
         assert SPEED[driver] in run.drive_seeing(1.0, False, driver), f'{driver}, clear'
         run.drive_seeing(0.5, True, driver)

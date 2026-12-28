@@ -9,6 +9,9 @@
 //!                                      stop_zone lock (priority 21)
 //! Parameters  clear_time (s, 1.0), rate_hz (10): aav_safety config/stop_hold.yaml. The
 //!             rule is safety-core's hold module.
+//!             zone_timeout (s, 0 = off): locked too while the zone has said nothing for
+//!             this long, and until its first word. For the guard's hold, whose zone
+//!             repeats its state at 10 Hz and stops the programs only through this lock.
 //!
 //! Times come from the steady clock: a hold must not end early if sim time jumps.
 
@@ -16,15 +19,17 @@ use std::any::Any;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Result};
+use anyhow::{anyhow, bail, Result};
 use rclrs::*;
 use ros_env::nav2_msgs::msg::CollisionMonitorState;
 use ros_env::std_msgs::msg::Bool;
-use safety_core::hold::StopHold;
+use safety_core::hold::{StopHold, ZoneWatch};
 use safety_node::{lock, run, Params};
 
 struct Node_ {
     hold: StopHold,
+    /// With zone_timeout: whether the zone still speaks.
+    watch: Option<ZoneWatch>,
     start: Instant,
     was: bool,
     logger: Logger,
@@ -38,7 +43,8 @@ impl Node_ {
 
     fn tick(&mut self) {
         let now = self.now();
-        let locked = self.hold.locked(now);
+        let silent = self.watch.as_ref().is_some_and(ZoneWatch::silent);
+        let locked = self.hold.locked(now) || silent;
         if let Err(e) = self.out.publish(Bool { data: locked }) {
             log_warn!(
                 self.logger.throttle(Duration::from_secs(2)),
@@ -46,7 +52,12 @@ impl Node_ {
             );
         }
         if locked != self.was {
-            if locked {
+            if silent {
+                log_warn!(
+                    &self.logger,
+                    "holding the programs: the stop zone is silent"
+                );
+            } else if locked {
                 log_info!(&self.logger, "holding Nav2 after a stop");
             } else {
                 log_info!(
@@ -67,9 +78,12 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     if rate.is_nan() || rate <= 0.0 {
         bail!("rate_hz:={rate}: a rate must be above 0 Hz");
     }
+    let watch = ZoneWatch::new(p.number("zone_timeout", 0.0)?, rate)
+        .map_err(|e| anyhow!("zone_timeout:={}: a number of seconds >= 0", e.0))?;
     let mut keep = p.into_keep();
     let me = Arc::new(Mutex::new(Node_ {
         hold: StopHold::new(clear_time)?,
+        watch,
         start: Instant::now(),
         was: false,
         logger: node.logger().clone(),
@@ -81,6 +95,9 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         move |msg: CollisionMonitorState| {
             let mut n = lock(&m);
             let now = n.now();
+            if let Some(w) = n.watch.as_mut() {
+                w.heard();
+            }
             n.hold
                 .update(now, msg.action_type == CollisionMonitorState::STOP);
             n.tick();
@@ -89,7 +106,13 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_timer_repeating(
         Duration::from_secs_f64(1.0 / rate).node_time(),
-        move || lock(&m).tick(),
+        move || {
+            let mut n = lock(&m);
+            if let Some(w) = n.watch.as_mut() {
+                w.tick();
+            }
+            n.tick();
+        },
     )?));
     keep.push(Box::new(me));
     Ok(keep)

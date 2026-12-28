@@ -318,8 +318,12 @@ def perception_actions(perception, group, nav2_file, params, context):
                 launch_arguments={'eps': str(values['eps']),
                                   'minimum_points': str(values['minimum_points'])}.items()))
             continue
+        # The voxel map dead, the costmap keeps its last cubes and the car drives on (the
+        # stop zone reads the raw scan): it must come back by itself (27 Dec).
+        again = ({'respawn': True, 'respawn_delay': RESPAWN_DELAY} if name == 'voxel_map'
+                 else {})
         actions.append(Node(package=package, executable=name, name=name, namespace='/',
-                            output='screen',
+                            output='screen', **again,
                             parameters=[params if f == nav2_file else f for f in files]
                             + [values]))
     if joined:

@@ -983,7 +983,10 @@ def launch_setup(context):
                 real_time_factor=arg('real_time_factor'), clock_hz=arg('clock_hz'),
                 season=arg('season'), sun_time=arg('sun_time')),
         include(context, 'aav_command_mux', 'mux.launch.py', use_sim_time='true',
-                sensor_lock=flag['watchdog'], geofence_lock=flag['geofence']),
+                sensor_lock=flag['watchdog'], geofence_lock=flag['geofence'],
+                # The guard runs in navigation, wherever its stop zone does (below).
+                programs_lock=bool(flag['nav'] and (radar or lidar or flag['ghost']
+                                                    or flag['virtual_things']))),
         # behaviour:=true: the road ahead's writer runs, so ego holds navigation to it. Its writer
         # runs inside navigation: with nav:=false there is no road ahead, and ego held the
         # point driver at 0 for ever waiting for one (TODO 94, 15 Nov).

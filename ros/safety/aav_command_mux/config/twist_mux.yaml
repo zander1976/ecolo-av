@@ -107,10 +107,13 @@ twist_mux:
                                 # silence: profiles without the stop zone never send it.
       programs_zone:            # aav_safety's stop_hold, run as program_stop_hold (Ben, 24 Dec):
         topic: /safety/program_stop_hold/lock  # true from the guard's stop (aav_stop_zone's
-        timeout: 0.0            # program_stop_zone, on /control/cmd_vel: what twist_mux passes)
+        timeout: 1.0            # program_stop_zone, on /control/cmd_vel: what twist_mux passes)
         priority: 61            # until its box stays clear 1 s. 61 holds every program: the
                                 # actuator tests (60, RUN ALL), scripted (50, the drive server),
                                 # the buttons (45, the Hall's held moves), replay, point, Nav2
                                 # and AI; never a person (100, 95, 90). Off on stands (the
                                 # wheels are off the ground; the lidar sees the garage).
-                                # Never expires on silence: profiles without it never send it.
+                                # Fail-safe (27 Dec): the hold sends 10 a second, so 1 s of
+                                # silence holds them too; this lock is all that stops them.
+                                # Profiles with no guard start the mux with
+                                # programs_lock:=false: no_programs_lock.yaml, timeout 0.

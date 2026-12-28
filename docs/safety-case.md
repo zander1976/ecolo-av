@@ -176,6 +176,8 @@ brake does with no power ([ESP32 safety](esp32-safety.md), row 7; tests 3.5, 3.8
 | Number | Where, when | Who |
 |---|---|---|
 | 13 faults on purpose, each stops the car within 6 s | sim (Gazebo), `sim-check --faults` | Ben |
+| Each program the car runs crashed while it drives (27 Dec): it stops within 6 s, or, where it may drive on, the e-stop still stops it | sim (Ravensim), `sim-check --crashes-only` | Ben |
+| **Fixed 27 Dec:** the guard stops scripted drives, RUN ALL and held buttons for an obstacle only through its lock, and that lock never expired: with `program_stop_hold` or `program_stop_zone` crashed, a program drove at a wall and nothing said so. Now 1 s of silence from either holds every program | `test_mux_runtime.py`, `sim-check --crash program_stop_hold` | Ben |
 | frozen wheels: 25 of 25 caught | sim (Gazebo), since 24 Oct | Ben |
 | `--faults` 3 of 3 | sim (ours), 8 Nov | Ben |
 | **Fixed 17 Nov (TODO 207):** 1-6 fault cases a run failed after `odom stop`: with the wheels quiet, both EKFs kept their last speed and acceleration, `ekf_local` ran 15 m on while the car stood, and `map -> odom` jumped 9-10 m back when the wheels returned. Now the car's command may slow each EKF's speed (robot_localization's control term, never speeding it up). And the watchdog waits 10 s, not 3, after its own stall before anything latches (DDS took 7 s to bring the HUD's beats back, and the HUD latched LOST). `sim-check --faults` **14 of 14, 3 runs in a row** (the Rust watchdog, a computer at load 10-34) | sim (ours), 17 Nov | Ben |

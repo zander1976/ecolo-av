@@ -71,6 +71,7 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl, joy_teleo
                     '--params-file', os.path.join(config, 'twist_mux.yaml'),
                     '--params-file', os.path.join(config, 'no_sensor_lock.yaml'),
                     '--params-file', os.path.join(config, 'no_geofence_lock.yaml'),
+                    '--params-file', os.path.join(config, 'no_programs_lock.yaml'),
                     '-r', 'cmd_vel_out:=/control/cmd_vel']),
         # The e-stop's owner, as beside every twist_mux: its silence locks everyone.
         start(env, [os.path.join(get_package_prefix('aav_safety'), 'lib', 'aav_safety',
