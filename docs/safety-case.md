@@ -178,6 +178,8 @@ brake does with no power ([ESP32 safety](esp32-safety.md), row 7; tests 3.5, 3.8
 | 13 faults on purpose, each stops the car within 6 s | sim (Gazebo), `sim-check --faults` | Ben |
 | Each program the car runs crashed while it drives (27 Dec): it stops within 6 s, or, where it may drive on, the e-stop still stops it | sim (Ravensim), `sim-check --crashes-only` | Ben |
 | **Fixed 27 Dec:** the guard stops scripted drives, RUN ALL and held buttons for an obstacle only through its lock, and that lock never expired: with `program_stop_hold` or `program_stop_zone` crashed, a program drove at a wall and nothing said so. Now 1 s of silence from either holds every program | `test_mux_runtime.py`, `sim-check --crash program_stop_hold` | Ben |
+| **Fixed 27 Dec:** a person held a script back with the joystick; unplugged (or its programs or the RC's crashed), the script drove 0.5 s later. Lost is not let go: `estop_keeper` now holds every program (`hand_lost`, 61) until the person holds it and lets go, or `pixi run clear estop` | `test_mux_runtime.py`, `safety-core` `hand.rs` | Ben |
+| **Fixed 27 Dec:** a script at 1 m/s hit a box at 0.55 m/s with the guard working: its lock is silence, which ego waits out for 0.3 s. Now it sends zeros too (twist_mux's `guard` slot, 62). It stops 0.77 m short at 0.5 m/s, 0.11 m at 1 m/s: little to spare, so scripts at 0.5 m/s at most until the real brake is measured | sim (Ravensim), `sim-check --crashes-only` | Ben |
 | frozen wheels: 25 of 25 caught | sim (Gazebo), since 24 Oct | Ben |
 | `--faults` 3 of 3 | sim (ours), 8 Nov | Ben |
 | **Fixed 17 Nov (TODO 207):** 1-6 fault cases a run failed after `odom stop`: with the wheels quiet, both EKFs kept their last speed and acceleration, `ekf_local` ran 15 m on while the car stood, and `map -> odom` jumped 9-10 m back when the wheels returned. Now the car's command may slow each EKF's speed (robot_localization's control term, never speeding it up). And the watchdog waits 10 s, not 3, after its own stall before anything latches (DDS took 7 s to bring the HUD's beats back, and the HUD latched LOST). `sim-check --faults` **14 of 14, 3 runs in a row** (the Rust watchdog, a computer at load 10-34) | sim (ours), 17 Nov | Ben |
@@ -378,6 +380,7 @@ for over a second. One table, each stage's share:
 | A lidar or radar goes quiet | 0.5 s (was 1.0) | the stop zone stops navigation | `nav2.yaml` `source_timeout` |
 | twist_mux hears nothing from a driver | 0.5 s | it passes the next one, or none | `twist_mux.yaml` |
 | Ego hears no command | 0.3 s | full braking | `ego.yaml` `cmd_timeout` |
+| A person holding the car goes quiet (joystick, RC) | 0.3 s | every program held until they are back | `estop_keeper` (`hand_quiet`) |
 | The e-stop keeper goes quiet | 0.5 s | every driver locked; ego and the bridges brake | `twist_mux.yaml`, `estop_keeper` |
 | The ESP32 hears no new counter | 0.1 s | full brake, latched | the firmware |
 | The local odometry goes quiet | 0.5 s | the watchdog holds the programs | `sensor_watchdog.yaml` |

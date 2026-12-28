@@ -277,6 +277,7 @@ this tests it against Ravensim's cameras and radar stand-in, which see the road 
    program ends at a panic (panic = "abort"). The car must stand still within REACT s, or,
    if it may drive on without that program, still stop for the e-stop. A program that comes
    back must let the car drive again; after one that doesn't, the next gets a new world.
+   First a script drives at a box: the guard stops it, then the guard is crashed under way.
 11. With --spine: the road world again with the spine in the loop (spine:=true: ego -> spine_bridge
    -> CAN frames -> spine_sim, the spine's own firmware logic -> the actuator model). The
    normal checks first (the graph against the spine profile, the scripted drive, the EKF
@@ -454,7 +455,8 @@ CRASHES = {
     'voxel_map': False,             # the planner's cubes; the stop zone reads the raw scan
     'localization_health': False, 'goal_leash': False,
     'command_mux_state': False, 'gps_heading': False, 'lane_pose': False,
-    'lane_finder': False, 'behaviour': True}
+    'lane_finder': False, 'behaviour': True,
+    'legacy_uart_bridge': True}     # only with --esp32: today's car's bridge
 PROGRAMS = {'program_stop_zone': 'stop_zone',
             'program_stop_hold': 'stop_hold'}      # a node's program, where it differs
 BACK = 40.0             # s of sim time for the car to be free to drive again after a crash
@@ -1982,6 +1984,55 @@ def crash(probe, name, node, pid, must_stop):
 def get_speed_back(probe):
     """Return True while the car still drives, for the e-stop's own stop to mean something."""
     return probe.speed() > 0.2
+
+
+def check_script_at_a_box(probe, dead=False, ahead=12.0, speed=1.0, least=0.05):
+    """
+    Drive a script (no navigation) at a box: the guard must stop it; `dead`, crash the guard.
+
+    The guard is all that stops a script for an obstacle. Its hold crashed under way, the car
+    must stop at once, far from the box. least: m it must keep before the box. At 1 m/s it is
+    only not touching (0.1-0.2 m, 27 Dec: the zone is 1 m, the stop takes 0.8-0.9).
+    """
+    name = f'script at a box, {speed:g} m/s' + (', the guard crashed' if dead else '')
+    body = vehicle.load()['vehicle']['body']
+    front = body['length'] - body['rear_overhang']
+    handle = None
+    try:
+        x0, y0 = probe.xy(probe.truth)
+        h = yaw_of(probe.truth)
+        c, s = math.cos(h), math.sin(h)
+        far = front + ahead + 0.5
+        if not place_model(OBSTACLE, x0 + far * c, y0 + far * s, h):
+            result(name, False, 'could not place the box')
+            return
+        probe.spin_for(1.0)
+        handle = probe.send_drive(speed, hold=40.0)
+        if handle is None or not probe.spin_for(30.0, lambda: probe.speed() > 0.8 * speed):
+            result(name, False, 'the script would not get going')
+            return
+        if dead:
+            pid = next((p for p in programs('stop_hold').values()
+                        if node_name(p, '') == 'program_stop_hold'), None)
+            if pid is None:
+                result(name, False, 'no program_stop_hold running')
+                return
+            os.kill(pid, signal.SIGABRT)
+        t0 = probe.now()
+        stood = probe.spin_for(40.0, lambda: abs(probe.speed()) < STILL)
+        took = probe.now() - t0
+        top = held(probe, 5.0)      # the script still asks
+        x, y = probe.xy(probe.truth)
+        gap = ahead - ((x - x0) * c + (y - y0) * s)
+        ok = stood and top < STILL and gap > least and (not dead or took < REACT)
+        result(name, ok, f'{"stood still" if stood else "never stopped"} {took:.1f} s '
+                         f'{"after the crash" if dead else "on"}, {gap:.2f} m before the box; '
+                         f'top speed {top:.2f} m/s in the 5 s after')
+    finally:
+        if handle is not None:
+            finish(probe, handle)
+        remove_model()
+        probe.spin_for(2.0)
 
 
 def check_crashes(probe, left):
@@ -4522,9 +4573,16 @@ def main():
         # Its own runs: a program that stays down spoils the world for the next.
         picked = [args[i + 1] for i, a in enumerate(args[:-1]) if a == '--crash']
         left = [(PROGRAMS.get(name, name), 0) for name in picked or CRASHES
-                if picked or name not in PROGRAMS]
+                if picked or (name not in PROGRAMS and (name != 'legacy_uart_bridge'
+                                                        or '--esp32' in args))]
         stem, ext = os.path.splitext(log)
         n = 0
+        if not picked:
+            logs.append(f'{stem}-script-box{ext}')
+            session([], [check_script_at_a_box,
+                         lambda probe: check_script_at_a_box(probe, speed=0.5, least=0.4),
+                         lambda probe: check_script_at_a_box(probe, dead=True)], logs[-1],
+                    'script at a box')
         while left:
             before = list(left)
             logs.append(f'{stem}-crashes-{n}{ext}')

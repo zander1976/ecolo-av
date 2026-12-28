@@ -8,6 +8,7 @@
 //! | [`geofence`] | twist_mux's geofence lock (51): every program held near the fence | `geofence.py` |
 //! | [`hold`] | twist_mux's stop_zone lock (21): a stop held until the way stays clear | `hold.py` |
 //! | [`estop`] | twist_mux's estop_state lock (255): the e-stop held until a person clears it (23 Dec) | none |
+//! | [`hand`] | twist_mux's hand_lost lock (61): a person's pad or RC lost while they held the car (27 Dec) | none |
 //! | [`leash`] | a laptop driver's goals cancelled when it goes quiet | `leash.py` |
 //!
 //! Times are seconds on any steady clock; lengths metres.
@@ -15,6 +16,7 @@
 
 pub mod estop;
 pub mod geofence;
+pub mod hand;
 pub mod hold;
 pub mod leash;
 pub mod pyfmt;

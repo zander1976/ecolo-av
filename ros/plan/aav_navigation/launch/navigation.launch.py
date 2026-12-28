@@ -610,15 +610,17 @@ def nodes(context):
                             name='stop_hold', namespace='/', output='screen',
                             parameters=[config, {'use_sim_time': use_sim_time}]))
     if program_zone:
-        # The guard: the same zone on what twist_mux passes, for a lock, not a command
-        # (cmd_out ''). Its stop silences twist_mux, so it judges the last moving command
+        # The guard: the same zone on what twist_mux passes, for a lock, and zeros on
+        # twist_mux's guard slot while it stops: the lock alone is silence, which ego waits
+        # out for 0.3 s, 0.3 m at 1 m/s (a script hit a box in Ravensim, 27 Dec).
+        # Its stop silences twist_mux, so it judges the last moving command
         # again until the box stays clear (aav_stop_zone's guard module).
         actions.append(Node(
             package='aav_stop_zone', executable='stop_zone', name='program_stop_zone',
             output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
             parameters=[{'settings': json.dumps(vehicle.stop_zone_params(tuned, cfg)),
                          'cmd_in': '/control/cmd_vel',
-                         'cmd_out': '',
+                         'cmd_out': '/drivers/guard/cmd_vel',
                          'guard': True,
                          'state': '/safety/program_stop_zone/state',
                          'status': '/safety/program_stop_zone/status',

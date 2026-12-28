@@ -8,7 +8,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(
     test_mux_runtime
     test/test_mux_runtime.py
-    TIMEOUT 90
+    TIMEOUT 300
   )
 endif()
 

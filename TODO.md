@@ -42,6 +42,7 @@ page (Places → Lab), rehearsed whole in Ravensim with `pixi run lab-sim`.
 | 8 | On the Orin, after JetPack 7.2: the Jetson ONNX Runtime built ([steps](docs/onnx.md#the-jetson-build-jetpack-72-no-download-yet)), the Rust detector on TensorRT, `perf` flame graphs, `tegrastats` in a drive | ⬜ |
 | 9 | After a normal drive: read the watchdog's `worst_*` gaps and set its limits from them, and how late the wheels' speed really is (`cross_wheel_delay`, 0.25 s is worked out, not measured); NDT's poor-fit floor on the lot | ⬜ |
 | 10 | The navigation's real `max_speed`: the stack starts at 0.3 m/s | ⬜ |
+| 11 | Scripts and RUN ALL at 0.5 m/s at most until the brake is measured on the ground: at 1 m/s the guard stops 0.11 m short of a box in Ravensim (0.77 m at 0.5; [why](docs/safety-case.md)). Then the zone's 1 m (`vehicle.py` `STOP_ZONE_AHEAD`) from the measured stop | ⬜ |
 
 ## The real-car testing ladder
 

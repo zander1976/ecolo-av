@@ -276,7 +276,7 @@ twist_mux:
         let c = MuxConfig::from_yaml(&[base]).expect("twist_mux.yaml");
         let joy = c.inputs.iter().find(|s| s.name == "joy").expect("joy");
         assert_eq!((joy.priority, joy.timeout), (100, 0.5));
-        assert_eq!(c.inputs.len(), 10);
+        assert_eq!(c.inputs.len(), 11);
         let estop = c.locks.iter().find(|s| s.name == "estop").expect("estop");
         assert_eq!(
             (estop.priority, estop.topic.as_str()),

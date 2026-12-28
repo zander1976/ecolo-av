@@ -155,6 +155,7 @@ pub fn who(driver: &str) -> (String, bool) {
         "rc" => ("RC REMOTE", true),
         "keyboard" => ("KEYBOARD", true),
         "buttons" => ("PANEL BUTTONS", true),
+        "guard" => ("GUARD: OBSTACLE", false),
         "tests" => ("ACTUATOR TEST", false),
         "scripted" => ("SCRIPT", false),
         "replay" => ("REPLAY", false),
@@ -179,6 +180,8 @@ pub(crate) fn lock_words(lock: &str) -> String {
         "stop_zone" => "STOP ZONE",
         "geofence" => "GEOFENCE",
         "no_timeout" => "OLD FIRMWARE",
+        "programs_zone" => "OBSTACLE",
+        "hand_lost" => "JOYSTICK OR RC LOST",
         other => return other.to_uppercase(),
     };
     if silent {

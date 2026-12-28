@@ -94,7 +94,7 @@ STREAMS: Tuple[Stream, ...] = (
     Stream('/ego/actuator_cmd', 'commands', 50.0, 60, must=True),
     Stream('/control/cmd_vel', 'commands', 0.0, 70),
     *(Stream(f'/drivers/{d}/cmd_vel', 'commands', 0.0, 70)
-      for d in ('joy', 'keyboard', 'rc', 'tests', 'scripted', 'point', 'nav', 'buttons')),
+      for d in ('joy', 'keyboard', 'rc', 'tests', 'scripted', 'point', 'nav', 'buttons', 'guard')),
     Stream('/drivers/joy/joy', 'commands', 20.0, 100, car_only=True),
     Stream('/control/command_mux/state', 'commands', 10.0, 200, must=True),
     Stream('/safety/estop', 'safety', 0.0, 10),

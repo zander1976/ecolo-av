@@ -31,6 +31,11 @@ twist_mux:
         topic: /drivers/keyboard/cmd_vel  # the keyboard (stand-ins only)
         timeout: 0.5
         priority: 90
+      guard:                    # the guard (aav_stop_zone's program_stop_zone; 27 Dec): zeros,
+        topic: /drivers/guard/cmd_vel  # only while it stops a program for an obstacle. Above
+        timeout: 0.5            # every program and its own lock (programs_zone, 61), so ego
+        priority: 62            # brakes at once, not after 0.3 s of the lock's silence;
+                                # below every person
       tests:                    # aav_actuator_tests: docs/tests.md stages 3-4 (pixi run
         topic: /drivers/tests/cmd_vel     # actuator-test). Below both people, above every
         timeout: 0.5            # other program, so Nav2 can't steer into a measurement
@@ -87,6 +92,12 @@ twist_mux:
                                 # no geofence (the turtle) start the mux with
                                 # geofence_lock:=false: no_geofence_lock.yaml, timeout 0.
                                 # docs/geofence.md
+      hand_lost:                # aav_safety's estop_keeper (27 Dec): true once a person who held
+        topic: /safety/hand/lock  # the car is lost, not let go: the joystick unplugged, or the
+        timeout: 0.0            # nodes behind it or the RC dead. Without it the next program
+        priority: 61            # drove 0.5 s later. Holds every program, never a person, until
+                                # they hold it and let go, or clear the e-stop. Its silence is
+                                # the keeper's, which already locks everyone (estop, above).
       stop_sign:                # aav_stop_sign's stop_sign_watcher: true while the car stops for a
         topic: /perception/stop_sign # sign. Priority 30 holds Nav2 (20) and the AI slot (10), never a
         timeout: 0.0            # person (100, 90), a test (60, 50, 40) or the buttons (45). Never expires on silence:

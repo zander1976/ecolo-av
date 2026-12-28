@@ -34,6 +34,7 @@ Inputs (`config/twist_mux.yaml`), all `TwistStamped`, timeout 0.5 s:
 | joy | `/drivers/joy/cmd_vel` | 100 | safety driver on the joystick (`aav_teleop`) |
 | rc | `/drivers/rc/cmd_vel` | 95 (proposed) | RC transmitter on RC via ROS (`aav_rc_py`) |
 | keyboard | `/drivers/keyboard/cmd_vel` | 90 | a laptop (`pixi run keyboard`) |
+| guard | `/drivers/guard/cmd_vel` | 62 | the guard (`program_stop_zone`): zeros only, while it stops a program for an obstacle, so ego brakes at once (27 Dec) |
 | tests | `/drivers/tests/cmd_vel` | 60 | `aav_actuator_tests` |
 | scripted | `/drivers/scripted/cmd_vel` | 50 | `aav_scripted` |
 | buttons | `/drivers/buttons/cmd_vel` | 45 | the hardware panel's buttons (`aav_hud` `hw_panel`), only while GO is held |
@@ -49,6 +50,7 @@ Locks (`std_msgs/Bool`; a lock holds every input below its priority):
 | estop | `/safety/estop/state` | 255 | 0.5 s (silence locks) | `aav_safety`'s `estop_keeper` (23 Dec audit 1.3): true from a press on `/safety/estop` until a person clears it (`pixi run clear estop`); a `false` there clears nothing. The backends also brake on a press directly |
 | geofence | `/safety/geofence/lock` | 51 | 1.0 s | `aav_safety`'s `geofence`: holds every program (the buttons too) near the fence's edge or with no trusted pose; silence locks too |
 | no_timeout | `/safety/legacy_uart_bridge/lock` | 60 | 0 | `aav_legacy`: true with `frame_version: 1` (firmware with no command timeout); holds every program (the buttons too), not people or the actuator tests |
+| hand_lost | `/safety/hand/lock` | 61 | 0 (the keeper's silence is estop's) | `aav_safety`'s `estop_keeper` (27 Dec): a person who held the car lost, not let go (the joystick unplugged, its nodes or the RC's dead). Holds every program until they hold it and let go, or `pixi run clear estop` |
 | stop_sign | `/perception/stop_sign` | 30 | 0 | `aav_stop_sign`; holds point, navigation and AI |
 | sensors | `/safety/sensor_watchdog/lock` | 30 | 1.0 s | `aav_safety`; silence locks too |
 | stop_zone | `/safety/stop_hold/lock` | 21 | 0 | `aav_safety`'s `stop_hold`: holds the stop zone's stops until the zone stays clear 1 s; holds navigation and AI only |

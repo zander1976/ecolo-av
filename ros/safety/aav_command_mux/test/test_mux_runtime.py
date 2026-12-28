@@ -15,7 +15,7 @@ try:
     from diagnostic_msgs.msg import DiagnosticStatus
     from geometry_msgs.msg import TwistStamped
     import rclpy
-    from sensor_msgs.msg import LaserScan
+    from sensor_msgs.msg import Joy, LaserScan
     from std_msgs.msg import Bool
     from std_srvs.srv import Trigger
     from rclpy.executors import SingleThreadedExecutor
@@ -108,6 +108,7 @@ class Run:
         self.keeper = None
         self.guard = []
         self.scan = self.test.create_publisher(LaserScan, '/test/guard/scan', 10)
+        self.pad = self.test.create_publisher(Joy, '/drivers/joy/joy', 10)
         self.guard_lock = []
         self.test.create_subscription(Bool, '/safety/program_stop_hold/lock',
                                       lambda m: self.guard_lock.append(m.data), 10)
@@ -161,7 +162,8 @@ class Run:
         zone = workspace_command('aav_command_mux', 'aav_stop_zone', 'stop_zone', (
             '--ros-args', '-r', '__node:=program_stop_zone',
             '-p', f"settings:='{json.dumps(GUARD_SETTINGS)}'",
-            '-p', 'cmd_in:=/control/cmd_vel', '-p', "cmd_out:=''", '-p', 'guard:=true',
+            '-p', 'cmd_in:=/control/cmd_vel', '-p', 'cmd_out:=/drivers/guard/cmd_vel',
+            '-p', 'guard:=true',
             '-p', 'state:=/safety/program_stop_zone/state',
             '-p', 'status:=/safety/program_stop_zone/status',
             '-p', 'box:=/safety/program_stop_zone/box'))
@@ -174,6 +176,15 @@ class Run:
             self.guard.append(subprocess.Popen(
                 command, env=env, start_new_session=True, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL))
+
+    def hold_pad(self, seconds, held, *drivers):
+        """Spin, the pad saying `held` at 20 Hz and the drivers sending; what came out."""
+        out = set()
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.pad.publish(Joy(axes=[0.0] * 6, buttons=[int(held)] + [0] * 7))
+            out |= self.spin(0.05, *drivers)
+        return out
 
     def crash_guard(self, which):
         """End the guard's zone (0) or its hold (1) as a panic would."""
@@ -372,6 +383,36 @@ def test_a_silent_estop_keeper_locks_everyone(run):
     assert run.spin(0.7, 'joy') == set(), 'a dead keeper must lock everyone'
 
 
+def test_a_joystick_lost_while_held_never_hands_the_car_to_a_program(run):
+    # 27 Dec: a person held a script back with the deadman; the pad unplugged, the script
+    # drove 0.5 s later. Lost isn't let go.
+    both = ('joy', 'scripted')
+    assert SPEED['scripted'] in run.hold_pad(1.0, False, 'scripted'), 'nobody holds: it drives'
+    run.hold_pad(0.5, True, *both)
+    assert run.hold_pad(0.5, True, *both) == {SPEED['joy']}, 'the person outranks it'
+    # Let go, and heard: the script drives on, as before.
+    run.hold_pad(0.7, False, 'scripted')
+    assert SPEED['scripted'] in run.hold_pad(0.5, False, 'scripted'), 'let go: it drives'
+    # Unplugged while held: nothing from the pad, nothing for its slot.
+    run.hold_pad(1.0, True, *both)
+    lost = run.spin(2.0, 'scripted')
+    assert SPEED['scripted'] not in lost, f'the script drove with the pad lost: {lost}'
+    # Plugged in again, nobody holding: still held. A person at the keyboard drives.
+    assert SPEED['scripted'] not in run.hold_pad(1.0, False, 'scripted')
+    assert SPEED['keyboard'] in run.hold_pad(0.6, False, 'keyboard')
+    # Held, driving, and let go: the script may drive.
+    run.hold_pad(0.6, True, *both)
+    run.hold_pad(0.7, False, 'scripted')
+    assert SPEED['scripted'] in run.hold_pad(0.5, False, 'scripted'), 'back, and let go'
+    # The nodes behind a live pad dead: held; the e-stop's clear lets go for a dead pad.
+    run.hold_pad(1.0, True, *both)
+    assert SPEED['scripted'] not in run.hold_pad(1.5, True, 'scripted')
+    run.spin(0.5, 'scripted')
+    assert run.call_clear().success
+    run.spin(0.3, 'scripted')
+    assert SPEED['scripted'] in run.spin(0.5, 'scripted'), 'a person cleared it'
+
+
 def guard_up(run):
     """Start the guard and wait until its lock is open."""
     run.start_guard()
@@ -406,7 +447,8 @@ def test_the_guard_holds_every_program_never_a_person(run):
         assert SPEED[driver] in run.drive_seeing(1.0, False, driver), f'{driver}, clear'
         run.drive_seeing(0.5, True, driver)
         held = run.drive_seeing(1.0, True, driver)
-        assert held == set(), f'{driver} must be held with a wall ahead, got {held}'
+        assert held <= {0.0}, f'{driver} must be held with a wall ahead, got {held}'
+        assert held == {0.0}, 'zeros, not silence: ego brakes at once (27 Dec)'
         assert run.guard_lock[-1], 'the lock says true'
         assert SPEED['keyboard'] in run.drive_seeing(0.6, True, 'keyboard', driver), (
             'a person drives through the guard')

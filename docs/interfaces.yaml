@@ -39,7 +39,7 @@ topics:
   /drivers/joy/joy:
     type: sensor_msgs/msg/Joy
     pub: [joy_node]
-    sub: [joy_alive, joy_teleop]
+    sub: [joy_alive, joy_teleop, estop_keeper]
     note: Joystick axes and buttons, 20 Hz while the USB receiver is in - joy_node repeats the last state (autorepeat_rate), so a pad turned off with its receiver still in may repeat a held trigger and stick (TODO 74a). joy_node, joy_alive, teleop_twist_joy_node and joy_teleop run in the namespace /drivers/joy (aav_teleop teleop.launch.py), so their relative topics land here. bench_check.py publishes it itself to play a live, frozen and silent pad (teleop.launch.py joy_device:=false).
   /drivers/rc_pad/joy:
     type: sensor_msgs/msg/Joy
@@ -65,7 +65,7 @@ topics:
   /drivers/joy/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_joy_node]
-    sub: [twist_mux, language_drive, ego]
+    sub: [twist_mux, language_drive, ego, estop_keeper]
     note: Priority 100. Only while the deadman (trigger) is held, then one zero on release. teleop_twist_joy (joy_teleop:=stock, the default) - the steering stick a turn rate; or aav_joy_teleop under the same node name (joy_teleop:=ackermann, a challenger, 1 Dec) - the stick the front wheels' angle, sent as w = v tan(angle) / wheelbase, beside /drivers/joy/car_cmd.
   /drivers/joy/car_cmd:
     type: ackermann_msgs/msg/AckermannDriveStamped
@@ -80,7 +80,7 @@ topics:
   /drivers/rc/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [rc_driver]
-    sub: [twist_mux, language_drive, ego]
+    sub: [twist_mux, language_drive, ego, estop_keeper]
     note: Priority 95 (proposed, TODO 48) - a person with the RC transmitter, below the joystick's deadman (100), above the keyboard (90). rc_driver (aav_rc) turns /vehicle/rc into a command only while the transmitter's mode switch is on RC via ROS - throttle stick x max_speed (1.0 m/s; reverse 0.5), steering stick x the steering limit, as a turn rate by the bicycle model - at the uplink's 50 Hz, zeros included, so nothing below it drives. It publishes one zero when the switch leaves RC via ROS; if /vehicle/rc goes quiet while on RC via ROS it keeps publishing zeros (a stop) until the uplink comes back. RC direct never comes here - the ESP32 drives from the sticks itself.
   /drivers/rc/car_cmd:
     type: ackermann_msgs/msg/AckermannDriveStamped
@@ -92,6 +92,11 @@ topics:
     pub: [actuator_test, car_test]
     sub: [twist_mux, language_drive, ego]
     note: Priority 60, below both people (joystick 100, keyboard 90) and above every other program. Only while an actuator test runs (aav_actuator_tests, pixi run actuator-test; docs/tests.md stages 3-4), or the preflight on stands (pixi run actuator-test preflight --stands, that is actuator-test preflight, which also counts every sensor topic it subscribes to). It also reads /control/cmd_vel, to stop when someone else takes over. car_test (pixi run car-test --stands, phase A in one command) runs those as child processes, and between them publishes here itself - a slow roll (0.2 m/s, within the stands' 0.3 cap) that each fault on purpose starts from.
+  /drivers/guard/cmd_vel:
+    type: geometry_msgs/msg/TwistStamped
+    pub: [program_stop_zone]
+    sub: [twist_mux, language_drive]
+    note: Priority 62 (27 Dec). The guard's zeros, only while it stops a program for an obstacle and for 2 s at most - above every program (the actuator tests 60) and its own programs_zone lock (61), below every person (90 and up). The lock alone is silence, which ego waits out for 0.3 s (cmd_timeout) before it brakes; with the zeros it brakes at once. Never a moving command.
   /drivers/buttons/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [hw_panel, web]
@@ -195,7 +200,7 @@ topics:
     type: nav2_msgs/msg/CollisionMonitorState
     pub: [program_stop_zone]
     sub: [program_stop_hold]
-    note: The guard (Ben, 24 Dec - the audit's A14, A16, A57) - aav_stop_zone's stop_zone with guard true, named program_stop_zone, the same box and sensors as the stop zone, judging /control/cmd_vel (what twist_mux passes - every program and every person) rather than navigation's command. Moving commands only - a zero one is no danger; after a stop, while twist_mux is silent, it judges the last moving command again at 10 Hz, so the lock lets go once that box stays clear. It sends no command. Off on stands (car.launch.py - the lidar sees the garage). Repeated at 10 Hz, so its hold takes silence as a stop.
+    note: The guard (Ben, 24 Dec - the audit's A14, A16, A57) - aav_stop_zone's stop_zone with guard true, named program_stop_zone, the same box and sensors as the stop zone, judging /control/cmd_vel (what twist_mux passes - every program and every person) rather than navigation's command. Moving commands only - a zero one is no danger; after a stop, while twist_mux is silent, it judges the last moving command again at 10 Hz, so the lock lets go once that box stays clear. Its only commands are zeros while it stops, on /drivers/guard/cmd_vel. Off on stands (car.launch.py - the lidar sees the garage). Repeated at 10 Hz, so its hold takes silence as a stop.
   /safety/program_stop_zone/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [program_stop_zone]
@@ -281,6 +286,12 @@ topics:
     pub: [joy_teleop, hud, language_drive, actuator_test, hw_panel, dev_window, car_test, web]
     sub: [estop_keeper, spine_bridge, legacy_uart_bridge, language_drive, actuator_test, point_driver, hw_panel, behaviour, ego, car_test, web, web_watch]
     note: true = a press. estop_keeper (aav_safety) latches it and says it on /safety/estop/state until a person clears it (/safety/estop/clear, pixi run clear estop); a false here clears nothing since 23 Dec (the audit's 1.3). ego and the backends brake on a press at once. The HUD's e-stop button (hud, aav_hud) only ever publishes true (five times in 0.5 s), reliable like the backends' subscriptions; language_drive (aav_language) does the same from its estop() tool, and the hardware panel (hw_panel) from its E-STOP button, as does the Orin web page's Drive tab (web, only with drive:=true); actuator_test's preflight sets it when the car is still moving 5 s after its stop, and car_test the same after any of its steps; car_test --sim also presses it as its last step (the e-stop), standing in for the person. None of them ever publishes false.
+  /safety/hand/lock:
+    type: std_msgs/msg/Bool
+    pub: [estop_keeper]
+    sub: [twist_mux, command_mux_state, language_drive]
+    live: [turtle, sim, car, bench]
+    note: true once a person who held the car is lost, not let go (27 Dec) - the joystick unplugged or its battery flat, or the nodes behind it or the RC dead, while the deadman was held or the switch was on RC via ROS. 10 Hz. twist_mux's hand_lost lock at priority 61 - every program held, never a person - until the person holds it and lets go, puts the RC's switch on computer, or clears the e-stop. Timeout 0 - the keeper's silence already locks everyone (/safety/estop/state).
   /safety/estop/state:
     type: std_msgs/msg/Bool
     pub: [estop_keeper]
@@ -825,7 +836,7 @@ topics:
   /vehicle/rc:
     type: aav_interfaces/msg/RcSticks
     pub: [legacy_uart_bridge]
-    sub: [rc_driver]
+    sub: [rc_driver, estop_keeper]
     note: The RC transmitter as the car's ESP32 reads it (TODO 48), from its uplink frame, 50 Hz, only with uplink true - the mode switch (none, computer, RC via ROS, RC direct; the proposed three positions of CH6), the throttle stick signed by the gear switch, the steering stick (both -1..1, + forward, + left), the gear switch on brake. The channels and their calibration stay in the firmware (ibus RcMap).
   /vehicle/wheels:
     type: aav_interfaces/msg/WheelSpeeds

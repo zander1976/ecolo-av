@@ -52,7 +52,8 @@ passes each car command on beside its twin twist (the same stamp), at the speed 
 
 The stop zone guards only navigation. The guard is the same node, named
 `program_stop_zone`, with the same box and sensors, on `/control/cmd_vel`: what twist_mux
-passes. It sends no command (`cmd_out` `''`). Its state goes to a second stop hold
+passes. While it stops, it sends zeros on
+`/drivers/guard/cmd_vel` (twist_mux's `guard` slot, 62), so ego brakes at once. Its state goes to a second stop hold
 (`program_stop_hold`), whose lock (twist_mux's `programs_zone`, priority 61) holds every
 program, never a person.
 

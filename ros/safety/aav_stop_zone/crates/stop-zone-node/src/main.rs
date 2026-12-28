@@ -43,7 +43,8 @@
 //!             guard (false): the guard (24 Dec): judge twist_mux's output, every program's
 //!             command, for a lock (stop_hold's twin) rather than pass it on: moving commands
 //!             only, and after a stop the last one again at 10 Hz until its box stays clear
-//!             (`stop_zone::guard`). cmd_out '' sends no command.
+//!             (`stop_zone::guard`). cmd_out: its zeros while it stops, nothing else (twist_mux's
+//!             guard slot), so ego brakes at once, not after its silence timeout; '' sends none.
 //!
 //! navigation.launch.py starts it wherever a sensor can feed it (stop_zone:=), and its guard
 //! twin (`program_stop_zone`, guard:=) wherever the car may drive a program on the ground.
@@ -282,7 +283,7 @@ struct Core {
     zone: StopZone,
     readings: Vec<Option<Reading>>,
     clock: Clock,
-    /// cmd_out; none for the guard.
+    /// cmd_out; the guard's: its stops alone.
     out: Option<Publisher<TwistStamped>>,
     /// guard:=true: what it has seen (`stop_zone::guard`).
     guard: Option<Guard>,
@@ -431,7 +432,9 @@ impl Core {
         if let Some(g) = self.guard.as_mut() {
             g.judged(decision.stop.is_some());
         }
-        if let (Some(out), Some(publisher)) = (decision.out, &self.out) {
+        // The guard's commands are its stops alone: it passes nothing on.
+        let passes = self.guard.is_none() || decision.stop.is_some();
+        if let (Some(out), Some(publisher), true) = (decision.out, &self.out, passes) {
             let twist = Twist {
                 linear: Vector3 {
                     x: out.x,

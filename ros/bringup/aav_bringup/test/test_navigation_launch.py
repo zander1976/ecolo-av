@@ -661,7 +661,8 @@ def test_the_guard_judges_every_program_beside_the_stop_zone():
     # Ben, 24 Dec: the same zone on what twist_mux passes, for a lock over every program.
     nodes = nav_nodes(radar='true', lidar='true')
     guard = given(nodes['program_stop_zone'])
-    assert (guard['cmd_in'], guard['cmd_out'], guard['guard']) == ('/control/cmd_vel', '', True)
+    assert (guard['cmd_in'], guard['cmd_out'], guard['guard']) == (
+        '/control/cmd_vel', '/drivers/guard/cmd_vel', True)      # its zeros (27 Dec)
     assert guard['state'] == '/safety/program_stop_zone/state'
     assert guard['settings'] == given(nodes['stop_zone'])['settings'], 'the same box'
     assert dict(remaps(nodes['program_stop_hold'])) == {
