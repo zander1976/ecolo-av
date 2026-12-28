@@ -1,5 +1,6 @@
 """Tests for tools/car_day_check.py: the laptop's preflight before car day."""
 
+import os
 from pathlib import Path
 import re
 
@@ -50,6 +51,17 @@ def test_a_build_after_the_last_change_is_ok():
     line = cdc.build_line(EVENTS_OK, built_at=2000, newest_src=1000)
     assert line.status == 'OK'
     assert '2 packages' in line.detail
+
+
+def test_a_new_file_beside_ros_is_no_change_to_it(tmp_path):
+    # 28 Dec: car-kit/, made after the build, said "ros/ changed".
+    source = tmp_path / 'ros' / 'node.py'
+    source.parent.mkdir()
+    source.write_text('')
+    assert cdc.git(tmp_path, 'init', '-q') is not None
+    assert cdc.git(tmp_path, 'add', 'ros') is not None
+    os.utime(source, (1000, 1000))
+    assert cdc.newest_tracked(tmp_path, 'ros') == 1000
 
 
 def test_a_change_after_the_build_says_build_again():

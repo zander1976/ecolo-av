@@ -127,7 +127,8 @@ def newest_tracked(root, folder):
     """Return the newest modification time of the files git tracks in `folder`, or 0."""
     out = git(root, 'ls-files', '-z', folder)
     newest = 0.0
-    for name in (out or '').split('\0'):
+    # The list ends in \0: the empty name after it would be `root`, new with every file.
+    for name in filter(None, (out or '').split('\0')):
         try:
             newest = max(newest, (root / name).stat().st_mtime)
         except OSError:
