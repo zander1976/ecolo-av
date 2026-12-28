@@ -417,6 +417,8 @@ pixi run sim-check --plan-around                  # and the car drives round a b
 pixi run sim-check --ghost                        # and a pretend person only navigation sees, in a second run
 pixi run sim-check --faults                       # and sensor failures on purpose (below)
 pixi run sim-check --faults --no-watchdog         # the same, a report of what happens without the watchdog
+pixi run sim-check --crashes-only                 # each program crashed while the car drives (45 min)
+pixi run sim-check --crash stop_zone              # only this one
 pixi run sim-check --no-lidar                     # without the simulated roof lidar (on by default)
 pixi run sim-check --spine                        # and the spine in the loop: its stops (above)
 ```

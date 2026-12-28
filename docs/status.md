@@ -60,6 +60,7 @@ car, in what order: [Rolling out](history/rollout.md).
 | rclrs from our fork's `aav/0.8-fixes` (8 upstream fixes) | [[works]]: rclrs's own tests, then the whole stack (23 Dec) |
 | The ROS watcher in every Rust node, on by default | [[works]]: about 2 % of a core more (23 Dec) |
 | A panic ends a program at once (`panic = "abort"`) | [[works]] in the build and tests (23 Dec) |
+| Any program crashes while the car drives: it stops, or the e-stop still stops it | [[works]] in Ravensim (`sim-check --crashes`, 27 Dec). [[untested]] on the car |
 | The audit's fixes (24-26 Dec): the e-stop kept, arming, the guard, the watching, reversing, the boards | [[works]] in the tests; the simulator's part in [Release 0.9](release-0.9.md#audit-fixes-24-26-dec). [[untested]] on the car and on a board |
 
 ## Since 13 December

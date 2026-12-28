@@ -21,6 +21,12 @@ opt-level = 3
 [profile.test.package.sim-core]
 opt-level = 3
 
+# A panic ends the program at once, loudly (its message on stderr): the watchdogs see it
+# gone and stop the car. Never a node living on with a dead thread (rclrs #613). It runs on
+# the real car too, on stands.
+[profile.release]
+panic = "abort"
+
 # Clippy's pedantic lints we keep, on top of the default set (docs/analysis-2026-12-13.md:
 # each one found real problems here). tools/rust_lint.sh and tools/test.sh run clippy
 # with -D warnings, so a new one fails. Taste lints (doc_markdown, must_use_candidate...)

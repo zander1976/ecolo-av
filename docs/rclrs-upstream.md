@@ -28,10 +28,10 @@ tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS
 
 | Check | Why it failed | Ours? |
 |---|---|---|
-| Humble | two of our new tests: Humble's `rcl_wait` says OK, not timeout, when it wakes early | **yes**: the tests now skip Humble (`9f402a9`, local until Ben says push) |
-| Kilted | a download failed (HTTP 503) | no |
+| Humble | two of our new tests: Humble's `rcl_wait` says OK, not timeout, when it wakes early | **yes**: the tests now skip Humble (`9f402a9`, pushed 27 Dec: Humble passes) |
+| Kilted | a download failed (HTTP 503) | no: passes since |
 | Rolling | a broken ROS package; their own `main` fails there too | no |
-| the rest | cancelled when one failed | no |
+| the rest | cancelled when one failed | no: they pass since |
 
 On Humble the spin just goes round again, so the bug doesn't happen there.
 
@@ -350,7 +350,9 @@ reuses the last build and tests the wrong code), a `ROS_DOMAIN_ID` of your own a
    a `Clock` and a `Publisher`), and suggest `AssertUnwindSafe` inside rclrs.
 4. **#652:** say it fixes #725 too, with our test; it has had no review in 6 months.
 5. **#719 and #726:** a short "tested on 0.8 and main, our nodes need this".
-6. **Ours:** `panic = "abort"` in release (#613): ✅ 23 Dec, the car's workspaces. Keep the
+6. **Ours:** `panic = "abort"` in release (#613): ✅ 23 Dec, the car's workspaces; 27 Dec
+   `aav_stands` too, a test that keeps it (`tools/tests/test_rust_panic.py`), and each
+   program crashed while the car drives (`sim-check --crashes`): #660 can wait. Keep the
    25 parameter handles (#720).
 7. **0.9.0:** before moving, check every timer under `use_sim_time` (#735).
 8. Later: the parameter derive stack and serialized topics, once released.

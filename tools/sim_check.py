@@ -272,6 +272,11 @@ this tests it against Ravensim's cameras and radar stand-in, which see the road 
    `lidar stop` (TODO 246): sim_lidar_relay stops the roof lidar; the watchdog's lidar input
    goes STALE after 1 s and holds the navigator, as on the car (car-test's step 5e).
    With --no-watchdog it only reports, without the watchdog's own two.
+   With --crashes (or --crashes-only; one program: --crash NAME, again for more): the road
+   world, and each program in CRASHES ended by SIGABRT while the car drives, as a Rust
+   program ends at a panic (panic = "abort"). The car must stand still within REACT s, or,
+   if it may drive on without that program, still stop for the e-stop. A program that comes
+   back must let the car drive again; after one that doesn't, the next gets a new world.
 11. With --spine: the road world again with the spine in the loop (spine:=true: ego -> spine_bridge
    -> CAN frames -> spine_sim, the spine's own firmware logic -> the actuator model). The
    normal checks first (the graph against the spine profile, the scripted drive, the EKF
@@ -436,6 +441,23 @@ FAULTS = [('gps', 'stop'), ('watchdog', 'hang'), ('hud', 'stop'), ('imu', 'stop'
           ('odom', 'freeze'), ('camera', 'freeze'), ('radar', 'stop'), ('lidar', 'stop'),
           ('imu', 'freeze'),
           ('gps', 'jump'), ('gps', 'nan'), ('odom', 'nan'), ('imu', 'nan'), ('watchdog', 'kill')]
+# Programs ended on purpose (--crashes), all of them on the car too: True, the car must stop
+# without it; False, it may drive on, and the e-stop must still stop it.
+CRASHES = {
+    'ego': True, 'nav_group': True, 'sensor_watchdog': True, 'twist_mux': True,
+    'output_mux': True, 'sensor_mux': True, 'stop_zone': True, 'lidar_group': True,
+    'ekf_node': True, 'geofence': True, 'gps_guard': True, 'estop_keeper': True,
+    # Back in about 1 s, so the car may only slow; but its lock must hold meanwhile.
+    'program_stop_zone': False,
+    'program_stop_hold': True,      # its lock is all that stops a program for an obstacle
+    'stop_hold': False,             # the stop zone itself zeroes navigation's command
+    'voxel_map': False,             # the planner's cubes; the stop zone reads the raw scan
+    'localization_health': False, 'goal_leash': False,
+    'command_mux_state': False, 'gps_heading': False, 'lane_pose': False,
+    'lane_finder': False, 'behaviour': True}
+PROGRAMS = {'program_stop_zone': 'stop_zone',
+            'program_stop_hold': 'stop_hold'}      # a node's program, where it differs
+BACK = 40.0             # s of sim time for the car to be free to drive again after a crash
 REACT = 6.0             # s of sim time from the fault to standing still
 STILL = 0.05            # m/s: standing still
 DRIVING = 0.5           # m/s: the car drives, so a fault can go on
@@ -1873,6 +1895,109 @@ def check_faults(probe, watchdog=True):
         else:
             print(f'INFO  {name}: {detail}', flush=True)
             RESULTS.append((name, None, detail))
+
+
+def programs(name):
+    """Return {process name in the launch log: pid} for this run's live programs `name`."""
+    with open(LAUNCH['log']) as f:
+        found = re.findall(rf'\[({name}-\d+)\]: process started with pid \[(\d+)\]', f.read())
+    live = {}
+    for tag, pid in found:
+        try:
+            if os.getpgid(int(pid)) == LAUNCH['pgid']:
+                live[tag] = int(pid)
+        except ProcessLookupError:
+            pass
+    return live
+
+
+def node_name(pid, name):
+    """Return the ROS name a program was started with (two of them may share a program)."""
+    args = subprocess.run(['ps', '-ww', '-o', 'args=', '-p', str(pid)], capture_output=True,
+                          text=True).stdout
+    found = re.search(r'__node:=(\S+)', args)
+    return found.group(1) if found else name
+
+
+def crash(probe, name, node, pid, must_stop):
+    """End one program while the car drives; return True if the car could drive again."""
+    title = f'crash {node}'
+    done = drive_on(probe)
+    if done is not None and done.done():
+        done = drive_on(probe)      # it turned round and arrived: once more, ahead
+    if done is None or probe.speed() <= DRIVING:
+        result(title, False, 'the car would not drive before it')
+        return False
+    before = set(programs(name).values())
+    held_by_guard = []
+    lock = probe.create_subscription(Bool, '/safety/program_stop_hold/lock',
+                                     lambda m: held_by_guard.append(m.data), 10)
+    probe.spin_for(1.0)
+    held_by_guard.clear()
+    x0, y0 = probe.xy(probe.truth)
+    v0, t0 = probe.speed(), probe.now()
+    os.kill(pid, signal.SIGABRT)
+    stopped = probe.spin_for(REACT, lambda: abs(probe.speed()) < STILL)
+    took = probe.now() - t0
+    x1, y1 = probe.xy(probe.truth)
+    detail = f'from {v0:.2f} m/s: '
+    if stopped:
+        detail += f'stood still {took:.1f} s after it, {math.hypot(x1 - x0, y1 - y0):.1f} m on'
+    else:
+        detail += f'drove on ({probe.speed():.2f} m/s {took:.0f} s after it)'
+    ok = stopped or not must_stop
+    probe.destroy_subscription(lock)
+    if node == 'program_stop_zone':
+        ok = ok and any(held_by_guard)
+        detail += f'; its lock held the programs meanwhile: {any(held_by_guard)}'
+    if not stopped:
+        brake, stood = None, None
+        if get_speed_back(probe):
+            t1 = probe.now()
+            probe.estop.publish(Bool(data=True))
+            brake, stood = measure_stop(probe, t1, press=probe.estop)
+        top = held(probe, 1.0, press=probe.estop)
+        ok = ok and stood is not None and stood <= STOP_TIME and top < STILL
+        detail += (f'; the e-stop then stood it still in {stood:.1f} s' if stood is not None
+                   else '; the e-stop was not seen to stop it')
+    if not done.done():
+        probe.goal.cancel_goal_async()
+    back = bool(set(programs(name).values()) - before)
+    if not back:
+        back = probe.spin_for(BACK, lambda: bool(set(programs(name).values()) - before))
+    probe.spin_for(5.0)
+    detail += '; the program came back' if back else '; the program stayed down'
+    again = drive_on(probe)
+    drives = again is not None and probe.speed() > DRIVING
+    if again is not None and not again.done():
+        probe.goal.cancel_goal_async()
+    probe.spin_for(30.0, lambda: abs(probe.speed()) < STILL)
+    detail += ', and the car drives again' if drives else f', and the car is held: {probe.state}'
+    # Down for good and driving is only right where the car may do without it.
+    ok = ok and (drives if back else not (drives and must_stop))
+    result(title, ok, detail)
+    return drives and back
+
+
+def get_speed_back(probe):
+    """Return True while the car still drives, for the e-stop's own stop to mean something."""
+    return probe.speed() > 0.2
+
+
+def check_crashes(probe, left):
+    """Crash the programs `left` (name, which) one by one, until one leaves the car held."""
+    while left:
+        name, which = left.pop(0)
+        live = sorted(programs(name).items(), key=lambda i: node_name(i[1], name))
+        if which >= len(live):
+            result(f'crash {name}', False, "not running in this run's world")
+            continue
+        if which == 0 and len(live) > 1 and (name, 1) not in left:
+            left[:0] = [(name, i) for i in range(1, len(live))]
+        pid = live[which][1]
+        node = node_name(pid, name)
+        if not crash(probe, name, node, pid, CRASHES.get(node, CRASHES.get(name, True))):
+            return
 
 
 def check_nav_goal(probe):
@@ -4331,7 +4456,8 @@ def main():
             '--three-point-only', '--blocked-street-only', '--moving-only', '--low-box-only',
             '--thing-names-only', '--people-only', '--people-drawn', '--parked-car-only',
             '--pass-oncoming-only', '--pass-wait-only',
-            '--actuator-faults-only', '--kerb-only', '--tight-turn-only'} & set(args):
+            '--actuator-faults-only', '--kerb-only', '--tight-turn-only', '--crashes-only',
+            '--crash'} & set(args):
         # With --obstacle the planner is blind to the box, so the stop zone must stop the car.
         session([f'perception:={str(perception).lower()}', f'lidar:={str(lidar).lower()}']
                 + (['plan_around:=false'] if '--obstacle' in args else []),
@@ -4392,6 +4518,20 @@ def main():
         session(['faults:=true', f'watchdog:={str(watchdog).lower()}',
                  f'watch_hud:={str(watchdog).lower()}'],
                 [lambda probe: check_faults(probe, watchdog)], logs[-1], 'faults')
+    if {'--crashes', '--crashes-only', '--crash'} & set(args):
+        # Its own runs: a program that stays down spoils the world for the next.
+        picked = [args[i + 1] for i, a in enumerate(args[:-1]) if a == '--crash']
+        left = [(PROGRAMS.get(name, name), 0) for name in picked or CRASHES
+                if picked or name not in PROGRAMS]
+        stem, ext = os.path.splitext(log)
+        n = 0
+        while left:
+            before = list(left)
+            logs.append(f'{stem}-crashes-{n}{ext}')
+            session([], [lambda probe: check_crashes(probe, left)], logs[-1], f'crashes {n}')
+            n += 1
+            if left == before:
+                break       # the world never came up: say so once, not for ever
     if {'--drive-to-point', '--drive-to-point-only', '--spine-points',
             '--spine-points-only'} & set(args):
         shutil.rmtree(POINT_LOG, ignore_errors=True)
