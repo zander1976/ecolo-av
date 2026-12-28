@@ -534,7 +534,9 @@ jobs:
   sim:
     if: (github.event_name == 'schedule' && github.repository == 'AAV-2025-2026/ecolo-av') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The build alone took 54 min on 28 Dec (every Rust package, no cache), then three
+    # drives: 60 min cut it off in the middle of the first.
+    timeout-minutes: 120
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
