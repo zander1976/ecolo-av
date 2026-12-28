@@ -18,6 +18,7 @@
 use std::time::Duration;
 
 use anyhow::{bail, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::sensor_msgs::msg::BatteryState;
 use sim_node::{announce, now_stamp, spin, Source};
@@ -55,7 +56,7 @@ fn main() -> Result<()> {
     let start = node.get_clock().now().nsec;
     let ticking = node.clone();
     let _timer = node.create_timer_repeating(
-        Duration::from_secs(1).node_time(),
+        Duration::from_secs(1).car_time(&node),
         watch.timer("tick", Duration::from_secs(1), move || {
             let now = ticking.get_clock().now().nsec;
             let driven = (now - start) as f64 / 3.6e12;

@@ -137,6 +137,7 @@ use behaviour_core::tf::Buffer;
 use behaviour_core::traffic::{self as traffic, Answer, Kind, Patience, People, TrafficSettings};
 use behaviour_core::trajectory::{self, Direction, Limits, Start, Trajectory as Profile};
 use behaviour_core::virtual_things::{join, Around, JoinSettings, VirtualTracker};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things, Trajectory};
 use ros_env::action_msgs::msg::{GoalStatus, GoalStatusArray};
@@ -841,7 +842,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
 
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate_hz).node_time(),
+        Duration::from_secs_f64(1.0 / rate_hz).car_time(node),
         watch.worker_timer(
             "tick",
             Duration::from_secs_f64(1.0 / rate_hz),
@@ -849,7 +850,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         ),
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / state_rate_hz).node_time(),
+        Duration::from_secs_f64(1.0 / state_rate_hz).car_time(node),
         watch.worker_timer(
             "publish_state",
             Duration::from_secs_f64(1.0 / state_rate_hz),
@@ -857,7 +858,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         ),
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / road_rate_hz).node_time(),
+        Duration::from_secs_f64(1.0 / road_rate_hz).car_time(node),
         watch.worker_timer(
             "publish_road",
             Duration::from_secs_f64(1.0 / road_rate_hz),

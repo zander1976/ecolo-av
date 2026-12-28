@@ -36,6 +36,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use level_core::body::{ImuSample, LevelBody, OdomSample, WheelSample};
 use level_core::frame::{quaternion, Frame, Rigid};
 use level_core::settings::Settings;
@@ -274,7 +275,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     let m = Arc::clone(&me);
     let clock = node.get_clock();
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_millis(20).node_time(),
+        Duration::from_millis(20).car_time(node),
         watch.timer("frames", Duration::from_millis(20), move || {
             let l = lock(&m);
             let now = clock.now().nsec as f64 * 1e-9;
@@ -287,7 +288,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     let m = Arc::clone(&me);
     let clock = node.get_clock();
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_millis(200).node_time(),
+        Duration::from_millis(200).car_time(node),
         watch.timer("status", Duration::from_millis(200), move || {
             let l = lock(&m);
             let now = clock.now().nsec as f64 * 1e-9;

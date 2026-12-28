@@ -5,6 +5,7 @@ use std::any::Any;
 use std::time::Duration;
 
 use anyhow::{bail, Result};
+use car_timer::CarTime;
 use ego_core::frames::{Transform, Tree};
 use ego_core::look_ahead::{
     self as la, crop_ahead, extend, first_hit, gap, grade, nearest_index, to_goal, yaw_of, Frame2D,
@@ -152,7 +153,7 @@ pub fn start(node: &Node) -> Result<Running> {
         |s: &mut Look, msg: TFMessage| s.on_tf(&msg),
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         |s: &mut Look| s.tick(),
     )?));
     keep.push(Box::new(worker));

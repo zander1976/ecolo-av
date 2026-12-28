@@ -10,6 +10,7 @@ use std::{
 
 use anyhow::{bail, Context as _, Result};
 use car_model::ActuatorConfig;
+use car_timer::CarTime;
 use ego_core::stop_law::{StopCurve, INPUT_DELAY};
 use follow_core::map_correction::{into_map, into_odom, Correction};
 use follow_core::{GoalCheck, ProgressCheck};
@@ -228,7 +229,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
     };
     let period = Duration::from_secs_f64(1.0 / config.rate_hz);
     let _tick = worker.create_timer_repeating(
-        period.node_time(),
+        period.car_time(&node),
         watch.worker_timer("control", period, |s: &mut Core| s.tick()),
     )?;
 

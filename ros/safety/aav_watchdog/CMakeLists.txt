@@ -28,6 +28,14 @@ install(PROGRAMS ${CARGO_TARGET_DIR}/release/sensor_watchdog
 if(BUILD_TESTING)
   # The logic without ROS, and the Python node's answers, tick by tick (vectors.json).
   find_package(ament_cmake_test REQUIRED)
+  # The clock every node's timers follow (aav_watch's car-timer): steady on the car, the
+  # simulator's with use_sim_time. Here since it needs rclrs, and aav_watch has no package.
+  ament_add_test(car_timer
+    COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${CARGO_TARGET_DIR}
+      ${CARGO} test --release --locked --quiet -p car-timer
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    TIMEOUT 600
+    GENERATE_RESULT_FOR_RETURN_CODE_ZERO)
   ament_add_test(watchdog_core
     COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${CARGO_TARGET_DIR}
       ${CARGO} test --release --locked --quiet -p watchdog-core

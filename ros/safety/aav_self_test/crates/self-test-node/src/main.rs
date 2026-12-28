@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{LinkFrame, VehicleStatus};
 use ros_env::builtin_interfaces::msg::Time;
@@ -271,7 +272,7 @@ fn build(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
         }
     }
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         |s: &mut Test| s.tick(),
     )?));
     keep.push(Box::new(worker));

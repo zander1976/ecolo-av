@@ -263,6 +263,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-timer"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+]
+
+[[package]]
 name = "cargo_toml"
 version = "0.22.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1276,6 +1283,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "behaviour-core",
+ "car-timer",
  "ctrlc",
  "ego-core",
  "rclrs",

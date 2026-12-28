@@ -14,6 +14,7 @@ use std::{
 };
 
 use anyhow::{anyhow, bail, Context as _, Result};
+use car_timer::CarTime;
 use costmap::{
     cost::{occupancy, LETHAL},
     footprint, Arrival, CameraLanes, CameraSettings, Changed, ChunkSource, Costmap, Lanes,
@@ -233,7 +234,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
     for (i, (hz, name)) in rates.into_iter().zip(names).enumerate() {
         let period = Duration::from_secs_f64(1.0 / hz.max(0.1));
         keep.push(Box::new(worker.create_timer_repeating(
-            period.node_time(),
+            period.car_time(&node),
             watch.worker_timer(name, period, move |s: &mut Core| s.tick(i)),
         )?));
         // Nav2's ClearEntireCostmap, for the behaviour trees' recovery (the launch file

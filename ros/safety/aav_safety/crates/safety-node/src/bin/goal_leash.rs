@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::action_msgs::srv::{CancelGoal, CancelGoal_Request, CancelGoal_Response};
 use ros_env::std_msgs::msg::UInt64;
@@ -124,7 +125,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         move || lock(&m).tick(),
     )?));
     log_info!(

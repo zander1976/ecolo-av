@@ -27,6 +27,7 @@ use std::time::Duration;
 use anyhow::{bail, Context as _, Result};
 use behaviour_core::ego_core::frames::Transform;
 use behaviour_core::tf::Buffer;
+use car_timer::CarTime;
 use lane_fix::{lanes, seen_from, LanePose, Line, Pose, Settings};
 use rclrs::*;
 use ros_env::aav_lane_geometry::msg::LaneGeometry;
@@ -258,7 +259,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(REPORT).node_time(),
+        Duration::from_secs_f64(REPORT).car_time(node),
         watch.timer("report", Duration::from_secs_f64(REPORT), move || {
             lock(&m).report()
         }),

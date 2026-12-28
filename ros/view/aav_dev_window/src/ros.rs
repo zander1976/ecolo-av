@@ -28,6 +28,7 @@ use hud_core::{
     picture::Picture,
 };
 use map_core::geom::Pose;
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::action_msgs::srv::{CancelGoal, CancelGoal_Request, CancelGoal_Response};
 use ros_env::geometry_msgs::msg::PoseStamped;
@@ -261,7 +262,7 @@ fn spin(
         let alive: Publisher<UInt64> = node.create_publisher(topics.screen_alive.as_str())?;
         let mut heartbeat = Heartbeat::default();
         Some(
-            node.create_timer_repeating(Duration::from_millis(10), move || {
+            node.create_timer_repeating(Duration::from_millis(10).steady_time(), move || {
                 let drawn = Frames(frames.load(Ordering::Relaxed));
                 if let Some(Frames(count)) = heartbeat.poll(Instant::now(), drawn) {
                     let _ = alive.publish(UInt64 { data: count });

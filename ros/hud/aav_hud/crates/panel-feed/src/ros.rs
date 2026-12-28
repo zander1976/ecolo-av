@@ -68,6 +68,7 @@ use panel_core::{
     graphs::{Drive, PiFrame, UplinkHealth as Health},
     state::{Actuator, ImuReading, Row, Update, Wheels},
 };
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{
     ActuatorRaw, ActuatorState, DataSource, LinkFrame, SteeringCalibration, UplinkHealth,
@@ -716,7 +717,7 @@ fn sending_timer(
     let calibration_pub: Option<Publisher<SteeringCalibration>> = calibration
         .then(|| node.create_publisher(topic(Topic::SteeringCalibration).as_str().qos(reliable10)))
         .transpose()?;
-    Ok(node.create_timer_repeating(TICK, {
+    Ok(node.create_timer_repeating(TICK.steady_time(), {
         let node = Arc::clone(node);
         let shared = Arc::clone(shared);
         let mut heartbeat = Heartbeat::default();
@@ -798,36 +799,38 @@ fn sending_timer(
 fn graph_timer(node: &Node, shared: &Arc<Shared>) -> Result<Timer> {
     let reader = Arc::clone(node);
     let shared = Arc::clone(shared);
-    Ok(node.create_timer_repeating(GRAPH_EVERY, move || {
-        let Ok(names) = reader.get_topic_names_and_types() else {
-            return;
-        };
-        let mut seen: Vec<TopicSeen> = names
-            .into_iter()
-            .map(|(name, types)| {
-                let mut by: Vec<String> = reader
-                    .get_publishers_info_by_topic(&name)
-                    .map(|info| info.into_iter().map(|i| i.node_name).collect())
-                    .unwrap_or_default();
-                by.sort();
-                TopicSeen {
-                    publishers: by.len(),
-                    publisher_nodes: by,
-                    name,
-                    types,
-                }
-            })
-            .collect();
-        seen.sort_by(|a, b| a.name.cmp(&b.name));
-        let mut nodes: Vec<String> = reader
-            .get_node_names()
-            .map(|n| n.into_iter().map(|n| n.name).collect())
-            .unwrap_or_default();
-        nodes.sort();
-        nodes.dedup();
-        *shared.topics.lock().unwrap_or_else(PoisonError::into_inner) = Some(seen);
-        *shared.nodes.lock().unwrap_or_else(PoisonError::into_inner) = Some(nodes);
-    })?)
+    Ok(
+        node.create_timer_repeating(GRAPH_EVERY.steady_time(), move || {
+            let Ok(names) = reader.get_topic_names_and_types() else {
+                return;
+            };
+            let mut seen: Vec<TopicSeen> = names
+                .into_iter()
+                .map(|(name, types)| {
+                    let mut by: Vec<String> = reader
+                        .get_publishers_info_by_topic(&name)
+                        .map(|info| info.into_iter().map(|i| i.node_name).collect())
+                        .unwrap_or_default();
+                    by.sort();
+                    TopicSeen {
+                        publishers: by.len(),
+                        publisher_nodes: by,
+                        name,
+                        types,
+                    }
+                })
+                .collect();
+            seen.sort_by(|a, b| a.name.cmp(&b.name));
+            let mut nodes: Vec<String> = reader
+                .get_node_names()
+                .map(|n| n.into_iter().map(|n| n.name).collect())
+                .unwrap_or_default();
+            nodes.sort();
+            nodes.dedup();
+            *shared.topics.lock().unwrap_or_else(PoisonError::into_inner) = Some(seen);
+            *shared.nodes.lock().unwrap_or_else(PoisonError::into_inner) = Some(nodes);
+        })?,
+    )
 }
 
 /// What a watched topic's subscription is: one of two message types.

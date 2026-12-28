@@ -29,6 +29,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use mux_state_core::{Mux, MuxConfig};
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{Twist, TwistStamped};
@@ -200,7 +201,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     // Wall time for the timer: it must tick even before the simulator's clock starts.
     let every = Duration::from_secs_f64(1.0 / hz);
     keep.push(Box::new(node.create_timer_repeating(
-        every,
+        every.steady_time(),
         watch.timer("report", every, move || lock(&s).report(true)),
     )?));
     keep.push(Box::new(state));

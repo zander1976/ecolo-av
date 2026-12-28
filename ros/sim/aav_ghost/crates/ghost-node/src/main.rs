@@ -46,6 +46,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use behaviour_core::tf::Buffer;
+use car_timer::CarTime;
 use ego_core::frames::Transform;
 use ghost_core::{front_from_vehicle_yaml, ranges, yaw_of, Placer, Pose, ScanShape, Settings};
 use rclrs::*;
@@ -343,7 +344,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let g = Arc::clone(&ghosting);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate_hz).node_time(),
+        Duration::from_secs_f64(1.0 / rate_hz).car_time(node),
         watch.timer("tick", Duration::from_secs_f64(1.0 / rate_hz), move || {
             lock(&g).tick()
         }),

@@ -13,6 +13,7 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use behaviour_core::tf::Buffer;
+use car_timer::CarTime;
 use ego_core::frames::Transform;
 use params::Declarer;
 use rclrs::*;
@@ -340,7 +341,7 @@ pub fn build(node: &Node, sources: Sources) -> Result<Running> {
         }),
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / s.rate).node_time(),
+        Duration::from_secs_f64(1.0 / s.rate).car_time(node),
         watch.worker_timer(
             "publish",
             Duration::from_secs_f64(1.0 / s.rate),

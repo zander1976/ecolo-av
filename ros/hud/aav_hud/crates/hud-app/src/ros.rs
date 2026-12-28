@@ -63,6 +63,7 @@ use map_core::{
     route::Route,
     state::{Car, Update as MapUpdate},
 };
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{DataSource, Things, VehicleStatus as VehicleStatusMsg};
 use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
@@ -399,7 +400,7 @@ fn spin(
     let heartbeat_pub: Publisher<UInt64> =
         node.create_publisher(config.topic(Topic::Heartbeat).qos(heartbeat_qos))?;
     // One timer for both: a beat says the e-stop's sender runs too.
-    let _estop_timer = node.create_timer_repeating(ESTOP_TICK, {
+    let _estop_timer = node.create_timer_repeating(ESTOP_TICK.steady_time(), {
         let node = Arc::clone(&node);
         let mut button = EstopButton::default();
         let mut heartbeat = Heartbeat::default();

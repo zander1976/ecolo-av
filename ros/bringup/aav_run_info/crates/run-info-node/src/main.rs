@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use run_info_core::{Choices, Switches};
@@ -113,7 +114,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     let every = Duration::from_secs_f64(period);
     let sent = watch.clone();
     let timer = node.create_timer_repeating(
-        every.node_time(),
+        every.car_time(node),
         watch.timer("republish", every, move || {
             match again.publish(msg.clone()) {
                 Ok(()) => sent.published("system/algorithms"),

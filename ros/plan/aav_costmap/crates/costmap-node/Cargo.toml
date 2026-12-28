@@ -24,6 +24,8 @@ costmap = { path = "../costmap" }
 map-chunks = { path = "../../../../bringup/aav_description/map-chunks" }
 # Ours: the lane layer (lanemap:=), loaded and validated at the start.
 lanelet-map = { path = "../../../../bringup/aav_description/lanelet-map" }
+# The clock its timers follow: the wall clock can jump back, and they would stop.
+car-timer = { path = "../../../../bringup/aav_watch/crates/car-timer" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

@@ -19,6 +19,7 @@ lost, how long each callback runs. ros2_tracing's idea, on a Mac too
 | `watch-core` | the numbers (`TopicStats`, `CallbackStats`, `ProcessStats`, `Watcher`), the trace writer and the merge | no |
 | `watch-rclrs` | `Watch`: reads the parameters, wraps callbacks, publishes the health | rclrs |
 | `watch-trace` | `watch-trace merge <dir>`: one timeline, an arrow from each publish to its take | no |
+| `car-timer` | `Duration::car_time(&node)`: the clock every node's timers follow, steady on the car (it can't jump), the simulator's with `use_sim_time` | rclrs |
 
 ## Use it in a node
 

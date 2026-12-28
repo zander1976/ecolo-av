@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use ego_core::ackermann::{EgoModel, Limits, STEERING_RATE_RANGE};
 use ego_core::car_command::{CarCommand, CarCommands};
 use ego_core::car_model::{ActuatorConfig, SpeedLoopProfile};
@@ -484,12 +485,12 @@ pub fn start(node: &Node) -> Result<Running> {
         )?));
     }
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         |s: &mut Ego| s.tick(),
     )?));
     if trace_rate > 0.0 {
         keep.push(Box::new(worker.create_timer_repeating(
-            Duration::from_secs_f64(1.0 / trace_rate).node_time(),
+            Duration::from_secs_f64(1.0 / trace_rate).car_time(node),
             |s: &mut Ego| s.publish_trace(),
         )?));
     }

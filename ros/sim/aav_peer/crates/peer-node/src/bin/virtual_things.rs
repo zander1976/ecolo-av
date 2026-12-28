@@ -26,6 +26,7 @@
 use std::{sync::Arc, time::Duration};
 
 use anyhow::Result;
+use car_timer::CarTime;
 use peer_core::body::{Body, Size};
 use peer_core::link::CarShape;
 use peer_core::things::{count_words, kind_word, scan, Car, CarNow, Inside, VirtualThings, RAYS};
@@ -368,7 +369,7 @@ fn main() -> Result<()> {
         },
     )?;
     let _tick = worker.create_timer_repeating(
-        Duration::from_millis(100).node_time(),
+        Duration::from_millis(100).car_time(&node),
         watch.worker_timer("tick", Duration::from_millis(100), |s: &mut State| {
             s.tick();
         }),

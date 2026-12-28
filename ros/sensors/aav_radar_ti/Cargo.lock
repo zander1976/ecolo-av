@@ -206,6 +206,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "car-timer"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+]
+
+[[package]]
 name = "cargo_toml"
 version = "0.22.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -688,6 +695,7 @@ name = "radar-node"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "car-timer",
  "ctrlc",
  "rclrs",
  "ros-env",

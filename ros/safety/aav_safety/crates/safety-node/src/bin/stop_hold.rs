@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::nav2_msgs::msg::CollisionMonitorState;
 use ros_env::std_msgs::msg::Bool;
@@ -105,7 +106,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         move || {
             let mut n = lock(&m);
             if let Some(w) = n.watch.as_mut() {

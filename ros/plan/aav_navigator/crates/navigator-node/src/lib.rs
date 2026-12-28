@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context as _, Result};
+use car_timer::CarTime;
 use futures::channel::oneshot;
 use futures::stream;
 use map_core::earth::{Datum, LatLon, BUILT_IN_NAVSAT_YAML};
@@ -240,7 +241,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
         |c: &mut Core, msg: StringMsg| c.safety_stop(latched(Source::OutputMux, &msg.data)),
     )?;
     let _tick = worker.create_timer_repeating(
-        Duration::from_secs_f64(TICK).node_time(),
+        Duration::from_secs_f64(TICK).car_time(&node),
         watch.worker_timer("tick", Duration::from_secs_f64(TICK), |c: &mut Core| {
             c.tick()
         }),

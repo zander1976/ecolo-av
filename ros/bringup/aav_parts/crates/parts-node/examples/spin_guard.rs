@@ -22,6 +22,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 
 /// The timers each node holds.
@@ -65,7 +66,7 @@ fn node(n: usize, start: Instant, halt: Arc<AtomicBool>) -> Result<(f64, Vec<Rcl
     let node = executor.create_node(&format!("spin_guard_{n}"))?;
     let _timers = PERIODS
         .iter()
-        .map(|&p| node.create_timer_repeating(p, || {}))
+        .map(|&p| node.create_timer_repeating(p.steady_time(), || {}))
         .collect::<Result<Vec<_>, _>>()?;
     let commands = Arc::clone(executor.commands());
     let watcher = thread::spawn(move || {

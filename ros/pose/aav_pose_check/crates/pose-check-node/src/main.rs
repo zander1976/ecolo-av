@@ -45,6 +45,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 use pose_check_core::{Checker, Cov2, NdtState, Pose2, Report, Settings, Tick};
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
@@ -364,7 +365,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     // Wall time for the timer: it ticks before the simulator's clock starts too.
     let every = Duration::from_secs_f64(1.0 / hz);
     keep.push(Box::new(node.create_timer_repeating(
-        every,
+        every.steady_time(),
         watch.timer("tick", every, move || lock(&s).tick()),
     )?));
     keep.push(Box::new(state));

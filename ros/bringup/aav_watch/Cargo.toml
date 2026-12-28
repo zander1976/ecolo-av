@@ -3,9 +3,10 @@ resolver = "2"
 # watch-core: a node's own numbers (rates, ages, drops, callback times, CPU) and the trace
 #   writer and merge, without ROS: cargo test -p watch-core
 # watch-rclrs: the thin rclrs side every Rust node uses (`Watch`), a library.
+# car-timer: the clock a node's timers follow (`Duration::car_time`), a library.
 # watch-trace: the `watch-trace` tool: merge each node's trace into one Perfetto timeline.
 # docs/designs/2026-12-21_watching-ros.md
-members = ["crates/watch-core", "crates/watch-rclrs", "crates/watch-trace"]
+members = ["crates/car-timer", "crates/watch-core", "crates/watch-rclrs", "crates/watch-trace"]
 
 [workspace.package]
 version = "0.1.0"

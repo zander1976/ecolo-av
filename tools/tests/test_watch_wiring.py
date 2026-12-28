@@ -31,8 +31,9 @@ LOCKS = {
 }
 
 # Not locks, not wired yet: the screens (their own frame loops, on the Pi or a laptop,
-# not in the run step 5 measures), and the library itself.
+# not in the run step 5 measures), and the libraries.
 LATER = {
+    'ros/bringup/aav_watch/crates/car-timer': "the clock of every node's timers, a library",
     'ros/bringup/aav_watch/crates/watch-rclrs': 'the watch itself',
     'ros/hud/aav_hud/crates/debug-app': 'a screen',
     'ros/hud/aav_hud/crates/hud-app': 'a screen',

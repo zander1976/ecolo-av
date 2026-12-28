@@ -23,6 +23,8 @@ ctrlc = { version = "3", features = ["termination"] }
 # The one-shot channels from the goal's task to the drive, and the time-outs.
 futures = "0.3"
 point-core = { path = "../point-core" }
+# The clock its timers follow: the wall clock can jump back, and they would stop.
+car-timer = { path = "../../../../bringup/aav_watch/crates/car-timer" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

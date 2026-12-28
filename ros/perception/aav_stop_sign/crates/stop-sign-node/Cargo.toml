@@ -19,6 +19,8 @@ stop-sign-core = { path = "../stop-sign-core" }
 # lidar_distance, and ego-core's Transform.
 behaviour-core = { path = "../../../../plan/aav_behaviour/crates/behaviour-core" }
 ego-core = { path = "../../../../control/aav_ego/crates/ego-core" }
+# The clock its timers follow: the wall clock can jump back, and they would stop.
+car-timer = { path = "../../../../bringup/aav_watch/crates/car-timer" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

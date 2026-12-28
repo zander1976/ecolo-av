@@ -27,6 +27,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use joy_alive_core::{JoyAlive, Settings, OK};
 use rclrs::*;
 use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
@@ -221,9 +222,8 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         node.create_subscription("joy", move |msg: Joy| lock(&a).on_joy(msg))?,
     ));
     let a = Arc::clone(&alive);
-    // On the node's clock, as the Python's timer; the check itself reads the steady clock.
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         move || lock(&a).tick(),
     )?));
     keep.push(Box::new(alive));

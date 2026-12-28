@@ -22,6 +22,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
+use car_timer::CarTime;
 use legacy_bridge::encoder::{pose_covariance, twist_covariance};
 use legacy_bridge::{encoder_counts, metres_per_count, EncoderSpeed};
 use rclrs::*;
@@ -74,8 +75,9 @@ fn main() -> Result<()> {
     // Every 20 ms: take every packet waiting.
     let _poll = {
         let (node, speed) = (Arc::clone(&node), Arc::clone(&speed));
-        node.clone()
-            .create_timer_repeating(Duration::from_millis(20).node_time(), move || {
+        node.clone().create_timer_repeating(
+            Duration::from_millis(20).car_time(&node),
+            move || {
                 let now = seconds(&node);
                 let mut buf = [0u8; 64];
                 loop {
@@ -98,13 +100,14 @@ fn main() -> Result<()> {
                         }
                     }
                 }
-            })?
+            },
+        )?
     };
 
     // Every 100 ms: the speed, if the packets are fresh.
     let _publish = {
         let node2 = Arc::clone(&node);
-        node.create_timer_repeating(Duration::from_millis(100).node_time(), move || {
+        node.create_timer_repeating(Duration::from_millis(100).car_time(&node), move || {
             let now = node2.get_clock().now();
             let t = now.nsec as f64 * 1e-9;
             let Some(v) = speed.lock().ok().and_then(|mut s| s.speed(t)) else {

@@ -63,6 +63,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{ActuatorState, SpineOutputs, VehicleStatus, WheelSpeeds};
 use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
@@ -495,7 +496,7 @@ fn main() -> Result<()> {
     let tick_car = car.clone();
     let tick_logger = logger.clone();
     let _timer = node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(&node),
         watch.timer("publish", Duration::from_secs_f64(1.0 / rate), move || {
             let t = now();
             let Ok(mut c) = tick_car.lock() else { return };
@@ -723,7 +724,7 @@ fn main() -> Result<()> {
     let stands_car = car.clone();
     let stands_logger = logger.clone();
     let _stands = node.create_timer_repeating(
-        Duration::from_millis(100).node_time(),
+        Duration::from_millis(100).car_time(&node),
         watch.timer("stands", Duration::from_millis(100), move || {
             let on = stands_car.lock().is_ok_and(|c| c.on_stands);
             if let (true, Some(p)) = (on, &stands_pub) {

@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use rc_core::{Limits, RcDrive, Sticks, Switch};
 use rclrs::*;
 use ros_env::aav_interfaces::msg::RcSticks;
@@ -203,7 +204,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
     )?));
     let d = Arc::clone(&driver);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         watch.timer("tick", Duration::from_secs_f64(1.0 / rate), move || {
             lock(&d).tick()
         }),

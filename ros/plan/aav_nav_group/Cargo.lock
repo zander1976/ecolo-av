@@ -282,6 +282,13 @@ name = "car-smoother"
 version = "0.1.0"
 
 [[package]]
+name = "car-timer"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+]
+
+[[package]]
 name = "cargo_toml"
 version = "0.22.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -362,6 +369,7 @@ name = "costmap-node"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "car-timer",
  "costmap",
  "ctrlc",
  "lanelet-map",
@@ -1047,6 +1055,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "car-model",
+ "car-timer",
  "ctrlc",
  "ego-core",
  "follow-core",
@@ -1107,6 +1116,7 @@ name = "navigator-node"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "car-timer",
  "ctrlc",
  "futures",
  "map-core",
@@ -1547,6 +1557,7 @@ dependencies = [
  "anyhow",
  "car-model",
  "car-smoother",
+ "car-timer",
  "ctrlc",
  "rclrs",
  "ros-env",

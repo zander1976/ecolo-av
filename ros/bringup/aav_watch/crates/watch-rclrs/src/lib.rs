@@ -34,8 +34,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use rclrs::{
-    log_warn, IntoPrimitiveOptions, MessageInfo, Node, Publisher, QoSReliabilityPolicy, RclrsError,
-    ReadOnlyParameter, Timer,
+    log_warn, IntoPrimitiveOptions, IntoTimerOptions, MessageInfo, Node, Publisher,
+    QoSReliabilityPolicy, RclrsError, ReadOnlyParameter, Timer,
 };
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticArray, DiagnosticStatus, KeyValue};
@@ -268,22 +268,23 @@ impl Watch {
         )?;
         let (clock, logger) = (node.get_clock(), node.logger().clone());
         let (tick_inner, tick_pub) = (Arc::clone(&inner), Arc::clone(&publisher));
-        let timer = node.create_timer_repeating(Duration::from_secs(1), move || {
-            let report = {
-                let mut s = tick_inner.lock();
-                if let Some(t) = &mut s.trace {
-                    let _ = t.flush();
+        let timer =
+            node.create_timer_repeating(Duration::from_secs(1).steady_time(), move || {
+                let report = {
+                    let mut s = tick_inner.lock();
+                    if let Some(t) = &mut s.trace {
+                        let _ = t.flush();
+                    }
+                    s.watcher.report(Instant::now())
+                };
+                let header = Header {
+                    stamp: stamp(clock.now().nsec),
+                    frame_id: String::new(),
+                };
+                if let Err(e) = tick_pub.publish(diagnostics(&name, &report, header)) {
+                    log_warn!(&logger, "watch: could not publish its health: {e}");
                 }
-                s.watcher.report(Instant::now())
-            };
-            let header = Header {
-                stamp: stamp(clock.now().nsec),
-                frame_id: String::new(),
-            };
-            if let Err(e) = tick_pub.publish(diagnostics(&name, &report, header)) {
-                log_warn!(&logger, "watch: could not publish its health: {e}");
-            }
-        })?;
+            })?;
         Ok(Self {
             inner,
             _params: params,

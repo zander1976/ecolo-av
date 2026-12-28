@@ -15,6 +15,7 @@ use std::{
 };
 
 use anyhow::Result;
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::sensor_msgs::msg::{PointCloud2, PointField};
 use ti_mmwave::{mock_points, points_bytes, MockMode, POINT_FIELDS};
@@ -57,7 +58,7 @@ fn main() -> Result<()> {
     let period = Duration::from_secs_f64(1.0 / rate.get().max(0.1));
     let clock_node = Arc::clone(&node);
     let _timer = node.create_timer_repeating(
-        period.node_time(),
+        period.car_time(&node),
         watch.timer("publish", period, move || {
             let points = mock_points(kind, start.elapsed().as_secs_f64());
             let mut msg = PointCloud2::default();

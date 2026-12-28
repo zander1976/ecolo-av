@@ -14,6 +14,8 @@ path = "src/main.rs"
 anyhow = "1"
 # SIGINT, plus SIGTERM and SIGHUP: rclrs 0.8 has no signal handling of its own yet.
 ctrlc = { version = "3", features = ["termination"] }
+# The clock its timers follow: the wall clock can jump back, and they would stop.
+car-timer = { path = "../../../../bringup/aav_watch/crates/car-timer" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

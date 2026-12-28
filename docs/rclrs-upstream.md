@@ -35,6 +35,19 @@ tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS
 
 On Humble the spin just goes round again, so the bug doesn't happen there.
 
+### Found by our own soak, 28 Dec
+
+Each part of rclrs flat out for 4 to 8 minutes, on Jazzy with Cyclone DDS (a Mac). Topics, Workers,
+services, logs, graph queries, parameters and an idle node: no growth, no leaks.
+
+| Found | Ours? | For us |
+|---|---|---|
+| **Timers on the node's clock stop when the wall clock is set back**, as in C++ | rclrs 0.8 lets each timer choose; the next release (#735) makes the node's clock the default | fixed: every timer names its clock (`car_time`), a test checks it |
+| A service call nobody answers is kept for ever: about 1 KB each | rclrs (C++ needs the same clean-up by hand) | small: our nodes call about once a second at most |
+| A dropped Worker's thread keeps running until the spin ends | rclrs | none: ours are made once, at the start |
+| A dropped publisher, subscription or client leaves a few hundred bytes | the layer below: Python's nodes do the same | none: made once |
+| A frozen laptop listening to a big topic | no stall with `keep_last`; 9.8 s with `keep_all` | none: no node of ours uses `keep_all` |
+
 ## The answer in one table
 
 | Class | Issues | Pull requests |

@@ -40,6 +40,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::ActuatorState;
 use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
@@ -362,7 +363,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         },
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         |s: &mut Dog| s.tick(),
     )?));
     keep.push(Box::new(worker));

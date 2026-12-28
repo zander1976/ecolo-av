@@ -11,7 +11,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rclrs::{Context, CreateBasicExecutor, RclrsErrorFilter, SpinOptions};
+use rclrs::{Context, CreateBasicExecutor, IntoTimerOptions, RclrsErrorFilter, SpinOptions};
 use ros_env::std_msgs::msg::String as Text;
 use watch_rclrs::Watch;
 
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let period = Duration::from_millis(20);
     let sent = watch.clone();
     let _timer = node.create_timer_repeating(
-        period,
+        period.steady_time(),
         watch.timer("ping", period, move || {
             if publisher
                 .publish(Text {

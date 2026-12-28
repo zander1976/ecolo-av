@@ -53,6 +53,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use std::collections::VecDeque;
 
@@ -254,7 +255,7 @@ fn main() -> Result<()> {
             "the guard: every program's command, judged for the lock"
         );
         keep.push(Box::new(worker.create_timer_repeating(
-            Duration::from_millis(100).node_time(),
+            Duration::from_millis(100).car_time(&node),
             |s: &mut Core| s.on_tick(),
         )?));
     }

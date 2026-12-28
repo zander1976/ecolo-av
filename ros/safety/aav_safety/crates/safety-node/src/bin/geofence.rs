@@ -35,6 +35,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::WheelSpeeds;
 use ros_env::geometry_msgs::msg::{Point32, Polygon as Outline, PolygonStamped};
@@ -318,7 +319,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let m = Arc::clone(&me);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         move || lock(&m).tick(),
     )?));
     keep.push(Box::new(me));

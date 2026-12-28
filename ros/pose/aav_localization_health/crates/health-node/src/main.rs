@@ -33,6 +33,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use health_core::format_g;
 use health_core::health::{summary, Check, Ekf, EkfMotion, Health, Level, Settings, Status};
 use health_core::tree::Tree;
@@ -236,7 +237,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     )?));
     let every = Duration::from_secs_f64(1.0 / rate);
     keep.push(Box::new(worker.create_timer_repeating(
-        every.node_time(),
+        every.car_time(node),
         watch.worker_timer("tick", every, |s: &mut HealthNode| s.tick()),
     )?));
     keep.push(Box::new(worker));

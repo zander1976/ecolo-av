@@ -67,6 +67,7 @@ use std::{
 };
 
 use anyhow::{anyhow, bail, Context as _, Result};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{
     ActuatorState, DataSource, SensorSource, VehicleStatus, WheelSpeeds,
@@ -311,26 +312,27 @@ impl DriveSide {
                 SetBool_Response { success, message }
             },
         )?;
-        let _drive = worker.create_timer_repeating(drive_period.node_time(), |s: &mut State| {
-            let now = s.now();
-            match s.bridge.drive(now) {
-                Drive::Send(cmd) => s.send(DRIVE_CMD_ID, &cmd.encode()),
-                Drive::Stale => log_warn!(
-                    s.logger.throttle(WARN_EVERY),
-                    "no fresh command from ego and the output mux; the spine will brake"
-                ),
-                Drive::NoCommand => {}
-            }
-        })?;
+        let _drive =
+            worker.create_timer_repeating(drive_period.car_time(node), |s: &mut State| {
+                let now = s.now();
+                match s.bridge.drive(now) {
+                    Drive::Send(cmd) => s.send(DRIVE_CMD_ID, &cmd.encode()),
+                    Drive::Stale => log_warn!(
+                        s.logger.throttle(WARN_EVERY),
+                        "no fresh command from ego and the output mux; the spine will brake"
+                    ),
+                    Drive::NoCommand => {}
+                }
+            })?;
         let _heartbeat =
-            worker.create_timer_repeating(estop_period.node_time(), |s: &mut State| {
+            worker.create_timer_repeating(estop_period.car_time(node), |s: &mut State| {
                 s.apply_estop();
                 let frame = s.bridge.estop_frame();
                 s.send(ESTOP_CMD_ID, &frame.encode());
             })?;
         // Only the output mux may send the commands (the audit's 1.9).
         let node = Arc::clone(node);
-        let _senders = worker.create_timer_repeating(SENDERS_EVERY.node_time(), {
+        let _senders = worker.create_timer_repeating(SENDERS_EVERY.car_time(&node), {
             move |s: &mut State| match node.get_publishers_info_by_topic(&commands) {
                 Ok(infos) => {
                     let names: Vec<String> = infos.into_iter().map(|i| i.node_name).collect();

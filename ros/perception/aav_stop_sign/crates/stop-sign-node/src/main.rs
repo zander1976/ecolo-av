@@ -34,6 +34,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use behaviour_core::tf::Buffer;
+use car_timer::CarTime;
 use ego_core::frames::Transform;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::Things;
@@ -384,7 +385,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     }
     let w = Arc::clone(&watcher);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_millis(100).node_time(),
+        Duration::from_millis(100).car_time(node),
         watch.timer("tick", Duration::from_millis(100), move || lock(&w).tick()),
     )?));
     keep.push(Box::new(watcher));

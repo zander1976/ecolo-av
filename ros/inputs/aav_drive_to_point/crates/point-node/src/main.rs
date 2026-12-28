@@ -37,6 +37,7 @@ use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use behaviour_core::fence::Polygon;
+use car_timer::CarTime;
 use futures::channel::oneshot;
 use futures::future::{self, Either};
 use point_core::ego_core::car_model::ActuatorConfig;
@@ -764,7 +765,7 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
         }),
     )?));
     keep.push(Box::new(worker.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         watch.worker_timer(
             "tick",
             Duration::from_secs_f64(1.0 / rate),

@@ -7,6 +7,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use anyhow::{bail, Context as _, Result};
 use car_model::ActuatorConfig;
 use car_smoother::{Car, Feedback, Nav2Limits, Reading, Settings, Smoother};
+use car_timer::CarTime;
 use rclrs::*;
 use ros_env::ackermann_msgs::msg::{AckermannDrive, AckermannDriveStamped};
 use ros_env::builtin_interfaces::msg::Time;
@@ -135,7 +136,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
     };
     let period = Duration::from_secs_f64(1.0 / frequency);
     let _tick = worker.create_timer_repeating(
-        period.node_time(),
+        period.car_time(&node),
         watch.worker_timer("smooth", period, |s: &mut Core| s.tick()),
     )?;
 

@@ -253,6 +253,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
+name = "car-timer"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+]
+
+[[package]]
 name = "cargo_toml"
 version = "0.22.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -372,6 +379,7 @@ name = "costmap-node"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "car-timer",
  "costmap",
  "ctrlc",
  "lanelet-map",

@@ -41,6 +41,7 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context as _, Result};
 use parts_core::{slot_arguments, slots_from_yaml, Car, Keeper, Kind, Order, Seen, Signal};
 use parts_node::{parts_msg, wall_now, PARTS_TOPIC};
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{DataSource, Parts};
 use ros_env::aav_interfaces::srv::{SwapPart, SwapPart_Request, SwapPart_Response};
@@ -201,7 +202,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Inner>>, Keep)> {
     let i = Arc::clone(&inner);
     // Wall time: it must tick before the simulator's clock starts.
     keep.push(Box::new(node.create_timer_repeating(
-        TICK,
+        TICK.steady_time(),
         watch.timer("tick", TICK, move || lock(&i).tick()),
     )?));
     keep.push(Box::new(watch));

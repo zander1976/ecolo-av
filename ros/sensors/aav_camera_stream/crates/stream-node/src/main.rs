@@ -49,6 +49,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
+use car_timer::CarTime;
 use params::Declarer;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{DataSource, SensorSource};
@@ -540,7 +541,7 @@ fn build(node: &Node) -> Result<Running> {
         let status_name = format!("camera_stream: {camera}");
         let url = url.clone();
         node.create_timer_repeating(
-            Duration::from_secs(1).node_time(),
+            Duration::from_secs(1).car_time(node),
             watch.timer("status", Duration::from_secs(1), move || {
                 let (connected, fps, values) =
                     report(&stats, &reader, &latest, decoder, delay, time_code);

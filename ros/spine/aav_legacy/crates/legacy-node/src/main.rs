@@ -61,6 +61,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
+use car_timer::CarTime;
 use legacy_bridge::arming::{stranger, ArmLatch, Target};
 use legacy_bridge::estop::EstopView;
 use legacy_bridge::link::frame_fields;
@@ -332,7 +333,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     keep.push(Box::new(counter));
     let (b, graph) = (Arc::clone(&bridge), Arc::clone(node));
     keep.push(Box::new(node.create_timer_repeating(
-        SENDERS_EVERY.node_time(),
+        SENDERS_EVERY.car_time(node),
         move || {
             // Looked up before the lock: the frames never wait for the graph.
             let who = topics.iter().find_map(|topic| {
@@ -402,13 +403,13 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     )?));
     let b = Arc::clone(&bridge);
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_secs_f64(1.0 / rate).node_time(),
+        Duration::from_secs_f64(1.0 / rate).car_time(node),
         move || lock(&b).tick(),
     )?));
     if uplink_on {
         let b = Arc::clone(&bridge);
         keep.push(Box::new(node.create_timer_repeating(
-            Duration::from_secs(1).node_time(),
+            Duration::from_secs(1).car_time(node),
             move || lock(&b).publish_health(),
         )?));
         let b = Arc::clone(&bridge);
@@ -425,7 +426,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         )?));
         let b = Arc::clone(&bridge);
         keep.push(Box::new(node.create_timer_repeating(
-            Duration::from_millis(10).node_time(),
+            Duration::from_millis(10).car_time(node),
             move || lock(&b).read_uplink(),
         )?));
     }
@@ -472,7 +473,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
     lock_pub.publish(Bool { data: locked })?;
     let again = lock_pub.clone();
     keep.push(Box::new(node.create_timer_repeating(
-        Duration::from_millis(200).node_time(),
+        Duration::from_millis(200).car_time(node),
         move || {
             let _ = again.publish(Bool { data: locked });
         },

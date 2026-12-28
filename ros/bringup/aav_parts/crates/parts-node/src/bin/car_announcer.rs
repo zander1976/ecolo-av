@@ -29,6 +29,7 @@ use std::{sync::Arc, time::Duration};
 use anyhow::{bail, Context as _, Result};
 use parts_core::{domain_from_env, slots_from_yaml, Car, SlotView};
 use parts_node::{parts_msg, wall_now, PARTS_TOPIC};
+use rclrs::IntoTimerOptions;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{CarInfo, Parts};
 use ros_env::std_msgs::msg::Header;
@@ -111,7 +112,7 @@ fn start(node: &Node) -> Result<Keep> {
         }),
     )?;
     let repeat = node.create_timer_repeating(
-        REPEAT,
+        REPEAT.steady_time(),
         watch.timer("repeat", REPEAT, move || {
             // A failed repeat is said again in 2 s.
             let _ = out.publish(info.clone());
