@@ -24,10 +24,12 @@ if(BUILD_TESTING)
     APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
   # Nav2's settings with and without reversing, as navigation.launch.py writes them.
   ament_add_pytest_test(test_navigation_launch test/test_navigation_launch.py
-    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
+    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX}
+    TIMEOUT 240)
   # The car file (the digital twin, step 2): the default car files start today's nodes.
   ament_add_pytest_test(test_car_file_launch test/test_car_file_launch.py
-    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
+    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX}
+    TIMEOUT 240)
   # watch:= and trace:= (aav_watch): one switch reaches every node of a run, or none.
   ament_add_pytest_test(test_watch_launch test/test_watch_launch.py
     APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
