@@ -143,7 +143,7 @@ current): after adding, moving or removing a package, run
 | [aav_description](../ros/bringup/aav_description/README.md) | launch, config | The car's measurements (config/vehicle.yaml), its URDF, launch files to publish and view its frames, and a... | `aav_description/(16 modules)` | - | `test/` | `config/`, `launch/` |
 | [aav_parts](../ros/bringup/aav_parts/README.md) | Rust | car_announcer, who this car is (Rust, rclrs) | `crates/parts-core` | `crates/parts-node` | - | - |
 | [aav_run_info](../ros/bringup/aav_run_info/README.md) | Rust | run_info in Rust (rclrs | `crates/run-info-core` | `crates/run-info-node` | - | - |
-| [aav_watch](../ros/bringup/aav_watch/README.md) | Rust | Rust ROS nodes watching themselves (0.9) | `crates/watch-core`, `crates/watch-rclrs`, `crates/watch-trace` | - | - | - |
+| [aav_watch](../ros/bringup/aav_watch/README.md) | Rust | Rust ROS nodes watching themselves (0.9) | `crates/car-timer`, `crates/watch-core`, `crates/watch-rclrs`, `crates/watch-trace` | - | - | - |
 
 ## ros/interfaces
 
