@@ -541,6 +541,24 @@ def test_a_second_publisher_on_the_interlock_latches():
     assert not ok, 'still two'
 
 
+def test_an_interlock_not_named_yet_waits_and_never_latches():
+    # While discovery settles the graph lists a publisher before its node's name (28 Dec,
+    # a slow GitHub runner: it latched on the interlock itself).
+    gate = stands_gate()
+    beat(gate, 0.1, graph=('_NODE_NAME_UNKNOWN_',))
+    assert not gate.is_open(0.12)
+    assert gate.latched == ()
+    assert gate.stands_beat is None, 'a beat from nobody we know is not trusted'
+    beat(gate, 0.2)
+    assert gate.is_open(0.22)
+    # Its name turns out to be another's: that latches.
+    beat(gate, 0.25, graph=('_NODE_NAME_UNKNOWN_', 'interlock'))
+    assert not gate.is_open(0.26)
+    assert gate.latched == ()
+    beat(gate, 0.3, graph=('_ros2cli_42', 'interlock'))
+    assert gate.latched
+
+
 def test_a_second_node_named_as_the_interlock_latches():
     gate = stands_gate()
     beat(gate, 0.1)

@@ -250,6 +250,8 @@ Modules:
   until `/safety/stands` is first heard from `stands_publisher` (while the graph shows
   that node alone on it); `false`, 0.3 s of silence or a second publisher: STOP, latched
   ("STANDS data while off the stands"). An unannounced driver still counts as REAL.
+- A publisher of `/ego/actuator_cmd` or `/safety/stands` with no node name yet (discovery
+  settling) only holds the gate at WAIT; once its name is another's, it latches.
 - `target:=stands` is left out of an unknown target's "use one of" line, so the
   launch-time refusals stay word for word (the vectors).
 - Both nodes time on a steady clock, not simulated time.

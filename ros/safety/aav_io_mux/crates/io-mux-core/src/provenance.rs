@@ -744,7 +744,7 @@ impl Gate {
         let others: Vec<&str> = self
             .stands_graph
             .iter()
-            .filter(|n| **n != self.stands_publisher)
+            .filter(|n| **n != self.stands_publisher && n.as_str() != UNKNOWN_NODE)
             .map(String::as_str)
             .collect();
         if !others.is_empty() {
@@ -762,6 +762,12 @@ impl Gate {
             problems.push(format!(
                 "{named} nodes named {} publish {STANDS_TOPIC}: {why}",
                 self.stands_publisher
+            ));
+        }
+        // While discovery settles, a publisher shows before its name: that only waits.
+        if self.stands_graph.iter().any(|n| n == UNKNOWN_NODE) {
+            waits.push(format!(
+                "{STANDS_TOPIC} has a publisher not named yet (discovery settling)"
             ));
         }
         match self.stands_beat {
@@ -970,6 +976,33 @@ mod tests {
             .latched
             .iter()
             .any(|why| why.contains("2 nodes named interlock publish /safety/stands")));
+        Ok(())
+    }
+
+    #[test]
+    fn an_interlock_not_named_yet_waits_and_never_latches() -> Result<(), ChoiceError> {
+        let mut gate =
+            Gate::new(Target::Stands, 0.0, 3.0, Vec::new())?.with_stands(Vec::new(), "interlock");
+        gate.report = Some(Report {
+            time: 0.1,
+            source: Kind::Real,
+            ok: true,
+            problems: Vec::new(),
+            doubts: Vec::new(),
+        });
+        let mut tick = |now: f64, graph: &[&str]| {
+            let names: Vec<String> = graph.iter().map(ToString::to_string).collect();
+            gate.set_stands_graph(&names);
+            gate.hear_stands(now, true);
+            gate.update(now);
+            (gate.is_open(now), gate.latched.is_empty())
+        };
+        // Not named yet: shut, but no latch, and its beat isn't trusted.
+        assert_eq!(tick(0.1, &[UNKNOWN_NODE]), (false, true));
+        assert_eq!(tick(0.2, &["interlock"]), (true, true));
+        assert_eq!(tick(0.25, &[UNKNOWN_NODE, "interlock"]), (false, true));
+        // Its name turns out to be another's: that latches.
+        assert_eq!(tick(0.3, &["_ros2cli_42", "interlock"]), (false, false));
         Ok(())
     }
 

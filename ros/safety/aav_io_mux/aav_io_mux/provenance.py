@@ -51,6 +51,8 @@ BACKENDS = {'stands': 'car'}
 # The interlock: "the car is on its stands", a std_msgs/Bool heartbeat at 10 Hz.
 STANDS_TOPIC = '/safety/stands'
 STANDS_TIMEOUT = 0.3   # s: a heartbeat older than this is silence
+# The name the ROS graph gives a publisher before discovery has its node's name.
+UNKNOWN_NODE = '_NODE_NAME_UNKNOWN_'
 
 # The sensor topics the sensor mux watches: the raw data, as each driver or stand-in
 # publishes it. The derived topics (/sensors/imu/data, the EKFs) follow from these.
@@ -402,7 +404,7 @@ class Gate:
             return [], [f'no stands_publisher named: nothing on {STANDS_TOPIC} is trusted']
         problems, waits = [], []
         why = 'STANDS data while off the stands'
-        others = sorted(set(self.stands_graph) - {self.stands_publisher})
+        others = sorted(set(self.stands_graph) - {self.stands_publisher, UNKNOWN_NODE})
         if others:
             problems.append(f'{STANDS_TOPIC} has another publisher ({", ".join(others)}): '
                             + why)
@@ -410,6 +412,9 @@ class Gate:
         if named > 1:
             problems.append(f'{named} nodes named {self.stands_publisher} publish '
                             f'{STANDS_TOPIC}: {why}')
+        if UNKNOWN_NODE in self.stands_graph:
+            # While discovery settles, a publisher shows before its name: that only waits.
+            waits.append(f'{STANDS_TOPIC} has a publisher not named yet (discovery settling)')
         if self.stands_beat is None:
             waits.append(f'waiting for the stands interlock ({STANDS_TOPIC} from '
                          f'{self.stands_publisher})')
