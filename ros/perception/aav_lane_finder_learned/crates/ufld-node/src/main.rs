@@ -150,7 +150,8 @@ fn build(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         use_info,
         threshold,
         info: None,
-        seen: None,
+        left: 0,
+        right: 0,
         frames: 0,
         busy: Duration::ZERO,
         since: Instant::now(),
@@ -197,7 +198,9 @@ struct FinderNode {
     use_info: bool,
     threshold: f64,
     info: Option<CameraInfo>,
-    seen: Option<(bool, bool)>,
+    /// How many of these pictures showed the left line, and the right.
+    left: u32,
+    right: u32,
     frames: u32,
     busy: Duration,
     since: Instant,
@@ -288,27 +291,22 @@ impl FinderNode {
     }
 
     fn report(&mut self, lane: &Lane, busy: Duration) {
-        let seen = (lane.left.is_some(), lane.right.is_some());
-        if self.seen != Some(seen) {
-            let names = match seen {
-                (true, true) => "left and right",
-                (true, false) => "left",
-                (false, true) => "right",
-                (false, false) => "none",
-            };
-            log_info!(&self.logger, "lines seen: {names}");
-            self.seen = Some(seen);
-        }
+        // Counted, not said at each change: that was two thirds of the car's console (28 Dec).
+        self.left += u32::from(lane.left.is_some());
+        self.right += u32::from(lane.right.is_some());
         self.frames += 1;
         self.busy += busy;
         if self.since.elapsed() >= EVERY {
             log_info!(
                 &self.logger,
-                "{} pictures in 10 s, {:.1} ms each",
+                "{} pictures in 10 s, {:.1} ms each; the left line in {}, the right in {}",
                 self.frames,
-                1000.0 * self.busy.as_secs_f64() / f64::from(self.frames)
+                1000.0 * self.busy.as_secs_f64() / f64::from(self.frames),
+                self.left,
+                self.right
             );
             self.frames = 0;
+            (self.left, self.right) = (0, 0);
             self.busy = Duration::ZERO;
             self.since = Instant::now();
         }

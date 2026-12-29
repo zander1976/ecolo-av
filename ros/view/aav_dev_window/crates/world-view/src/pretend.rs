@@ -36,6 +36,7 @@ use crate::{
     diagnostics::{DiagLevel, Status},
     events::{self, Channel},
     feed::{self, Feed, Level, RoadAhead, Update},
+    lens::SeenBox,
     plots::Signal,
     radar::{self, Mount},
 };
@@ -325,6 +326,17 @@ pub fn samples_at(t: f64) -> Vec<Update> {
         Update::Sample(Signal::SteeringCommand, steer(t)),
         Update::Sample(Signal::SteeringMeasured, steer(t - 0.3)),
     ]
+}
+
+/// What the pretend camera names at `t`: a person walking across the picture and back.
+pub fn seen_at(t: f64) -> SeenBox {
+    let (width, height) = (f64::from(PICTURE_WIDTH), f64::from(PICTURE_HEIGHT));
+    SeenBox {
+        label: "person".to_owned(),
+        score: 0.95,
+        centre: [width * (0.5 + 0.3 * (t / 4.0).sin()), height * 0.6],
+        size: [width * 0.12, height * 0.6],
+    }
 }
 
 /// Whether the pretend watchdog's lock is on at `t`: 2 s in every 20.
@@ -635,7 +647,11 @@ impl Feed for PretendFeed {
                 PICTURE_WIDTH * 3,
                 &picture_at(t),
             );
-            updates.extend(picture.ok().map(Update::Picture));
+            // The camera sees the scene's picture too, with a person walking across it.
+            let picture = picture.ok();
+            updates.extend(picture.clone().map(Update::Camera));
+            updates.push(Update::Seen(vec![seen_at(t)]));
+            updates.extend(picture.map(Update::Picture));
         }
         if t >= self.next_ahead {
             // ego and look_ahead send theirs at 10 Hz.
@@ -802,6 +818,10 @@ mod tests {
         let updates = feed.drain(Instant::now());
         assert!(updates.iter().any(|u| matches!(u, Update::Map(_))));
         assert!(updates.iter().any(|u| matches!(u, Update::Picture(_))));
+        assert!(updates.iter().any(|u| matches!(u, Update::Camera(_))));
+        assert!(updates
+            .iter()
+            .any(|u| matches!(u, Update::Seen(b) if !b.is_empty())));
         assert!(updates.iter().any(|u| matches!(u, Update::Cubes(_))));
     }
 

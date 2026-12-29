@@ -65,7 +65,7 @@ pixi run dev-window --live --lanes maps/campus/lanemap.yaml # the lane layer's l
 pixi run dev-window --live --chunks maps/campus/chunks     # the chunks loaded, their saved map
 pixi run dev-window --live --chunks maps/campus/chunks --map 2.5d   # the map tilted, the buildings as blocks (--map-up car: the car's way up)
 pixi run dev-window --page where                   # starts on a page: sensors, where, sees or plan
-pixi run dev-window --page plots                   # or a tab: plots, events, diagnostics, car
+pixi run dev-window --page plots                   # or a tab: plots, events, diagnostics, car, hear
 pixi run nav-view --live                           # the map panel alone, in its own window (--map-only): what RViz was for
 pixi run map-edit bags/<drive>/map                         # the map editor: no ROS (docs/map-editor.md)
 pixi run ladder-window                                     # the tests screen: no ROS (docs/proving-it.md)
@@ -89,7 +89,66 @@ map window's debug page (key D) shows the whole command path.
 | F | the map: follow the car, or the whole map (also its buttons) | B | the car's trail on the map (on) |
 | J | the local costmap on the map, amber (on) | Z | the ghost, the keep-out circle, the stop zone's box (on) |
 | Q | the map's grid of round metres (on) | W | where each localizer puts the car, 3D and map (on) |
+| E | what the camera sees: corner (the default), big, off | | |
 | A | AMCL's particles, 3D (off) | X | the radar's points and clusters on the map (on) |
+
+### What the camera sees (28 Dec)
+
+Ben: "we need some way to see what the camera sees". The car's camera sits over THE SCENE's
+corner, with the detector's boxes and their names ("person 96 %").
+
+| | |
+|---|---|
+| Red, or grey with a `?` | sure (50 % or more, where the car's own rules start), or a guess |
+| Key E | corner, big, off |
+| A click on it | small to big, and back |
+| Its title | how many pictures a second, or `NO NEW PICTURE for 6 s` in red |
+| It needs | the detector (`perception:=true`, the default where its model is) |
+| Which camera | the detector's: the virtual car's, or a real one with `cameras:=real` ([real sensors](../../../docs/real-sensors.md)) |
+| Beside the real car (`--watch`) | never read: 7 MB a second would fill the car's network |
+
+Its logic is `world-view`'s `lens.rs`.
+
+### Everything it picks up, in THE SCENE (28 Dec)
+
+Ben: "real or virtual doesn't matter. If it's picked up or injected it should show us". A
+wireframe over the 3D picture for each (key K, the Lidar row's SEE):
+
+| Picked up by | Drawn |
+|---|---|
+| the lidar (`/world/things`), the shared world (`/world/virtual/things`) | a person: a yellow capsule. The rest: a box, orange with no name |
+| the ghost, put there by a person | a purple box |
+| the camera alone, with no such thing near | a capsule or box, `person, camera only, ~2 m` |
+
+- Distances are from the car's body: the front bumper, for what is ahead.
+- **Camera only is a guess**: it can't see feet cut off by the picture's edge.
+- It is a drawing: the car doesn't stop for a camera-only person unless
+  `camera_obstacles:=true`.
+- With a real camera and a virtual lidar the camera no longer names the lidar's things: they
+  look at two different worlds.
+
+Its logic is `world-view`'s `spot.rs`.
+
+### SEE & HEAR (28 Dec)
+
+Ben: "the ability to say what sensors we want to see or hear from". A tab in the corner, one
+row for each part of the car: camera, lidar, radar, lanes, where am I, driving, safety, the rest.
+
+| Switch | Does |
+|---|---|
+| SEE | draws it, or not (the same switches as the keys) |
+| HEAR | its words in the console, or not. The lanes start off |
+| only | hear this one alone; again: everyone |
+
+- **Warnings and errors always show**, whoever is switched off.
+- **Routine**, beside Errors: the "still working" lines (pictures in 10 s, the real-time
+  factor). Off to begin with.
+- It changes this window only. The car keeps every sensor: which are real, virtual or off
+  is the car file's slots ([real sensors](../../../docs/real-sensors.md)).
+- The console says when the camera's detector names something and when it goes: `[camera]
+  person seen`, `[camera] person gone`.
+
+Its logic is `world-view`'s `hear.rs`.
 
 ### The world view: the debug screen's pages
 

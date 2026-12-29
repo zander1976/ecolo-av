@@ -32,7 +32,8 @@ the hardware lead before taking the lidar off the car.** The adapter's address:
    ```
 
 3. In another terminal, look and drive: `pixi run screens`, or `pixi run ravensim` and click
-   on the map ahead of the car.
+   on the map ahead of the car. The camera's picture, with a name on each thing it knows,
+   is in the scene's corner: click it, or press E, to make it big.
 4. Step in front, 2 to 3 m from the lidar. The car should stop, and the HUD should draw the
    orange shape with **person**. Step out: it goes on.
 5. The same with a stop sign in your hand.

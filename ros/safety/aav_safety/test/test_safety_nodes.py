@@ -198,7 +198,15 @@ def test_goal_leash():
                 beat.publish(UInt64(data=count))
                 rclpy.spin_once(ros, timeout_sec=0.1)
 
-        beat_for(0.5)                  # the laptop is back: re-armed, no more cancels
+        # The laptop is back: re-armed, no more cancels. Those already sent still wait here
+        # (up to the service's 10, on a busy computer), so take them first; a leash that
+        # never stops cancelling keeps this going, and fails below.
+        beat_for(0.5)
+        for _ in range(10):
+            settled = len(cancels)
+            beat_for(0.3)
+            if len(cancels) == settled:
+                break
         settled = len(cancels)
         beat_for(1.0)
         assert len(cancels) == settled

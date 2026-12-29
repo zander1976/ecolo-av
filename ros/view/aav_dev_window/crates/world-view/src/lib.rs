@@ -36,7 +36,11 @@ pub mod diagnostics;
 pub mod events;
 #[cfg(feature = "feed")]
 pub mod feed;
+#[cfg(feature = "feed")]
+pub mod hear;
 pub mod lanes;
+#[cfg(feature = "feed")]
+pub mod lens;
 #[cfg(feature = "web")]
 pub mod line;
 #[cfg(feature = "web")]
@@ -58,10 +62,12 @@ pub mod plots;
 pub mod pretend;
 #[cfg(feature = "feed")]
 pub mod radar;
-#[cfg(feature = "desktop")]
+#[cfg(feature = "feed")]
 pub mod scene;
 #[cfg(feature = "desktop")]
 pub mod scene3d;
+#[cfg(feature = "desktop")]
+pub mod spot;
 #[cfg(feature = "desktop")]
 pub mod static3d;
 #[cfg(feature = "web")]

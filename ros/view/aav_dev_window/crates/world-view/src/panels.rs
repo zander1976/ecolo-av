@@ -40,13 +40,16 @@ use crate::{
     diagnostics::{DiagLevel, Diagnostics},
     events::{self, Channel, Events},
     feed::{self, Heard, Level, Update},
+    hear::{Hearing, Sightings, Talker},
+    lens::{Lens, LensView, SeenBox, CORNER_SHARE},
     map_look::{MapLook, Mode as LookMode, Tilt},
     map_marks,
     map_nav::{Gesture, MapNav},
     pages::{self, Light as RowLight, Page},
     plots::{self, Plot, Plots},
     radar,
-    scene3d::{set_viewport, CubesCamera, PictureImage, Source},
+    scene3d::{set_viewport, CameraImage, CubesCamera, PictureImage, Source},
+    spot::{self, Eye, Spot},
 };
 
 /// Height of the status strip, in points.
@@ -232,6 +235,8 @@ pub enum Tab {
     /// The car's body and every sensor frame from `/tf_static`, against `vehicle.yaml`
     /// (`car`): what `pixi run view`'s RViz showed.
     Car,
+    /// Who is drawn, and whose words the console shows (`hear`).
+    SeeHear,
     #[default]
     Keys,
     Algorithms,
@@ -246,6 +251,7 @@ impl Tab {
             "events" => Some(Self::Events),
             "diagnostics" => Some(Self::Diagnostics),
             "car" => Some(Self::Car),
+            "hear" => Some(Self::SeeHear),
             _ => Page::from_word(word).map(Self::Page),
         }
     }
@@ -382,6 +388,10 @@ pub struct WorldNews {
     pub picture_size: Option<[u32; 2]>,
     /// The picture's rate and the car's last move, for the scene's title (29 Nov).
     pub scene: crate::scene::SceneWatch,
+    /// What the car's camera sees, and the names on its boxes (28 Dec).
+    pub lens: Lens,
+    /// What the camera names, coming and going: the console's "person seen".
+    sightings: Sightings,
     pub plan: Vec<Point>,
     /// The road ahead, on the map (drawn with the plan, key P).
     pub road_ahead: feed::RoadAhead,
@@ -407,6 +417,9 @@ pub struct WorldNews {
     /// The things near the car (odom), named by the camera, and when they were last heard.
     things: Vec<Thing>,
     things_heard: Option<Instant>,
+    /// The shared world's things (odom), and when they were last heard.
+    virtual_things: Vec<Thing>,
+    virtual_things_heard: Option<Instant>,
     /// When the newest plan came: a navigator replans while it drives a goal.
     plan_heard: Option<Instant>,
     summary_heard: Option<Instant>,
@@ -550,7 +563,13 @@ impl WorldNews {
             Update::KeepOut(outline) => self.keep_out = outline,
             Update::StopBox(frame, corners) => self.zone.set_box(&frame, &corners, now),
             Update::StopAction(action) => self.zone.set_action(action, now),
-            Update::Picture(_) => {}
+            Update::Picture(_) | Update::Camera(_) => {}
+            Update::Seen(boxes) => {
+                for line in self.sightings.picture(&boxes, now) {
+                    self.push_line(Level::Info, line);
+                }
+                self.lens.boxes(boxes, now);
+            }
             Update::Log(level, line) => self.push_line(level, line),
             Update::Ndt(status) => self.ndt_status = Some(status),
             Update::NdtPose(pose) => self.ndt_pose = Some(pose),
@@ -591,6 +610,10 @@ impl WorldNews {
             Update::Things(things) => {
                 self.things = things;
                 self.things_heard = Some(now);
+            }
+            Update::VirtualThings(things) => {
+                self.virtual_things = things;
+                self.virtual_things_heard = Some(now);
             }
             Update::Route(points) => self.route = points,
             Update::Debug(news) => self.debug.0.apply(news, now),
@@ -647,6 +670,42 @@ impl WorldNews {
             Some(at) if now.saturating_duration_since(at) <= feed::STALE_AFTER => &self.things,
             _ => &[],
         }
+    }
+
+    /// Everything picked up or injected now, as wireframes round the car (`spot`); `front`
+    /// is the car's own camera.
+    pub fn spots(&self, front: &Eye, body: &feed::CarShape, now: Instant) -> Vec<Spot> {
+        let car = (
+            self.car_odom.position.x,
+            self.car_odom.position.y,
+            self.car_odom.yaw,
+        );
+        let things = self.things_now(now);
+        let mut spots = spot::of_things(things, car, body);
+        if self
+            .virtual_things_heard
+            .is_some_and(|at| now.saturating_duration_since(at) <= feed::STALE_AFTER)
+        {
+            spots.extend(spot::of_things(&self.virtual_things, car, body));
+        }
+        if let Some(ghost) = &self.ghost {
+            // On the map, then from the car there.
+            let at = ghost.frame.place(ghost.centre, self.car_odom, self.car_map);
+            let base = Thing {
+                x: at.x,
+                y: at.y,
+                ..Thing::default()
+            }
+            .in_base((
+                self.car_map.position.x,
+                self.car_map.position.y,
+                self.car_map.yaw,
+            ));
+            spots.push(spot::of_ghost(base, ghost.radius()));
+        }
+        let boxes = self.lens.boxes_now(now);
+        spots.extend(spot::of_camera(boxes, front, things, car, body));
+        spots
     }
 
     /// The radar's points and clusters (base_link) while each is fresh: none once quiet 2 s.
@@ -739,6 +798,10 @@ impl Eyes {
 pub struct UiState {
     pub layers: Layers,
     pub orbit: Orbit,
+    /// The scene's camera and the car's own, to draw what is picked up over THE SCENE.
+    seers: Option<(Eye, Eye, feed::CarShape)>,
+    /// How the camera's picture is shown over THE SCENE (key E).
+    pub lens: LensView,
     /// Whose eyes the main view has.
     pub camera: Eyes,
     /// Driver's view: how far the head is turned and tilted, radians.
@@ -761,6 +824,8 @@ pub struct UiState {
     /// The corner's tab: a page, the keys or the algorithms (`--page` starts on a page).
     pub tab: Tab,
     console_floor: Level,
+    /// Whose words the console shows.
+    hearing: Hearing,
     styled: bool,
     picks: [usize; ALGORITHMS.len()],
 }
@@ -770,6 +835,10 @@ impl Default for UiState {
         Self {
             layers: Layers::default(),
             orbit: Orbit::default(),
+            seers: spot::eyes()
+                .and_then(|(scene, front)| Ok((scene, front, feed::car_shape()?)))
+                .ok(),
+            lens: LensView::default(),
             camera: Eyes::default(),
             look: LOOK_DOWN,
             driver_fov: DRIVER_FOV,
@@ -783,6 +852,7 @@ impl Default for UiState {
             goal: Goal::default(),
             tab: Tab::default(),
             console_floor: Level::Info,
+            hearing: Hearing::default(),
             styled: false,
             picks: [0; ALGORITHMS.len()],
         }
@@ -809,12 +879,13 @@ const ALGORITHMS: [(&str, &[&str]); 5] = [
 pub fn draw(
     mut contexts: EguiContexts,
     mut source: ResMut<Source>,
-    picture: Res<PictureImage>,
+    pictures: (Res<PictureImage>, Res<CameraImage>),
     mut state: ResMut<UiState>,
     window: Single<&Window>,
     mut camera: Single<(&mut Camera, &GlobalTransform), With<CubesCamera>>,
 ) -> Result {
-    let picture_id = contexts.add_image(EguiTextureHandle::Weak(picture.0.id()));
+    let picture_id = contexts.add_image(EguiTextureHandle::Weak(pictures.0 .0.id()));
+    let lens_id = contexts.add_image(EguiTextureHandle::Weak(pictures.1 .0.id()));
     let ctx = contexts.ctx_mut()?.clone();
     let state = &mut *state;
 
@@ -872,8 +943,15 @@ pub fn draw(
     }
     panel(&mut root, picture_rect, "picture", |ui| {
         let words = state.world.scene.words(Instant::now());
-        picture_panel(ui, picture_id, state.world.picture_size, &words);
+        let shown = picture_panel(ui, picture_id, state.world.picture_size, &words);
+        if let (Some(shown), Some((scene, front, body)), true) =
+            (shown, &state.seers, state.layers.things)
+        {
+            let spots = state.world.spots(front, body, Instant::now());
+            paint_spots(&ui.painter_at(shown), shown, &spots, |p| scene.place(p));
+        }
     });
+    lens_panel(&mut root, picture_rect, lens_id, state);
     panel(&mut root, console_rect, "console", |ui| {
         console_panel(ui, state)
     });
@@ -965,6 +1043,9 @@ fn read_keys(ctx: &egui::Context, state: &mut UiState) {
                 Eyes::Driver => Eyes::Orbit,
                 Eyes::Orbit => Eyes::Driver,
             };
+        }
+        if input.key_pressed(egui::Key::E) {
+            state.lens = state.lens.next();
         }
         if input.key_pressed(egui::Key::F) {
             state.map_follow_key = true;
@@ -1081,7 +1162,7 @@ fn picture_panel(
     picture_id: egui::TextureId,
     size: Option<[u32; 2]>,
     (words, fresh): &(String, crate::scene::Freshness),
-) {
+) -> Option<egui::Rect> {
     ui.horizontal(|ui| {
         title(ui, "THE SCENE");
         let colour = match fresh {
@@ -1094,7 +1175,7 @@ fn picture_panel(
         ui.centered_and_justified(|ui| {
             ui.label("no picture yet: is the chase camera on? (chase_camera:=true)");
         });
-        return;
+        return None;
     };
     let room = ui.available_size();
     let aspect = width as f32 / height.max(1) as f32;
@@ -1103,9 +1184,148 @@ fn picture_panel(
     } else {
         egui::vec2(room.x, room.x / aspect)
     };
-    ui.centered_and_justified(|ui| {
-        ui.image(egui::load::SizedTexture::new(picture_id, size));
+    let shown = egui::Rect::from_center_size(ui.available_rect_before_wrap().center(), size);
+    ui.put(
+        shown,
+        egui::Image::new(egui::load::SizedTexture::new(picture_id, size)),
+    );
+    Some(shown)
+}
+
+/// The wireframes over the picture `shown`, each with its words above it.
+fn paint_spots(
+    painter: &egui::Painter,
+    shown: egui::Rect,
+    spots: &[Spot],
+    place: impl Fn([f64; 3]) -> Option<[f32; 2]>,
+) {
+    let at = |p: [f64; 3]| {
+        let [x, y] = place(p)?;
+        Some(shown.min + egui::vec2(x * shown.width(), y * shown.height()))
+    };
+    for spot in spots {
+        let colour = rgba_colour(spot.colour);
+        // A thing with no name is thinner: there, but nothing to say about it.
+        let width = if spot.words.is_empty() { 1.5 } else { 3.0 };
+        for [a, b] in &spot.lines {
+            if let (Some(a), Some(b)) = (at(*a), at(*b)) {
+                painter.line_segment([a, b], egui::Stroke::new(width, colour));
+            }
+        }
+        let Some(top) = at(spot.top).filter(|_| !spot.words.is_empty()) else {
+            continue;
+        };
+        let words = painter.layout_no_wrap(
+            spot.words.clone(),
+            egui::FontId::proportional(16.0),
+            egui::Color32::WHITE,
+        );
+        let plate = words.size() + egui::vec2(10.0, 4.0);
+        let plate = egui::Rect::from_min_size(top - egui::vec2(plate.x / 2.0, plate.y), plate);
+        painter.rect_filled(plate, 3.0, egui::Color32::from_black_alpha(190));
+        painter.galley(
+            plate.min + egui::vec2(5.0, 2.0),
+            words,
+            egui::Color32::WHITE,
+        );
+    }
+}
+
+/// What the car's camera sees, over THE SCENE: small in its corner, or all of it. A click
+/// swaps the two; key E also hides it. In the corner it waits for the first picture.
+fn lens_panel(
+    root: &mut egui::Ui,
+    scene: egui::Rect,
+    picture_id: egui::TextureId,
+    state: &mut UiState,
+) {
+    let now = Instant::now();
+    let lens = &state.world.lens;
+    let size = match (state.lens, lens.picture_size) {
+        (LensView::Off, _) | (LensView::Corner, None) => return,
+        (_, size) => size,
+    };
+    let [width, height] = size.unwrap_or([16, 9]);
+    let aspect = width as f32 / height.max(1) as f32;
+    let rect = if state.lens == LensView::Big {
+        scene
+    } else {
+        // The title's line above the picture, and the panel's edge round both.
+        let across = scene.width() * CORNER_SHARE;
+        let size = egui::vec2(across, (across - 16.0) / aspect + 42.0);
+        let corner = scene.max - egui::vec2(8.0, 8.0);
+        egui::Rect::from_min_max(corner - size, corner).intersect(scene)
+    };
+    let (words, fresh) = lens.words(now);
+    panel(root, rect, "lens", |ui| {
+        ui.horizontal(|ui| {
+            title(ui, "THE CAMERA");
+            let colour = match fresh {
+                crate::scene::Freshness::Live => egui::Color32::from_gray(150),
+                _ => egui::Color32::from_rgb(235, 90, 70),
+            };
+            ui.label(egui::RichText::new(words).color(colour));
+        });
+        if size.is_none() {
+            ui.centered_and_justified(|ui| {
+                ui.label("no camera picture yet: is the detector on? (perception:=true)");
+            });
+            return;
+        }
+        let room = ui.available_rect_before_wrap();
+        let fit = if room.width() / room.height() > aspect {
+            egui::vec2(room.height() * aspect, room.height())
+        } else {
+            egui::vec2(room.width(), room.width() / aspect)
+        };
+        let shown = egui::Rect::from_center_size(room.center(), fit);
+        ui.put(
+            shown,
+            egui::Image::new(egui::load::SizedTexture::new(picture_id, fit)),
+        );
+        for seen in lens.boxes_now(now) {
+            name_box(ui.painter(), shown, seen, [width, height]);
+        }
     });
+    let id = root.id().with("lens click");
+    if root.interact(rect, id, egui::Sense::click()).clicked() {
+        state.lens = state.lens.clicked();
+    }
+}
+
+/// One of the detector's boxes on the picture `shown`, its name above it: red, or grey for a
+/// guess.
+fn name_box(painter: &egui::Painter, shown: egui::Rect, seen: &SeenBox, size: [u32; 2]) {
+    let [left, top, right, bottom] = seen.shares(size);
+    let at = |x: f32, y: f32| shown.min + egui::vec2(x * shown.width(), y * shown.height());
+    let rect = egui::Rect::from_min_max(at(left, top), at(right, bottom));
+    let colour = if seen.sure() {
+        egui::Color32::from_rgb(235, 60, 50)
+    } else {
+        egui::Color32::from_gray(110)
+    };
+    painter.rect_stroke(
+        rect,
+        0.0,
+        egui::Stroke::new(2.0, colour),
+        egui::StrokeKind::Inside,
+    );
+    let words = painter.layout_no_wrap(
+        seen.words(),
+        egui::FontId::proportional(15.0),
+        egui::Color32::WHITE,
+    );
+    // Above the box, so a small one isn't under its own name; inside where there's no room.
+    let plate = words.size() + egui::vec2(8.0, 4.0);
+    let left = rect.left().min(shown.right() - plate.x).max(shown.left());
+    let top = (rect.top() - plate.y).max(shown.top());
+    let plate = egui::Rect::from_min_size(egui::pos2(left, top), plate);
+    painter.rect_filled(plate, 0.0, colour);
+    painter.galley(
+        plate.min + egui::vec2(4.0, 2.0),
+        words,
+        egui::Color32::WHITE,
+    );
 }
 
 fn console_panel(ui: &mut egui::Ui, state: &mut UiState) {
@@ -1114,6 +1334,8 @@ fn console_panel(ui: &mut egui::Ui, state: &mut UiState) {
         ui.selectable_value(&mut state.console_floor, Level::Info, "All");
         ui.selectable_value(&mut state.console_floor, Level::Warn, "Warnings");
         ui.selectable_value(&mut state.console_floor, Level::Error, "Errors");
+        ui.separator();
+        ui.toggle_value(&mut state.hearing.routine, "Routine");
     });
     egui::ScrollArea::vertical()
         .id_salt("console lines")
@@ -1124,7 +1346,7 @@ fn console_panel(ui: &mut egui::Ui, state: &mut UiState) {
                 .world
                 .console
                 .iter()
-                .filter(|(l, _)| *l >= state.console_floor)
+                .filter(|(l, line)| *l >= state.console_floor && state.hearing.shows(*l, line))
             {
                 let colour = match level {
                     Level::Info => egui::Color32::from_gray(190),
@@ -2091,6 +2313,7 @@ fn corner_panel(ui: &mut egui::Ui, state: &mut UiState) {
         ui.selectable_value(&mut state.tab, Tab::Diagnostics, "DIAGNOSTICS");
         ui.selectable_value(&mut state.tab, Tab::Car, "CAR");
         ui.separator();
+        ui.selectable_value(&mut state.tab, Tab::SeeHear, "SEE & HEAR");
         ui.selectable_value(&mut state.tab, Tab::Keys, "KEYS");
         ui.selectable_value(&mut state.tab, Tab::Algorithms, "ALGORITHMS");
     });
@@ -2110,6 +2333,7 @@ fn corner_panel(ui: &mut egui::Ui, state: &mut UiState) {
             Tab::Events => events_tab(ui, &state.world.events),
             Tab::Diagnostics => diagnostics_tab(ui, &state.world.diagnostics),
             Tab::Car => car_tab(ui, &state.world),
+            Tab::SeeHear => see_hear_tab(ui, state),
             Tab::Keys => keys_tab(ui, state),
             Tab::Algorithms => algorithms_tab(ui, state),
         });
@@ -2615,6 +2839,66 @@ fn localizer_legend(ui: &mut egui::Ui) {
     });
 }
 
+fn see_hear_tab(ui: &mut egui::Ui, state: &mut UiState) {
+    ui.label("This window only: the car keeps every sensor. Warnings always show.");
+    egui::Grid::new("see and hear")
+        .num_columns(5)
+        .striped(true)
+        .show(ui, |ui| {
+            for who in Talker::ALL {
+                ui.label(egui::RichText::new(who.title()).strong());
+                match (sees(state, who), who.draws()) {
+                    (Some(mut on), Some(_)) => {
+                        if ui.toggle_value(&mut on, "SEE").changed() {
+                            set_sees(state, who, on);
+                        }
+                    }
+                    _ => {
+                        ui.label("");
+                    }
+                }
+                ui.toggle_value(state.hearing.switch(who), "HEAR");
+                if ui.button("only").clicked() {
+                    state.hearing.only(who);
+                }
+                ui.label(egui::RichText::new(who.draws().unwrap_or_default()).weak());
+                ui.end_row();
+            }
+        });
+}
+
+/// Whether `who` is drawn: any of its layers on; `None`: it draws nothing of its own.
+fn sees(state: &UiState, who: Talker) -> Option<bool> {
+    let layers = &state.layers;
+    Some(match who {
+        Talker::Camera => state.lens != LensView::Off,
+        Talker::Lidar => layers.scan || layers.things,
+        Talker::Radar => layers.radar,
+        Talker::Lanes => layers.lanes,
+        Talker::WhereAmI => layers.localizers,
+        Talker::Driving => layers.plan || layers.ahead,
+        Talker::Safety => layers.safety,
+        Talker::System => return None,
+    })
+}
+
+/// Draws `who`, or not: the same switches as their keys.
+fn set_sees(state: &mut UiState, who: Talker, on: bool) {
+    let layers = &mut state.layers;
+    match who {
+        Talker::Camera => {
+            state.lens = if on { LensView::Corner } else { LensView::Off };
+        }
+        Talker::Lidar => (layers.scan, layers.things) = (on, on),
+        Talker::Radar => layers.radar = on,
+        Talker::Lanes => layers.lanes = on,
+        Talker::WhereAmI => layers.localizers = on,
+        Talker::Driving => (layers.plan, layers.ahead) = (on, on),
+        Talker::Safety => layers.safety = on,
+        Talker::System => {}
+    }
+}
+
 fn keys_tab(ui: &mut egui::Ui, state: &UiState) {
     let on = |value: bool| if value { "on" } else { "off" };
     let layers = state.layers;
@@ -2685,7 +2969,12 @@ fn keys_tab(ui: &mut egui::Ui, state: &UiState) {
             "the map's static cubes (blue) and stop signs (--chunks)",
             on(layers.static_map),
         ),
-        ("C", "camera", state.camera.label()),
+        (
+            "E",
+            "what the camera sees, over the scene (or click it)",
+            state.lens.label(),
+        ),
+        ("C", "3D view's camera", state.camera.label()),
         ("R", "reset the camera", ""),
     ];
     egui::Grid::new("keys")

@@ -17,6 +17,7 @@ use bevy::{
 };
 use bevy_egui::{EguiGlobalSettings, EguiPrimaryContextPass, PrimaryEguiContext};
 use debug_core::{cubes::Band, state::Localizer};
+use hud_core::picture::Picture;
 use map_core::geom::Point;
 use wgpu_types::BlendState;
 
@@ -146,6 +147,10 @@ fn rgb([r, g, b]: [u8; 3]) -> Color {
 #[derive(Resource)]
 pub struct PictureImage(pub Handle<Image>);
 
+/// What the car's camera sees (`lens`), as a Bevy image.
+#[derive(Resource)]
+pub struct CameraImage(pub Handle<Image>);
+
 fn band_colour(band: Band) -> Color {
     rgb(match band {
         Band::Ground => panels::BAND_RGB[0],
@@ -210,6 +215,7 @@ fn setup(
 
     let picture = blank_image(16, 9);
     commands.insert_resource(PictureImage(images.add(picture)));
+    commands.insert_resource(CameraImage(images.add(blank_image(16, 9))));
 
     // The world stays in ROS's axes: z up, so nothing needs converting.
     commands.spawn((
@@ -252,27 +258,39 @@ fn blank_image(width: u32, height: u32) -> Image {
     )
 }
 
-/// Everything that arrived, into the window's state. The picture goes into its image.
+/// Puts a picture into its image, made again when the size changes.
+fn fill(images: &mut Assets<Image>, handle: &Handle<Image>, picture: Picture) {
+    if let Some(mut image) = images.get_mut(handle) {
+        if image.width() != picture.width || image.height() != picture.height {
+            *image = blank_image(picture.width, picture.height);
+        }
+        image.data = Some(picture.rgba);
+    }
+}
+
+/// Everything that arrived, into the window's state. Each picture goes into its image.
 fn take_news(
     mut source: ResMut<Source>,
     mut state: ResMut<panels::UiState>,
-    handle: Res<PictureImage>,
+    scene: Res<PictureImage>,
+    camera: Res<CameraImage>,
     mut images: ResMut<Assets<Image>>,
 ) {
     source.0.frame_drawn();
     let now = Instant::now();
     for update in source.0.drain(now) {
-        if let Update::Picture(picture) = update {
-            state.world.scene.picture(now);
-            state.world.picture_size = Some([picture.width, picture.height]);
-            if let Some(mut image) = images.get_mut(&handle.0) {
-                if image.width() != picture.width || image.height() != picture.height {
-                    *image = blank_image(picture.width, picture.height);
-                }
-                image.data = Some(picture.rgba);
+        match update {
+            Update::Picture(picture) => {
+                state.world.scene.picture(now);
+                state.world.picture_size = Some([picture.width, picture.height]);
+                fill(&mut images, &scene.0, picture);
             }
-        } else {
-            state.world.apply(update, now);
+            Update::Camera(picture) => {
+                let size = [picture.width, picture.height];
+                state.world.lens.picture(size, now);
+                fill(&mut images, &camera.0, picture);
+            }
+            other => state.world.apply(other, now),
         }
     }
     // Where the car really is: the simulator's truth (the odometry runs on with the wheels

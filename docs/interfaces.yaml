@@ -1091,7 +1091,7 @@ topics:
   /perception/detections:
     type: vision_msgs/msg/Detection2DArray
     pub: [object_detector, object_detector_orin, object_detector_laptop, object_detector_all, camera_stream_front_left, camera_stream_front_right]
-    sub: [stop_sign_watcher, camera_obstacles, sensor_watchdog]
+    sub: [stop_sign_watcher, camera_obstacles, sensor_watchdog, dev_window]
     note: The object detector's boxes in pixels (RF-DETR Nano); header.frame_id names the camera, results[0].hypothesis is the label (e.g. "stop sign") and score. The detector is Rust (aav_detector; the Python one removed 17 Dec) - Core ML on a Mac, ONNX Runtime elsewhere (TensorRT, then CUDA, then the CPU on the Orin). object_detector in the sim, bench mode and pixi run detect; on the car object_detector_<machine> (car.launch.py's detector part), all on this topic. Not live in the car yet - the Orin's needs the car kit's Jetson ONNX Runtime (JetPack 7.2, Q24). With the camera stream (decided 23 Oct; docs/camera-pipeline.md) the Orin's detector reads every streamed camera's image_raw, one message per picture, boxes or none, with the picture's header (the undistorted picture's pixels, stamped with its arrival minus the stream's measured delay). So the sensor watchdog watches each streamed camera here (kind detections, by its frame_id - front_left_stream, front_right_stream; silent 1 s locks navigation and the AI slot). Where no detector reads them, camera_stream_<camera> sends an empty one per picture instead (publish_detections).
   /perception/camera/front_left/preview/compressed:
     type: sensor_msgs/msg/CompressedImage
@@ -1106,8 +1106,8 @@ topics:
   /perception/detections/image:
     type: sensor_msgs/msg/Image
     pub: [object_detector, object_detector_orin, object_detector_laptop, object_detector_all]
-    sub: []
-    note: The camera picture with the boxes drawn on, for a screen.
+    sub: [dev_window]
+    note: The camera picture with the boxes drawn on, for a screen. The developer window (pixi run ravensim) shows it over THE SCENE (key E), only when the car is on the same computer.
   /perception/stop_sign:
     type: std_msgs/msg/Bool
     pub: [stop_sign_watcher]
@@ -1532,7 +1532,7 @@ topics:
   /world/virtual/things:
     type: aav_interfaces/msg/Things
     pub: [virtual_things]
-    sub: [behaviour, mpc, hud]
+    sub: [behaviour, mpc, hud, dev_window]
     live: []  # only with virtual_things:=true
     note: "The virtual things as a list, as /world/things - frame odom, 10 Hz (empty with nothing), ids from 1,000,000. Behaviour reads it with a second, separate tracker (virtual_things:=true) and takes the stricter answer; silence over 1 s holds (WAIT, virtual silent). mpc reads it as barriers.virtual_things_topic, at most 8 circles."
   /world/virtual/markers:

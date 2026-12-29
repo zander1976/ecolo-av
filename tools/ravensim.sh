@@ -29,7 +29,10 @@ for arg in "$@"; do
   esac
 done
 
-world=$(tools/ros.sh --local ros2 param get /simulator world 2>/dev/null \
+# --no-daemon: a stuck ROS daemon made this wait for ever, with nothing said (28 Dec).
+echo "looking for the virtual car (a few seconds)..."
+world=$(tools/ros.sh --local ros2 param get --no-daemon --spin-time 3 --timeout 5 \
+  /simulator world 2>/dev/null \
   | sed -n 's/^String value is: //p' | sed 's#.*/##; s#\.sdf$##')
 if [ -z "$world" ]; then
   echo "No virtual car running on this computer (no /simulator answered)." >&2

@@ -10,6 +10,8 @@
 //! | `cubes`, `road` (PointCloud2, base_link), placed with `local_odom` at their stamp | `Cubes`, `Road` (only [`Which::All`]) |
 //! | `local_odom`, `global_odom` (Odometry) | `CarInOdom`, `CarInMap`, `Sample(EkfSpeed)` |
 //! | `picture` (Image) | `Picture`, through a newest-only slot (only [`Which::All`]) |
+//! | `camera` (Image, a slot too), `detections` (Detection2DArray) | `Camera`, `Seen` (only [`Which::All`] with a `camera` slot: never beside a real car) |
+//! | `virtual_things` (Things) | `VirtualThings` (only [`Which::All`]) |
 //! | `map`, `costmap`, `local_costmap` (OccupancyGrid) | `Map`, `Costmap`, `LocalCostmap` (only [`Which::All`]) |
 //! | `ndt_pose`, `ndt_status`, `log` (/rosout), `plan`, `road_ahead`, `things`, `route` | `NdtPose`, `Ndt`, `Log`, `Plan`, `RoadAhead`, `Things`, `Route` |
 //! | `ghost`, `keep_out` (Marker), `stop_box` (PolygonStamped), `stop_state` | `Ghost`, `KeepOut`, `StopBox`, `StopAction` |
@@ -80,6 +82,7 @@ use ros_env::rcl_interfaces::msg::Log;
 use ros_env::sensor_msgs::msg::{Image, Imu, NavSatFix, PointCloud2};
 use ros_env::std_msgs::msg::{Bool, String as StringMsg};
 use ros_env::tf2_msgs::msg::TFMessage;
+use ros_env::vision_msgs::msg::Detection2DArray;
 use ros_env::visualization_msgs::msg::Marker;
 use serde::Deserialize;
 use world_view::{
@@ -87,6 +90,7 @@ use world_view::{
     diagnostics::{DiagLevel, Status},
     events::{self, Channel},
     feed::{Level, RoadAhead, Update},
+    lens::SeenBox,
     plots::Signal,
     radar,
 };
@@ -116,6 +120,8 @@ pub struct Topics {
     pub local_odom: String,
     pub global_odom: String,
     pub picture: String,
+    pub camera: String,
+    pub detections: String,
     pub ndt_pose: String,
     pub ndt_status: String,
     pub log: String,
@@ -137,6 +143,7 @@ pub struct Topics {
     pub ahead: String,
     pub road_ahead: String,
     pub things: String,
+    pub virtual_things: String,
     pub route: String,
     pub local_costmap: String,
     pub ghost: String,
@@ -184,6 +191,9 @@ pub enum Which {
     All {
         /// The scene's newest picture: a slow window gets the newest, not a backlog.
         picture: Arc<Mutex<Option<Picture>>>,
+        /// What the camera sees, newest only, and its boxes: `None` leaves both unread
+        /// (beside a real car, whose network a picture stream would fill).
+        camera: Option<Arc<Mutex<Option<Picture>>>>,
     },
     /// `aav_web`'s `update` frame: no cubes, road, picture, grids or truth (R11).
     Wire,
@@ -379,6 +389,45 @@ fn path_points(m: &Path) -> Vec<(f64, f64)> {
         .collect()
 }
 
+/// The things in a message.
+fn things(m: &Things) -> Vec<Thing> {
+    m.things
+        .iter()
+        .map(|t| Thing {
+            id: t.id,
+            name: t.kind.clone(),
+            x: f64::from(t.x),
+            y: f64::from(t.y),
+            vx: f64::from(t.vx),
+            vy: f64::from(t.vy),
+            length: f64::from(t.length),
+            width: f64::from(t.width),
+            height: f64::from(t.height),
+            coasting: t.coasting,
+        })
+        .collect()
+}
+
+/// The detector's boxes, each by its surest name.
+fn seen(m: &Detection2DArray) -> Vec<SeenBox> {
+    m.detections
+        .iter()
+        .filter_map(|d| {
+            let best = d
+                .results
+                .iter()
+                .map(|r| &r.hypothesis)
+                .max_by(|a, b| a.score.total_cmp(&b.score))?;
+            Some(SeenBox {
+                label: best.class_id.clone(),
+                score: best.score,
+                centre: [d.bbox.center.position.x, d.bbox.center.position.y],
+                size: [d.bbox.size_x, d.bbox.size_y],
+            })
+        })
+        .collect()
+}
+
 fn stamp(t: &Time) -> Stamp {
     Stamp::new(t.sec, t.nanosec)
 }
@@ -549,7 +598,7 @@ pub fn subscribe(
             }
         },
     )?));
-    if let Which::All { picture } = which {
+    if let Which::All { picture, camera } = which {
         kept.push(Box::new(node.create_subscription(
             topics.cubes.as_str().qos(q(Class::Newest)),
             {
@@ -574,22 +623,37 @@ pub fn subscribe(
                 }
             },
         )?));
-        kept.push(Box::new(node.create_subscription(
-            topics.picture.as_str().qos(q(Class::Sensor)),
-            {
-                let (sink, picture) = (Arc::clone(sink), Arc::clone(picture));
-                move |m: Box<Image>| match Picture::from_image(
-                    &m.encoding,
-                    m.width,
-                    m.height,
-                    m.step,
-                    &m.data,
-                ) {
-                    Ok(p) => *picture.lock().unwrap_or_else(PoisonError::into_inner) = Some(p),
-                    Err(e) => sink(Update::Log(Level::Warn, format!("the picture: {e}"))),
-                }
-            },
-        )?));
+        for (topic, what, slot) in [
+            (&topics.picture, "the picture", Some(picture)),
+            (&topics.camera, "the camera", camera.as_ref()),
+        ] {
+            let Some(slot) = slot else { continue };
+            kept.push(Box::new(node.create_subscription(
+                topic.as_str().qos(q(Class::Sensor)),
+                {
+                    let (sink, slot) = (Arc::clone(sink), Arc::clone(slot));
+                    move |m: Box<Image>| match Picture::from_image(
+                        &m.encoding,
+                        m.width,
+                        m.height,
+                        m.step,
+                        &m.data,
+                    ) {
+                        Ok(p) => *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(p),
+                        Err(e) => sink(Update::Log(Level::Warn, format!("{what}: {e}"))),
+                    }
+                },
+            )?));
+        }
+        if camera.is_some() {
+            kept.push(Box::new(node.create_subscription(
+                topics.detections.as_str().qos(q(Class::Newest)),
+                {
+                    let sink = Arc::clone(sink);
+                    move |m: Detection2DArray| sink(Update::Seen(seen(&m)))
+                },
+            )?));
+        }
         // The map is latched; our global costmap is sent again each second, volatile: a
         // latched reader never heard it (20 Dec: RUN ALL's lot showed no fence). A volatile
         // reader hears a latched sender too.
@@ -717,26 +781,15 @@ pub fn subscribe(
     let s = Arc::clone(sink);
     kept.push(Box::new(node.create_subscription(
         topics.things.as_str().qos(q(Class::Newest)),
-        move |m: Things| {
-            let things = m
-                .things
-                .iter()
-                .map(|t| Thing {
-                    id: t.id,
-                    name: t.kind.clone(),
-                    x: f64::from(t.x),
-                    y: f64::from(t.y),
-                    vx: f64::from(t.vx),
-                    vy: f64::from(t.vy),
-                    length: f64::from(t.length),
-                    width: f64::from(t.width),
-                    height: f64::from(t.height),
-                    coasting: t.coasting,
-                })
-                .collect();
-            s(Update::Things(things));
-        },
+        move |m: Things| s(Update::Things(things(&m))),
     )?));
+    if all {
+        let s = Arc::clone(sink);
+        kept.push(Box::new(node.create_subscription(
+            topics.virtual_things.as_str().qos(q(Class::Newest)),
+            move |m: Things| s(Update::VirtualThings(things(&m))),
+        )?));
+    }
     for (topic, class, wrap) in [
         (
             &topics.ghost,

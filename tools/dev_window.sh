@@ -40,7 +40,9 @@ running_world() {
     echo "$AAV_WORLD"
     return
   fi
-  tools/ros.sh --local ros2 param get /simulator world 2>/dev/null \
+  # --no-daemon: a stuck ROS daemon made this wait for ever (28 Dec).
+  tools/ros.sh --local ros2 param get --no-daemon --spin-time 3 --timeout 5 \
+    /simulator world 2>/dev/null \
     | sed -n 's/^String value is: //p' | sed 's#.*/##; s#\.sdf$##' || true
 }
 

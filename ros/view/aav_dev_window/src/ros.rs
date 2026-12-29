@@ -41,6 +41,9 @@ const QUEUE: usize = 512;
 /// The word ROS uses to keep discovery on this computer.
 const LOCALHOST: &str = "LOCALHOST";
 
+/// A picture's newest-only place, filled by the ROS thread and emptied by the window.
+type Slot = Arc<Mutex<Option<Picture>>>;
+
 /// The two commands, which exist only in developer mode.
 struct Commands {
     goal: Publisher<PoseStamped>,
@@ -54,7 +57,9 @@ struct Commands {
 pub struct RosFeed {
     updates: Mutex<Receiver<Update>>,
     /// Newest-only: a slow window gets the newest picture, not a backlog.
-    picture: Arc<Mutex<Option<Picture>>>,
+    picture: Slot,
+    /// What the car's camera sees, the same way.
+    camera: Slot,
     commands: Option<Commands>,
     /// How many frames have reached the screen, for the heartbeat.
     drawn: Arc<AtomicU64>,
@@ -69,8 +74,10 @@ impl RosFeed {
             std::env::var("ROS_AUTOMATIC_DISCOVERY_RANGE").is_ok_and(|range| range == LOCALHOST);
         let (ready_tx, ready_rx) = mpsc::channel();
         let (tx, updates) = mpsc::sync_channel(QUEUE);
-        let picture = Arc::new(Mutex::new(None));
-        let shared = Arc::clone(&picture);
+        let (picture, camera) = (Slot::default(), Slot::default());
+        // The camera only from a car on this computer: beside a real one, its pictures
+        // (7 MB a second) would fill the car's network.
+        let shared = (Arc::clone(&picture), local.then(|| Arc::clone(&camera)));
         let drawn = Arc::new(AtomicU64::new(0));
         let frames = Arc::clone(&drawn);
         thread::Builder::new()
@@ -89,6 +96,7 @@ impl RosFeed {
         Ok(Self {
             updates: Mutex::new(updates),
             picture,
+            camera,
             commands,
             drawn,
             estop: Mutex::new(EstopButton::default()),
@@ -114,12 +122,9 @@ impl Feed for RosFeed {
             .unwrap_or_else(PoisonError::into_inner)
             .try_iter()
             .collect();
-        let picture = self
-            .picture
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        updates.extend(picture.map(Update::Picture));
+        let newest = |slot: &Slot| slot.lock().unwrap_or_else(PoisonError::into_inner).take();
+        updates.extend(newest(&self.picture).map(Update::Picture));
+        updates.extend(newest(&self.camera).map(Update::Camera));
         updates
     }
 
@@ -223,7 +228,7 @@ type Ready = Result<Option<Commands>, String>;
 fn spin(
     developer: bool,
     tx: SyncSender<Update>,
-    picture: Arc<Mutex<Option<Picture>>>,
+    (picture, camera): (Slot, Option<Slot>),
     frames: Arc<AtomicU64>,
     ready: mpsc::Sender<Ready>,
 ) -> Result<(), RclrsError> {
@@ -244,7 +249,8 @@ fn spin(
         let tx = tx.clone();
         Arc::new(move |update| send(&tx, update))
     };
-    let _kept = feed_ros::subscribe(&node, &topics, Rules::Own, &Which::All { picture }, &sink)?;
+    let which = Which::All { picture, camera };
+    let _kept = feed_ros::subscribe(&node, &topics, Rules::Own, &which, &sink)?;
 
     let commands = if developer {
         let estop_qos = QoSProfile::topics_default().reliable().keep_last(10);

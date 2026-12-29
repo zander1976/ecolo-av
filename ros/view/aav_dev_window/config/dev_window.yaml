@@ -5,6 +5,8 @@ road: /perception/voxels/ground                  # PointCloud2, base_link: the r
 local_odom: /localization/odom/local             # Odometry, odom: places the cubes
 global_odom: /localization/odom/global           # Odometry, map: the car on the map
 picture: /vehicle/sim/chase_camera/image_raw  # Image: the scene
+camera: /perception/detections/image             # Image: what the camera sees, boxes drawn on; only when the car is on this computer
+detections: /perception/detections               # Detection2DArray: the boxes' names, as camera
 ndt_pose: /localization/ndt/pose                 # PoseWithCovarianceStamped, map: NDT's answer
 ndt_status: /localization/ndt/status             # DiagnosticStatus: its fit and numbers
 log: /rosout                                     # rcl_interfaces Log: the console
@@ -27,6 +29,7 @@ road_ahead: /world/road_ahead                    # RoadAhead, map: the road ahea
 ahead: /ego/ahead                                # DiagnosticStatus: the gap, the stop, the room
 route: /drivers/nav/route/path                   # Path, map, latched: the street route (street_router)
 things: /world/things                            # Things, odom: the things near the car, named by the camera (aav_things)
+virtual_things: /world/virtual/things          # Things, odom: the shared world's things (virtual_things:=true)
 local_costmap: /drivers/nav/costmap/local        # OccupancyGrid, odom: the window rolling with the car
 ghost: /safety/ghost/marker                      # Marker, map: the ghost (aav_ghost), DELETE when it goes
 keep_out: /drivers/nav/track/barrier_watch/keep_out   # Marker, map, latched: the barrier's keep-out circle (pixi run barrier-watch, research)

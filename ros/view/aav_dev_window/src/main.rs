@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! dev_window [--live] [--developer] [--ndt-map FILE] [--click-goal X,Y] [--cubes N] [--all-layers]
-//!            [--map-whole] [--map 2d|2.5d] [--map-up north|car] [--page sensors|where|sees|plan|plots|events|diagnostics|car] [--seconds S] [--screenshot FILE]
+//!            [--map-whole] [--map 2d|2.5d] [--map-up north|car] [--page sensors|where|sees|plan|plots|events|diagnostics|car|hear] [--seconds S] [--screenshot FILE]
 //! ```
 //!
 //! Without `--live`: pretend data, with no ROS. `--live` (the `ros` feature) is the node
@@ -42,7 +42,7 @@ use world_view::{
 const USAGE: &str = "usage: dev_window [--live] [--developer] [--ndt-map FILE] \
                      [--click-goal X,Y] [--cubes N] \
                      [--all-layers] [--map-whole] [--map 2d|2.5d] [--map-up north|car] [--map-only] [--map-span M] [--title WORDS] [--position X,Y] \
-                     [--page sensors|where|sees|plan|plots|events|diagnostics|car] [--seconds S] [--screenshot FILE] [--screenshot-every S]";
+                     [--page sensors|where|sees|plan|plots|events|diagnostics|car|hear] [--seconds S] [--screenshot FILE] [--screenshot-every S]";
 /// One NDT map cube's edge on screen, metres: at 1 m a kerb looked as big as a building.
 const NDT_CELL: f64 = 0.5;
 /// What this run was asked for.
@@ -73,7 +73,7 @@ struct Options {
     /// Where the window opens on the screen, in pixels from its top left.
     position: Option<[i32; 2]>,
     /// The corner's tab at the start: a page (sensors, where, sees, plan; wrap-up step 4),
-    /// or plots, events, diagnostics, car (28 Nov).
+    /// or plots, events, diagnostics, car (28 Nov), hear (28 Dec).
     page: Option<panels::Tab>,
 }
 
@@ -159,7 +159,7 @@ impl Options {
                 "--page" => {
                     let word = value()?;
                     options.page = Some(panels::Tab::from_word(&word).ok_or(format!(
-                        "--page {word}: sensors, where, sees, plan, plots, events, diagnostics or car"
+                        "--page {word}: sensors, where, sees, plan, plots, events, diagnostics, car or hear"
                     ))?);
                 }
                 other => return Err(format!("unknown option {other}")),

@@ -909,8 +909,13 @@ def launch_setup(context):
     if (real_lidar or real_camera) and raw('faults').strip() == setups.CHOSEN:
         # The set-up's faults:=true (setup:=car) takes the place the real sensors need.
         flag['faults'] = False
-    # A real camera is there to name what the lidar sees.
-    things_names = 'true' if real_camera and flag['things'] else arg('things_names')
+    # A real camera names what a real lidar sees. One real and one virtual look at two
+    # worlds: a real person's name would land on a virtual post (28 Dec), so no names.
+    things_names = arg('things_names')
+    if real_camera != real_lidar:
+        things_names = 'false'
+    elif real_camera and flag['things']:
+        things_names = 'true'
     # The one voxel map feeds the local costmap wherever the lidar is drawn (the default
     # since 15 Dec); voxel_map:=false is the scan's, the baseline in docs/trials.md.
     flag['voxel_map'] = voxel_map_on(arg('voxel_map'), lidar)
@@ -1324,7 +1329,7 @@ def launch_setup(context):
         else:
             names = flag['things'] and things_names.lower() == 'true'
             actions.append(include(context, 'aav_detector', 'detector.launch.py',
-                                   labels=detector_labels(context, names
+                                   labels=detector_labels(context, names or real_camera
                                                           or flag['camera_obstacles']),
                                    use_sim_time='true',
                                    # Named things (14 Dec): the weak vehicle boxes too, for

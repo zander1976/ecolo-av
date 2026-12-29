@@ -28,8 +28,8 @@ use nav_core::{body::Body, marker::Outline, zone::ZoneAction};
 use serde::Deserialize;
 
 use crate::{
-    car_frames::StaticTransform, diagnostics::Status, events::Channel, plots::Signal,
-    radar::Cluster,
+    car_frames::StaticTransform, diagnostics::Status, events::Channel, lens::SeenBox,
+    plots::Signal, radar::Cluster,
 };
 
 /// A topic older than this counts as silent, as the HUD's own limit.
@@ -58,8 +58,8 @@ impl Level {
 /// One piece of news.
 ///
 /// With `wire`, serde reads and writes it (`aav_web`'s `update` frame, the screens in the
-/// browser, step 4), but for six variants left off the wire (R11): the cubes and the road
-/// (the `voxels` and `lidar` frames carry them), the picture (the `camera` frame), and the
+/// browser, step 4), but for nine variants left off the wire (R11): the cubes and the road
+/// (the `voxels` and `lidar` frames carry them), the virtual things, the scene, the camera and its boxes (the `camera` frame), and the
 /// three grids (`/map`, the costmaps: the map's chunks stream over HTTP instead).
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "wire", derive(serde::Serialize, serde::Deserialize))]
@@ -74,6 +74,12 @@ pub enum Update {
     CarInMap(Pose),
     #[cfg_attr(feature = "wire", serde(skip))]
     Picture(Picture),
+    /// What the car's camera sees, the detector's boxes drawn on (`lens`).
+    #[cfg_attr(feature = "wire", serde(skip))]
+    Camera(Picture),
+    /// The detector's boxes for one picture, with their names (`lens`).
+    #[cfg_attr(feature = "wire", serde(skip))]
+    Seen(Vec<SeenBox>),
     Ndt(NdtStatus),
     NdtPose(Pose),
     Log(Level, String),
@@ -101,6 +107,9 @@ pub enum Update {
     /// The things near the car (`/world/things`, odom), named by the camera
     /// (`hud_core::things`: kind, words, colour).
     Things(Vec<Thing>),
+    /// The shared world's things (`/world/virtual/things`, odom), for the scene (`spot`).
+    #[cfg_attr(feature = "wire", serde(skip))]
+    VirtualThings(Vec<Thing>),
     /// The street route (`/drivers/nav/route/path`, map): the zoomed-out level's line.
     Route(Vec<Point>),
     /// The local costmap (`/drivers/nav/costmap/local`): a window rolling with the car, odom.
@@ -635,7 +644,7 @@ mod tests {
     /// and comes back the same; the cubes, the picture and the grids never do.
     #[cfg(feature = "wire")]
     #[test]
-    fn updates_cross_the_wire_but_the_heavy_six() {
+    fn updates_cross_the_wire_but_the_heavy_nine() {
         let sent = vec![
             Update::Gate("OPEN".into()),
             Update::Log(Level::Warn, "[ndt] lost".into()),
@@ -683,6 +692,7 @@ mod tests {
             Update::Map(grid.clone()),
             Update::Costmap(grid.clone()),
             Update::LocalCostmap(grid),
+            Update::Seen(Vec::new()),
         ] {
             assert!(serde_json::to_string(&heavy).is_err(), "{heavy:?}");
         }
