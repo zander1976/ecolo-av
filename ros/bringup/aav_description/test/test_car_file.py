@@ -538,8 +538,8 @@ def test_the_cameras_slot_gives_sim_cameras_their_rates_and_mount_errors():
     assert car_file.component_summary(car['slots']['cameras']['component']) == \
         'cameras, 10 Hz, mount error front_left'
     off = car_file.parse(car_file_text().replace(
-        "    part: sim\n    allowed: [sim, 'off']\n    switch: cameras",
-        "    part: 'off'\n    allowed: [sim, 'off']\n    switch: cameras"))
+        "    part: sim\n    allowed: [sim, real, 'off']     # real:",
+        "    part: 'off'\n    allowed: [sim, real, 'off']     # real:"))
     assert car_file.camera_args(off) == []
     for bad in ({'rate': 500}, {'noise': {}}, {'mount_error': {'roof': {}}},
                 {'mount_error': {'rear': {'xyz': [0, 0, 2]}}}):

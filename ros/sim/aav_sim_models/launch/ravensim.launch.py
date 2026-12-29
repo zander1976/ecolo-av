@@ -162,6 +162,11 @@ def flag(context, name):
     return LaunchConfiguration(name).perform(context).lower() == 'true'
 
 
+def is_real(context, name):
+    """Return whether a sensor's switch asks for the real one (lidar:=real)."""
+    return LaunchConfiguration(name).perform(context).strip().lower() == 'real'
+
+
 def spine_in_the_loop(context, v, sim_time):
     """spine_bridge and spine_sim: the car's CAN path, and the spine's own logic."""
     spine_share = FindPackageShare('aav_spine_py').perform(context)
@@ -409,14 +414,22 @@ def launch_setup(context):
     # none at all, so a computer with no GPU runs Ravensim (M2).
     # cameras:=chase: the chase camera alone (the car's own cameras off).
     chase_only = LaunchConfiguration('cameras').perform(context).lower() == 'chase'
-    cameras = sensors and (flag(context, 'cameras') or chase_only)
+    # cameras:=real, lidar:=real: Ravensim's own still run, but through real_camera and
+    # real_lidar (part_real_sensors.launch.py, sim.launch.py), which add the real ones.
+    real_camera = is_real(context, 'cameras')
+    real_lidar = is_real(context, 'lidar')
+    if (real_camera or real_lidar) and (flag(context, 'faults')
+                                        or flag(context, 'stands_twin')):
+        raise ValueError('lidar:=real and cameras:=real: not with faults:=true or '
+                         'stands_twin:=true (each takes the same place)')
+    cameras = sensors and (flag(context, 'cameras') or chase_only or real_camera)
     lockstep = cameras and worlds.camera_lockstep(
         LaunchConfiguration('camera_lockstep').perform(context), os.environ)
     looks = worlds.graphics(LaunchConfiguration('graphics').perform(context))
     time_of_year = worlds.season(LaunchConfiguration('season').perform(context))
     sun = worlds.sun_time(LaunchConfiguration('sun_time').perform(context))
     # The lidar only where the world renders it: elsewhere it would publish nothing.
-    lidar = sensors and flag(context, 'lidar')
+    lidar = sensors and (flag(context, 'lidar') or real_lidar)
     chase = cameras and (chase_only or flag(context, 'chase_camera'))
     radar = sensors and flag(context, 'radar')
     relay = cameras and not chase_only and flag(context, 'faults')
@@ -448,8 +461,8 @@ def launch_setup(context):
     sim_time = {'use_sim_time': True}
     noise, imu_model, camera_slot = sensor_components(context)
     actions = [
-        simulator_node(context, share, world, car, lidar, radar, lockstep, lidar_relay,
-                       stands, noise),
+        simulator_node(context, share, world, car, lidar, radar, lockstep,
+                       lidar_relay or real_lidar, stands, noise),
         IncludeLaunchDescription(
             os.path.join(FindPackageShare('aav_description').perform(context), 'launch',
                          'description.launch.py'),
@@ -505,8 +518,8 @@ def launch_setup(context):
     if cameras:
         # The pictures straight onto the camera topics (the radar's rays are the
         # simulator's own).
-        actions.append(cameras_process(share, world, chase, relay, looks, time_of_year,
-                                       sun, camera_slot,
+        actions.append(cameras_process(share, world, chase, relay or real_camera, looks,
+                                       time_of_year, sun, camera_slot,
                                        sprung=bool(body_springs(context, stands)),
                                        only_chase=chase_only))
     if chase:

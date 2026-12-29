@@ -17,7 +17,7 @@ SIM_ONLY_PREFIXES = ('/vehicle/sim/', '/control/sim/')
 SIM_READERS = {'sim_adapter', 'sim_gps', 'spine_sim', 'chase_jpeg', 'debug_hud',
                'dev_window', 'hw_panel', 'spine_bridge', 'legacy_uart_bridge',
                'sim_cameras', 'simulator', 'sim_imu', 'sim_radar', 'sim_camera_relay',
-               'sim_lidar_relay',
+               'sim_lidar_relay', 'real_lidar', 'real_camera',
                # the Orin's web page: it only shows (aav_web, no publisher), as hw_panel.
                'web',
                # its views (aav_web --views): only shows the other virtual cars' bodies

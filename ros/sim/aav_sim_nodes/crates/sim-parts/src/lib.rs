@@ -13,6 +13,7 @@
 //! | [`sources`] | what `/system/source` announces | `sources.py` |
 //! | [`car`] | `sim_adapter`'s car: the actuator model (`Actuators`, `Ideal`), the overrides, free wheels, the wheels, the odometry's covariance | `sim_adapter.py`, `jacks.py`, `wheels.py`, `actuator_overrides.py`, `car_model.py`'s `Actuators` |
 //! | [`odometry`] | the real car's wheel odometry: the front wheels, no sign, no turn rate | new (26 Dec) |
+//! | [`real`] | a real lidar and camera on a virtual car: the box in front, what it hides, the picture through the car's lens | new (28 Dec) |
 //! | [`battery`] | the bench's battery: a steady drain | `aav_bench/models.py` `battery_voltage` |
 //!
 //! Units: m, m/s, rad, s.
@@ -25,6 +26,7 @@ pub mod gps;
 pub mod imu;
 pub mod odometry;
 pub mod radar;
+pub mod real;
 pub mod sources;
 
 pub use adaptive_brake;

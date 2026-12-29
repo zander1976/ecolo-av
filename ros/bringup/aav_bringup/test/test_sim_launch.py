@@ -726,6 +726,24 @@ def test_faults_route_the_lidar_through_its_relay():
     assert 'sim_lidar_relay' not in names(no_lidar)
 
 
+def test_real_sensors_go_through_their_own_nodes():
+    # 28 Dec: Ravensim's lidar and front left picture are moved aside; nothing else changes.
+    actions = started(RAVENSIM, world='road', lidar='real', cameras='real')
+    assert remaps(node(actions, 'simulator')) == [('/sensors/lidar/points',
+                                                   '/vehicle/sim/lidar/points')]
+    assert parameters(node(actions, 'sim_adapter'))['lidar'] is True
+    assert ('front_left=/vehicle/sim/camera/front_left/image_raw'
+            in ' '.join(cameras_command(actions)))
+    assert not {'sim_lidar_relay', 'sim_camera_relay'} & names(actions)
+    with pytest.raises(ValueError, match='faults'):
+        started(RAVENSIM, world='road', lidar='real', faults='true')
+
+
+def test_the_real_sensors_arguments_are_the_same_in_both_files():
+    part = load('aav_sim_models', 'part_real_sensors.launch.py')
+    assert SIM.REAL_SENSORS == {k: v for k, (v, _) in part.ARGUMENTS.items()}
+
+
 def test_ravensim_obstacle_and_start_pose():
     actions = started(RAVENSIM, world='road', obstacle='true', start_y='0.3', start_yaw='0.1')
     sim = parameters(node(actions, 'simulator'))

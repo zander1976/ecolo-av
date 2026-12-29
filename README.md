@@ -256,6 +256,8 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | `actuator-test` | the actuator tests, on stands and in a lot: `actuator-test --list`. The preflight on stands, every sensor checked: `actuator-test preflight --stands` |
 | `check` | the running graph against the contract: `check virtual` beside `virtualcar` (or `turtle`, `sim`, `road`, `spine`, `car`, `replay`, `bench`) |
 | `drop-in` | is what's running a true drop-in? Each stream's rate and frame against the contract; only listens |
+| `real-sensors` | a real lidar and camera on a virtual car: stand in front of them and it stops ([how](docs/real-sensors.md)); `real_lidar_height:=1.0`, `real_camera:=0` |
+| `real-sensors-check` | the same without the sensors: a pretend Velodyne and a picture (`--person`, `--sign`) |
 | `sim-check` | starts the road world headless and tests the whole graph in it, on our own stack (2 min); `--stack best` for the champions; with no GPU, `tools/software_gl.sh` in front |
 | `bench-check` | starts bench mode and tests the whole graph: contract, drive, e-stops (2 min) |
 | `measure` | `measure controllers`: the path followers on the same routes; `measure timing`: are messages on time?; `measure stream`: the camera stream end to end; `measure atob <bag>`: scores an A-to-B run; `measure bandwidth`: every topic's MB/s; `measure onnx`: every ONNX model on the CPU and Core ML, PASS/WARN/FAIL (`--json`) |

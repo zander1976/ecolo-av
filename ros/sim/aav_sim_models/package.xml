@@ -20,6 +20,9 @@
   <exec_depend>aav_simulator</exec_depend>
   <!-- The sensor nodes, in Rust since 17 Dec. -->
   <exec_depend>aav_sim_nodes</exec_depend>
+  <!-- lidar:=real, cameras:=real: the stock drivers (part_real_sensors.launch.py) -->
+  <exec_depend>aav_sensors</exec_depend>
+  <exec_depend>image_publisher</exec_depend>
   <!-- vehicle.launch.py world_peer:=true: a robot or drone on the world domain -->
   <exec_depend>aav_peer</exec_depend>
   <!-- vehicle.launch.py: a robot's TF tree from its URDF (0.8) -->

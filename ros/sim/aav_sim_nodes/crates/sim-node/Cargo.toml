@@ -34,6 +34,14 @@ path = "src/bin/sim_lidar_relay.rs"
 name = "sim_radar"
 path = "src/bin/sim_radar.rs"
 
+[[bin]]
+name = "real_camera"
+path = "src/bin/real_camera.rs"
+
+[[bin]]
+name = "real_lidar"
+path = "src/bin/real_lidar.rs"
+
 [dependencies]
 anyhow = "1"
 # A PointCloud2's bytes read by field name (aav_description's, shared by every Rust reader).
@@ -47,6 +55,8 @@ rclrs = "0.8"
 ros-env = "0.3"
 # watch:=true: the node watching itself (0.9; docs/designs/2026-12-21_watching-ros.md).
 watch-rclrs = { path = "../../../../bringup/aav_watch/crates/watch-rclrs" }
+# The simulator's cloud layout and the lidar's mount (real_lidar).
+sim-core = { path = "../../../aav_simulator/crates/sim-core" }
 sim-parts = { path = "../sim-parts" }
 
 [lints]

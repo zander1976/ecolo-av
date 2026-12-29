@@ -19,6 +19,7 @@ these nodes.
 |---|---|---|
 | `mock_battery` | `aav_bench` `sensors.py` | 17 Dec |
 | `sim_radar`, `sim_lidar_relay`, `sim_camera_relay`, `sim_gps`, `sim_imu` | `aav_sim_models` `sim_*.py` | 17 Dec |
+| `real_lidar`, `real_camera` | new | 28 Dec |
 | `sim_adapter` | `aav_sim_models` `sim_adapter.py`, `jacks.py`, `wheels.py`, `actuator_overrides.py` | 17 Dec |
 
 ```text
@@ -83,6 +84,11 @@ Each binary's doc comment lists all it subscribes, publishes and takes; in short
 | `sim_radar` | `vehicle/sim/radar/points` (best effort), `vehicle/sim/odom` | `sensors/radar/points` (best effort, `radar_link`: x, y, z, intensity, velocity) | `radar_range`, `fault.radar` |
 | `sim_lidar_relay` | `vehicle/sim/lidar/points` | `sensors/lidar/points`, as it came | `fault.lidar` |
 | `sim_camera_relay` | `vehicle/sim/camera/front_left/image_raw` (reliable, last 1) | `sensors/camera/front_left/image_raw` | `fault.camera` |
+| `real_lidar` (`lidar:=real`) | `vehicle/sim/lidar/points`, `vehicle/sim/real/lidar/points` (reliable, last 1) | `sensors/lidar/points`: Ravensim's scan with what stands in front of the real lidar, less what that hides | `lidar_xyz`, `lidar_rpy`, `height`, `from`, `to`, `width`, `max_age` |
+| `real_camera` (`cameras:=real`) | `vehicle/sim/camera/front_left/image_raw`, `vehicle/sim/real/camera/front_left/image_raw`, `sensors/camera/front_left/camera_info` | `sensors/camera/front_left/image_raw`: the real picture through the virtual lens | `view`, `max_age` |
+
+The real sensors ([how](../../../docs/real-sensors.md)) take Ravensim's stamps, and send
+nothing once the real one is silent for `max_age`: the watchdog then stops the car.
 
 `source` is sim or stands (`aav_stands` runs `sim_imu` and `sim_gps` on the real car on
 its stands). The noise is seeded (`seed`): `sim-core`'s SplitMix64 and Box-Muller, not

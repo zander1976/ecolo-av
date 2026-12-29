@@ -12,7 +12,8 @@ if(NOT CARGO)
 endif()
 
 # The nodes, one binary each (crates/sim-nodes/src/bin).
-set(NODES mock_battery sim_adapter sim_camera_relay sim_gps sim_imu sim_lidar_relay sim_radar)
+set(NODES mock_battery real_camera real_lidar sim_adapter sim_camera_relay sim_gps sim_imu
+  sim_lidar_relay sim_radar)
 set(BIN_ARGS)
 set(BIN_FILES)
 foreach(node ${NODES})

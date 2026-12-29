@@ -74,7 +74,8 @@ slots:
   # and where it really sits (mount_error, unknown to the stack).
   lidar:
     part: sim                      # Ravensim's roof lidar; off: none (lidar:=false)
-    allowed: [sim, 'off']
+    # real: a real lidar on this computer too (part_real_sensors.launch.py)
+    allowed: [sim, real, 'off']
     switch: lidar
     values: {sim: 'true', 'off': 'false'}
     topics: [/sensors/lidar/points]
@@ -115,7 +116,7 @@ slots:
   # unknown to the stack: its frame and camera_info stay vehicle.yaml's). off: no cameras.
   cameras:
     part: sim
-    allowed: [sim, 'off']
+    allowed: [sim, real, 'off']     # real: a real camera as the front left one
     switch: cameras
     values: {sim: 'true', 'off': 'false'}
     topics: [/sensors/camera/front_left/image_raw, /sensors/camera/front_right/image_raw,

@@ -921,6 +921,7 @@ dependencies = [
  "ctrlc",
  "rclrs",
  "ros-env",
+ "sim-core",
  "sim-parts",
  "watch-rclrs",
 ]

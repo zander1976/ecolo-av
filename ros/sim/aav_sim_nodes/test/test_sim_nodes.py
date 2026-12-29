@@ -21,8 +21,8 @@ try:
     from rclpy.qos import (DurabilityPolicy, qos_profile_sensor_data, QoSProfile,
                            ReliabilityPolicy)
     from nav_msgs.msg import Odometry
-    from sensor_msgs.msg import BatteryState, Imu, NavSatFix, NavSatStatus, PointCloud2
-    from sensor_msgs.msg import PointField
+    from sensor_msgs.msg import (BatteryState, CameraInfo, Image, Imu, NavSatFix, NavSatStatus,
+                                 PointCloud2, PointField)
     from sensor_msgs_py import point_cloud2
     from std_msgs.msg import Header
     from geometry_msgs.msg import TwistWithCovarianceStamped
@@ -357,3 +357,69 @@ def test_sim_adapter_refuses_two_backends():
         node.proc.wait(10)
         assert node.proc.returncode not in (0, None)
         assert 'pick one' in node.stop()
+
+
+def cloud_of(points, frame='lidar_link', stamp=0):
+    header = Header(frame_id=frame)
+    header.stamp.sec = stamp
+    fields = [PointField(name=n, offset=4 * i, datatype=PointField.FLOAT32, count=1)
+              for i, n in enumerate(('x', 'y', 'z', 'intensity'))]
+    return point_cloud2.create_cloud(header, fields, [(*p, 1.0) for p in points])
+
+
+def test_real_lidar_adds_what_stands_in_front_and_stops_when_silent(ros):
+    clouds = []
+    subs = [ros.create_subscription(PointCloud2, '/sensors/lidar/points', clouds.append, 10)]
+    sim = ros.create_publisher(PointCloud2, '/vehicle/sim/lidar/points', 10)
+    real = ros.create_publisher(PointCloud2, '/vehicle/sim/real/lidar/points', 1)
+    wall_ahead, wall_beside = (20.0, 0.0, 0.0), (0.0, 20.0, 0.0)
+    person, room_wall = (3.0, 0.0, 0.0), (8.0, 0.0, 0.0)
+    scan = cloud_of([wall_ahead, wall_beside, (math.inf, 0.0, 0.0)], stamp=77)
+    with Running('real_lidar', height=1.5, lidar_xyz='[0.5,0.0,1.5]', max_age=0.5):
+        # The real one hasn't spoken: nothing goes on, so the watchdog holds the car.
+        assert not spin_until(ros, lambda: clouds, 2.0, lambda: sim.publish(scan))
+
+        def both():
+            real.publish(cloud_of([person, room_wall]))
+            sim.publish(scan)
+        assert spin_until(ros, lambda: clouds, 10.0, both), 'no cloud'
+        got = clouds[-1]
+        assert got.header.stamp.sec == 77 and got.header.frame_id == 'lidar_link'
+        points = {tuple(round(float(v), 2) for v in p) for p in
+                  point_cloud2.read_points(got, field_names=('x', 'y', 'z')).tolist()}
+        # The person, and the wall beside; the wall behind the person is hidden.
+        assert points == {person, wall_beside}
+        # Unplugged: silence again.
+        spin_until(ros, lambda: False, 0.8)
+        clouds.clear()
+        assert not spin_until(ros, lambda: clouds, 1.5, lambda: sim.publish(scan))
+    for sub in subs:
+        ros.destroy_subscription(sub)
+
+
+def test_real_camera_takes_the_virtual_ones_stamp_and_size(ros):
+    pictures = []
+    sub = ros.create_subscription(Image, '/sensors/camera/front_left/image_raw',
+                                  pictures.append, 1)
+    sim = ros.create_publisher(Image, '/vehicle/sim/camera/front_left/image_raw', 1)
+    real = ros.create_publisher(Image, '/vehicle/sim/real/camera/front_left/image_raw', 1)
+    info = ros.create_publisher(CameraInfo, '/sensors/camera/front_left/camera_info', 10)
+    lens = CameraInfo(width=64, height=36)
+    lens.k = [34.3, 0.0, 32.0, 0.0, 34.3, 18.0, 0.0, 0.0, 1.0]
+    drawn = Image(width=64, height=36, step=192, encoding='rgb8', data=bytes(64 * 36 * 3))
+    drawn.header.frame_id, drawn.header.stamp.sec = 'camera_left_link', 55
+    blue = Image(width=128, height=72, step=384, encoding='bgr8',
+                 data=bytes([250, 0, 0]) * (128 * 72))
+
+    def each():
+        info.publish(lens)
+        real.publish(blue)
+        sim.publish(drawn)
+    with Running('real_camera', view=1.2):
+        assert spin_until(ros, lambda: pictures, 10.0, each), 'no picture'
+    got = pictures[-1]
+    assert (got.width, got.height, got.encoding) == (64, 36, 'rgb8')
+    assert got.header.stamp.sec == 55 and got.header.frame_id == 'camera_left_link'
+    middle = (18 * 64 + 32) * 3
+    assert list(got.data[middle:middle + 3]) == [0, 0, 250]
+    ros.destroy_subscription(sub)

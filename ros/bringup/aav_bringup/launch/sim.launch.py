@@ -132,6 +132,11 @@ bench's argument names:
                       (navigation.launch.py lidar:=true: its local costmap and
                       collision_monitor). Its earlier flakiness on a Mac came from other
                       programs competing
+  lidar:=real         a real Velodyne on this computer: what stands in a box in front of it
+                      stands in front of the virtual car (real_lidar_ip, _port, _height,
+                      real_from, real_to, real_width; part_real_sensors.launch.py)
+  cameras:=real       a real camera as the front left one (real_camera:=0, a number or a
+                      picture or video file; real_camera_view, rad); names the things
   watch_screens:=dev_window,hw_panel  commands flow only while those screens beat (they
                       send it with --developer): close one and the output mux closes, and
                       with spine:=true the spine's own state machine latches
@@ -675,6 +680,11 @@ PART_FALLBACK = {'gps_part': 'real', 'imu_part': 'sim',
                  'lidar': 'true', 'radar': 'true', 'wheels_part': 'sim',
                  # RavenBody step 9: the cameras' slot.
                  'cameras': 'true'}
+# lidar:=real, cameras:=real: their arguments (part_real_sensors.launch.py's, which says what
+# each means).
+REAL_SENSORS = {'real_lidar_ip': '192.168.1.201', 'real_lidar_port': '2368',
+                'real_lidar_height': '1.0', 'real_from': '0.8', 'real_to': '6.0',
+                'real_width': '3.0', 'real_camera': '0', 'real_camera_view': '1.2'}
 # Every switch a car file may set (car_file.check_switches).
 CAR_FILE_SWITCHES = (*STACK_FALLBACK, *setups.FALLBACK, *PART_FALLBACK)
 
@@ -870,7 +880,8 @@ def launch_setup(context):
                   'the lattice alone', flush=True)
     # The lidar and radar where the world has them; the cameras only where they're drawn.
     sensors = worlds.has_sensors(world_path)
-    cameras = worlds.has_cameras(world_path, simulator) and arg('cameras').lower() == 'true'
+    cameras = (worlds.has_cameras(world_path, simulator)
+               and arg('cameras').lower() in ('true', 'real'))
     # cameras:=chase: only the chase camera, the picture to watch; the car's own are off.
     chase_only = (worlds.has_cameras(world_path, simulator)
                   and arg('cameras').lower() == 'chase')
@@ -888,7 +899,18 @@ def launch_setup(context):
             lane_pose, pose_map = False, ''
     # Each only where the world renders it, as ravensim.launch.py decides.
     radar = sensors and arg('radar').lower() == 'true'
-    lidar = sensors and arg('lidar').lower() == 'true'
+    lidar = sensors and arg('lidar').lower() in ('true', 'real')
+    # A real sensor on this virtual car (28 Dec): through Ravensim's own, same topics.
+    real_lidar = arg('lidar').lower() == 'real'
+    real_camera = arg('cameras').lower() == 'real'
+    if (real_lidar and not lidar) or (real_camera and not cameras):
+        raise ValueError(f'lidar:=real, cameras:=real: world:={world} draws none to add to '
+                         '(use world:=road, test_lot or campus)')
+    if (real_lidar or real_camera) and raw('faults').strip() == setups.CHOSEN:
+        # The set-up's faults:=true (setup:=car) takes the place the real sensors need.
+        flag['faults'] = False
+    # A real camera is there to name what the lidar sees.
+    things_names = 'true' if real_camera and flag['things'] else arg('things_names')
     # The one voxel map feeds the local costmap wherever the lidar is drawn (the default
     # since 15 Dec); voxel_map:=false is the scan's, the baseline in docs/trials.md.
     flag['voxel_map'] = voxel_map_on(arg('voxel_map'), lidar)
@@ -959,7 +981,8 @@ def launch_setup(context):
                 esp32_sim_speed=sim_speed,
                 lidar=arg('lidar'), radar=arg('radar'), chase_camera=arg('chase_camera'),
                 wheels_part=arg('wheels_part'),
-                cameras='chase' if chase_only else str(cameras).lower(),
+                cameras=('chase' if chase_only else 'real' if real_camera
+                         else str(cameras).lower()),
                 actuator_model=arg('actuator_model'), speed_loop=speed_loop,
                 payload=arg('payload'), adaptive_brake=arg('adaptive_brake'),
                 lag_scale=arg('lag_scale'), actuators=arg('actuators'),
@@ -1049,6 +1072,10 @@ def launch_setup(context):
                                      'voxels': flag['voxels'], 'amcl': amcl, 'ndt': ndt,
                                      'ndt_ekf': ndt_ekf,
                                      'virtual_things': flag['virtual_things']}]))
+    if real_lidar or real_camera:
+        actions.append(include(context, 'aav_sim_models', 'part_real_sensors.launch.py',
+                               real_lidar_on=real_lidar, real_camera_on=real_camera,
+                               **{name: arg(name) for name in REAL_SENSORS}))
     if car_file:
         actions.append(Node(package='aav_parts', executable='car_announcer',
                             name='car_announcer',
@@ -1111,7 +1138,7 @@ def launch_setup(context):
                                things_background_chunks=os.path.abspath(
                                    arg('things_background_chunks'))
                                if arg('things_background_chunks') else '',
-                               things_names=arg('things_names'),
+                               things_names=things_names,
                                # The web page's Lab: its baked room is not things.
                                things_scene=(os.path.join(lab_dir, 'scene.yaml')
                                              if lab_dir else ''),
@@ -1295,7 +1322,7 @@ def launch_setup(context):
         if why:
             print(f'[sim.launch.py] WARNING {why}', flush=True)
         else:
-            names = flag['things'] and arg('things_names').lower() == 'true'
+            names = flag['things'] and things_names.lower() == 'true'
             actions.append(include(context, 'aav_detector', 'detector.launch.py',
                                    labels=detector_labels(context, names
                                                           or flag['camera_obstacles']),
@@ -1312,7 +1339,7 @@ def launch_setup(context):
                  executable='stop_sign_watcher', name='stop_sign_watcher',
                  parameters=[{'use_sim_time': True,
                               'lidar_distance': flag['things']
-                              and arg('things_names').lower() == 'true'}]),
+                              and things_names.lower() == 'true'}]),
         ]
     if flag['camera_obstacles']:
         actions.append(Node(package='aav_camera_obstacles', executable='camera_obstacles',
@@ -1514,6 +1541,10 @@ def generate_launch_description():
                                           '/sensors/lidar/points, read by the costmap '
                                           "(world:=road or test_lot); empty: the car file's "
                                           'lidar slot, else true'),
+        *[DeclareLaunchArgument(name, default_value=value,
+                                description='with lidar:=real or cameras:=real '
+                                            '(aav_sim_models part_real_sensors.launch.py)')
+          for name, value in REAL_SENSORS.items()],
         DeclareLaunchArgument('radar', default_value=car_files.CHOSEN,
                               description='the radar stand-in (world:=road or test_lot); '
                                           'false: the lidar alone guards the car; empty: '
