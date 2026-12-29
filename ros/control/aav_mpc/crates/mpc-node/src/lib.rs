@@ -456,6 +456,10 @@ impl Core {
 
     /// The computer only talks: a person drives.
     fn on_only_talks(&mut self, on: bool) {
+        // It may drive again: from the car as it is, not from where its talk had got to.
+        if self.only_talks.is_some() && !on {
+            self.mpc.forget();
+        }
         self.only_talks = on.then(|| self.now());
     }
 
@@ -869,13 +873,13 @@ impl Core {
             self.progress.reset();
         }
         // The computer only talks (29 Dec): a person drives, and stands as long as they like.
-        // The estimate starts from the car as measured: what was sent went nowhere.
+        // Its estimate runs on from what it says, not from the car: that is what it would
+        // do. (Started from a standing car each time, it never asked for more than a creep.)
         if self
             .only_talks
             .is_some_and(|heard| now - heard <= self.config.road_ahead_timeout)
         {
             self.progress.reset();
-            self.mpc.forget();
         }
         // Held by the behaviour: ego floors the speed whatever this sends, so the
         // estimate built from what was sent (the speed loop's integral, the throttle)
