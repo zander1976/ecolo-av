@@ -370,6 +370,12 @@ details.why code{white-space:pre-wrap}
     <p class="note">car-fit on a recording, one job at a time, at low priority: the IMU's noise (a still stretch of 30 s or more), the springs (hard stops),
     the steering's lag (steering steps). On the car only while parked (standing 10 s, nobody driving); anyone driving stops the job, and no one drives while it runs.
     Each fit goes in the recording's <code>fit/</code> folder. The car's numbers are taken only by RUN ALL's checks, never by hand.</p></div>
+  <div class="card" id="pl-copy" hidden><h2>Copy a recording to this computer <span class="st" id="cp-st">-</span></h2>
+    <table class="jobs"><thead><tr><th>Recording</th><th>Size</th><th>Files</th><th></th></tr></thead><tbody id="cp-rows"></tbody></table>
+    <div class="row"><button id="cp-again">LOOK AGAIN</button></div>
+    <p class="note">Every recording in <code>bags/</code>, newest first. DOWNLOAD saves one <code>.tar</code>: open it in your <code>bags/</code> folder, then
+    <code>pixi run play bags/NAME</code> plays it. From the car only while it is parked: a recording is gigabytes, and driving needs the WiFi.
+    A copy that is cut shows as failed in your browser: start it again.</p></div>
   <p class="note">Map a place: record it, bake it. The tests that run there are on the <b>Tests</b> tab, each open once its place is mapped.</p>
   <div id="pl-lab">
   <p id="lab-off" class="warn"></p>
@@ -1792,6 +1798,30 @@ function processNow(p, own) {
   }).join("") || `<tr><td colspan="6" class="note">No recording here yet: press ● REC on any step.</td></tr>`;
   $("pr-lines").textContent = (pr.running ? `${JOB_WORDS[pr.running[1]]} on ${pr.running[0]}, ${Math.round(pr.running[2])} s\n` : "") + pr.lines.join("\n");
 }
+// Copy a recording: asked for when ⑤ Process opens and on LOOK AGAIN, not polled.
+let copyShown = false;
+async function copyList() {
+  const st = $("cp-st");
+  st.className = "st"; st.textContent = "looking";
+  try {
+    const r = await fetch("/api/recordings", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const list = await r.json(), no = list.not_now;
+    st.textContent = no ? "not now: " + no : "ready"; st.className = "st " + (no ? "bad" : "ok");
+    const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(0.1, b / 1e6).toFixed(1) + " MB";
+    $("cp-rows").innerHTML = list.recordings.map(r => `<tr><td>${esc(r.name)}${r.complete ? "" : ` <span class="note">still recording, or cut off</span>`}</td>` +
+      `<td>${size(r.bytes)}</td><td>${r.files}</td>` +
+      `<td>${no ? "" : `<a href="/api/recordings/${encodeURIComponent(r.name)}.tar" download>DOWNLOAD</a>`}</td></tr>`).join("")
+      || `<tr><td colspan="4" class="note">No recording here yet.</td></tr>`;
+  } catch (e) { st.textContent = "no answer from the car"; st.className = "st bad"; }
+}
+$("cp-again").onclick = copyList;
+function copyNow(p, own) {
+  const show = plStep === "process" && !!p && !!own;
+  $("pl-copy").hidden = !show;
+  if (show && !copyShown) copyList();
+  copyShown = show;
+}
 // ① Map, live: the cells from above, the car in the middle.
 function mapNow(p, own) {
   $("pl-maplive").hidden = plStep !== "map" || !p;
@@ -1959,14 +1989,14 @@ function placesTab(s) {
   $("pl-off").textContent = place === "lab" || p ? "" : off;
   $("tg-hall-on").hidden = !p; $("pl-lot").hidden = !p;
   if (!p) {
-    stripNow(null, false); mapNow(null, false); watchNow(s, null); processNow(null, false);
+    stripNow(null, false); mapNow(null, false); watchNow(s, null); processNow(null, false); copyNow(null, false);
     for (const n of ["hall", "campus"]) $("pl-" + n).hidden = true;
     $("tg-hall-why").textContent = off; $("tg-lot-why").textContent = off; $("pl-job").hidden = true; $("tl-job").hidden = true;
     return;
   }
   const own = !!(s.car && s.car.own);
   document.querySelectorAll("#pl-hall button, #pl-lot button[data-pl], #pl-campus button, #tg-hall button").forEach(b => b.disabled = !own);
-  stripNow(p, own); mapNow(p, own); watchNow(s, p); processNow(p, own);
+  stripNow(p, own); mapNow(p, own); watchNow(s, p); processNow(p, own); copyNow(p, own);
   // Each page shows only its own tool's box (one tool runs at a time, from any page).
   jobBox(place === "lab" ? null : p, place, "pl-job", "pl-job-st", "pl-lines");
   $("pl-said").textContent = p.said || "";

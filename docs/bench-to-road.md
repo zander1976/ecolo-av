@@ -75,7 +75,8 @@ One address for each car. Nothing to install.
 | the 3D world, the lidar, the cubes, the map | the camera box, the capsules and the SEE & HEAR tab (`pixi run ravensim`) |
 | the camera's pictures | `car-test` and `actuator-test`: a terminal |
 | Places: map the lab and the hall, record, process | making a campus map (`pixi run map-area`) |
-| Tests: the bench, the hall, the lot, and their results | **downloading a recording** |
+| Tests: the bench, the hall, the lot, and their results | |
+| **Copy a recording to your laptop** (Places, ⑤ Process) | |
 
 **Too many commands?** Agreed. The plan is one command, then dropdowns in the browser: the design
 `docs/designs/2026-12-28_the-garage.md`. Until it is built, the commands here are the way.
@@ -93,7 +94,7 @@ One address for each car. Nothing to install.
 | See what the hardware sees | on the Orin's page, once the ESP32 has our Rust firmware with its status link on |
 | Let the steering go loose, mark its ends, run it lock to lock | on the Orin's page (Tests, Bench). The same firmware, and the hardware lead's yes |
 | Let the brake go | BRAKE OFF on the ESP32's bench page (a special build: the hardware lead's call). A **loose** brake, as the steering has: not built |
-| Get a recording onto a laptop | copy it: `rsync -a <user>@192.168.1.140:aav/bags/<name> bags/` |
+| Get a recording onto a laptop | **DOWNLOAD** on the Orin's page: Places, ⑤ Process, only while the car is parked. No terminal, no password. Not yet tried on the Orin |
 
 **Anything that moves the car goes by cable, not WiFi.** WiFi drops out, and the ESP32 brakes
 when it hears nothing for 0.1 s. The browser asks the Orin; the Orin asks the ESP32.
@@ -368,7 +369,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 
 | # | Tool | Why | Holds up | Name |
 |---|---|---|---|---|
-| T1 | **Download a recording from the Orin's page** | no terminal, no password | nothing: copy it for now | ____ |
+| T1 | ✅ **Download a recording from the Orin's page** | built 29 Dec; **try it on the Orin**: how long does 1 GB take over the WiFi? | nothing | ____ |
 | T2 | **SEE & HEAR, the camera box and the capsules, in the browser** | today only in the desktop viewer | nothing | ____ |
 | T3 | **The one cube map for everything**: where am I, and finding things | one map, less work for the Orin | B7 first | ____ |
 | T4 | **Pick the place on the page, and its maps load** | today it is typed at the start | nothing | ____ |

@@ -37,6 +37,7 @@
 //! | serves | with `--tls-cert FILE --tls-key FILE`: the same over HTTPS on `--bind`:`--tls-port` (8781; HTTP/2 by ALPN), beside the plain HTTP: browsers give WebGPU only to a secure page (`docs/designs/2026-12-05_screens-in-the-browser.md`, section 2) |
 //! | serves | with `--places REPO`: the record strip (Places as the home, step 2; [`record`]): `POST /api/places?do=rec&place=&step=`, `do=mark&text=`, `do=rec_stop`; REC starts `tools/record.sh` in its own process group, STOP is Ctrl-C to it; with `--preroll` two snapshot recorders (`tools/record.sh --preroll`) keep the last minute, asked for it on REC (`ros2 service call /web_preroll_<kind>/snapshot`); MARK publishes `/system/record/mark` (node `web_lab`) |
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
+//! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
 //! | serves | with `--lab DIR`, the Lab's checklist (`do=tick&step=..&done=..`, `do=new_session`), its ticks in `DIR/checklists/`; with `--places REPO`, `GET /api/places/fit?bag=<name>` (a recording's Allan picture, `fit/allan/allan.svg`, a plain name only) |
 //! | checks | every request's `Host`: `localhost`, this computer's name (or `<name>.local`), an IP address or a `--host NAME`, else 421 (no DNS rebinding) |
 //!
@@ -51,6 +52,7 @@ mod cars;
 #[cfg(feature = "ros")]
 mod cars_ros;
 mod contract;
+mod download;
 mod drive;
 mod health;
 #[cfg(feature = "ros")]
@@ -366,6 +368,7 @@ fn main() -> Result<()> {
     let (lab_tx, lab_inputs) = mpsc::channel();
     let (places_tx, places_inputs) = mpsc::channel();
     let estop: EstopNow = Arc::default();
+    let may_copy = download::gate();
     let links = FeedLinks {
         latest: Arc::clone(&latest),
         stop: Arc::clone(&stop),
@@ -375,6 +378,7 @@ fn main() -> Result<()> {
         places_inputs,
         cars: Arc::clone(&cars),
         estop: Arc::clone(&estop),
+        may_copy: Arc::clone(&may_copy),
     };
     let feed = feed::start(args, &opts, contract, links)?;
     // The Monitor (the Car tab): its own node, subscribing only while a browser has it open.
@@ -459,6 +463,7 @@ fn main() -> Result<()> {
             own_monitor,
             own_health,
             estop,
+            may_copy,
         },
         latest,
         Arc::clone(&stop),
@@ -521,6 +526,8 @@ struct FeedLinks {
     cars: SharedCars,
     /// The e-stop, pressed straight from the HTTP handlers (set by the feed once its node is up).
     estop: EstopNow,
+    /// May a recording be copied now: judged here each loop.
+    may_copy: download::Gate,
 }
 
 /// A press of the e-stop from any thread: the feed's node sends it on its own timer, not
@@ -1609,6 +1616,8 @@ struct Served {
     own_health: health::Shared,
     /// The E-STOP, pressed straight from the handlers.
     estop: EstopNow,
+    /// May a recording be copied now ([`download`]).
+    may_copy: download::Gate,
 }
 
 /// The web server, until `stop`: plain HTTP, and with [`Tls`] HTTPS beside it.
@@ -1629,6 +1638,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         own_monitor,
         own_health,
         estop,
+        may_copy,
     } = served;
     use axum::{
         http::{header, HeaderMap, StatusCode, Uri},
@@ -1658,6 +1668,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         let swaps = Arc::new(swaps);
         let lab_dir = lab.as_ref().map(|(_, dir)| dir.clone());
         let lab = Arc::new(lab.map(|(tx, _)| tx));
+        let downloads = download::routes(places.as_ref().map(|(_, r, _)| r.as_path()), may_copy);
         let places_dirs = places
             .as_ref()
             .map(|(_, repo, scene)| (repo.clone(), scene.clone()));
@@ -2090,6 +2101,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                 tests.as_ref().map(|t| t.root().to_path_buf()),
             ))
             .merge(ladder::routes(tests, same_origin))
+            .merge(downloads)
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)
@@ -2320,6 +2332,7 @@ mod feed {
             places_inputs,
             cars,
             estop,
+            may_copy,
         } = links;
         let own = cars.lock().unwrap_or_else(|p| p.into_inner()).own();
         // The Parts tab: its own node and thread; swaps go there only once checked here.
@@ -2588,6 +2601,7 @@ mod feed {
                         places.input(input, at, &places_seen, &news, &stamp);
                     }
                     hall_out = places.step(now, &places_seen, &news, &stamp);
+                    *may_copy.lock().unwrap_or_else(|p| p.into_inner()) = places.parked();
                     if places.take_estop() {
                         ros.press_estop();
                     }

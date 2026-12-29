@@ -34,6 +34,9 @@ views-wire = { path = "../views-wire" }
 # The voxels' cloud read by field name (views_ros.rs).
 cloud-view = { path = "../../../../bringup/aav_description/cloud-view" }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal", "time", "sync"] }
+# A recording copied with the browser (download.rs): the .tar, and its body as it is read.
+tar = { version = "0.4", default-features = false }
+tokio-stream = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde-saphyr = "3"

@@ -46,7 +46,7 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 1 | Run `virtualcar` again for another car | Ben | 🟡 on Ben's branch, not in a pull request yet |
 | 2 | One page: every car, its world and sensors in dropdowns | Ben | 🟡 the same |
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
-| 3a | Download a recording from the car's page | Ben | 🔧 |
+| 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
 | 3b | The camera's boxes, the capsules and SEE & HEAR in the browser | Ben | ⬜ |
 | 4 | Who drives, as a dropdown; a test attaches its own driver and puts it back | Ben | ⬜ |
 | 4b | A to B by counting wheels only (dead reckoning) | **anyone**, Rust | ⬜ |

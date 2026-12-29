@@ -1227,6 +1227,14 @@ impl Places {
         }
     }
 
+    /// Is the car parked, as the last [`Self::step`] judged it, or why not.
+    ///
+    /// # Errors
+    /// Why not, in words.
+    pub fn parked(&self) -> Result<(), String> {
+        self.process.may_run()
+    }
+
     /// Call often: what to send to the buttons slot now.
     pub fn step(&mut self, now: Instant, seen: &Seen, news: &News, stamp: &str) -> Option<Command> {
         if !self.enabled {
