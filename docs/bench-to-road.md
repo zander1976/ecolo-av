@@ -334,7 +334,7 @@ Two maps, then: **how does this car move?** The simulator uses guesses today. No
 | [H2](steps-3-hall.md#h2) | **Make the map**, on a laptop | the page's BAKE, or `pixi run map-drive bags/<name>` | both walls and every box, sharp | ____ |
 | [H3](steps-3-hall.md#h3) | **Map it again** another day | the same | what moved between the days is left out | ____ |
 | [H4](steps-3-hall.md#h4) | **Where am I?** | tape marks; push the car to each | within 0.5 m, with no GPS | ____ |
-| [H14](steps-3-hall.md#h14) | **Counting wheels only** (dead reckoning): how far off after 10 m? | push the car along a tape; read `/localization/odom/local` | how many cm off per 10 m, straight, 3 times each way | ____ |
+| [H14](steps-3-hall.md#h14) | **Counting wheels only** (dead reckoning): how far off after 10 m? | push the car along a tape; read `/localization/odom/local`, or record and `pixi run measure where` | how many cm off per 10 m, straight, 3 times each way | ____ |
 | [H15](steps-3-hall.md#h15) | **Dead reckoning with turns** | a loop that ends exactly where it began | how far from the start it thinks it is, after one loop and after three | ____ |
 | [H16](steps-3-hall.md#h16) | **The lidar's map in a plain hall**: does it slide? | H4 again with the boxes taken away | how far wrong it was along the hall, and whether it **said so** | ____ |
 | [H17](steps-3-hall.md#h17) | **The furniture moved**: does the map still work? | H4 again, with half the boxes moved 1 m | still within 0.5 m, or it says LOST. Never sure and wrong | ____ |
@@ -350,7 +350,7 @@ Two maps, then: **how does this car move?** The simulator uses guesses today. No
 | [H21](steps-3-hall.md#h21) | **A virtual person** runs out in front of the real car | start with `ghost:=true`, then `pixi run ghost ahead 5` while it drives ([how](ghost-obstacles.md)) | it stops 0 to 2 m before the person who isn't there, 10 times out of 10 | ____ |
 | [H12](steps-3-hall.md#h12) | **A dummy** crosses in front. Never a person | a cardboard figure on a rope, pulled across by somebody well to the side | it stops, 10 times out of 10, and never touches it | ____ |
 | [H13](steps-3-hall.md#h13) | The Orin and the network again, moving | B3 and B4 | still under half | ____ |
-| [H20](steps-3-hall.md#h20) | **The hall's answer**: which way of knowing is best here? | fill in [the table](every-step.md#which-way-of-knowing-where-we-are) from H4, H14 to H19 | a number in every box, and one sentence: what do we use in a hall? | ____ |
+| [H20](steps-3-hall.md#h20) | **The hall's answer**: which way of knowing is best here? | `pixi run measure where` on each recording, then fill in [the table](every-step.md#which-way-of-knowing-where-we-are) from H4, H14 to H19 | a number in every box, and one sentence: what do we use in a hall? | ____ |
 
 <!-- /jobs -->
 
@@ -514,7 +514,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | T5 | **The map editor in the browser** | anyone can label, on any laptop | nothing | ____ |
 | T6 | **`car-test` from the page** | the hall's tests with a button | nothing | ____ |
 | T7 | **The lidar's place in the hall's speed tests** | a third check of distance | nothing | ____ |
-| T9 | **How far off is each way of knowing?** From one recording and the tape marks, the table for [P13](steps-4-lot.md#p13) | today it is sums by hand | nothing | ____ |
+| T9 | ✅ **How far off is each way of knowing?** From one recording and the tape marks, the table for [P13](steps-4-lot.md#p13) | built 29 Dec: `pixi run measure where`; **try it on a real recording** | H14 or P13's recording | ____ |
 | T8 | **A loose brake**, as the steering has | to feel its travel by hand | the hardware lead decides | ____ |
 
 ## We need you
@@ -528,7 +528,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | Lidar and cameras | B6 to B10, B15 to B18 | 2 |
 | Finding what breaks | B28 to B35 | 3, one on the e-stop |
 | Maps | H1 to H4, P1 to P3, R1 to R4 | 2 a place |
-| Writing software | T1 to T7, T9 | 1 or 2 each |
+| Writing software | T3 to T7 | 1 or 2 each |
 | Film and pictures | every stage: **we need photos of the real tests** | 1 |
 
 **How to take one:** put your name in the box, open an issue with its number, and say "I'm on

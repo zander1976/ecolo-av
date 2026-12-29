@@ -161,6 +161,25 @@ How to read each one, on the Orin (`~/aav-jazzy/aav.sh` in front of each line):
 They don't all start from the same zero. So read each **at the start mark** and at every other
 mark, and compare **how far each says you moved**.
 
+### Let the computer do the sums
+
+1. Record. Stand **10 s** on each mark, the middle of the **rear axle** over it, the START mark first
+2. Copy [`tape-marks.csv`](https://github.com/AAV-2025-2026/ecolo-av/blob/main/tools/examples/tape-marks.csv)
+   and put your marks in: metres from the start, x **ahead**, y to the **left**
+3. `pixi run measure where bags/<it> --stops` : did it find every stop?
+4. `pixi run measure where bags/<it> --marks marks.csv`
+
+| It gives | |
+|---|---|
+| `where/report.md` | each way's worst error, at which mark, and whether it **knew** it was wrong |
+| `where/where.svg` | the marks from above, and where each way put them |
+
+| Then | Add |
+|---|---|
+| The loop 3 times, or the other way round | `--laps 3`, `--other-way` |
+| A straight line | `--turn heading`: the car stood exactly along the tape. Without it, pulling to one side is hidden |
+| Somebody waited in between | a `stop` column in the file, to number the right ones |
+
 ## Which driver for which job
 
 | Driver | Knows where it is by | Goes round things? | Expected weakness | Our answer (P14) |

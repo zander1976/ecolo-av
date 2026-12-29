@@ -94,9 +94,9 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 **Time, people, things:** 3 h, three people
 
 1. 6 marks. Measure each from the start, both directions, with a long tape. **The tape is the truth**
-2. Drive the loop by hand, recording. Stop 10 s on each mark
-3. At each, read: `/localization/odom/local` (wheels and gyro), `/localization/gps/odom` (GPS), `/localization/ndt/pose` (the lidar's map), `/localization/odom/global` (the mix)
-4. Compare how far each says you went **from the start**. 3 loops, then 3 the other way
+2. Drive the loop by hand, recording. Stop **10 s** on each mark, the middle of the **rear axle** over it. 3 loops, then 3 the other way, a recording for each way round
+3. On a laptop: `pixi run measure where bags/<it> --marks marks.csv --laps 3` ([the file](every-step.md#let-the-computer-do-the-sums)). The other way round: add `--other-way`
+4. It compares `/localization/odom/local` (wheels and gyro), `/localization/gps/odom` (GPS), `/localization/ndt/pose` (the lidar's map), `/localization/odom/global` (the mix): how far each says you went **from the start**
 5. Then turn one off at a time and drive it again. What gets worse?
 
 | | |
@@ -105,7 +105,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 | **It proves** | What each one is worth, and whether mixing really helps |
 | **It does not prove** | Every place: the answer changes beside a building: P15 |
 | **What can fool us** | Two that agree can both be wrong. Only the tape knows |
-| **Nobody has yet** | A tool that does the sums from a recording is not written: a good job for somebody (T9). |
+| **Nobody has yet** | The tool has only been tried on a simulator's drive. |
 | **More** | 6 tape marks round the lot; read every way at each |
 | **Name** | ________ |
 
