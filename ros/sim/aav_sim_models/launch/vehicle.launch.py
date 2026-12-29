@@ -4,6 +4,8 @@ One virtual vehicle that is not our car, from its vehicle file (RavenBody, level
     ros2 launch aav_sim_models vehicle.launch.py car_file:=<file> [world:=road]
         [start_x:=0 start_y:=0 start_yaw:=0] [real_time_factor:=1.0]
         [mission:='takeoff 3; hold 2; goto 10 5; land'] [world_peer:=false] [name:=]
+        [eyes:=false] [people:=false] [land:=false near_x:= near_y:=]
+        [wind:=0,0,0 gusts:=0]
 
 The vehicle file (`aav_description` `car_file.py`) names the body and its physics:
 `body: {urdf: rover.urdf}` with `physics: diff_drive` (step 7; `pixi run robot`), or
@@ -27,14 +29,24 @@ With `world_peer:=true` the vehicle joins the peer-to-peer world (domain 101, th
 only): `aav_peer` `world_link` with `car_kind` drone or robot shares its body, height too,
 so the world sim (`pixi run world`) and every virtual car see it.
 
+A drone with a `cameras.yaml` beside its vehicle file has eyes (29 Dec): `eyes:=true` draws
+its downward camera (`/drone_1/sensors/camera/down/...`) and starts `drone_eyes`, which says
+where the landing marker is (`/drone_1/perception/marker`) and, with `people:=true` (the
+car's own detector on that camera), where people are (`/drone_1/world/people`). `land:=true`
+starts the eyes and `drone_land`: it flies the drone onto the marker, looking for it round
+`near_x`, `near_y` (empty: where it stands). It has the commands, so no `mission` with it.
+
 Starts      in the vehicle's namespace: aav_simulator simulator (physics, urdf, mission,
             world, start; publish_tf for a robot); a robot's robot_state_publisher (its
             URDF) and aav_sim_nodes sim_imu (if its URDF has an IMU);
-            aav_peer world_link (world_peer:=true)
+            aav_peer world_link (world_peer:=true);
+            a drone's aav_sim_cameras, aav_drone drone_eyes (eyes:=true), aav_detector
+            detector (people:=true), aav_drone drone_land (land:=true)
 Run it only through `tools/ros.sh --local`: it publishes /clock.
 """
 
 import os
+import platform
 import socket
 import xml.etree.ElementTree as ET
 
@@ -42,7 +54,9 @@ from aav_description import car_file, world_map
 from aav_sim_models import bodies, worlds
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            OpaqueFunction)
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -72,6 +86,44 @@ def peer_node(context, car, urdf, physics, world, space):
                              'world_range': 'LOCALHOST', 'whole_map': True, **shape}])
 
 
+def drone_parts(context, path, world, models, space):
+    """Return a drone's eyes and the program that lands it, those asked for."""
+    def now(name):
+        return LaunchConfiguration(name).perform(context)
+
+    def on(name):
+        return now(name).lower() == 'true'
+
+    if not any(on(name) for name in ('eyes', 'people', 'land')):
+        return []
+    rig = os.path.join(os.path.dirname(os.path.realpath(path)), 'cameras.yaml')
+    if not os.path.isfile(rig):
+        raise ValueError(f'{path}: no cameras.yaml beside it, so it has no eyes')
+    if on('land') and now('mission'):
+        raise ValueError('land:=true flies the drone: no mission:= with it')
+    parts = [ExecuteProcess(
+        cmd=worlds.rig_cameras_command(worlds.repo_root(__file__), world, models, rig, space),
+        name='sim_cameras', output='screen',
+        additional_env=worlds.sim_cameras_env(os.environ, platform.system()) or None),
+        # The detector always publishes the car's own name: this is another vehicle's domain.
+        Node(package='aav_drone', executable='drone_eyes', name='drone_eyes', namespace=space,
+             output='screen', parameters=[{'use_sim_time': True}],
+             remappings=[('perception/detections', '/perception/detections')])]
+    if on('people'):
+        detector = os.path.join(get_package_share_directory('aav_detector'), 'launch',
+                                'detector.launch.py')
+        parts.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(detector),
+            launch_arguments={'image': f'/{space}/sensors/camera/down/image_raw',
+                              'publish_image': 'false', 'use_sim_time': 'true'}.items()))
+    if on('land'):
+        near = {name: float(now(name)) for name in ('near_x', 'near_y') if now(name)}
+        parts.append(Node(package='aav_drone', executable='drone_land', name='drone_land',
+                          namespace=space, output='screen',
+                          parameters=[{'use_sim_time': True, **near}]))
+    return parts
+
+
 def nodes(context):
     share = get_package_share_directory('aav_sim_models')
     path = LaunchConfiguration('car_file').perform(context) or os.path.join(share, ROVER)
@@ -90,6 +142,11 @@ def nodes(context):
         p for p in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(os.pathsep) if p]
     number = {k: float(LaunchConfiguration(k).perform(context))
               for k in ('start_x', 'start_y', 'start_yaw', 'real_time_factor')}
+    if physics == 'drone':
+        air = [float(v) for v in LaunchConfiguration('wind').perform(context).split(',')]
+        if len(air) != 3:
+            raise ValueError('wind:= three numbers, m/s: x,y,up')
+        number.update(wind=air, gusts=float(LaunchConfiguration('gusts').perform(context)))
     space = bodies.namespace(LaunchConfiguration('name').perform(context) or car['name'])
     robot = physics == 'diff_drive'
     started = [Node(package='aav_simulator', executable='simulator', name='simulator',
@@ -99,6 +156,8 @@ def nodes(context):
                                  'publish_tf': robot, **number}])]
     if robot:
         started += robot_parts(urdf, space)
+    if physics == 'drone':
+        started += drone_parts(context, path, world, models, space)
     if LaunchConfiguration('world_peer').perform(context).lower() == 'true':
         started.append(peer_node(context, car, urdf, physics, world, space))
     return started
@@ -137,6 +196,19 @@ def generate_launch_description():
         DeclareLaunchArgument('real_time_factor', default_value='1.0'),
         DeclareLaunchArgument('mission', default_value='',
                               description="a drone's: 'takeoff 3; hold 2; goto 10 5; land'"),
+        DeclareLaunchArgument('wind', default_value='0.0,0.0,0.0',
+                              description="a drone's air: x,y,up in m/s (map)"),
+        DeclareLaunchArgument('gusts', default_value='0.0',
+                              description="a drone's: gusts round the wind, m/s"),
+        DeclareLaunchArgument('eyes', default_value='false',
+                              description="a drone's downward camera, and what it sees"),
+        DeclareLaunchArgument('people', default_value='false',
+                              description="the car's detector on that camera"),
+        DeclareLaunchArgument('land', default_value='false',
+                              description='land the drone on the marker it sees'),
+        DeclareLaunchArgument('near_x', default_value='',
+                              description='m, map: where the marker is, roughly'),
+        DeclareLaunchArgument('near_y', default_value=''),
         DeclareLaunchArgument('world_peer', default_value='false',
                               description='share its body on the world domain (101, '
                               'this computer only)'),

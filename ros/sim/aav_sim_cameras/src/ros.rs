@@ -13,6 +13,7 @@
 //! ros_gz_bridge publishes Gazebo's. With `--pose truth` or `sprung`, `/vehicle/sim/cameras/free_until`
 //! (rosgraph_msgs/Clock): after each pose, the sim time of the next picture due, for the
 //! simulator's lockstep (`camera_lockstep:=true`: its clock waits there for the pictures).
+//! With a namespace (`--namespace drone_1`: another vehicle's cameras) each is under it.
 //! Serves and calls nothing.
 
 use std::{sync::mpsc, thread, time::Duration};
@@ -67,7 +68,16 @@ pub type Inputs = (
 impl RosOut {
     /// Starts the node on its own thread. With a `pose` topic (the truth, or the sprung
     /// body), the car's poses arrive on the returned receiver, newest last.
-    pub fn start(rig: &Rig, pose: Option<&'static str>) -> Result<(Self, Inputs), String> {
+    /// Every topic is under `namespace` (`/drone_1`; empty for the car).
+    pub fn start(
+        rig: &Rig,
+        pose: Option<&'static str>,
+        namespace: &str,
+    ) -> Result<(Self, Inputs), String> {
+        let under = {
+            let namespace = namespace.to_owned();
+            move |topic: &str| format!("{namespace}{topic}")
+        };
         let (tx, rx) = mpsc::sync_channel::<Stamped>(256);
         let (placed_tx, placed_rx) = mpsc::channel::<Vec<Placed>>();
         let (poses_tx, poses_rx) = mpsc::channel::<Vec<Pose>>();
@@ -87,9 +97,9 @@ impl RosOut {
                         .iter()
                         .map(|c| {
                             Ok(Outputs {
-                                image: node.create_publisher(c.image_topic().as_str())?,
+                                image: node.create_publisher(under(&c.image_topic()).as_str())?,
                                 info: if c.camera_info {
-                                    Some(node.create_publisher(c.info_topic().as_str())?)
+                                    Some(node.create_publisher(under(&c.info_topic()).as_str())?)
                                 } else {
                                     None
                                 },
@@ -100,7 +110,7 @@ impl RosOut {
                         Some(topic) => {
                             let tx = tx.clone();
                             Some(node.create_subscription(
-                                topic.reliable(),
+                                under(topic).as_str().reliable(),
                                 move |m: Odometry| {
                                     let _ = tx.try_send((stamp_of(&m.header.stamp), pose_of(&m)));
                                 },
@@ -109,19 +119,19 @@ impl RosOut {
                         None => None,
                     };
                     let _entities = node.create_subscription(
-                        ENTITIES.reliable().transient_local(),
+                        under(ENTITIES).as_str().reliable().transient_local(),
                         move |m: MarkerArray| {
                             let _ = placed_tx.send(placed_of(&m));
                         },
                     )?;
                     let _entity_poses = node.create_subscription(
-                        ENTITY_POSES.reliable().transient_local(),
+                        under(ENTITY_POSES).as_str().reliable().transient_local(),
                         move |m: PoseArray| {
                             let _ = poses_tx.send(m.poses.iter().map(pose_from).collect());
                         },
                     )?;
                     let free_until = if pose.is_some() {
-                        Some(node.create_publisher::<Clock>(FREE_UNTIL)?)
+                        Some(node.create_publisher::<Clock>(under(FREE_UNTIL).as_str())?)
                     } else {
                         None
                     };

@@ -37,7 +37,7 @@ Today each vehicle shares **where it is**. This adds **what it sees**.
 | Part | Today | Missing |
 |---|---|---|
 | Vehicles share their own place | yes: `/world/bodies`, domain 101, 20 Hz | |
-| A drone flies and joins the world | yes: `pixi run drone` | **it is blind**: a camera looking down and the detector |
+| A drone flies and joins the world | yes: `pixi run drone`; its camera looking down is built (29 Dec) | not flown live; the detector not tried from above |
 | Each car lists what it sees | yes: `/world/things` | the drone's list |
 | Sharing that list | | **`/world/hints`** and the node that sends and receives it |
 | Drawing it in the scene | the viewer's wireframes (28 Dec) | a hint's own look |
@@ -88,11 +88,11 @@ The same steps place a person it sees (demo 1) and a landing target. For landing
 
 | Part | Today | To build |
 |---|---|---|
-| Mass, gravity, thrust, drag, momentum | yes (`sim-core` `drone.rs`) | wind |
-| Turning | the tilt follows with a 0.1 s lag | real rotational inertia: torque from four rotors, the URDF's `inertia` (read by nothing today) |
-| The camera | none | a downward one on the quad, drawn with its full roll, pitch and yaw |
-| The target | none | an AprilTag-style marker: its corners give its place **and** its turn |
-| The landing | straight down where it is | over the target, down only while it is in view, up again if it is lost |
+| Mass, gravity, thrust, drag, momentum | yes (`sim-core` `drone.rs`); wind and gusts (29 Dec) | |
+| Turning | built 29 Dec: torque from four rotors against the URDF's `inertia` | |
+| The camera | built 29 Dec: a downward one on the quad, drawn with its full roll, pitch and yaw | |
+| The target | built 29 Dec: `models/landing_pad`, an AprilTag marker; its corners give its place **and** its turn (`aav_drone`) | |
+| The landing | built 29 Dec, passes in tests: over the target, down only while it is in view, up again if it is lost | flown in the live simulator |
 
 ## The demos
 

@@ -13,8 +13,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 # The simulator's and a laptop's screens, never on the car (aav_sim_cameras catches its own
 # panic, for a computer with no GPU).
-NOT_ON_THE_CAR = {'aav_dev_window', 'aav_ghost', 'aav_peer', 'aav_sim_cameras', 'aav_sim_nodes',
-                  'aav_simulator', 'aav_spine_sim', 'aav_world'}
+NOT_ON_THE_CAR = {'aav_dev_window', 'aav_drone', 'aav_ghost', 'aav_peer', 'aav_sim_cameras',
+                  'aav_sim_nodes', 'aav_simulator', 'aav_spine_sim', 'aav_world'}
 
 
 def test_every_rclrs_workspace_on_the_car_aborts_at_a_panic():

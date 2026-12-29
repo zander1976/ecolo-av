@@ -83,7 +83,10 @@ caster, a 2D lidar, an IMU and a GPS; `rover.urdf` and its vehicle file `rover.y
 (step 8: a 1.5 kg quadrotor, an IMU and a GPS; `quad.urdf`, `quad.yaml`). A drone flies
 `mission:=` first (`'takeoff 3; hold 2; goto 10 5; land'`); `world_peer:=true` shares the
 vehicle's body on the world domain 101, this computer only (`aav_peer` `world_link`,
-`car_kind` drone or robot). `pixi run drone`.
+`car_kind` drone or robot). `pixi run drone`. A drone also takes `wind:=x,y,up` and `gusts:=`
+(m/s), `eyes:=true` (its `cameras.yaml`'s camera and `aav_drone`'s `drone_eyes`),
+`people:=true` (the detector on it) and `land:=true` with `near_x:=`, `near_y:=` (`drone_land`:
+onto the marker, `models/landing_pad`).
 
 ### Launch: `launch/part_gps.launch.py`
 

@@ -108,6 +108,8 @@ pub struct Link {
     pub collisions: Vec<(Shape, Pose)>,
     /// kg, if given.
     pub mass: Option<f64>,
+    /// kg m²: `<inertia>`'s ixx, iyy, izz, if given (the rest is left out).
+    pub inertia: Option<Vec3>,
 }
 
 /// How a joint moves.
@@ -393,10 +395,19 @@ impl Urdf {
                 Some(m) => Some(number(m, "value", 0.0)?),
                 None => None,
             };
+            let inertia = match child(l, "inertial").and_then(|i| child(i, "inertia")) {
+                Some(i) => Some(Vec3::new(
+                    number(i, "ixx", 0.0)?,
+                    number(i, "iyy", 0.0)?,
+                    number(i, "izz", 0.0)?,
+                )),
+                None => None,
+            };
             links.push(Link {
                 name,
                 collisions,
                 mass,
+                inertia,
             });
         }
         let mut joints = Vec::new();
@@ -580,6 +591,36 @@ pub struct Robot {
     pub root: String,
     /// The drive wheels' joint names, left then right (two wheels only).
     pub wheel_joints: Option<[String; 2]>,
+    /// kg m²: how hard it is to turn about x, y and z through its middle of mass, every
+    /// link's own and its distance from there; `None` unless every link with a mass says.
+    pub inertia: Option<Vec3>,
+    /// m, in the root link: where its upright rotors are (joints that turn about z without
+    /// end).
+    pub rotors: Vec<Vec3>,
+}
+
+/// kg m²: the whole body's, about its middle of mass, each link's mass at `place` (the
+/// links' own turns are left out: a drone's rotors and body are level).
+fn inertia(urdf: &Urdf, place: impl Fn(&str) -> Vec3) -> Option<Vec3> {
+    let heavy: Vec<(f64, Vec3, Vec3)> = urdf
+        .links
+        .iter()
+        .filter_map(|l| Some((l.mass.filter(|m| *m > 0.0)?, l)))
+        .map(|(m, l)| Some((m, place(&l.name), l.inertia?)))
+        .collect::<Option<_>>()?;
+    let mass: f64 = heavy.iter().map(|(m, ..)| m).sum();
+    if mass <= 0.0 {
+        return None;
+    }
+    let middle = heavy
+        .iter()
+        .fold(Vec3::ZERO, |sum, (m, at, _)| sum + *at * (m / mass));
+    let whole = heavy.iter().fold(Vec3::ZERO, |sum, (m, at, own)| {
+        let d = *at - middle;
+        let (xx, yy, zz) = (d.x * d.x, d.y * d.y, d.z * d.z);
+        sum + *own + Vec3::new(yy + zz, xx + zz, xx + yy) * *m
+    });
+    (whole.x > 0.0 && whole.y > 0.0 && whole.z > 0.0).then_some(whole)
 }
 
 impl Robot {
@@ -674,6 +715,15 @@ impl Robot {
             root_height: -low.z,
             root: urdf.root()?.to_owned(),
             wheel_joints,
+            inertia: inertia(urdf, |link| {
+                poses.get(link).copied().unwrap_or(Pose::IDENTITY).position
+            }),
+            rotors: urdf
+                .joints
+                .iter()
+                .filter(|j| j.kind == JointKind::Continuous && j.axis.z.abs() > 0.9)
+                .filter_map(|j| Some(poses.get(&j.child)?.position))
+                .collect(),
         })
     }
 

@@ -80,7 +80,7 @@ pub enum Vehicle {
     /// A two-wheeled robot.
     DiffDrive(DiffDrive),
     /// A multirotor.
-    Drone(Drone),
+    Drone(Box<Drone>),
 }
 
 impl Vehicle {
@@ -100,7 +100,7 @@ impl Vehicle {
         match self {
             Vehicle::Car(car) => car.as_ref(),
             Vehicle::DiffDrive(robot) => robot,
-            Vehicle::Drone(drone) => drone,
+            Vehicle::Drone(drone) => drone.as_ref(),
         }
     }
 
@@ -109,7 +109,7 @@ impl Vehicle {
         match self {
             Vehicle::Car(car) => car.as_mut(),
             Vehicle::DiffDrive(robot) => robot,
-            Vehicle::Drone(drone) => drone,
+            Vehicle::Drone(drone) => drone.as_mut(),
         }
     }
 

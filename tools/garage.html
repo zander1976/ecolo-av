@@ -14,6 +14,11 @@ a.btn{font-weight:600;padding:10px 16px;border-radius:6px;border:2px solid var(-
 <main><div id="cars"></div>
 <button class="primary" id="add">+ Another car</button>
 <p class="note" id="said" role="status"></p>
+<div class="card"><div class="head"><h2>The drone</h2><span class="st" id="dronestate"></span></div>
+<p class="note">A virtual drone, on a road of its own. It cannot move any car.</p>
+<div class="picks" id="dronepicks"></div>
+<p id="dronesaid" class="note" role="status"></p>
+<button class="primary" id="fly">Fly</button> <button id="land">Stop</button></div>
 <div class="card"><h2>What this computer shares</h2>
 <p class="note">Plug it in here, and a virtual car can use it. Nothing here can reach the real car.</p>
 <div class="picks" id="shared"></div>
@@ -106,12 +111,29 @@ function maps(d) {
   $('editsaid').textContent = d.why ? 'It did not start: ' + d.why
     : d.state === 'starting' ? 'Starting. The first time takes a few minutes.' : ''; }
 $('edit').onclick = () => post('/api/editor', {});
+const wish = {};
+function drone(d) {
+  const down = d.state === 'down';
+  $('dronestate').className = 'st ' + (down ? 'stop' : d.state === 'flying' ? 'ok' : 'wait');
+  $('dronestate').textContent = {down: 'On the ground', flying: 'Flying', stopping: 'Stopping'}[d.state];
+  $('dronepicks').replaceChildren(...d.choices.map(c => {
+    const now = wish[c.key] ?? d.picks[c.key] ?? c.options[0][0], s = el('select', {disabled: !down});
+    for (const [v, t] of c.options) s.append(el('option', {value: v, textContent: t, selected: v === now}));
+    s.dataset.key = c.key;
+    s.onchange = () => { wish[c.key] = s.value; s.blur(); };
+    return el('label', {}, c.label, s); }));
+  $('dronesaid').textContent = d.said || (down ? 'Its first landing takes minutes: its camera is built first.' : '');
+  $('dronesaid').className = /^(FAIL|can't)/.test(d.said) ? 'fail' : 'note';
+  $('fly').disabled = !down; $('land').disabled = d.state !== 'flying'; }
+$('fly').onclick = () => post('/api/drone/fly', {picks: Object.fromEntries(
+  [...$('dronepicks').querySelectorAll('select')].map(s => [s.dataset.key, s.value]))});
+$('land').onclick = () => post('/api/drone/stop', {});
 async function look() {
   try {
     const d = await (await fetch('/api/cars')).json(), key = JSON.stringify([d, edits]);
     if (key === last || document.activeElement?.tagName === 'SELECT' && last) return;
     last = key;
-    shares(d); maps(d.editor);
+    shares(d); maps(d.editor); drone(d.drone);
     $('cars').replaceChildren(...d.cars.map(c => card(c, d.choices)));
     if (!d.cars.length) $('cars').append(el('p', {textContent: 'No car yet. Start one.'}));
     $('add').disabled = d.cars.filter(c => c.state !== 'stopped').length >= d.most;

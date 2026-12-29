@@ -551,6 +551,15 @@ def detector_model(monkeypatch):
     monkeypatch.setattr(SIM, 'detector_or_warning', lambda *args, **kwargs: '')
 
 
+def test_the_labs_empty_room_stays_in_the_lab(hud_package, detector_model):
+    # 29 Dec: places:=true alone gave the road's things the lab's baked room, and whatever
+    # stood where a lab wall is was taken for the wall.
+    road = included(started(SIM, world='road', things='true', places='true'))
+    assert road['navigation.launch.py']['things_scene'] == ''
+    lab = included(started(SIM, world='road', things='true', places='true', on_stands='true'))
+    assert lab['navigation.launch.py']['things_scene'].endswith('scenes/lab/scene.yaml')
+
+
 def test_named_things_need_the_road_users(hud_package, detector_model):
     # sim-check --parked-car, 12 Dec: with stop signs only, a parked car was never named.
     named = included(started(SIM, world='road', perception='true', things='true',

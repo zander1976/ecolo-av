@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+# drone-core: the virtual drone's eyes and its landing, with no ROS: a pixel to a place on
+#   the ground (the tilt taken out), the marker's reader, the landing. cargo test -p drone-core
+# drone-node: the ROS nodes (rclrs): drone_eyes, drone_land. colcon builds them through
+#   CMakeLists.txt.
+members = ["crates/drone-core", "crates/drone-node"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "TODO"
+publish = false
+
+# Clippy's pedantic lints we keep, on top of the default set (docs/analysis-2026-12-13.md).
+# tools/rust_lint.sh and tools/test.sh run clippy with -D warnings.
+[workspace.lints.clippy]
+cast_lossless = "warn"
+implicit_clone = "warn"
+manual_assert_eq = "warn"
+missing_errors_doc = "warn"
+ref_option = "warn"
+trivially_copy_pass_by_ref = "warn"
+unused_self = "warn"
+
+# rclrs 0.8.0 and one fix, from Ben's fork, until ros2-rust releases it: a wait rcl_wait
+# ends early waits again (issue 741; docs/languages.md, "rclrs from Ben's fork"). Every
+# workspace that builds rclrs has this block, the same rev: tools/tests/test_rclrs_patch.py.
+[patch.crates-io]
+rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = "a3aedca26f26486b571657f0537dbc8712952c11" }
+
+# A landing is a hundred pictures: far too slow unoptimised (tools/test.sh runs plain
+# cargo test).
+[profile.dev]
+opt-level = 2

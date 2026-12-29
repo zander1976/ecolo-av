@@ -8,8 +8,12 @@
 //!  Autopilot: velocity error ─▶ acceleration wanted ─▶ thrust (N) and roll, pitch (rad)
 //!         │
 //!  Multirotor: roll, pitch follow theirs (a lag, tilt_tau); thrust along the body's up;
-//!              a = thrust / mass · up − g ẑ − drag · v;  the ground stops it (z ≥ 0)
+//!              a = thrust / mass · up − g ẑ − drag · (v − wind);  the ground stops it (z ≥ 0)
 //! ```
+//!
+//! With [`Rotors`] (`Airframe::rotors`) there is no lag to assume: four rotors push, each a
+//! little late, and the body turns as its weight lets it. With [`Wind`] the air moves: the
+//! drag is against the air, and the autopilot doesn't know.
 //!
 //! Behind the car model's [`CarModel`] trait, so the loop, the walls and the publishers
 //! treat it as a vehicle: its [`CarState`] is the drone seen from above (x, y, yaw, the
@@ -22,6 +26,8 @@ use std::str::FromStr;
 
 use crate::car::{CarModel, CarState, Command};
 use crate::math::{wrap, Pose, Rot3, Vec3};
+use crate::noise::{GaussMarkov, Noise};
+use crate::urdf::Robot;
 use crate::world::GRAVITY;
 
 /// A multirotor's build: what it weighs and what its rotors can do.
@@ -39,6 +45,101 @@ pub struct Airframe {
     pub max_yaw_rate: f64,
     /// 1/s: air drag, per m/s of speed.
     pub drag: f64,
+    /// Its four rotors and how hard it is to turn; `None`: roll and pitch just lag.
+    pub rotors: Option<Rotors>,
+}
+
+/// Four rotors at the corners, and the body they turn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rotors {
+    /// kg m²: about x, y and z.
+    pub inertia: Vec3,
+    /// m: each rotor this far ahead or behind, and this far left or right.
+    pub arm: f64,
+    /// s: how late a rotor's push follows what it is asked.
+    pub lag: f64,
+    /// m: a rotor's twist about its own shaft, per newton of push (it turns the drone).
+    pub twist: f64,
+}
+
+/// 1/s: a tilt error into a turn rate, and a turn rate error into a turning push.
+const TILT_GAIN: f64 = 6.0;
+const RATE_GAIN: f64 = 18.0;
+/// rad/s: the fastest it tips.
+const MAX_TIP: f64 = 4.0;
+
+impl Rotors {
+    /// The sample's motors on a body this hard to turn, its rotors `arm` m out each way.
+    #[must_use]
+    pub fn new(inertia: Vec3, arm: f64) -> Self {
+        Self {
+            inertia,
+            arm,
+            lag: 0.04,
+            twist: 0.016,
+        }
+    }
+
+    /// N: what each rotor is asked (front left, front right, rear left, rear right) for this
+    /// much thrust and these turning pushes (N m, about x, y, z).
+    fn share(&self, thrust: f64, turn: Vec3) -> [f64; 4] {
+        let (x, y, z) = (
+            turn.x / (4.0 * self.arm),
+            turn.y / (4.0 * self.arm),
+            turn.z / (4.0 * self.twist),
+        );
+        let each = thrust / 4.0;
+        [
+            each + x - y + z,
+            each - x - y - z,
+            each + x + y - z,
+            each - x + y + z,
+        ]
+    }
+
+    /// The thrust (N) and turning pushes (N m) four rotors make together.
+    fn together(&self, [fl, fr, rl, rr]: [f64; 4]) -> (f64, Vec3) {
+        (
+            fl + fr + rl + rr,
+            Vec3::new(
+                self.arm * (fl + rl - fr - rr),
+                self.arm * (rl + rr - fl - fr),
+                self.twist * (fl + rr - fr - rl),
+            ),
+        )
+    }
+}
+
+/// The air's own motion: a steady wind, and gusts round it.
+#[derive(Debug, Clone)]
+pub struct Wind {
+    /// m/s, map frame.
+    pub steady: Vec3,
+    gusts: [GaussMarkov; 3],
+    noise: Noise,
+}
+
+/// s: how long a gust lasts, about.
+const GUST_TAU: f64 = 1.5;
+
+impl Wind {
+    /// `steady` m/s, and gusts of `gust` m/s (one deviation; a third of it up and down).
+    #[must_use]
+    pub fn new(steady: Vec3, gust: f64, seed: u64) -> Self {
+        let level = GaussMarkov::new(gust, GUST_TAU);
+        Self {
+            steady,
+            gusts: [level, level, GaussMarkov::new(gust / 3.0, GUST_TAU)],
+            noise: Noise::portable(seed),
+        }
+    }
+
+    /// The air `dt` s on.
+    fn step(&mut self, dt: f64) -> Vec3 {
+        let noise = &mut self.noise;
+        let [x, y, z] = self.gusts.each_mut().map(|g| g.step(dt, noise));
+        self.steady + Vec3::new(x, y, z)
+    }
 }
 
 impl Airframe {
@@ -52,6 +153,30 @@ impl Airframe {
             tilt_tau: 0.1,
             max_yaw_rate: 2.0,
             drag: 0.3,
+            rotors: None,
+        }
+    }
+
+    /// The drone a URDF describes: its mass, and turned by its four rotors against its own
+    /// inertia if it gives them (every link's `<inertia>`; four joints that spin about z).
+    #[must_use]
+    pub fn of(robot: &Robot) -> Self {
+        let frame = Self::quad(robot.mass);
+        match (robot.inertia, robot.rotors.as_slice()) {
+            (Some(inertia), [a, b, c, d]) => {
+                let out: f64 = [a, b, c, d].iter().map(|r| r.x.abs() + r.y.abs()).sum();
+                frame.with_rotors(Rotors::new(inertia, out / 8.0))
+            }
+            _ => frame,
+        }
+    }
+
+    /// The same, turned by four rotors against its own inertia.
+    #[must_use]
+    pub fn with_rotors(self, rotors: Rotors) -> Self {
+        Self {
+            rotors: Some(rotors),
+            ..self
         }
     }
 }
@@ -94,6 +219,10 @@ pub struct DroneState {
     pub yaw: f64,
     /// rad/s.
     pub yaw_rate: f64,
+    /// rad/s, about the body's own x, y and z (only with [`Rotors`]).
+    pub turning: Vec3,
+    /// m/s, map frame: the air round it.
+    pub wind: Vec3,
     /// N, now.
     pub thrust: f64,
     /// On the ground, its weight on its legs.
@@ -125,6 +254,9 @@ pub struct Multirotor {
     frame: Airframe,
     gravity: f64,
     state: DroneState,
+    /// N: each rotor's push now (only with [`Rotors`]).
+    pushes: [f64; 4],
+    wind: Option<Wind>,
 }
 
 impl Multirotor {
@@ -138,6 +270,8 @@ impl Multirotor {
                 landed: true,
                 ..DroneState::default()
             },
+            pushes: [0.0; 4],
+            wind: None,
         }
     }
 
@@ -165,18 +299,38 @@ impl Multirotor {
     pub fn step(&mut self, cmd: Attitude, dt: f64) {
         let f = self.frame;
         let s = &mut self.state;
-        let follow = (dt / f.tilt_tau).min(1.0);
-        s.roll += (cmd.roll.clamp(-f.max_tilt, f.max_tilt) - s.roll) * follow;
-        s.pitch += (cmd.pitch.clamp(-f.max_tilt, f.max_tilt) - s.pitch) * follow;
-        s.thrust = cmd.thrust.clamp(0.0, f.max_thrust);
-        s.yaw_rate = cmd.yaw_rate.clamp(-f.max_yaw_rate, f.max_yaw_rate);
+        if let Some(wind) = &mut self.wind {
+            s.wind = wind.step(dt);
+        }
+        let cmd = Attitude {
+            thrust: cmd.thrust.clamp(0.0, f.max_thrust),
+            roll: cmd.roll.clamp(-f.max_tilt, f.max_tilt),
+            pitch: cmd.pitch.clamp(-f.max_tilt, f.max_tilt),
+            yaw_rate: cmd.yaw_rate.clamp(-f.max_yaw_rate, f.max_yaw_rate),
+        };
+        if let Some(rotors) = &f.rotors {
+            turn(rotors, f.max_thrust / 4.0, &mut self.pushes, s, cmd, dt);
+        } else {
+            let follow = (dt / f.tilt_tau).min(1.0);
+            s.roll += (cmd.roll - s.roll) * follow;
+            s.pitch += (cmd.pitch - s.pitch) * follow;
+            s.thrust = cmd.thrust;
+            s.yaw_rate = cmd.yaw_rate;
+        }
         let up = up_axis(s.roll, s.pitch, s.yaw);
-        let accel =
-            up * (s.thrust / f.mass) - Vec3::new(0.0, 0.0, self.gravity) - s.velocity * f.drag;
+        let accel = up * (s.thrust / f.mass)
+            - Vec3::new(0.0, 0.0, self.gravity)
+            - (s.velocity - s.wind) * f.drag;
         if s.landed && accel.z <= 0.0 {
             // On its legs: the ground takes the weight; it neither slides nor turns.
             s.velocity = Vec3::default();
             s.yaw_rate = 0.0;
+            s.turning = Vec3::default();
+            (s.roll, s.pitch) = if f.rotors.is_some() {
+                (0.0, 0.0)
+            } else {
+                (s.roll, s.pitch)
+            };
             return;
         }
         s.landed = false;
@@ -189,9 +343,42 @@ impl Multirotor {
             s.velocity = Vec3::default();
             s.roll = 0.0;
             s.pitch = 0.0;
+            s.turning = Vec3::default();
             s.landed = true;
         }
     }
+}
+
+/// `dt` s of turning: the tilt asked into turn rates, those into turning pushes, shared
+/// over four rotors that follow a little late; then the body turns as its inertia lets it.
+fn turn(r: &Rotors, most: f64, pushes: &mut [f64; 4], s: &mut DroneState, cmd: Attitude, dt: f64) {
+    let w = s.turning;
+    let i = r.inertia;
+    let wanted = Vec3::new(
+        (TILT_GAIN * (cmd.roll - s.roll)).clamp(-MAX_TIP, MAX_TIP),
+        (TILT_GAIN * (cmd.pitch - s.pitch)).clamp(-MAX_TIP, MAX_TIP),
+        cmd.yaw_rate,
+    );
+    // A spinning body's own pull on its axes: what it would take to hold them.
+    let spun = Vec3::new(i.x * w.x, i.y * w.y, i.z * w.z);
+    let own = w.cross(spun);
+    let e = (wanted - w) * RATE_GAIN;
+    let asked = r.share(cmd.thrust, Vec3::new(i.x * e.x, i.y * e.y, i.z * e.z) + own);
+    let follow = (dt / r.lag).min(1.0);
+    for (push, ask) in pushes.iter_mut().zip(asked) {
+        *push += (ask.clamp(0.0, most) - *push) * follow;
+    }
+    let (thrust, torque) = r.together(*pushes);
+    s.thrust = thrust;
+    let t = torque - own;
+    s.turning = w + Vec3::new(t.x / i.x, t.y / i.y, t.z / i.z) * dt;
+    // The body's own turn rates into roll, pitch and yaw's.
+    let w = s.turning;
+    let (sr, cr) = s.roll.sin_cos();
+    let level = w.y * sr + w.z * cr;
+    s.yaw_rate = level / s.pitch.cos();
+    s.roll += (w.x + level * s.pitch.tan()) * dt;
+    s.pitch += (w.y * cr - w.z * sr) * dt;
 }
 
 /// The autopilot: a velocity wanted into thrust and attitude.
@@ -474,6 +661,13 @@ impl Drone {
         self
     }
 
+    /// The same, in moving air.
+    #[must_use]
+    pub fn in_wind(mut self, wind: Wind) -> Self {
+        self.rotor.wind = Some(wind);
+        self
+    }
+
     /// Its full state: height and tilt too.
     #[must_use]
     pub fn drone_state(&self) -> &DroneState {
@@ -499,7 +693,7 @@ impl Drone {
         if s.landed {
             Vec3::new(0.0, 0.0, GRAVITY)
         } else {
-            self.rotor.thrust_accel() - s.velocity * self.rotor.frame().drag
+            self.rotor.thrust_accel() - (s.velocity - s.wind) * self.rotor.frame().drag
         }
     }
 
@@ -562,7 +756,9 @@ impl CarModel for Drone {
 
     fn reset(&mut self, x: f64, y: f64, yaw: f64) {
         let frame = *self.rotor.frame();
+        let wind = self.rotor.wind.take();
         self.rotor = Multirotor::new(frame);
+        self.rotor.wind = wind;
         let s = &mut self.rotor.state;
         s.position = Vec3::new(x, y, 0.0);
         s.yaw = wrap(yaw);
@@ -595,6 +791,123 @@ mod tests {
     use super::*;
 
     const DT: f64 = 0.001;
+
+    /// The sample quad's: its URDF's inertia, about.
+    fn rotors() -> Rotors {
+        Rotors::new(Vec3::new(0.024, 0.024, 0.044), 0.17)
+    }
+
+    #[test]
+    fn four_rotors_give_what_they_are_asked() {
+        let r = rotors();
+        let (thrust, turn) = (14.0, Vec3::new(0.2, -0.3, 0.02));
+        let (t, w) = r.together(r.share(thrust, turn));
+        assert!((t - thrust).abs() < 1e-9 && (w - turn).length() < 1e-9);
+        // More push at the back tips the nose down: a pitch forward.
+        assert!(r.together([1.0, 1.0, 2.0, 2.0]).1.y > 0.0);
+        // More on the left tips it right.
+        assert!(r.together([2.0, 1.0, 2.0, 1.0]).1.x > 0.0);
+    }
+
+    #[test]
+    fn with_inertia_it_tips_late_and_settles_where_it_was_asked() {
+        let frame = Airframe::quad(1.5).with_rotors(rotors());
+        let mut m = Multirotor::new(frame);
+        let hover = Attitude {
+            thrust: 1.5 * GRAVITY * 1.05,
+            ..Attitude::default()
+        };
+        for _ in 0..1000 {
+            m.step(hover, DT);
+        }
+        let tip = Attitude {
+            pitch: 0.2,
+            ..hover
+        };
+        m.step(tip, DT);
+        // A lag would have tipped 1/100 of the way at once; a body has to start turning.
+        assert!(m.state().pitch.abs() < 1e-4, "{}", m.state().pitch);
+        let mut most = 0.0f64;
+        for _ in 0..1500 {
+            m.step(tip, DT);
+            most = most.max(m.state().pitch);
+        }
+        assert!((m.state().pitch - 0.2).abs() < 0.005, "{}", m.state().pitch);
+        assert!(most < 0.24, "it swings past: {most}");
+        assert!(m.state().roll.abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_heavier_body_to_turn_takes_longer() {
+        // The same motors against ten times the inertia: they can't push that hard.
+        let after = |times: f64| {
+            let r = rotors();
+            let r = Rotors {
+                inertia: r.inertia * times,
+                ..r
+            };
+            let mut m = Multirotor::new(Airframe::quad(1.5).with_rotors(r));
+            let up = Attitude {
+                thrust: 1.6 * GRAVITY,
+                ..Attitude::default()
+            };
+            for _ in 0..500 {
+                m.step(up, DT);
+            }
+            for _ in 0..150 {
+                m.step(Attitude { roll: 0.5, ..up }, DT);
+            }
+            m.state().roll
+        };
+        assert!(
+            after(10.0) < 0.8 * after(1.0),
+            "{} {}",
+            after(10.0),
+            after(1.0)
+        );
+    }
+
+    #[test]
+    fn it_flies_as_told_with_inertia_too() {
+        let mut drone = Drone::new(Airframe::quad(1.5).with_rotors(rotors()));
+        fly_for(&mut drone, up(1.0), 3.0);
+        let want = Fly {
+            velocity: Vec3::new(2.0, -1.0, 0.0),
+            yaw_rate: 0.5,
+        };
+        fly_for(&mut drone, want, 4.0);
+        let s = drone.drone_state();
+        let (sy, cy) = s.yaw.sin_cos();
+        let ahead = cy * s.velocity.x + sy * s.velocity.y;
+        assert!((ahead - 2.0).abs() < 0.3, "{ahead}");
+        assert!((s.yaw_rate - 0.5).abs() < 0.02, "{}", s.yaw_rate);
+        assert!(s.velocity.z.abs() < 0.05, "{}", s.velocity.z);
+    }
+
+    #[test]
+    fn wind_carries_it_and_the_ground_holds_it() {
+        let wind = Wind::new(Vec3::new(5.0, 0.0, 0.0), 0.0, 1);
+        let mut drone = Drone::new(Airframe::quad(1.5)).in_wind(wind);
+        fly_for(&mut drone, Fly::default(), 2.0);
+        assert_eq!(drone.drone_state().position, Vec3::ZERO, "on its legs");
+        fly_for(&mut drone, up(1.0), 2.0);
+        fly_for(&mut drone, Fly::default(), 5.0);
+        // Told to stand still, it drifts: 0.3 x 5 m/s² of push against a gain of 2.5.
+        let v = drone.drone_state().velocity.x;
+        assert!((v - 0.6).abs() < 0.05, "{v}");
+    }
+
+    #[test]
+    fn gusts_are_the_same_for_the_same_seed() {
+        let fly = |seed| {
+            let wind = Wind::new(Vec3::ZERO, 2.0, seed);
+            let mut d = Drone::new(Airframe::quad(1.5)).in_wind(wind);
+            fly_for(&mut d, up(1.0), 3.0);
+            d.drone_state().position
+        };
+        assert_eq!(fly(3), fly(3));
+        assert_ne!(fly(3), fly(4));
+    }
 
     fn fly_for(drone: &mut Drone, want: Fly, seconds: f64) {
         for _ in 0..(seconds / DT).round() as usize {

@@ -66,9 +66,14 @@ fn simulator(world: World, mission: &str) -> Simulator {
         accel: 0.0,
         ..SensorNoise::default()
     };
-    let drone = Drone::new(Airframe::quad(robot.mass))
+    let drone = Drone::new(Airframe::of(&robot))
         .with_mission(mission.parse::<Mission>().expect("a mission"));
-    Simulator::with_vehicle(settings, world, Vehicle::Drone(drone), (0.0, 0.0, 0.0))
+    Simulator::with_vehicle(
+        settings,
+        world,
+        Vehicle::Drone(Box::new(drone)),
+        (0.0, 0.0, 0.0),
+    )
 }
 
 const STILL: Command = Command::Twist {
@@ -161,4 +166,25 @@ fn a_wall_in_its_way_stops_it() {
         .position
         .x;
     assert!(x < 5.0, "went through the wall to {x}");
+}
+
+/// Its URDF's masses, inertias and rotors, as the physics with inertia reads them.
+#[test]
+fn its_urdf_says_how_hard_it_is_to_turn_and_where_its_rotors_are() {
+    let quad = quad();
+    let i = quad
+        .inertia
+        .expect("every link with a mass says its inertia");
+    // Its own 0.01 and 0.02, and four 0.1 kg rotors 0.17 m out each way.
+    assert!(
+        (0.02..0.035).contains(&i.x) && (i.x - i.y).abs() < 1e-9,
+        "{i:?}"
+    );
+    assert!((0.035..0.05).contains(&i.z), "{i:?}");
+    assert!(
+        Airframe::of(&quad).rotors.is_some(),
+        "it flies by its rotors"
+    );
+    assert_eq!(quad.rotors.len(), 4);
+    assert!(quad.rotors.iter().all(|r| (r.x.abs() - 0.17).abs() < 1e-9));
 }

@@ -122,6 +122,7 @@ Each package's `PROVENANCE.md` says which repository and commit; `docs/older-cod
 | **OWLv2**: M. Minderer, A. Gritsenko, N. Houlsby, "Scaling Open-Vocabulary Object Detection", NeurIPS 2023 (`google/owlv2-base-patch16-ensemble`, from Google's `scenic`/`big_vision`) | Apache-2.0 (code and weights); trained on WebLI pseudo-labels, Objects365 and Visual Genome | runs | the labelling loop's open-vocabulary detector, offline (`tools/label_drive.py`, TODO 252; [Labelling](labelling.md)) |
 | **Hugging Face transformers** | Apache-2.0 | runs | OWLv2 on PyTorch (mps), in `label-drive` |
 | **Grounding DINO** (IDEA Research), **YOLO-World** (Tencent), **SAM 2** (Meta) | Apache-2.0; GPL-3.0; Apache-2.0 | looked at | the labelling loop's other candidates: Grounding DINO a later challenger, YOLO-World left out (copyleft), SAM 2's masks not needed yet ([Labelling](labelling.md#why-owlv2-the-licences)) |
+| **AprilTag**: E. Olson, "AprilTag: A robust and flexible visual fiducial system", ICRA 2011; J. Wang, E. Olson, "AprilTag 2", IROS 2016 ([april.eecs.umich.edu](https://april.eecs.umich.edu/software/apriltag)) | BSD-2-Clause | idea, data | the drone's landing marker: our own reader (`aav_drone` `tag.rs`) of its tag36h11 family's first eight codes, numbered and turned as **OpenCV**'s dictionary (Apache-2.0), which we checked it against. Looked at and not used: the crates `aprilgrid` (pure Rust, MIT / Apache-2.0) and `apriltag` (needs the C library, BSD-2-Clause) |
 
 ## Maps and routes
 
