@@ -119,7 +119,8 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 1. On the start mark, on the Orin: `~/aav-jazzy/aav.sh ros2 topic echo --once /localization/odom/local --field pose.pose.position`
 2. Push it exactly 10 m, straight. Read it again. Take one from the other
 3. 3 times down, 3 times back. Then 20 m
-4. Too short every time by the same amount? The wheel's size is wrong (M2). Different every time? Slip, or lost counts
+4. Or record it all: stand 10 s on each mark, write the marks in a file, and `pixi run measure where bags/<it> --marks marks.csv --turn heading` does the sums ([the file](every-step.md#let-the-computer-do-the-sums))
+5. Too short every time by the same amount? The wheel's size is wrong (M2). Different every time? Slip, or lost counts
 
 | | |
 |---|---|
@@ -127,7 +128,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 | **It proves** | The error **per metre**: it only ever grows |
 | **It does not prove** | Turning: that is much worse: H15 |
 | **What can fool us** | Ending on the right metre but 30 cm to the side. Write down sideways too |
-| **More** | push the car along a tape; read `/localization/odom/local` |
+| **More** | push the car along a tape; read `/localization/odom/local`, or record and `pixi run measure where` |
 | **Name** | ________ |
 
 ### H15 · **Dead reckoning with turns** {#h15}
@@ -454,7 +455,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** 1 h, at a desk
 
-1. The same 5 marks, every way: wheels only, lidar's map, both, GPS
+1. The same 5 marks, every way: wheels only, lidar's map, both, GPS. A recording? `pixi run measure where bags/<it> --marks marks.csv` ([how](every-step.md#let-the-computer-do-the-sums))
 2. The worst number of each, not the average
 3. Write the rule: "In a hall we use ..., because ..."
 
@@ -464,7 +465,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 | **It proves** | A decision with a reason |
 | **It does not prove** | That it holds outside: P13 |
 | **📷 Take this photo** | the finished table |
-| **More** | fill in [the table](every-step.md#which-way-of-knowing-where-we-are) from H4, H14 to H19 |
+| **More** | `pixi run measure where` on each recording, then fill in [the table](every-step.md#which-way-of-knowing-where-we-are) from H4, H14 to H19 |
 | **Name** | ________ |
 
 ---
