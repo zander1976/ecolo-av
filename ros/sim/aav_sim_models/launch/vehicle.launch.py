@@ -90,6 +90,11 @@ def nodes(context):
         p for p in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(os.pathsep) if p]
     number = {k: float(LaunchConfiguration(k).perform(context))
               for k in ('start_x', 'start_y', 'start_yaw', 'real_time_factor')}
+    if physics == 'drone':
+        air = [float(v) for v in LaunchConfiguration('wind').perform(context).split(',')]
+        if len(air) != 3:
+            raise ValueError('wind:= three numbers, m/s: x,y,up')
+        number.update(wind=air, gusts=float(LaunchConfiguration('gusts').perform(context)))
     space = bodies.namespace(LaunchConfiguration('name').perform(context) or car['name'])
     robot = physics == 'diff_drive'
     started = [Node(package='aav_simulator', executable='simulator', name='simulator',
@@ -137,6 +142,10 @@ def generate_launch_description():
         DeclareLaunchArgument('real_time_factor', default_value='1.0'),
         DeclareLaunchArgument('mission', default_value='',
                               description="a drone's: 'takeoff 3; hold 2; goto 10 5; land'"),
+        DeclareLaunchArgument('wind', default_value='0.0,0.0,0.0',
+                              description="a drone's air: x,y,up in m/s (map)"),
+        DeclareLaunchArgument('gusts', default_value='0.0',
+                              description="a drone's: gusts round the wind, m/s"),
         DeclareLaunchArgument('world_peer', default_value='false',
                               description='share its body on the world domain (101, '
                               'this computer only)'),

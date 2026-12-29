@@ -95,7 +95,9 @@
 //!             physics (car_model, our car; diff_drive: a robot from urdf, a URDF file,
 //!             whose size, wheels and sensors replace the car's: RavenBody step 7; drone:
 //!             a multirotor from urdf, flying mission first if given, as
-//!             'takeoff 3; hold 2; goto 10 5; land': step 8), publish_tf (false; true, a
+//!             'takeoff 3; hold 2; goto 10 5; land': step 8; inertia (true: turned by its
+//!             four rotors against its URDF's inertia; false: its tilt lags), wind (m/s,
+//!             map x, y, up) and gusts (m/s, one deviation), both 0), publish_tf (false; true, a
 //!             robot only: its own TF on tf and its wheels on joint_states, 0.8),
 //!             body_springs (empty, the default: a flat body; a vehicle.yaml: its
 //!             body_springs: section, the lidar, radar, IMU and GPS ride the sprung body,
@@ -178,7 +180,7 @@ use ros_env::visualization_msgs::msg::{Marker, MarkerArray};
 use sim_core::car::{Command, TwistFollower};
 use sim_core::contact::{Contact, ContactKind, ModelKind};
 use sim_core::diff_drive::{DiffDrive, DiffDriveLimits, WheelTurns};
-use sim_core::drone::{Airframe, Drone, Mission};
+use sim_core::drone::{Airframe, Drone, Mission, Wind};
 use sim_core::jacks::{self, SpeedWheels, Stance, Switched};
 use sim_core::lidar::{LidarSpec, Scan, FIELDS, POINT_STEP};
 use sim_core::lifeline;
@@ -441,24 +443,52 @@ fn main() -> Result<()> {
         }
         Physics::Drone => {
             let robot = read_robot(&params.urdf.get())?;
-            let mut drone = Drone::new(Airframe::quad(robot.mass));
+            let frame = if params.inertia.get() {
+                Airframe::of(&robot)
+            } else {
+                Airframe::quad(robot.mass)
+            };
+            let mut drone = Drone::new(frame);
+            let (wind, gusts) = (params.wind.get(), params.gusts.get());
+            let [x, y, z] = wind[..] else {
+                return Err(anyhow!("wind: three numbers (m/s, map: x, y, up)"));
+            };
+            if [x, y, z, gusts]
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 30.0)
+                || gusts < 0.0
+            {
+                return Err(anyhow!("wind and gusts: at most 30 m/s"));
+            }
+            if [x, y, z, gusts] != [0.0; 4] {
+                let seed = params.seed.get() as u64;
+                drone = drone.in_wind(Wind::new(Vec3::new(x, y, z), gusts, seed));
+            }
             let mission = params.mission.get();
             if !mission.trim().is_empty() {
                 drone = drone.with_mission(mission.parse::<Mission>()?);
             }
             log_info!(
                 node.logger(),
-                "a drone from {}: {} ({:.2} x {:.2} m, {:.1} kg), mission {:?}",
+                "a drone from {}: {} ({:.2} x {:.2} m, {:.1} kg{}), wind {:?} m/s \
+                 and gusts of {}, mission {:?}",
                 params.urdf.get(),
                 robot.name,
                 robot.body.length,
                 robot.body.width,
                 robot.mass,
+                if frame.rotors.is_some() {
+                    ", turned by its rotors"
+                } else {
+                    ""
+                },
+                wind.as_ref(),
+                gusts,
                 mission.as_ref()
             );
             (
                 robot.settings(&settings, params.imu_seed.get() as u64),
-                Vehicle::Drone(drone),
+                Vehicle::Drone(Box::new(drone)),
             )
         }
     };
@@ -1437,6 +1467,11 @@ struct Params {
     physics: ReadOnlyParameter<Arc<str>>,
     urdf: ReadOnlyParameter<Arc<str>>,
     mission: ReadOnlyParameter<Arc<str>>,
+    /// A drone's: turned by its rotors against its URDF's inertia (false: its tilt lags).
+    inertia: ReadOnlyParameter<bool>,
+    /// A drone's air, m/s: the steady wind (map x, y, up), and its gusts' deviation.
+    wind: ReadOnlyParameter<Arc<[f64]>>,
+    gusts: ReadOnlyParameter<f64>,
     /// A robot's own TF: odom -> its root link on `tf`, its wheels on `joint_states`.
     publish_tf: ReadOnlyParameter<bool>,
     body_springs: ReadOnlyParameter<Arc<str>>,
@@ -1541,6 +1576,9 @@ impl Params {
             physics: text("physics", "car_model")?,
             urdf: text("urdf", "")?,
             mission: text("mission", "")?,
+            inertia: flag("inertia", true)?,
+            wind: xyz("wind", [0.0; 3])?,
+            gusts: number("gusts", 0.0)?,
             publish_tf: flag("publish_tf", false)?,
             body_springs: text("body_springs", "")?,
             models: text("models", "")?,
