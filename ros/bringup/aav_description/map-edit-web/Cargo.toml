@@ -1,0 +1,42 @@
+[package]
+name = "map-edit-web"
+description = "The map editor in the browser: map-edit's editor behind a small page, on this computer only. No ROS."
+version = "0.1.0"
+edition = "2021"
+license = "TODO"
+publish = false
+
+# Its own workspace, beside map-edit: the editor's logic stays free of a web server.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+# The web server, as aav_web's.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The map's two pictures (MIT or Apache-2.0).
+png = "0.18"
+map-edit = { path = "../map-edit" }
+map-chunks = { path = "../map-chunks" }
+lanelet-map = { path = "../lanelet-map" }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+ndt-core = { path = "../../../pose/aav_ndt/crates/ndt-core" }
+
+[workspace.lints.clippy]
+cast_lossless = "warn"
+implicit_clone = "warn"
+manual_assert_eq = "warn"
+missing_errors_doc = "warn"
+ref_option = "warn"
+trivially_copy_pass_by_ref = "warn"
+unused_self = "warn"
+
+[lints]
+workspace = true
+
+[profile.release]
+panic = "abort"

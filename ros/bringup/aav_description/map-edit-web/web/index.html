@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>The map editor</title><style>/*AAV_CSS*/
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+.desk{flex:1;min-height:0;display:flex}
+.side{width:330px;overflow:auto;padding:12px;background:var(--g1);border-right:1px solid var(--line)}
+.view{flex:1;position:relative;min-width:0;background:#14161a}
+#map{width:100%;height:100%;border:0;border-radius:0;background:#14161a;touch-action:none;display:block}
+#tip{position:absolute;left:12px;bottom:12px;right:12px;pointer-events:none}
+#tip span{background:#fff;color:#111;border-radius:6px;padding:8px 12px;font-weight:600;display:inline-block}
+#where{position:absolute;right:12px;top:12px;color:#fff;background:#0009;padding:4px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tools button{margin:0;padding:10px 8px;text-align:left}
+.tools button.on{background:var(--ink);color:var(--paper)}
+label{display:block;font-weight:600;margin:6px 0}
+select,input[type=text]{display:block;font:inherit;width:100%;padding:8px;margin-top:3px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink)}
+.row{display:flex;gap:6px}.row button{flex:1;margin:0;padding:8px}
+.card{padding:10px 12px;margin-bottom:10px}
+.check{display:flex;gap:8px;align-items:center}.check input{width:20px;height:20px}
+ol{margin:6px 0;padding-left:24px;max-height:150px;overflow:auto}
+#said:empty{display:none}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="bar"><span class="brand"><!--RAVEN--> The map editor <small id="name">pick a map</small></span>
+<span class="st" id="unsaved">no edits</span></div>
+<div class="desk"><div class="side">
+<div class="card"><label>1. Pick a map<select id="maps"></select></label>
+<p class="note" id="who"></p></div>
+<div id="work" hidden>
+<div class="card"><h2>2. Pick a tool</h2><div class="tools" id="tools">
+<button data-tool="look">✋ Look around</button><button data-tool="box">▭ Box</button>
+<button data-tool="lane">🛣 Lane</button><button data-tool="stop">━ Stop line</button>
+<button data-tool="sign">🛑 Sign</button><button data-tool="crossing">🚶 Crossing</button>
+<button data-tool="pick" style="grid-column:1/3">👆 Move or delete a thing</button></div>
+<div data-for="box"><p class="note">Drag a box over what won't be there next time, such as a parked car.</p>
+<label class="check"><input type="checkbox" id="low" checked>Only up to <input id="top" value="2.0" inputmode="decimal" style="width:4em;height:auto"> m high</label>
+<label>The 2D map there becomes<select id="fill"><option value="unknown">unknown (careful)</option><option value="free">free (empty road)</option><option value="keep">as it was</option></select></label>
+<button class="primary" id="del" disabled>Delete what is in the box</button>
+<div class="row"><select id="class" style="flex:1.4;margin:0"><option value="tree">tree</option><option value="building">building</option><option value="parked_car">parked car</option><option value="pole">pole</option><option value="other">other</option></select><button id="lab" disabled>Label it</button></div></div>
+<div data-for="lane"><label>How wide is one lane? (m)<input id="wide" value="3.0" inputmode="decimal"></label>
+<label class="check"><input type="checkbox" id="both">Both ways: I draw the middle</label>
+<button class="primary" id="lanedone" disabled>Finish the lane</button><button id="lanedrop" disabled>Start over</button></div>
+<div data-for="sign"><label>What does it say?<select id="kind"><option value="stop">STOP</option><option value="yield">Give way</option><option value="speed_limit">Speed limit</option><option value="other">Something else</option></select></label>
+<p class="note">The car does not read signs from the map yet. To make it stop, draw a <b>stop line</b>.</p></div>
+<div data-for="pick"><p id="picked" class="note">Nothing picked.</p><button class="stop" id="gone" disabled>Delete it</button></div></div>
+<div class="card"><h2>3. What you did</h2><ol id="edits"></ol><p class="warn" id="warns"></p>
+<div class="row"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button></div></div>
+<div class="card"><h2>4. Save, then a friend checks</h2>
+<label>Your name<input type="text" id="by" maxlength="60" autocomplete="name"></label>
+<button class="primary" id="save">Save as a new map</button><button id="drop">Throw my edits away</button>
+<p class="note">The old map always stays as it was.</p>
+<button id="check">I looked at all of it: it is right</button>
+<p class="note" id="checknote">For somebody who did not edit it.</p></div>
+<div class="card"><h2>Show</h2><label class="check"><input type="checkbox" data-show="points" checked>What the lidar saw (blue low, red high)</label>
+<label class="check"><input type="checkbox" data-show="grid" checked>The 2D map (white: something there)</label>
+<label class="check"><input type="checkbox" data-show="path" checked>The way we drove</label>
+<label class="check"><input type="checkbox" data-show="road" checked>The road and labels</label>
+<button id="whole">Show the whole map</button></div>
+</div></div>
+<div class="view"><canvas id="map"></canvas><div id="where" hidden></div><div id="tip"><span id="said" role="status"></span></div></div></div>
+<script>
+const $ = id => document.getElementById(id), canvas = $('map'), g = canvas.getContext('2d');
+const TIPS = {look: 'Drag to move. Wheel to zoom.', box: 'Drag a box.', lane: 'Click along the lane, the way cars drive. Double-click to finish.',
+  stop: 'Click on a lane, where cars must stop.', sign: 'Click where the post stands.', crossing: 'Drag a box over the crossing.',
+  pick: 'Click a lane, stop line, sign, crossing or label. Drag to move it.'};
+let map = null, tool = 'look', view = {x: 0, y: 0, s: 4}, box = null, lane = [], picked = null, drag = null, mouse = null, busy = false;
+const pics = {}, show = {points: true, grid: true, path: true, road: true};
+const say = (text, bad) => { $('said').textContent = text || ''; $('said').className = bad ? 'fail' : ''; };
+const num = id => parseFloat($(id).value.replace(',', '.'));
+const q = more => '?id=' + encodeURIComponent(map.id) + '&rev=' + map.rev + (more || '');
+async function ask(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const answer = await r.json().catch(() => ({why: 'That did not work.'}));
+  if (!r.ok) throw new Error(answer.why || 'That did not work.');
+  return answer; }
+const failed = e => say(e instanceof TypeError ? 'The map editor has gone home. Open it again from the Garage.' : e.message, true);
+
+async function list(now) {
+  const all = await ask('/api/maps'), s = $('maps');
+  s.replaceChildren(new Option(all.length ? 'Choose…' : 'No maps here yet: record a drive, then pixi run map-drive', ''));
+  for (const m of all) s.add(new Option(m.id + (m.checked_by ? '  ✓ checked by ' + m.checked_by : m.edited_by ? '  (edited by ' + m.edited_by + ', not checked)' : ''), m.id));
+  s.value = now || ''; }
+function picture(layer) {
+  const i = new Image(); i.onload = () => { pics[layer] = i; draw(); };
+  i.src = '/api/picture' + q('&layer=' + layer); }
+function take(next, fresh) {
+  const was = map; map = next;
+  if (fresh || !was || was.removed !== map.removed || layered(was) !== layered(map)) {
+    if (map.points) picture('points'); else delete pics.points;
+    picture('grid'); }
+  if (picked && !find(picked)) picked = null;
+  panel(); draw(); }
+const layered = m => m.edits.filter(e => e.startsWith('deleted')).length;
+async function open(id) {
+  if (!id) return;
+  say('Opening…');
+  try {
+    const m = await ask('/api/map?id=' + encodeURIComponent(id));
+    for (const k in pics) delete pics[k];
+    box = null; lane = []; picked = null; take(m, true); whole(); setTool(tool); location.hash = encodeURIComponent(id);
+  } catch (e) { failed(e); } }
+async function change(what) {
+  if (busy) return false;
+  busy = true;
+  try { take(await ask('/api/edit' + q(), what)); say(TIPS[tool]); return true; }
+  catch (e) { failed(e);
+    try { take(await ask('/api/map?id=' + encodeURIComponent(map.id))); } catch { /* said already */ }
+    return false; }
+  finally { busy = false; } }
+const road = change_ => change({do: {action: 'road', change: change_}});
+
+function panel() {
+  $('work').hidden = !map;
+  if (!map) return;
+  $('name').textContent = map.id;
+  $('who').textContent = map.checked_by ? `✓ Checked by ${map.checked_by}.` : map.edited_by ? `Edited by ${map.edited_by}. Nobody checked it yet.` : 'As it was made from the drive.';
+  $('unsaved').textContent = map.edits.length ? map.edits.length + ' not saved' : 'no edits';
+  $('unsaved').className = 'st ' + (map.edits.length ? 'wait' : 'ok');
+  $('edits').replaceChildren(...map.edits.map(e => Object.assign(document.createElement('li'), {textContent: e})));
+  $('edits').scrollTop = 1e6;
+  $('warns').textContent = map.warnings.join(' ');
+  $('undo').disabled = $('save').disabled = $('drop').disabled = !map.edits.length;
+  $('redo').disabled = !map.can_redo;
+  $('check').hidden = $('checknote').hidden = !(map.edited_by && !map.checked_by && !map.edits.length);
+  $('del').disabled = $('lab').disabled = !box;
+  $('lanedone').disabled = lane.length < 2; $('lanedrop').disabled = !lane.length;
+  $('gone').disabled = !picked;
+  $('picked').textContent = picked ? words(picked) : 'Nothing picked.'; }
+function setTool(t) {
+  tool = t; if (t !== 'box' && t !== 'crossing') box = null; if (t !== 'lane') lane = []; if (t !== 'pick') picked = null;
+  for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
+  for (const d of document.querySelectorAll('[data-for]')) d.hidden = d.dataset.for !== t;
+  canvas.style.cursor = t === 'look' ? 'grab' : t === 'pick' ? 'pointer' : 'crosshair';
+  say(TIPS[t]); panel(); draw(); }
+
+// The view: metres to pixels, y up.
+const px = p => [(p[0] - view.x) * view.s + canvas.clientWidth / 2, (view.y - p[1]) * view.s + canvas.clientHeight / 2];
+const m = (x, y) => [(x - canvas.clientWidth / 2) / view.s + view.x, view.y - (y - canvas.clientHeight / 2) / view.s];
+function whole() {
+  const b = map.points || map.grid, w = b.width * b.cell, h = b.height * b.cell;
+  view = {x: b.at[0] + w / 2, y: b.at[1] + h / 2, s: Math.min(canvas.clientWidth / w, canvas.clientHeight / h) * 0.95}; draw(); }
+const corners = r => { const c = Math.cos(r.yaw_rad), s = Math.sin(r.yaw_rad), [w, h] = r.size_m;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [r.centre_m[0] + a * w / 2 * c - b * h / 2 * s, r.centre_m[1] + a * w / 2 * s + b * h / 2 * c]); };
+const region = (a, b) => ({centre_m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], size_m: [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])], yaw_rad: 0});
+function line(points, colour, width, dash, close) {
+  g.beginPath(); points.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...px(p))); if (close) g.closePath();
+  g.strokeStyle = colour; g.lineWidth = width; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); }
+function text(at, words_, colour) { const [x, y] = px(at); g.font = '600 13px system-ui'; g.fillStyle = '#000b';
+  g.fillRect(x + 6, y - 9, g.measureText(words_).width + 8, 18); g.fillStyle = colour; g.fillText(words_, x + 10, y + 5); }
+const LABELS = {tree: '#4cbf5a', building: '#9aa7ff', parked_car: '#ff9d3b', pole: '#ffe14d', other: '#d0a0ff'};
+const SIGNS = {stop: 'STOP', yield: 'GIVE WAY', speed_limit: 'SPEED', other: 'SIGN'};
+let due = 0;
+function draw() { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); }
+function paint() {
+  const d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = w * d; canvas.height = h * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  if (!map) return;
+  g.imageSmoothingEnabled = view.s < 8;
+  for (const layer of ['grid', 'points']) { const b = map[layer];
+    if (!show[layer] || !pics[layer] || !b) continue;
+    const [x, y] = px([b.at[0], b.at[1] + b.height * b.cell]);
+    g.globalAlpha = layer === 'grid' ? 0.55 : 1;
+    g.drawImage(pics[layer], x, y, b.width * b.cell * view.s, b.height * b.cell * view.s); g.globalAlpha = 1; }
+  if (show.path && map.path.length) line(map.path, '#ff4d5a', 2);
+  if (show.road) {
+    for (const l of map.labels) { line(corners(l.region), LABELS[l.class], 2, [6, 4], true); if (view.s > 3) text(l.region.centre_m, l.class.replace('_', ' '), LABELS[l.class]); }
+    for (const c of map.crossings) { const k = corners(c.region); g.beginPath(); k.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...px(p))); g.fillStyle = '#ffffff44'; g.fill(); line(k, '#fff', 2, [], true); text(c.region.centre_m, 'crossing', '#fff'); }
+    for (const l of map.lines) line(l.points, l.paint === 'none' ? '#7fd4ff66' : l.paint === 'kerb' ? '#aaa' : '#fff', 2.5, l.paint === 'dashed' ? [10, 8] : []);
+    for (const l of map.lanes) { line(l.centre, '#38b6ff', 1.5, [3, 5]); arrow(l.centre); }
+    for (const s of map.stops) line(s.points, '#ff2d3f', 6);
+    for (const s of map.signs) { const [x, y] = px(s.at_m); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = '#ff2d3f'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); text(s.at_m, SIGNS[s.kind], '#fff'); } }
+  if (picked) mark(picked);
+  if (box) { const k = corners(region(...box)); line(k, '#ffe14d', 2.5, [], true);
+    text(box[1], `${Math.abs(box[0][0] - box[1][0]).toFixed(1)} × ${Math.abs(box[0][1] - box[1][1]).toFixed(1)} m`, '#ffe14d'); }
+  if (lane.length) { const all = mouse && !drag ? [...lane, mouse] : lane; line(all, '#38b6ff', Math.max(2, (num('wide') || 3) * view.s * ($('both').checked ? 2 : 1)) ); line(all, '#fff', 2, [6, 6]);
+    for (const p of lane) dot(p, '#fff'); } }
+function dot(p, colour) { const [x, y] = px(p); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = colour; g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1.5; g.stroke(); }
+function arrow(line_) { if (line_.length < 2) return; const i = Math.floor((line_.length - 1) / 2), a = px(line_[i]), b = px(line_[i + 1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+  g.beginPath(); g.moveTo(x + 12 * Math.cos(t), y + 12 * Math.sin(t)); g.lineTo(x + 9 * Math.cos(t + 2.4), y + 9 * Math.sin(t + 2.4)); g.lineTo(x + 9 * Math.cos(t - 2.4), y + 9 * Math.sin(t - 2.4)); g.fillStyle = '#38b6ff'; g.fill(); }
+
+// Things to pick: {what, id}.
+const KIND = {lane: 'lanes', stop: 'stops', sign: 'signs', crossing: 'crossings', label: 'labels'};
+const find = t => map[KIND[t.what]].find(o => o.id === t.id);
+const words = t => { const o = find(t);
+  return {lane: 'A lane. Drag it, or drag one of its white dots.', stop: 'A stop line.', sign: o.kind && 'A sign: ' + SIGNS[o.kind], crossing: 'A crossing.', label: o.class && 'A label: ' + o.class.replace('_', ' ') + '. Labels do not move: delete it and draw it again.'}[t.what]; };
+const edges = t => { const l = find(t); return map.lines.filter(e => e.id === l.left || e.id === l.right); };
+const shifted = (p, by) => [p[0] + by[0], p[1] + by[1]];
+function mark(t) { const o = find(t), by = drag && drag.thing ? [drag.now[0] - drag.from[0], drag.now[1] - drag.from[1]] : [0, 0], y = '#ffe14d';
+  if (t.what === 'lane') { if (drag && drag.dot) by[0] = by[1] = 0;
+    for (const e of edges(t)) { line(e.points.map(p => shifted(p, by)), y, 3); e.points.forEach(p => dot(shifted(p, by), '#fff')); }
+    if (drag && drag.dot) dot(drag.now, y); }
+  else if (t.what === 'stop') line(o.points.map(p => shifted(p, by)), y, 8);
+  else if (t.what === 'sign') dot(shifted(o.at_m, by), y);
+  else line(corners(o.region).map(p => shifted(p, by)), y, 4, [], true); }
+const off = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy); };
+const near = (p, line_) => Math.min(...line_.slice(1).map((b, i) => off(p, line_[i], b)));
+const inside = (p, r) => { const c = Math.cos(-r.yaw_rad), s = Math.sin(-r.yaw_rad), x = p[0] - r.centre_m[0], y = p[1] - r.centre_m[1]; return Math.abs(x * c - y * s) <= r.size_m[0] / 2 && Math.abs(x * s + y * c) <= r.size_m[1] / 2; };
+function at(p) { const reach = 10 / view.s;
+  const close = (what, list_, d) => list_.map(o => [d(o), {what, id: o.id}]).sort((a, b) => a[0] - b[0])[0];
+  for (const c of [close('sign', map.signs, o => Math.hypot(o.at_m[0] - p[0], o.at_m[1] - p[1])), close('stop', map.stops, o => near(p, o.points))]) if (c && c[0] <= reach) return c[1];
+  const in_ = (what, list_) => { const o = list_.find(o => inside(p, o.region)); return o && {what, id: o.id}; };
+  const crossing = in_('crossing', map.crossings); if (crossing) return crossing;
+  const l = close('lane', map.lanes.filter(o => o.centre.length > 1), o => near(p, o.centre));
+  if (l && l[0] <= Math.max(reach, 1.5)) return l[1];
+  return in_('label', map.labels) || null; }
+function handle(p) { if (!picked || picked.what !== 'lane') return null; const reach = 10 / view.s;
+  for (const e of edges(picked)) for (let i = 0; i < e.points.length; i++) if (Math.hypot(e.points[i][0] - p[0], e.points[i][1] - p[1]) <= reach) return {line: e.id, index: i};
+  return null; }
+
+canvas.onpointerdown = e => { if (!map) return; canvas.setPointerCapture(e.pointerId); const p = m(e.offsetX, e.offsetY);
+  if (tool === 'look' || e.button) { drag = {pan: [e.offsetX, e.offsetY], view: {...view}}; canvas.style.cursor = 'grabbing'; return; }
+  if (tool === 'box' || tool === 'crossing') { drag = {box: true}; box = [p, p]; }
+  else if (tool === 'pick') { const dot_ = handle(p); if (!dot_) picked = at(p);
+    drag = picked && picked.what !== 'label' ? {thing: true, dot: dot_, from: p, now: p} : null; }
+  panel(); draw(); };
+canvas.onpointermove = e => { mouse = m(e.offsetX, e.offsetY); $('where').hidden = !map; $('where').textContent = `x ${mouse[0].toFixed(1)}  y ${mouse[1].toFixed(1)} m`;
+  if (drag && drag.pan) { view.x = drag.view.x - (e.offsetX - drag.pan[0]) / view.s; view.y = drag.view.y + (e.offsetY - drag.pan[1]) / view.s; }
+  else if (drag && drag.box) box[1] = mouse;
+  else if (drag) drag.now = mouse;
+  if (drag || lane.length) draw(); };
+canvas.onpointerup = async e => { const d = drag, p = m(e.offsetX, e.offsetY); drag = null; if (!map) return;
+  if (d && d.pan) { setCursor(); return; }
+  if (d && d.box) { const r = region(...box);
+    if (r.size_m[0] < 0.2 || r.size_m[1] < 0.2) box = null;
+    else if (tool === 'crossing') { box = null; await road({road: 'add_crossing', region: r}); } }
+  else if (d && d.thing) { const by = [d.now[0] - d.from[0], d.now[1] - d.from[1]];
+    if (Math.hypot(...by) * view.s > 4) { const o = find(picked);
+      if (d.dot) await road({road: 'move_point', ...d.dot, to: p});
+      else if (picked.what === 'lane') await road({road: 'move_lane', id: picked.id, by});
+      else if (picked.what === 'stop') await road({road: 'move_stop', id: picked.id, to: p});
+      else if (picked.what === 'sign') await road({road: 'move_sign', id: picked.id, to: p});
+      else await road({road: 'move_crossing', id: picked.id, to: shifted(o.region.centre_m, by)}); } }
+  else if (!e.button && tool === 'lane') { if (e.detail < 2 || !lane.length) lane.push(p); }
+  else if (!e.button && tool === 'stop') await road({road: 'add_stop', at: p});
+  else if (!e.button && tool === 'sign') await road({road: 'add_sign', kind: $('kind').value, at: p});
+  panel(); draw(); };
+const setCursor = () => { canvas.style.cursor = tool === 'look' ? 'grab' : tool === 'pick' ? 'pointer' : 'crosshair'; };
+canvas.onpointercancel = () => { drag = null; draw(); };
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (!map) return; const was = m(e.offsetX, e.offsetY);
+  view.s = Math.max(0.2, Math.min(200, view.s * Math.exp(-e.deltaY * 0.0015))); const now = m(e.offsetX, e.offsetY);
+  view.x += was[0] - now[0]; view.y += was[1] - now[1]; draw(); }, {passive: false});
+const finish = async () => { if (lane.length < 2) return; const points = lane; lane = [];
+  if (!await road({road: 'add_lane', points, width_m: num('wide') || 0, two_way: $('both').checked})) lane = points;
+  panel(); draw(); };
+canvas.ondblclick = () => { if (tool === 'lane') finish(); };
+$('lanedone').onclick = finish; $('lanedrop').onclick = () => { lane = []; panel(); draw(); };
+$('tools').onclick = e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
+const band = () => $('low').checked ? {min_m: -100, max_m: num('top') || 0} : null;
+$('del').onclick = async () => { if (box && await change({do: {action: 'delete', region: region(...box), band: band(), cells: $('fill').value}})) { box = null; panel(); draw(); } };
+$('lab').onclick = async () => { if (box && await change({do: {action: 'label', class: $('class').value, region: region(...box), band: $('low').checked ? {min_m: 0, max_m: num('top') || 0} : null}})) { box = null; panel(); draw(); } };
+$('gone').onclick = () => { if (!picked) return; const {what, id} = picked;
+  return what === 'label' ? change({do: {action: 'unlabel', id}}) : road({road: 'delete_' + what, id}); };
+$('undo').onclick = () => change('undo'); $('redo').onclick = () => change('redo');
+$('save').onclick = async () => { try { const {id} = await ask('/api/save' + q(), {by: $('by').value}); try { localStorage.by = $('by').value; } catch { /* no memory: fine */ }
+  await list(id); await open(id); say('Saved as ' + id + '. Now ask a friend to open it and check it.'); } catch (e) { failed(e); } };
+$('drop').onclick = async () => { if (!confirm('Throw away every edit that is not saved?')) return;
+  try { const id = map.id; await ask('/api/close' + q(), {}); await open(id); } catch (e) { failed(e); } };
+$('check').onclick = async () => { try { const id = map.id; await ask('/api/check' + q(), {by: $('by').value}); await list(id); await open(id); say('Checked. Thank you.'); } catch (e) { failed(e); } };
+$('maps').onchange = e => open(e.target.value); $('whole').onclick = whole;
+for (const c of document.querySelectorAll('[data-show]')) c.onchange = () => { show[c.dataset.show] = c.checked; draw(); };
+onkeydown = e => { if (!map || /INPUT|SELECT/.test(e.target.tagName)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); const b = $(e.shiftKey ? 'redo' : 'undo'); if (!b.disabled) b.click(); return; }
+  if (e.metaKey || e.ctrlKey) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); $(tool === 'box' ? 'del' : 'gone').click(); }
+  else if (e.key === 'Enter' && tool === 'lane') finish();
+  else if (e.key === 'Escape') { box = null; lane = []; picked = null; drag = null; panel(); draw(); } };
+onresize = draw;
+try { $('by').value = localStorage.by || ''; } catch { /* no memory: fine */ }
+setTool('look'); say('Pick a map to start.');
+list(decodeURIComponent(location.hash.slice(1))).then(() => open($('maps').value)).catch(failed);
+</script></body></html>
