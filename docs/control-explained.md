@@ -436,12 +436,6 @@ V' < 0. Then x must go to 0. This is the "maths proof it will resolve".
 | Speed, `smooth` | −0.28, −1.61, −8.2 (all real: no ringing) | vehicle-model.md |
 | Pure pursuit at 1 m/s | −0.76 ± 0.78j, −4.6 (ζ 0.7) | vehicle-model.md |
 
-### Better
-
-- **Barrier functions (CBF)**, the safety filter idea: like Lyapunov, but proving the car
-  never **enters** a bad set (the kerb, another car), instead of always reaching a good
-  one. The MPC's barriers do this (off by default; `aav_mpc`'s README).
-
 ## 9. The EKF: where am I?
 
 ### The idea
@@ -508,12 +502,10 @@ heading.
 | # | Do | Helps | Needs |
 |---|---|---|---|
 | 1 | **Measure the car** (step tests, lock to lock, throttle map) | every model, every controller | car day |
-| 2 | **The MPC's `r_rate`**, then the costmap in its cost (the tube is done: 0.3 m) | MPC sway | the sim |
-| 3 | **Re-solve LQI and pole placement** on measured numbers | the speed loop | 1 |
+| 2 | **The MPC's `r_rate`** (the tube is done: 0.3 m) | MPC sway | the sim |
+| 3 | **Work the PI's gains out again** on measured numbers | the speed loop | 1 |
 | 4 | **A speed feedforward** from the measured throttle map | faster speed response | 1 |
 | 5 | **Tune the EKFs' Q and R** from recorded drives | where-am-I | car day's bags |
-| 6 | **The costmap in the MPC's cost** (kerb wall, yellow line) | lane keeping | after car day |
-| 7 | **The safety filter** (barriers) on every program driver | safety | built, in shadow, off by default |
 
 ## Glossary
 

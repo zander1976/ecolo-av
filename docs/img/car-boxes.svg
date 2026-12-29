@@ -82,7 +82,7 @@
 
   <rect class="new" x="610" y="248" width="260" height="84" rx="8"/>
   <text class="t" x="740" y="274" text-anchor="middle">Jetson AGX Orin #2</text>
-  <text class="s" x="740" y="294" text-anchor="middle">cameras + lidar · costmaps · Nav2</text>
+  <text class="s" x="740" y="294" text-anchor="middle">cameras + lidar · costmaps · navigation</text>
   <text class="tag" x="740" y="314" text-anchor="middle">NEW (64 GB)</text>
 
   <!-- IMU on USB -->

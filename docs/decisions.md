@@ -260,7 +260,7 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](histor
 
 | Decision | Why | By |
 |---|---|---|
-| **The MPC's barriers and the safety filter off by default** (22 Nov; 2 Dec: the barriers go into the one MPC as a plain feature) | the stack is shown safe by testing | Ben |
+| **The MPC keeps out of a circle round each thing** (2 Dec: a plain feature of the one MPC, always on) | the stack is shown safe by testing | Ben |
 | **One stack, a ladder of tests** (22 Nov): every test runs the same full stack, from the simulator to the car, rung by rung, its progress saved (`pixi run ladder`, TODO 271-273) | "spin up the testing and then start working through the rungs saving our progress as we go" | Ben |
 | **The virtual car first, then the car** (23 Nov; TODO 277): wrap up with a test suite run on a virtual car, then the real one | "We have done way more than we should so maybe build a testing suite and test it on the car but also in a virtual env. Lets do the virtual first" | Ben |
 | **Our own navigation view, not RViz** (23 Nov; TODO 276): RViz opt-in everywhere (`rviz:=true`); removed 28 Nov (below) | "lets finish the port so we don't rely on something that pops up in a weird way like rviz does" | Ben |
@@ -288,7 +288,6 @@ Designs. **2 Dec:** most of one shape and the whole car were built in stage 1 (1
 | [One shape](designs/2026-11-13_one-shape.md) (13 Nov; reviewed: go, with changes) | nine levels, one world model, one boss (the behaviour planner), the league (`stack:=`), 36 switches down to 8, lane lines as soft costs | D1-D7 (TODO 147-152) |
 | [The whole car](designs/2026-11-14_the-whole-car.md) (14 Nov) | every design merged: one picture of the world, one car model, one scorecard, and what's missing | W1-W7 (TODO 153-160) |
 | [The hardware debug plan](designs/2026-11-07_esp32-debug-link_brief.md) (7 Nov) | debug one part of the car at a time; the order chosen by Ben | the hardware people: a USB cable, the current limits, the return wire (TODO 126) |
-| Where the CBF safety filter goes (K1), a live shadow lock (S1), reversing on long drives (TODO 122) | see each design | Ben |
 
 ## Open questions
 

@@ -33,13 +33,7 @@ tools read is `tools/ladder/rungs.yaml`; a rung not built is shown as "not built
 | 9 | Rules of the road (behaviour) | does it do the right thing: stop at a stop sign, slow for the road ahead, stop at the goal, stay inside the fence? | speed against distance to each stop, with the speed cap | stops within 0.5 m of each mark; never over the cap | the behaviour planner runs in the simulator; no rung |
 | S | Sensors: IMU, GPS, cameras, lidar, radar | is each one alive, on time, and believable? | rate and noise for each | each at its documented rate; still when the car is still | checked inside rung 1; no rung of its own |
 
-On top, the same rungs run with one part swapped, to compare algorithms:
-
-| Compare | On rungs | Scored by |
-|---|---|---|
-| Path followers: MPPI, MPC, pure pursuit | 4 to 6 | metres off the plan, sway, time |
-| Planners: the lattice, Hybrid-A*, the lane's centre | 4 to 6 | the path's length and turns |
-| With and without the MPC's barriers and the safety filter | 5, 6 | least gap, who stopped the car |
+To try a new algorithm, swap one part and run the same rungs ([Trials](trials.md)).
 
 ## 2. One software, two worlds, and both at once
 
