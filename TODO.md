@@ -146,6 +146,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |
+| A67 | **The last Python on the running car.** Every ROS node of ours is Rust. Still Python: `tools/rolling_record.py` (always recording, with `places:=true`); ROS's own `joint_state_publisher` (a small node) and the one-line "NO CAMERA" message (one publisher in a node we have). Launch files, tests and the tools a person starts stay Python | ⬜ |
 
 ### The simulator's evidence
 
