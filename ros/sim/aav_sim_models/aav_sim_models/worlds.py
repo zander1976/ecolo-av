@@ -49,7 +49,7 @@ CAMPUS_LANEMAP = CAMPUS_CHUNKS
 # recorded map, and stayed within 0.12 m of the truth. Whether a WRONG pose can score this
 # high isn't measured. Fed to the EKF here anyway since 3 Dec (ndt_ekf:=auto, the default
 # with a map; Ben, 3 Dec): on University Drive it steadied both followers
-# (docs/league-results-2026-12-03.md); its poor-fit floor guards the EKF meanwhile.
+# (docs/history/league-results-2026-12-03.md); its poor-fit floor guards the EKF meanwhile.
 # 1.3 since 14 Dec (Ravensim's default; docs/trials.md, the GPS drifts): at 1.5 NDT went
 # LOST near the roundabout while its fits were right to 2 cm, and ekf_global drifted with
 # the GPS; at 1.3 with the wide gate the EKF's mean error fell from 35 to 8 cm.

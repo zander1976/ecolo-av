@@ -4,7 +4,7 @@
 
 **The default in the sim and on the car since 15 Dec** (`nav_group:=true`; `false`:
 the five programs; TODO 23, [the design](../../../docs/designs/2026-12-14_navigation-group.md),
-[the scores](../../../docs/trials.md#the-navigation-group-one-program-15-dec-the-default)). The navigation nodes
+[the scores](../../../docs/history/trials-2026-12.md#the-navigation-group-one-program-15-dec-the-default)). The navigation nodes
 in one program, `nav_group`, as the lidar group did for the lidar's:
 
 ```text
@@ -53,4 +53,4 @@ goal: every parameter of the five nodes, both costmaps, the plan and every comma
 must match.
 
 The measured run (CPU, memory, processes, the course's score) is on
-[the load check page](../../../docs/load-check-2026-12-13.md).
+[the load check page](../../../docs/history/load-check-2026-12-13.md).

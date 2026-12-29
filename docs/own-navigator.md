@@ -10,7 +10,7 @@ state machine in Rust, `aav_navigator`, the only navigator in Ravensim and on th
 >   state machine.
 > - **Drop-in:** Nav2's four actions, under Nav2's own names (`/navigate_to_pose`...). No
 >   goal sender had to change when Nav2 went.
-> - **Scores:** the league's ([The league](league.md)). Its first scores against Nav2's
+> - **Scores:** [what the car runs](league.md). Its first scores against Nav2's
 >   (8 Nov) are in [the log](history/own-stack-log.md#scores-8-nov-our-simulator).
 
 History: built 8 Nov beside Nav2, the sim's default 14 Nov, the only one since Nav2 went on

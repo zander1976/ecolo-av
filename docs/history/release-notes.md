@@ -445,7 +445,7 @@ first line of "Coming in 0.3" above, is not in this release.
 |---|---|---|---|
 | Our own simulator, in Rust, with its cameras | the default; `simulator:=gazebo` for Gazebo | passed every `sim-check` leg Gazebo passes; needs a GPU for its cameras | [Our simulator](../own-simulator.md), [its cameras](../own-simulator-cameras.md) |
 | Our own costmap, planner, navigator and velocity smoother, in Rust | `costmap:=own`, `planner:=own`, `navigator:=own`, `smoother:=own` | trials, scored beside Nav2's in our simulator; Nav2's stay the default | [costmap](../own-costmap.md), [planner](../own-planner.md), [navigator](../own-navigator.md), [smoother](../own-smoother.md) |
-| MPPI and MPC that know the actuators' lag | `tracker:=mppi_lag`, `tracker:=mpc_lag` | trials | [MPPI with lag](../mppi.md), [Trials](trials-log.md#lag-aware-mpc-7-nov-mpc_lag) |
+| MPPI and MPC that know the actuators' lag | `tracker:=mppi_lag`, `tracker:=mpc_lag` | trials | [MPPI with lag](mppi.md), [Trials](trials-log.md#lag-aware-mpc-7-nov-mpc_lag) |
 | One car model, ego's lag lead and trace, the trajectory line | `lag_lead:` (simulator only) | built; the lead waits for the car's measured numbers | [One car model](../car-model.md), [HUD](../hud.md#the-trajectory-line-ahead) |
 | One stopping law, the behaviour planner, the stop-point check | `behaviour:=true`; `sim-check --stop-point` | a trial, off by default | [How the car stops](../stopping.md) |
 | The adaptive brake, for a heavier car | `adaptive_brake:=true` (simulator) | a simulator trial; the brake's real limits wait for the car | [A heavier car](../stopping.md#4-a-heavier-car-the-adaptive-brake) |

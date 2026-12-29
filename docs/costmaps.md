@@ -16,7 +16,7 @@ Nav2 itself went on 17 Nov: [as it was](history/nav2-as-it-was.md)). The setting
 
 | | Local costmap | Global costmap |
 |---|---|---|
-| Used by | the stop zone and the things; MPPI read it until 15 Dec | the planner (the State Lattice, or Hybrid-A*), once per path |
+| Used by | the navigator and the screens | the planner, once per path |
 | Frame | `odom`: smooth, moves with the car | `map`: fixed to the ground by GPS |
 | Size | 20 m x 20 m rolling window, centred on the car | the size of the map that `map_server` loads |
 | Cell size | 0.10 m (200 x 200 cells) | 0.25 m |
@@ -235,32 +235,6 @@ passed at y = 4.4 m, beside a box that ends at y = 3 m.
     costmap keeps 2 m of clearance, so a box 5 m ahead can't be swerved around. (The
     test tried it, then with Nav2: it reported "collision ahead".)
 
-!!! warning "Known problem, 10 October: the car doesn't finish this drive"
-  In Gazebo (our simulator then), with Nav2, the car followed the curve around the box,
-  but overshot the goal and ended about 6 m off. Nav2 then couldn't plan a way back, because the car only drives forward,
-  so the goal fails. It's open work for the navigation team (N7, the lookahead). A
-  straight 8 m goal on the empty map succeeds.
-
-### N7: why Nav2's turn command flipped (11 October)
-
-In Gazebo (then our simulator), with Nav2, on the empty map, each run on a fresh simulator. This was Regulated Pure
-Pursuit, before MPPI became the default (22 Oct; [Path followers](history/path-followers.md)):
-
-| Turn-sign flips a second | Straight goals (8 m, 25 m) | The curve to (15, 8) |
-|---|---|---|
-| Lookahead 1.5 m (then) | 0.86-0.99 | 0.48-0.71 |
-| Lookahead 3 m (tried) | 0.85-1.44 | 0.25-0.52 |
-
-- **Not the lookahead:** a longer one didn't help on straight drives, so it stayed 1.5 m.
-  Both reached every straight goal; each failed the curve once.
-- **The GPS:** the flips come in steps, five times a second, with the fixes. One step in
-  ten turns the global EKF's heading (`map -> odom`) by more than 4 degrees, and the whole
-  path swings with it.
-- **Tried, not kept:** with `ekf_global` trusting GPS less, one step in ten turned it by
-  more than 0.6 degrees, and the flips fell to 0.06-0.5 a second; but one goal then
-  overshot and looped for 45 s.
-- **Next:** tune `ekf_global` against the real receiver's noise (Q18).
-
 ## Where the map sits on the Earth
 
 The map frame is pinned to the ground by the **datum** in
@@ -280,13 +254,10 @@ To draw the real test site:
 4. Build the map and drive phase 3 in Ravensim first (`world:=test_lot` pairs with
    `example_lot`).
 
-## Lanes in the costmap (TODO 148, 264)
+## Lanes are not in the costmap
 
-The lane lines are **perception**; the costmap **prices** them; navigation **drives**.
-The lanes layer draws the road as soft costs in the global costmap: the right lane's
-centre low, the centre line and oncoming lane medium, the kerb high, never a wall. From
-the lane map (`lanes:=ramp`) or the camera's lines (`lanes:=camera`, `both`); details in
-[our costmap](own-costmap.md#the-lanes-from-the-camera-19-nov-todo-264).
+The costmap only says what is in the way. Keeping to the right side is the planner's job: it
+follows the lane's centre, from the map ([Our planner](own-planner.md)).
 
 ## A costmap is not a road map
 

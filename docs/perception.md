@@ -15,28 +15,28 @@ waits for the cameras' calibration and the Orin's move to JetPack 7.2 (Q24).
 ```
 camera ─► object_detector ─► /perception/detections ─► stop_sign_watcher ─► /perception/stop_sign
                                                                     (a lock on twist_mux)
-lane_finder ─────────► /perception/lane/geometry ─► costmap (lanes:=camera) ─► planner
+lane_finder ─────────► /perception/lane/geometry ─► lane_pose ─► the global EKF
 radar ─► /sensors/radar/points ─► radar_clusters ─► /perception/radar/clusters, /perception/radar/cluster_boxes
 ```
 
-### Who reads what, today (13 Nov)
+### Who reads what
 
 Checked against the code and `docs/interfaces.yaml`. "Nobody" means no node acts on it:
 a person can still look at it in the developer window.
 
 | Sensor | Node | Topic | Read by |
 |---|---|---|---|
-| Roof lidar | `lidar_scan` (`aav_lidar`, Rust; the Python removed 22 Nov) | `/sensors/lidar/scan` | the local costmap's `lidar_layer`; the stop zone; AMCL (`amcl:=true`); `behaviour` (`behaviour:=true`) |
-| Roof lidar | `voxels` (`aav_voxels`), only with `voxels:=true` | `/perception/voxels/cubes`, `/ground` | then the `lidar_layer` and `collision_monitor`, instead of the scan; the debug HUD and the developer window draw them |
-| Radar | the driver, or a stand-in | `/sensors/radar/points` | the local costmap's `obstacle_layer`; `collision_monitor`; the sensor watchdog (all with `radar:=true`: the bench and the simulators. Off on the car: no radar part yet) |
-| Radar | `radar_clusters` | `/perception/radar/clusters`, `/cluster_boxes` | `things` (`things:=true`, a trial: each cluster's speed); else **nobody**: for the screens only |
-| Roof lidar | `things` (`aav_things`), only with `things:=true` | `/world/things`, `/markers` | **nobody** yet: for the screens; the behaviour planner and the screens will |
+| Roof lidar | `lidar_scan` (`aav_lidar`) | `/sensors/lidar/scan` | the local costmap's `lidar_layer`; the stop zone; AMCL (`amcl:=true`); `behaviour` |
+| Roof lidar | `voxels` (`aav_voxels`) | `/perception/voxels/cubes`, `/ground`, `/steps` | the things, the kerbs; the screens draw them |
+| Radar | the driver, or a stand-in | `/sensors/radar/points` | the local costmap's `obstacle_layer`; the stop zone; the sensor watchdog (all with `radar:=true`: the bench and the simulators. Off on the car: no radar part yet) |
+| Radar | `radar_clusters` | `/perception/radar/clusters`, `/cluster_boxes` | `things`: each cluster's speed; the screens |
+| Roof lidar | `things` (`aav_things`) | `/world/things`, `/markers` | `behaviour`; the MPC; the screens |
 | Front cameras | `object_detector`, or `camera_stream_<camera>` on the car | `/perception/detections` | `stop_sign_watcher`; `camera_obstacles` (off by default); the sensor watchdog (streamed cameras) |
 | | `object_detector` | `/perception/detections/image` | **nobody**: for a screen |
 | | `stop_sign_watcher` | `/perception/stop_sign` | twist_mux's lock (priority 30); the HUD; `behaviour` |
-| | `stop_sign_watcher` | `/perception/stop_sign/distance` | `behaviour` only (`behaviour:=true`, a trial): else **nobody** |
-| | `camera_obstacles` (off until Q22) | `/perception/camera_obstacles`, `/perception/camera_view` | the local costmap's `camera_layer`; `collision_monitor` with `camera_guard` |
-| Front left camera | `lane_finder` (`lane:=true`, `lanes:=camera`) | `/perception/lane/geometry` | the global costmap's lanes (`lanes:=camera`, `both`; TODO 264); `lane_pose` (`lane_pose:=true`). The lane follower that steered by it went on 19 Nov |
+| | `stop_sign_watcher` | `/perception/stop_sign/distance` | `behaviour` |
+| | `camera_obstacles` (off until Q22) | `/perception/camera_obstacles`, `/perception/camera_view` | the local costmap's `camera_layer`; the stop zone with `camera_guard` |
+| Front left camera | `lane_finder` | `/perception/lane/geometry` | `lane_pose`: where the car is in its lane, into the global EKF |
 | | `lane_finder` | `/perception/lane/image` | **nobody**: for a screen |
 | Front left camera | the camera itself | `/sensors/camera/front_left/image_raw` | the detector, `lane_finder`, the HUD's picture, the sensor watchdog |
 | Front right, rear cameras | the simulators | their `image_raw` | **nobody** (on the car the front right one's detector runs inside its `camera_stream` node) |
@@ -44,11 +44,8 @@ a person can still look at it in the developer window.
 - **Labels:** only "stop sign" does anything by default. People, cars and the rest reach
   navigation only through `camera_obstacles`, which is off everywhere until the cameras are
   calibrated (Q22).
-- **Objects with an ID and a speed:** a first form, 14 Nov (TODO 156, `aav_things`,
-  `things:=true`): the cubes grouped, one Kalman filter each, the radar's speed, a memory
-  for the blind zone. No names until Q22. `aav_track` is something else: trial path followers.
-- **Lanes as costs for the planner** are a proposal only
-  ([one shape](designs/2026-11-13_one-shape.md)).
+- **Objects with an ID and a speed** (`aav_things`): the cubes grouped, one Kalman filter
+  each, the radar's speed, a memory for the blind zone.
 
 ![What the bench camera shows YOLO, about 5 m from the stop sign](img/bench-stop-sign.png)
 
@@ -230,7 +227,7 @@ far more pictures may do better:
 
 | Job | Open models |
 |---|---|
-| Everyday objects, stop signs included | RF-DETR (ours now), YOLO11 and YOLO26 (`detector:=yolo`), RT-DETR |
+| Everyday objects, stop signs included | RF-DETR (ours now), YOLO11 and YOLO26, RT-DETR |
 | Anything named in words, like "traffic cone" | YOLO-World, Grounding DINO, OWLv2 |
 | Lane lines and the drivable area | Ultra-Fast-Lane-Detection v2 (the pick, trained by us: [the survey](#a-learned-lane-finder-the-survey-19-nov)), CLRNet, YOLOPv2, TwinLiteNet |
 | Distance from one camera | Depth Anything V2 |
@@ -275,52 +272,20 @@ A separate Pixi environment, so nobody downloads PyTorch unless they want it: Py
   `PYTORCH_ENABLE_MPS_FALLBACK=1` runs that step on the CPU.
 - `YOLO_AUTOINSTALL=false`: Ultralytics must never pip-install into the environment.
 
-## Lanes: perception finds them, the costmap prices them
+## Lanes: the camera finds them, the map draws them
 
-Ben, 19 Nov: "put lanes in the cost map and then behaviour keep to the right side. then
-the motion planner can just cross the line when its go no other choice". `lane_finder`
-(ours) finds the lines and their paint; the costmap draws them as soft costs; the planner
-and `mppi` drive. The lane followers that steered by the camera alone went on 19 Nov:
-[Lane followers, as they were](history/lane-followers.md) (their scores, and git tag
-`save/lane-followers`).
+`lane_finder` (ours, in Rust) finds the painted lines beside the car. `lane_pose` compares
+them with the lane map, and corrects where the car is, sideways. The path itself comes from
+the map ([Our planner](own-planner.md)).
 
 ```
 /sensors/camera/front_left/image_raw ─► lane_finder ─► /perception/lane/geometry
-     ─► costmap's lanes layer (lanes:=camera) ─► planner ─► mppi ─► /drivers/nav/cmd_vel
+     ─► lane_pose ─► the global EKF: where the car is in its lane
 ```
 
-```text
- cost  (across the road, the car driving right to left in this picture's frame)
- 200 ┤█                               █   kerb, and 1 m past it: high
- 150 ┤ ███████████                        the oncoming lane, past the yellow line: medium
-  80 ┤            █         █             the lane's own lines
-   0 ┤                 ●                  the right lane's centre: low
-     └─ kerb ── yellow line ── white edge line ── kerb
-```
-
-| Thing | Cost | From |
-|---|---|---|
-| the right lane's centre | low (0) | the camera's lines, or the lane map |
-| the yellow centre line, the oncoming lane | medium (150) | the line's paint (`left_paint`, `right_paint`) |
-| a white edge line, then the kerb | a step (80), then high (200) | the lines; the lidar's kerbs too (`kerbs:=true`, the local costmap) |
-| a car or a person in the way | a wall | the obstacle layers, as before |
-
-**Which side is right.** With the lane map, the route's direction says (`lanes.rs`). With
-the camera alone, the car's lane is the one it is in: its left line is the centre line, so
-it keeps right of it. A **yellow line on its right** says it has drifted into the oncoming
-lane: its lane is then right of that line. The behaviour planner's speed and stop logic
-didn't change.
-
-![The bench camera, and what lane_finder found in it](img/lane-finder.png)
-
-| In the picture | What it is |
-|---|---|
-| Left | the bench camera: the car 0.3 m left of the lane's centre |
-| Right | the bird's-eye view: the road from above, 4 m ahead (bottom) to 16 m (top) |
-| Yellow | the paint it found |
-| Boxes | the sliding windows: green found paint |
-| Blue, red | the left and right lines it fitted |
-| Green line, white line | the lane's centre, and the car's own line |
+Two other ways were tried and dropped: steering by the camera alone
+([lane followers](history/lane-followers.md)), and the lines as costs in the costmap
+([its scores](history/own-costmap-2026-12.md#the-lanes-from-the-camera-19-nov-todo-264)).
 
 ### The finder
 
@@ -365,8 +330,7 @@ Classic OpenCV, no model. A model can replace it later, on the same topic.
 
 | Command | Does |
 |---|---|
-| `pixi run virtualcar world:=road lanes:=camera` | the lane finder's lines in the global costmap |
-| `pixi run virtualcar world:=campus lanes:=both` | the lane map where it has a road, the camera elsewhere |
+| `pixi run virtualcar` | the lane finder corrects where the car is in its lane |
 | `pixi run bench lane:=true` | the lane finder on the bench's pretend camera |
 
 The lane drives the followers scored (`measure lane`, `sim-check --lane`, `bench-check
@@ -403,10 +367,10 @@ TensorRT with no custom ops (its repository has the export), the fastest of the 
 the Orin's budget, and its points per row fit into our polynomial and `LaneGeometry`
 unchanged. **Trained by us**, not from the published weights: on Ravensim's pictures,
 labelled for free from the world's lane map, then on the car's recordings through the
-labelling loop (TODO 252). CLRNet stays the accuracy challenger once its NMS is outside
+labelling loop (TODO 252). CLRNet is the more accurate one to try, once its NMS is outside
 the ONNX graph. TODO 262b.
 
-### The learned lane finder (19 Nov, TODO 262b, a challenger)
+### The learned lane finder (19 Nov, TODO 262b: off)
 
 `lane_finder_impl:=learned` ([aav_lane_finder_learned](../ros/perception/aav_lane_finder_learned/README.md)).
 Our own small UFLD-v2-style model (ResNet-18 from random weights; row anchors), trained on
@@ -444,7 +408,7 @@ Ravensim (stage 2); not yet trained on the car's pictures (TODO 252).
 - The C++ package's other programs (filters, ICP, an OctoMap) were demos, never launched:
   they went with it.
 - **Nothing reads the clusters.** Navigation takes the radar's raw points, not the clusters:
-  the local costmap's obstacle layer and `collision_monitor` read `/sensors/radar/points`
+  the local costmap's obstacle layer and the stop zone read `/sensors/radar/points`
   wherever `radar:=true` (the bench and the simulators). On the car the radar part is
   still off.
 - [[later]] Next: a tracker on the clusters (TODO 103, paused until the radar is on the car).

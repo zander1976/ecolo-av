@@ -19,7 +19,7 @@ use things and the hardware in the loop").
 
 **Commands.** Every command is `pixi run <command>` from the repository's folder, unless it
 says `~/aav-jazzy/aav.sh` (on a car computer, from the car kit). The full list: README's
-[Every command](../README.md#every-command). Set up a Mac first: [Your Mac](mac.md).
+[Every command](commands.md). Set up a Mac first: [Your Mac](mac.md).
 
 ---
 

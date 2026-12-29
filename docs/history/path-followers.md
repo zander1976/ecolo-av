@@ -8,7 +8,7 @@ turn, 20 times a second.
     `controller_server`, in Gazebo. Both are gone: Gazebo on 16 Nov, Nav2 on 17 Nov
     ([Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md)).
     Today the follower is ours, in Rust: **MPPI with the actuators' lag** (`aav_mppi_lag`,
-    [page](../mppi.md)), in Ravensim. MPC and `mpc_lag` are trials
+    [page](mppi.md)), in Ravensim. MPC and `mpc_lag` are trials
     (`tracker:=`, [Trials](../trials.md)); pure pursuit, Stanley and LQR went on 26 Nov. The lessons below still hold.
 
 > **The short version**

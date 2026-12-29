@@ -45,7 +45,7 @@ the real car: [TODO.md](../TODO.md), section 8.
  hallway, lot ─ throttle, brake, steering: dead time + lag ───┼─▶ vehicle.yaml ─▶ the sim's car model
  scales ─────── mass, empty and with a person ────────────────┘        │            │
                                                                         ▼            ▼
-                                                     the adaptive brake      ego's limits, MPPI, MPC
+                                                     the adaptive brake      ego's limits, the MPC
  mapping drives ─▶ map-drive (offline) ─▶ NDT's map + 2D map ─▶ NDT leads ─▶ the car drives itself
 ```
 
@@ -294,7 +294,7 @@ How: [Maps from drives](maps-from-drives.md#many-drives-of-one-area).
 
 - **NDT** finds the car on the map: 5 cm in the sim; on the car `ndt:=true ndt_map:=` (TODO 261), untested.
 - **AMCL** (Rust) finds a **lost** car, then hands over to NDT: ties stock on the lot.
-- **NDT leads, the GPS checks** (`pose_source:=ndt`, a challenger, TODO 210): every leg of
+- **NDT leads, the GPS checks** (`pose_source:=ndt`, off, TODO 210): every leg of
   Ravensim's lot with the GPS clean, stopped, jumped or drifting; the car refuses it until a real map.
 
 **Passes when** NDT on our own map stays within 0.2 m of the GPS on a good-GPS day, and
@@ -416,7 +416,7 @@ Every card: **an e-stop person**, named before the start, hand on the button the
 
 - [ ] Cards 1-8 passed for this area; the route run in Ravensim first
 - [ ] NDT leads (`pose_source:=ndt`), checked standing still
-- [ ] 0.5 m/s first (walking pace), then longer routes up to the shared 1.0 m/s; record and score every drive ([the league](league.md))
+- [ ] 0.5 m/s first (walking pace), then longer routes up to the shared 1.0 m/s; record and score every drive ([what the car runs](league.md))
 - **Pass:** the route done, no takeover needed for safety. **Save:** the bag, the score.
 
 ## Safety rules for every phase

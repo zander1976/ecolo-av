@@ -26,7 +26,7 @@ The release in one page, one command per job: [0.4-rc1: start here](release-0.4.
 
 ## See it first, in Ravensim
 
-A new laptop first: [Getting started](../getting-started.md), steps 1-3 (`pixi install`,
+A new laptop first: [Getting started](../first-day.md), steps 1-3 (`pixi install`,
 then `pixi run build`). Then:
 
 | To see | Run |

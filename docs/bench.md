@@ -21,9 +21,8 @@ pixi run bench-check                    # start it and test it: about 2 minutes
 pixi run -e ml bench perception:=true   # add the detector (RF-DETR Nano) and the stop sign
 ```
 
-`spine_bridge` is the Rust one (`aav_spine`) since 23 Oct; `bridge:=python` runs
-`aav_spine_py`'s Python one. On 23 Oct both passed `bench-check`: scripted drive 5.02 m (Rust)
-and 5.03 m (Python), both e-stops from 1.11 m/s to a stop.
+`spine_bridge` is ours, in Rust (`aav_spine`): on 23 Oct it passed `bench-check` with a
+scripted drive of 5.02 m and both e-stops, from 1.11 m/s to a stop.
 
 While it runs, in more terminals: `pixi run graph` (rqt_graph), `pixi run dev-window --live`,
 `pixi run keyboard --local` (you drive, at the keyboard priority), or `pixi run check bench`.
@@ -34,7 +33,7 @@ don't.
 |---|---|---|
 | `nav` | `true` | navigation (our stack): goals from the developer window's map (`--live`) |
 | `teleop` | `false` | the joystick, if one is plugged in |
-| `perception` | `false` | the object detector (RF-DETR Nano; YOLO with `detector:=yolo`) and the stop-sign watcher. Needs `pixi run -e ml` |
+| `perception` | `false` | the object detector (RF-DETR Nano) and the stop-sign watcher. Needs `pixi run -e ml` |
 | `lane` | `false` | lane keeping on a pretend straight lane: the car drives itself on `/drivers/ai/cmd_vel` |
 | `hud` | `false` | the HUD window (raylib, as `pixi run hud`); needs a screen |
 | `arm` | `true` | arms the spine 12 s after start-up |
@@ -143,8 +142,8 @@ Run it after changing anything between the drivers and the spine.
 ## The lane finder
 
 `mock_camera` draws the road from where the car really is, and `lane_finder` finds its
-lines on `/perception/lane/geometry`. Nothing steers by them on the bench any more: the lane follower went on 19 Nov (TODO 264; git tag `save/lane-followers`; [as it was](history/lane-followers.md)).
-The costmap draws them as lane costs (`lanes:=camera`, [our costmap](own-costmap.md#the-lanes-from-the-camera-19-nov-todo-264)).
+lines on `/perception/lane/geometry`. Nothing steers by them on the bench.
+
 
 ```bash
 pixi run bench lane:=true start_y:=0.3   # the lane finder on the pretend camera
@@ -181,7 +180,7 @@ Start the real part, and stop the stand-in: same topic, same type, same frame.
 
 | Stand-in | The real part | Started by |
 |---|---|---|
-| `spine_sim` | the spine board, on CAN | `aav_spine_py spine.launch.py` (ros2_socketcan, Linux) |
+| `spine_sim` | the spine board, on CAN | `aav_spine spine.launch.py` (ros2_socketcan, Linux) |
 | `mock_imu`, `mock_gps`, `mock_battery`, `mock_radar` | the drivers | `aav_sensors sensors.launch.py` |
 | `mock_camera` | the front cameras' streams | `aav_camera_stream camera_stream.launch.py` (the `camera_stream` part) |
 

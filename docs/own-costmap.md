@@ -1,450 +1,57 @@
 # Our own costmap
 
-The costmap says what is in the way: a grid round the car where each cell costs more the
-closer it is to something solid. The planner and the follower read it. Ours is
-`aav_costmap`, in Rust, the only costmap in Ravensim and on the car.
+The costmap says what is in the way: a grid round the car, where a square costs more the
+nearer it is to something solid. `aav_costmap`, in Rust. The idea, from zero:
+[Costmaps](costmaps.md).
 
-> **The short version**
-> - **Package:** `aav_costmap` (Rust). `costmap:=own`, the only choice.
-> - **What it is:** Nav2's costmap layers ported: the map, the sensors' marks with ray
->   clearing, the inflation round the car's outline. A local window and a global map.
-> - **Settings:** the tuned `nav2.yaml`'s costmap blocks (Nav2's layout, kept).
-> - **Checked:** in the sim, stopped at a post, **every one of 40,000 cells the same** as
->   Nav2's local costmap, at half its CPU (8 Nov, [the log](history/own-stack-log.md#the-costmaps-scores-8-nov)).
-> - **Fast:** 0.4 ms an update without ROS; about 0.5 ms in the sim; our two costmaps
->   4-5 % of a core.
-> - **Big maps:** each costmap has its own thread, and the global one is worked out once
->   per map, so the campus never makes the local one late ([threads](#threads-and-bounds-14-nov)).
-> - **From map chunks** (16 Nov, the default): the global costmap holds only the
->   64 m chunks round the car and along the route, each inflated on its own core. Every
->   leg as before, a third of the memory ([chunks](#from-map-chunks-on-every-core-16-nov-todo-175-195)).
-> - **The local one too** (16 Nov, the default): its map from the 3 x 3 chunks round
->   the car, not `/map`. Half the node's memory.
-
-History: built 8 Nov beside Nav2's, the sim's default 14 Nov, the only one since Nav2 went
-on 17 Nov ([Nav2, as it was](history/nav2-as-it-was.md)).
-
-## How it fits
-
-```
-/map ─────────────┐
-/sensors/lidar/scan (and radar, cubes, cameras where they run)
-odometry, /tf ────┤
-                  ▼
-              costmap ──▶ /drivers/nav/costmap/local   (+ _raw)  odom, 20 m window, 5 Hz
-                      ──▶ /drivers/nav/costmap/global  (+ _raw)  map, the map's size, 4 Hz
-                      ──▶ /drivers/nav/costmap/status
-   local_raw ──▶ (nobody since MPPI went, 15 Dec)
+```text
+ the map's squares ─┐
+ the lidar ─────────┤──▶ costmap ──▶ global: the map round the car and along the route
+ the radar ─────────┤             ──▶ local: 20 m round the car, 5 times a second
+ kerbs ─────────────┘
 ```
 
-| Topic | Type | For |
-|---|---|---|
-| `/drivers/nav/costmap/local` | OccupancyGrid (0-100) | the screens |
-| `/drivers/nav/costmap/local_raw` | nav2_msgs/Costmap (0-255) | none since 15 Dec (was `mppi`) |
-| `/drivers/nav/costmap/global`, `global_raw` | the same, the whole map | the planner |
-| `/drivers/nav/costmap/status` | DiagnosticStatus | update time, what it waits for |
-| `/drivers/nav/costmap/clear_entirely_local`, `_global` | service, Nav2's ClearEntireCostmap | the recovery: forget every mark |
-
-**The recovery clears it.** When stuck, the navigator calls the clear services, local
-and global ([page](own-navigator.md)), and the costmap forgets every mark.
-
-## What it does, layer by layer
-
-| Layer | What it does | Nav2's |
-|---|---|---|
-| static map | `/map`'s cells: 100 is lethal, unknown kept only in the global one | `StaticLayer` |
-| obstacles | each scan point marks a lethal cell (within 12 m, 0.3-2 m high); each ray clears the cells it passes (to 15 m); the car's own cells are cleared | `ObstacleLayer` |
-| inflation | cost falls away from each lethal cell: inscribed inside 0.25 m, then 252 × e^(-k(d - 0.25)) out to 2 m (local) or 3 m (global) | `InflationLayer` |
-
-- **The rolling window** moves in whole cells, so a mark stays on the same ground.
-- **Scans are placed where the car was** when the scan was taken (odometry kept 2 s).
-- **One change from Nav2:** the inflation finds the nearest obstacle exactly (a distance
-  transform), not by Nav2's brushfire. The costs are the same.
-- **Not ported:** Nav2's 3D voxel layer, range sensors, filters. `nav2.yaml` uses none.
-- **One addition (15 Nov): the radar's view clears.** See below.
-- **One more (26 Dec): low things stay** under the lidar's lowest beam. See below.
-- **A challenger (15 Nov): the lanes layer** (`lane_costs:=true`), off by default. See below.
-- **One more (29 Nov): the painted layer**, off until a test paints. See below.
-
-## The radar forgets what has gone (15 Nov, TODO 193)
-
-**The problem.** A box in the lane: the radar marks it, the car stops. The box is taken
-away. The radar now returns **nothing** there, and in Nav2's rule only a ray to a point
-clears. So the box stayed in the radar's layer for ever. MPPI saw a wall that wasn't
-there and stood still until its progress check failed (10 s).
-
-**The fix.** A point cloud source can say how wide its view is: `view_angle` (rad), on
-the radar's block in `nav2.yaml`, 120° (the TI radar's, and the simulator's stand-in).
-
-| Where the radar sees... | Ours does |
+| Which | Who reads it |
 |---|---|
-| a point | marks it, clears the ray up to it (as Nav2) |
-| nothing, inside its view | clears the ray out to `raytrace_max_range` (8.4 m), as a scan's inf does |
-| outside its view (beside, behind) | nothing: old marks stay |
+| the global one | the planner |
+| the local one | the navigator's checks and the screens |
 
-- One ray every 0.5° (`obstacle::view_points`): 7 cm apart at 8.4 m.
-- The rays end past `obstacle_max_range`, so they never mark.
-- Only the radar's own layer: the lidar's and the cameras' marks are never touched.
-- Nav2's costmap had no such setting.
-- A real radar's sparse frames: a thing it misses in both frames of 0.2 s is cleared, and
-  marked again at the next frame that sees it. the stop zone still reads the radar
-  itself, not the costmap.
+## What goes in
 
-## Low things stay (26 Dec)
+| Layer | What it does |
+|---|---|
+| **The map** | walls and kerbs that are always there |
+| **What the sensors see** | each lidar or radar point marks a square; a beam that passes through clears it |
+| **Kerbs** | sudden steps in the ground, kept 10 s ([Kerbs](kerbs.md)) |
+| **Painted by hand** | a pretend obstacle for a test ([rung 5](proving-it.md#rung-5-navigate-a-hand-painted-obstacle)) |
+| **Swelling** | the cost fades with distance, so a path keeps its distance |
 
-**The problem** (the audit of 23 Dec). The roof lidar's lowest beam points 15° down. From
-4.5 m in, it passes over a 0.6 m box. The scan then says "nothing there", its flat rays
-clear the box's mark, and the next plan runs through it.
+## Three things it gets right
 
-```
+| Problem | What it does |
+|---|---|
+| **Something the radar saw has gone.** An empty view cleared nothing, so the car stood before a ghost | seeing nothing, where the radar can see, clears the mark |
+| **A low box disappears under the lidar's beams** as the car gets near | each mark remembers how high its thing was; only a beam that could still see it may clear it |
+| **The campus is 41 million squares** | only the 64 m tiles round the car and along the route are held: a third of the memory |
+
+```text
   lidar ●───______
         │         ───______  the lowest beam
         │     ▪ box         ───______      under it: the mark stays
   ══════╧═════╧══════════════════════───   road
 ```
 
-**The fix.** Each mark remembers how high its thing was seen (`lidar_scan` sends it in the
-scan's `intensities`). A ray clears a mark only if the lidar could still see something that
-high from here.
-
-| The thing | Walks or is taken away | The car drives closer |
-|---|---|---|
-| a person, 1.7 m | cleared by the next scan, down to 0.4 m | still seen |
-| a box, 0.6 m, 8 m off | cleared by the next scan | - |
-| a box, 0.6 m, under 4.5 m | **stays**, until the car passes it or the recovery clears | stays |
-
-Settings, on a source: `lowest_beam` (rad), `eye` (where the beams start);
-`vehicle.costmap_params` gives both for the lidar. Without them: Nav2's rule.
-
-## The lanes layer (15 Nov, TODO 148, a challenger)
-
-**The idea** (D2 in the [one-shape design](designs/2026-11-13_one-shape.md)): the lane
-map's roads drawn into the global costmap as a soft cost, so the planner keeps right.
-Ben, 13 Nov: lane lines "it can cross but only if it needs to and to stay on the right side".
-
-```text
- cost
- 200 ┤█                                    █   kerb, and 1 m past it
- 150 ┤ ████████████████                        the oncoming lane
-  80 ┤                 █         █             the lane's own lines
-   0 ┤                    ●                    the right lane's centre
-     └── left kerb ── centre line ── edge line ── right kerb ──
-```
-
-| Part | What |
-|---|---|
-| Turn it on | `pixi run virtualcar lane_costs:=true` (needs `costmap:=own`; ours has it). Off by default |
-| The map | `lane_map:=`'s `lanes.yaml`, else the world's own (the campus's, the road world's). The test lot has none: nothing drawn |
-| Which lane is right | the newest `/plan`: each road segment it runs along. Until then a two-way road's two lane centres are both 0 |
-| How it adds | **added** to the inflation, up to 252: never a wall. Obstacles and unknown cells stay |
-| Where | the global costmap only (the planner's). The local one, and so MPPI, don't see it |
-| Code | `crates/costmap/src/lanes.rs` (no ROS, 9 tests); `lane_map.costmap_block`; `navigation.launch.py lane_costs:=` |
-
-**Why added, not the higher of the two.** On the campus the lidar marks both kerbs. The
-inflation from them is lowest in the road's **middle**: 59 at the right lane's centre
-(2 m from the kerb), about 10 at the centre line. With Nav2's rule (the higher of the
-two) the centre line (50) was cheaper than the lane's centre (59): the first runs kept to
-the middle. Added, the lane's centre is the cheapest place across the road (a test checks).
-
-### The scores (15 Nov, our simulator, the campus)
-
-`pixi run measure controllers --stacks own --tours campus --runs 2 --launch behaviour:=true`
-with nothing more, `lane_costs:=true`, or `lane_map:=world` (the road ahead on the lane's
-centre and mppi's LaneCritic: today's nearest to `path:=lane`, which isn't built).
-Scored by `tools/lane_score.py` on the one leg every run drove: "along the road".
-
-| Run | Lanes | Reached | Time (s) | Sway (m/s²) | Off the lane's centre (m) | Over the centre line | Crossings |
-|---|---|---|---|---|---|---|---|
-| A1 | none | **no** (watchdog) | 221 | 0.12 | 0.93 | 0 % | 0 |
-| A2 | none | yes | 119 | 0.22 | 1.91 | 75 % | 4 |
-| B1 | ramp, the higher of two | yes | 121 | 0.26 | 1.27 | 25 % | 2 |
-| B2 | ramp, the higher of two | yes | 127 | 0.23 | 1.37 | 30 % | 2 |
-| B3 | ramp, **added** (kept) | yes | 122 | 0.26 | 1.10 | 27 % | 2 |
-| B4 | ramp, added | yes | 143 | 0.23 | 0.51 | 2 % | 1 |
-| C1 | lane line (`lane_map:=world`) | **no** (follower) | 221 | 0.23 | 1.17 | 30 % | 3 |
-| C2 | lane line | **no** (no path) | - | - | - | - | - |
-
-| | None | Ramp, added | Lane line |
-|---|---|---|---|
-| Reached "along the road" | 1 of 2 | 2 of 2 | 0 of 2 |
-| Over the centre line | 75 % | 2-27 % | 30 % |
-| Time | 119 s | 122-143 s (B4 took a 48 m longer way) | - |
-| Sway | 0.22 | 0.23-0.26 | 0.23 |
-
-**The verdict: a challenger, not in `ours`.** It keeps right more (the time over the
-centre line fell from 75 % to 2-27 %), but on 2 runs, 30 s of mapped road each, with no
-gain in time or sway. A third ramp run (the added one) is left out: three sims at once
-starved it, and the car never moved. The test lot has no lane map: the layer draws
-nothing there (1 run, 4 of 4 legs, as without).
-
-**Read with care.**
-
-- Only University Drive is in the lane map on this route: about 30 s of each 120 s leg.
-  The rest is roads OpenStreetMap doesn't paint.
-- "Over the centre line" counts a left turn across it too.
-- The runs are noisy: legs failed for reasons the lanes don't touch (the sensor
-  watchdog, "the car doesn't fit at the start", the follower giving up).
-
-**16 Nov: against `path:=lane`, on more road.** A new tour, `university` (about 290 m of
-University Drive), 3 runs each: the ramp kept the car 0.59 m off the lane's centre and
-over the centre line 1 % of the time (nothing: 1.51 m, 68 %); the lane-centre planner
-0.10 m and 0 %, with less sway (0.063 against 0.087 m/s²), the same time a leg. The
-table: [own-planner.md](history/own-planner-log.md#the-scores-16-nov-our-simulator-the-university-drive-tour).
-Later that day, 3 clean runs each: `path:=lane` no worse on any column, and since then
-`ours`' path; the ramp stays a challenger (`lanes:=ramp`; TODO 148).
-
-## The lanes from the camera (19 Nov, TODO 264)
-
-Ben, 19 Nov: "We use the perception system to identify the lines and then we bake it into
-the cost map. So curb, high cost, yllow line med cost, lright side low cost, car in the
-way high cost, person in the way high cost, etc then have the nav system handle it".
-
-Where there is no lane map, the lane finder's two lines draw **the same costs** as the
-lane map's roads: one function, `lanes::across`, prices both.
-
-```text
-   y (left)
-   off_road ┤░░░░░░░░░░░░░░░░░░  assumed: an oncoming lane as wide as ours
-       kerb ┤══════════════════
- wrong_lane ┤                     the oncoming lane: medium (150)
-       line ┤── ── ── ── ── ──    the left line: the centre line (yellow, or by default)
-          0 ┤ ●── the car's lane ──►  x (ahead): 2 m behind to 16 m ahead
-       line ┤──────────────────   the right line (white): the edge line
-       kerb ┤══════════════════   0.5 m past it: high (200)
-   off_road ┤░░░░░░░░░░░░░░░░░░   1 m, then nothing
-```
-
-| Part | What |
-|---|---|
-| Turn it on | `pixi run virtualcar lanes:=camera` (`lane_costs:=true lane_source:=camera`; it starts the lane finder). `lanes:=both`: the lane map wins where it has a road, the camera elsewhere |
-| The lines | `/perception/lane/geometry`: each line detected at 0.3 confidence or more, placed on the map by the odometry and map -> odom at the picture's stamp; forgotten after 0.5 s |
-| Which side is right | the car's own lane is the one it is in: its left line is the road's centre line. A **yellow right line** says the car is in the oncoming lane: its lane is then right of that line. One white line alone (the edge line): the centre is a lane to its left |
-| The costs | `lanes.rs`'s ramp: 0 at the lane's centre, 80 at its lines, 150 over the centre line, 200 at the kerb and 1 m past it. Added to the inflation, at most 252: **never a wall**. Cars and people stay walls (the obstacle layers) |
-| Code | `crates/costmap/src/camera_lanes.rs` (no ROS, 8 tests); `layered.rs` (`set_camera_lanes`, `see_lanes`; the map and camera grids merged per cell, the map first); the node's `on_lanes`; `lane_map.lanes_block` |
-| Scores | not yet: stage 2 scores it on the same roads as the lane followers ([their numbers](history/lane-followers.md)) |
-
-## The painted layer (29 Nov, rung 5)
-
-Costs a person drew by hand, in the map frame: what rung 5 of the test ladder drives
-round ([Proving it](proving-it.md#rung-5-navigate-a-hand-painted-obstacle)). Not sensed.
-
-| A painted cell | In the costmap |
-|---|---|
-| 0, 255 | nothing |
-| 1 to 252 | a soft cost **added** after the inflation, at most 252 (the lanes layer's rule); the global costmap only |
-| 253, 254 | lethal, before the inflation (inflated as an obstacle); both costmaps |
-
-| Part | What |
-|---|---|
-| Turn it on | nothing to turn on: it is **off until something paints**. `/drivers/nav/costmap/painted` (`nav2_msgs/Costmap`, map frame, reliable, transient local); nobody publishes it but `tools/rung_painted.py`, for its run |
-| Take it away | an empty grid (0 x 0). A recovery's clear keeps it: it is not a sensor's mark |
-| Did it land? | the status' `painted`: its corners and its lethal and soft cells, or `none` |
-| Code | `crates/costmap/src/painted.rs` (no ROS, 6 tests); `layered.rs` (`set_painted`; a rolling window finds it through map -> odom; 2 tests: inflated, added, kept through a clear, an area update the same as a whole one, taken away); the node's `on_painted` |
-
-## Threads and bounds (14 Nov)
-
-**The problem.** On the campus map (6400 × 6400 cells, 41 million) every leg with
-`costmap:=own tracker:=mppi` failed: "the costmap on .../local_raw: 0.84 s old
-(limit 0.80 s)". Both costmaps ran on one thread, and the global one rebuilt the whole
-map each second. While it did, the local one waited.
-
-**The fix, Nav2's way:**
-
-| Nav2 does | Ours now |
-|---|---|
-| each costmap has its own update thread (`mapUpdateLoop`) | each costmap has its own thread; the ROS worker only gathers the inputs and hands them over |
-| each update redoes only the bounds the layers touched (`updateBounds`, `updateCosts`) | the global one is worked out **once per map**; after that only the cells the sensors touched, plus the inflation's reach |
-| a late update loop is skipped and logged | a busy thread skips to the newest inputs (`skipped` on the status) |
-
-```
-ROS worker: messages, timers ──▶ local thread:  update + publish (5 Hz, 0.4 ms)
-                             └─▶ global thread: map once (0.5 s) + publish (4 Hz)
-```
-
-**Before and after**, without ROS (`examples/timing.rs`, campus size, this Mac with the
-simulator running beside it):
-
-| What | Before | After |
-|---|---|---|
-| global update, every second | **477-539 ms** | 0.000 ms (nothing changed) |
-| global update when the map comes | the same | 477 ms, once, on its own thread |
-| global with a lidar layer on it | the whole map again | 0.25 ms (the scan's area) |
-| making the two messages' cells | 26 ms each publish | only after a change |
-| local waits for the global | yes | **never** |
-
-- **Still sent in full, once a second:** the global grid (41 MB as 0-255, 41 MB as
-  0-100). Our planner checks its age (2 s limit), so it must keep coming. It goes out
-  on the global thread, so the local one never waits for it. Not timed with ROS yet.
-- **The same cells:** a test checks an area update against a whole one, cell for cell.
-- **The local one** still rebuilds its whole 200 × 200 window: it moves every update,
-  and that takes 0.4 ms.
-- **New status values:** `publish_ms` (the last publish) and `skipped`.
-
-## From map chunks, on every core (16 Nov, TODO 175, 195)
-
-Ben, 16 Nov: "why are map chunks and obstical avoidance not using rayon ... we should load
-the closest ones or atleas the ones on the path. Lets turn on chunking for sure."
-
-**The idea.** The global costmap holds only the 64 m chunks it needs, not the whole map.
-The chunked maps are called **RavenTiles** (Ben, 16 Nov). Since 1 Dec each chunk can
-also carry its lanes, stop lines and objects: [Map tiles](map-tiles.md).
-
-```text
- car + the route ahead ─▶ map_chunks::wanted: the 3 x 3 round the car + 100 m of route
-                          ─▶ the rectangle round them, one chunk more each side
-   ┌────┬────┬────┬────┬────┐
-   │kept│kept│kept│new │new │   new chunks: read from fine/i_j.pgm, each on its own core
-   ├────┼────┼────┼────┼────┤   kept chunks: their cells kept as they were
-   │kept│kept│CAR │redo│new │   redo: a chunk whose neighbour came or went
-   └────┴────┴────┴────┴────┘   each chunk inflated on its own core (rayon), then stitched
-```
-
-| Part | What |
-|---|---|
-| `costmap_chunks:=auto` (`sim.launch.py`) | the campus's chunks (`maps/campus/chunks/`, made by `pixi run campus`); the lot and the road world have none, so the whole map |
-| `chunked.rs` | the window (`Window`), which chunks to redo, reading a chunk (`ChunkSource`), stitching |
-| `layered.rs` | `set_chunks`, `follow_chunks` (each update), `set_ahead` (the route) |
-| the route ahead | our planner's `/drivers/nav/planner/route`: the lane line to the goal, however far |
-| the same cells | a chunk's costs need only its 8 neighbours (the 3 m inflation is less than a chunk) |
-
-**Every fixed costmap uses the cores now**, chunks or not: the grid is worked out in
-64 m tiles, each on its own core, each reading its tile plus the inflation's reach.
-
-### How long it takes (this Mac, M4 Max, 16 cores)
-
-`cargo run --release -p costmap --example chunks` on the campus's chunks; criterion for
-the whole map (`cargo bench -p costmap`).
-
-| Step | 1 core | 16 cores (rayon) |
-|---|---|---|
-| read one chunk (256 x 256 cells) | 0.11 ms | 0.07 ms |
-| stitch one chunk | 0.001 ms | 0.001 ms |
-| first window, 25 chunks: read and stitch | 1.9 ms | 0.6 ms |
-| first window: inflate | 12-13 ms (0.5 ms a chunk) | **1.4 ms** |
-| the car one chunk on: read 5, redo 10-15 | 8 ms | **1.3 ms** |
-| the whole campus map (41 M cells), worked out | 326 ms | **32 ms** |
-
-**The same cells:** the window against the whole campus map's costmap, away from its
-edge: 0 cells differ. Tests: a 320 m map in chunks, cell for cell against the whole
-map's costmap, as the car drives (with and without a lidar layer); tiles against one pass.
-
-### The scores
-
-Our simulator, 16 Nov, `measure controllers --stacks own_calm own_calm_chunks --tours lot
-campus university --runs 2 --reversing --launch behaviour:=true lane_route:=true` (as
-`stack:=ours` drives; results in /tmp/r2, not in git). Load 7-10 at the start, this Mac only.
-The lot has no chunks, so both are the whole map there: its rows show the noise.
-
-| Tour | Costmap | Legs | Time (s) | Sway (m/s²) | Off the path (m), mean / worst | Plan (ms, median) | Costmap: CPU, memory | Planner: CPU, memory |
-|---|---|---|---|---|---|---|---|---|
-| lot | whole map | 8 of 8 | 320 | 0.022 | 0.16 / 0.83 | 2 | 4 %, 37 MB | 4 %, 41 MB |
-| lot | (chunks: none here) | 8 of 8 | 331 | 0.019 | 0.14 / 0.47 | 2 | 3 %, 36 MB | 4 %, 48 MB |
-| campus | whole map | 6 of 6 | 557 | 0.087 | 0.16 / 1.87 | 28 | 12 %, 474 MB | 10 %, 403 MB |
-| campus | **chunks** | 6 of 6 | 574 | 0.090 | 0.16 / 1.78 | **21** | **4 %, 145 MB** | **5 %, 65 MB** |
-| University Drive | whole map | 6 of 6 | 344 | 0.065 | 0.10 / 0.99 | 0 (the lane) | 12 %, 470 MB | 10 %, 242 MB |
-| University Drive | **chunks** | 6 of 6 | 342 | 0.060 | 0.09 / 0.57 | 0 (the lane) | **4 %, 135 MB** | **5 %, 60 MB** |
-
-| What it says | So |
-|---|---|
-| every leg reached, either way | the far goals in steps work; no goal was cut (each was inside the 5 x 5 window) |
-| the campus 17 s slower | run 1 the same to a second each leg; run 2 slower (41 against 31 s on the first leg): the whole map's run 2 was slower than its run 1 too. Noise |
-| a third of the memory and CPU | no 41 M-cell grid, and no 41 MB message once a second |
-| the global costmap's moves | 11-12 a tour; each 0.2-14 ms (read, stitch), 5-15 chunks redone |
-
-**On since 16 Nov in `stack:=ours`** (`costmap_chunks:=auto`, `stacks.yaml`). Nav2's
-costmap and `costmap:=ours` keep the whole map.
-
-**Found on the way**, both fixed: a goal near the map's edge (the test lot's) was cut
-short of; and a 430 m loop of lanes round the block to a goal 10 m off
-([own-planner.md](own-planner.md#far-goals-in-steps-16-nov-todo-175)).
-
-### The local costmap from the chunks too (`local_chunks:=true`, 16 Nov)
-
-The local costmap (20 x 20 m, 0.1 m cells, in odom) still took its static layer from
-`/map`: the node held the whole 41 M-cell campus map for a 20 m window.
-
-```text
- car in map (map -> odom) ─▶ its chunk ─▶ the 3 x 3 round it (192 m square, 0.6 M cells)
-                                           │ read on a chunk change (each on its own core)
-                                           ▼
-                 the 20 m window, each 0.1 m cell looked up in them (as from /map)
-```
-
-| Part | What |
-|---|---|
-| `layered.rs` | a rolling costmap may now `set_chunks`; `follow_chunks` keeps the 3 x 3 as its static map; the window stamps from it as it did from `/map` |
-| the node | the car's place in map from map -> odom; no `/map` subscription when every costmap is made of chunks |
-| the same cells | a test drives a window across chunk edges, odom turned and moved off map: cell for cell the window `/map` gives |
-| Pick it | `local_chunks:=true` with `costmap_chunks:=` (`costmap:=ours_all_chunks` in `stacks.yaml`) |
-
-**The scores.** Our simulator, 16 Nov, `measure controllers --stacks own_calm_chunks
-own_calm_chunks_local --tours campus university_box --runs 2 --reversing --launch
-behaviour:=true lane_route:=true` (results in /tmp/maps/b2a, not in git). Load under 8 at
-the start, no other simulator running.
-
-| Tour | Local costmap from | Legs | Time (s) | Sway (m/s²) | Off the path (m), mean / worst | Costmap node: CPU, memory |
-|---|---|---|---|---|---|---|
-| campus | `/map` | 6 of 6 | 562 | 0.088 | 0.20 / 1.90 | 4-5 %, 131-148 MB |
-| campus | **the chunks** | 6 of 6 | 533 | 0.089 | 0.17 / 1.67 | 4 %, **66-81 MB** |
-| University Drive, a parked box | `/map` | 2 of 2 | 85 | 0.060 | 0.06 / 0.34 | 4 %, 138-140 MB |
-| University Drive, a parked box | **the chunks** | 2 of 2 | 87 | 0.065 | 0.07 / 0.34 | 4 %, **75-78 MB** |
-
-| What it says | So |
-|---|---|
-| every leg, the same times and sway | the same cells, as the test says |
-| half the node's memory | the 41 M-cell map (and its message) is gone; the 3 x 3 is 0.6 M cells |
-| a chunk change | read in 0.4-1.2 ms, every 10-30 s of driving |
-
-**On since 16 Nov in `stack:=ours`** (`costmap:=ours_all_chunks`). The global costmap from chunks
-alone, the local one from `/map`, was a league option until 13 Dec.
-
-**Who still reads `/map` in `ours` on the campus.** Checked while driving (`ros2 topic info
-/map -v`): `map_server` publishes it, **nobody subscribes**. It is still read by:
-
-| Reader | When |
-|---|---|
-| `aav_things` (the background: walls aren't things) | `things:=true` |
-| the screens: the map window, the dev window | when they run |
-| AMCL | `amcl:=true`, without its own map |
-| `sim_check.py` | its checks |
-
-Next: give those the chunks too, then `map_server` can stop on the campus.
+When the car is stuck, the navigator asks it to forget every mark and look again.
 
 ## Try it
 
 | To | Run |
 |---|---|
-| See it | `pixi run virtualcar`, then show `/drivers/nav/costmap/local` |
-| Score it | `pixi run sim-check --legs-only --lidar-obstacle --plan-around` |
-| Test the maths | `cd ros/plan/aav_costmap && cargo test -p costmap` |
-| Time it | `cargo run --release -p costmap --example timing` |
+| see it | `pixi run virtualcar`, then `pixi run ravensim` |
+| check it | `pixi run sim-check --legs-only --lidar-obstacle --plan-around` |
+| test the maths, no ROS | `cd ros/plan/aav_costmap && cargo test -p costmap` |
 
-## Without ROS
+Its settings are the costmap blocks of `ros/plan/aav_navigation/config/nav2.yaml` (Nav2's
+layout, kept). It began as Nav2's costmap layers, ported. **Not yet on the real car.**
 
-`cargo test -p costmap`: 52 tests.
-
-| Test | Checks |
-|---|---|
-| a post ahead | lethal at the post, inscribed within 0.25 m, Nav2's cost 1 m out (26) |
-| the post taken away | the next scan's rays clear it |
-| clearing | the recovery forgets a mark no ray reaches |
-| the window rolls | a mark stays on the same ground as the car drives on |
-| the map through map → odom | a wall lands in the right cells |
-| the global costmap | the map's own cells, unknown kept, 3 m of gentle inflation (119 at 1 m) |
-| the distance transform | exact against brute force |
-| an area update | the same cells as a whole one, as the car drives with a lidar layer |
-| a map without sensors | worked out once, again only after a clear |
-| the lanes layer | lowest at the right lane's centre, the other way swaps the lanes, both low with no route, a route across a road says nothing, an area drawn as the whole, the lane's centre cheapest between two inflated kerbs, a new route's area update the same as a whole one |
-
-## What's missing
-
-- **The global costmap's size:** fixed 14 Nov ([threads](#threads-and-bounds-14-nov));
-  with chunks (16 Nov) only 5 x 5 or so chunks (1.6 M cells). Sending it in full each
-  second is left; partial updates (Nav2's `_updates`) only if that proves slow.
-- **Coarse chunks** (1 m far away): the planner's lattice is fixed to 0.25 m cells, so
-  every chunk held is the fine one.
-- **The local costmap from chunks:** done 16 Nov ([above](#the-local-costmap-from-the-chunks-too-local_chunkstrue-16-nov)); `/map` is now
-  read in `ours` only by the things' background and the screens.
-- **Radar, cubes and cameras** (point clouds, placed by `/tf_static`'s mounts): built,
-  but untested; the sim's runs had the lidar's scan alone.
-- **On the car:** untested.
+How it got here, with its timings: [Our costmap, December](history/own-costmap-2026-12.md).

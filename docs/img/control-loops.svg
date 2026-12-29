@@ -31,7 +31,7 @@
 
   <!-- loop 1 -->
   <rect class="key" x="50" y="70" width="240" height="60" rx="8"/>
-  <text class="t" x="170" y="96" text-anchor="middle">Nav2 controller</text>
+  <text class="t" x="170" y="96" text-anchor="middle">path follower</text>
   <text class="s" x="170" y="116" text-anchor="middle">Regulated Pure Pursuit</text>
   <path class="line" d="M170,130 L170,178"/>
   <rect class="key" x="50" y="180" width="240" height="60" rx="8"/>

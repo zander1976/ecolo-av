@@ -25,21 +25,24 @@ moves the car.**
 |---|---|
 | new to the stack | [How it fits](how-it-fits.md), then the nine parts (from [RavenPerception](arch-perception.md) to [RavenView](arch-view.md)), then [Status](status.md) |
 | after what we built, on one page to share | [What we built](what-we-built.md) |
-| after the current release: what's new, how to run it, what's left | [Release 0.9](release-0.9.md) (the one before: [0.5](release-0.5.md)) |
-| after what works today, and what's next | [Status](status.md); the work list is `TODO.md` |
+| after the current release: what's new, how to run it, what's left | [Release 0.9](release-0.9.md) |
+| after what works today, and what's next | [Status](status.md), or [in pictures](status-pictures.md); the work list is `TODO.md` |
+| after which algorithm does each job, and why | [What the car runs](league.md) |
+| after what we tried and dropped, and the final scores | [Lessons learned](history/lessons-learned.md) |
 | after where it's heading | [the digital twin](designs/2026-12-03_digital-twin.md) (built), [world systems](designs/2026-12-12_world-systems.md) (proposed) |
-| after the older releases | [0.4-rc1](history/release-0.4-rc1.md), [0.2 and 0.3](history/release-notes.md) |
-| looking for something to do | [Team tasks](team-tasks.md): pick a track, then a card. And [what to do when the car does something wrong](team-tasks.md#from-a-problem-on-the-car-to-a-fix) |
+| after the older releases | [0.5](history/release-0.5.md), [0.4-rc1](history/release-0.4-rc1.md), [0.2 and 0.3](history/release-notes.md) |
+| looking for something to do | [Every step](every-step.md): each job, with its exact steps; or [Team tasks](team-tasks.md): pick a track. And [what to do when the car does something wrong](team-tasks.md#from-a-problem-on-the-car-to-a-fix) |
 | new to the team | [Your first day](first-day.md), then [Try the car](try-the-car.md), and your area in [Starting points](team.md) |
 | making a change | [CONTRIBUTING.md](../CONTRIBUTING.md): fork, branch, pull request, merge queue |
 | new to the car, or to ROS | [The car, box by box](learn-car.md), then [A command's journey](learn-journey.md); words in the [Glossary](glossary.md) |
 | a professor, or anyone with a question | [Questions people ask](faq.md) |
-| going to the car | [Car day](car-day.md): the runbook, session by session, and `pixi run car-day-check` |
+| going to the car | [From the bench to the road](bench-to-road.md), then [Car day](car-day.md): the runbook, session by session, and `pixi run car-day-check` |
 | looking for what the car audit found (16 Oct) | [The hardware audit](history/audit-friday.md) |
 | putting the whole thing together | [Infrastructure](infrastructure.md), then [The plan](plan.md) and [Decisions](decisions.md) |
-| looking for what a package does | [Packages](history/packages.md); the deeper cards in [Every module](modules.md) |
+| looking for what a package does | [Every module](modules.md); the file by file map in [Codemap](codemap.md) |
+| after a command | [Every command](commands.md) |
 | writing a driver, or drawing a map | [Build a driver](howto-driver.md), [Costmaps](costmaps.md) |
-| testing the car's software without the car | [Simulation](simulation.md), [Bench mode](bench.md); every swappable part: [Switches](switches.md) |
+| testing the car's software without the car | [Simulation](simulation.md), [Bench mode](bench.md); what you can change: [Switches](switches.md) |
 | working on cameras, the detector, stop signs or lanes | [Perception](perception.md) |
 | bringing in the previous teams' code | [The older code](older-code.md) |
 | connecting Claude or another AI app | [AI apps (MCP)](mcp.md) |
@@ -67,21 +70,21 @@ our car uses it.
 
 ## Try it in five minutes
 
-The full hour, with rqt_graph, Ravensim and a goal, is [Your first day](first-day.md).
 On a Mac or on Linux, once [pixi is installed](first-day.md):
 
 ```bash
-pixi run build       # compile our packages
-pixi run turtle      # terminal 1: a turtle that steers like the car
-pixi run keyboard --local    # terminal 2: hold i to drive, u or o to turn
+pixi run virtualcar      # a virtual car; its page opens in your browser
 ```
+
+Pick a car and its sensors from the dropdowns, open its page, and drive it from the **Drive**
+tab. The full hour is [Your first day](first-day.md).
 
 ## Where things live
 
 | Folder | What's in it |
 |---|---|
 | `ros/` | ROS 2 packages, one folder per area of the picture |
-| `firmware/` | microcontroller code: the CAN contract, the Rust spine, today's ESP32 |
+| `firmware/` | microcontroller code: the CAN contract and the Rust spine, on the ESP32 today |
 | `tools/` | scripts: tests, keyboard, graph check, recording, these docs |
 | `vendor/` | other people's source, to look things up. Not ours, and not in git |
 | `docs/` | these pages. Edit a `.md` file, then run `pixi run docs`. |

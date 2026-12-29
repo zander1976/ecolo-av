@@ -111,7 +111,7 @@ Each step is a drop-in beside today's, with `sim-check` and `measure` against th
 
 Our simulator, `measure controllers --stacks own_calm own_calm_chunks --reversing --runs 2`
 with `behaviour:=true lane_route:=true` (as `stack:=ours`). The page:
-[own-costmap.md](../own-costmap.md#from-map-chunks-on-every-core-16-nov-todo-175-195).
+[own-costmap.md](../history/own-costmap-2026-12.md#from-map-chunks-on-every-core-16-nov-todo-175-195).
 
 | Tour | Legs, whole map / chunks | Time (s) | Sway (m/s²) | Costmap memory | Planner memory |
 |---|---|---|---|---|---|

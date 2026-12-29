@@ -2,7 +2,7 @@
 
 Ben, 20 Nov: "Please work on phase 2". Stage 2 scores what stage 1 built, in Ravensim,
 reversing on, **3 runs each**, on Ben's Mac (M4 Max), one job at a time, overnight.
-Scores are tracked, not gates ([the league](../league.md#how-a-challenger-wins)).
+Scores are tracked, not gates ([the league](league-2026-12.md#how-a-challenger-wins)).
 
 **How each was run.** `measure controllers` starts `stack:=best` (the champions) and changes
 one thing. So each challenger is compared with **the option it would replace**, run the

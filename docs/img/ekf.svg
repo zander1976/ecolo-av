@@ -63,11 +63,11 @@
   <rect class="band" x="640" y="50" width="240" height="70" rx="8"/>
   <text class="t" x="760" y="72" text-anchor="middle">/localization/odom/local</text>
   <text class="s" x="760" y="91" text-anchor="middle">TF odom → base_link</text>
-  <text class="s" x="760" y="109" text-anchor="middle">to steer (Nav2 controller)</text>
+  <text class="s" x="760" y="109" text-anchor="middle">to steer (the path follower)</text>
   <rect class="band" x="640" y="190" width="240" height="70" rx="8"/>
   <text class="t" x="760" y="212" text-anchor="middle">/localization/odom/global</text>
   <text class="s" x="760" y="231" text-anchor="middle">TF map → odom</text>
-  <text class="s" x="760" y="249" text-anchor="middle">to plan (Nav2 planner)</text>
+  <text class="s" x="760" y="249" text-anchor="middle">to plan (the planner)</text>
   <path class="redline" d="M570,85 L638,85"/>
   <path class="redline" d="M570,225 L638,225"/>
 

@@ -222,7 +222,7 @@ NDT starts again from `ekf_global`'s pose. The first fit after a restart may mov
 - The geofence holds the car when the GPS stops, even with NDT: GPS-off runs need
   `geofence:=false watchdog:=false`. If NDT wins, the geofence could take it as a
   position source.
-- Before it goes on the car: the trials' rule ([below](../trials.md#before-a-winner-goes-on-the-car)).
+- Before it goes on the car: the trials' rule ([below](trials-2026-12.md#before-a-winner-goes-on-the-car)).
 
 ```bash
 pixi run ndt-map drive                                     # the map, once
@@ -642,7 +642,7 @@ leg (28 against 14 left-right changes per 100 m) and less on others: one run, a 
 
 ## Planners, 29 Oct: hybrid, lattice and smac2d
 
-What each planner is: [Controllers, Planners](../controllers.md#planners).
+What each planner is: [Controllers, Planners](controllers-2026-12.md#planners).
 
 The run: Gazebo's test lot, the lot tour (4 legs), **one run each**, MPPI following,
 forward only, 1 m/s. Branch `planner-switch` (74544111), 23:13, a quiet Mac (load 4).
@@ -1364,7 +1364,7 @@ league is [The league](../league.md).
 > - **Diffusion for 0.3**, 7-8 Nov: the guard refused the model mostly for turns (G5) and, at the U-turn's cusp, headings (G6). Each gear smoothed on its own, more U-turn data, the map encoded once: offline **77 → 87 %** of plans with a passing sample, G5 refusals **2,197 → 850**. In the simulator, 3 runs each: **77 → 88 %** of plans from the model (92 % in a fourth), the U-turn **40 → 72 %**, every leg, 171-175 s a tour against the lattice's 180-185 s. Allowed on the car as a gated trial (0.5 m/s). [Results](trials-log.md#diffusion-7-8-nov-the-u-turn-the-orin-the-car).
 > - **3 Nov, everything for 0.2** (Gazebo, 3 runs each): every switch drives a leg; diffusion every leg, **73 %** of plans from the model; NDT into the EKF **17 → 1.8 cm**, every leg; voxels slower, and once drove through the post. **No default changed.** [Results](trials-log.md#3-nov-everything-for-02).
 > - **7 Nov, the lag-aware MPC** (`tracker:=mpc_lag`): plans steering and speed through the car's own lags (the shared car model); tells ego to keep its lead off. Pretend car: no speed overshoot (others 14 %), and with the lags doubled the U-turn at 2 m/s off by **0.17 m** (MPC 0.36, LQR 0.27). **Our simulator, 3 runs: 6 of 12 legs** (MPPI 8, RPP 9, the Rust `mppi_lag` 11): best on the legs it drives, but it never made the U-turn by the building: it doesn't read the costmap. [Results](trials-log.md#lag-aware-mpc-7-nov-mpc_lag).
-> - **7-8 Nov, our own Rust pieces** (each has its page; trials then, the simulator's default since 14 Nov): MPPI with lag (`tracker:=mppi_lag`, [page](../mppi.md)), the costmap ([page](../own-costmap.md)), the planner ([page](../own-planner.md)), the navigator ([page](../own-navigator.md)), the velocity smoother ([page](../own-smoother.md)); the behaviour planner and the adaptive brake ([how the car stops](../stopping.md)). What is the default today: [Switches](../switches.md#the-defaults-what-runs-if-you-say-nothing).
+> - **7-8 Nov, our own Rust pieces** (each has its page; trials then, the simulator's default since 14 Nov): MPPI with lag (`tracker:=mppi_lag`, [page](mppi.md)), the costmap ([page](../own-costmap.md)), the planner ([page](../own-planner.md)), the navigator ([page](../own-navigator.md)), the velocity smoother ([page](../own-smoother.md)); the behaviour planner and the adaptive brake ([how the car stops](../stopping.md)). What is the default today: [Switches](switches-2026-12.md#the-defaults-what-runs-if-you-say-nothing).
 > - **14 Nov, the wiggle** (TODO 149): three tests on the campus road. A new plan every second moved Pure Pursuit and `mppi_lag`; the GPS's jitter moves Pure Pursuit; the smoother nothing; MPPI's 6-8 cm is its own. The trees now keep a valid path: RPP's swing **0.12-0.13 → 0.09 m**, `mppi_lag`'s **0.14-0.17 → 0.10 m**, no more loops at the goal. [Results](trials-log.md#the-wiggle-14-nov-todo-124-149).
 > - **15 Nov, the lane finder as a pose sensor** (`lane_pose:=true`, TODO 155): the painted lines and the lane map correct the global EKF sideways. Our simulator: sideways error **9-10 → 2 cm** RMS on the straight road world, **9.9 → 5.4 cm** on a campus road; jitter a third to a half. The wiggle with it steering: not shown (little paint on that tour). Off by default. [Results](trials-log.md#the-lane-finder-as-a-pose-sensor-15-nov-todo-155).
 > - The design: `docs/designs/2026-10-29_trials.md`.
@@ -1386,6 +1386,34 @@ league is [The league](../league.md).
 | KISS-ICP's twist into the local EKF | `ekf_local` on the wheels and IMU alone | `kiss_ekf:=true` |
 | State Lattice planner, our primitives | Hybrid-A* | `planner:=own` (Nav2's then, `planner:=lattice`): **won, the default since 1 Nov** (`lattice_headings:=32`: the 32-heading file, still a trial) |
 | Smac 2D, NavFn, Theta* planners (Nav2's; ignored the turning circle) | the lattice | gone with Nav2 (17 Nov) |
-| Smooth lattice moves: curvature no faster than the steering turns, the smoother off ([page](../controllers.md#smooth-moves-a-trial-14-nov)) | Nav2's moves | `lattice_moves:=smooth` (1 m/s) or `smooth_fast` (2.5 m/s), with `planner:=lattice` or `own`; `measure controllers --planners lattice lattice_smooth own own_smooth` |
+| Smooth lattice moves: curvature no faster than the steering turns, the smoother off ([page](controllers-2026-12.md#smooth-moves-a-trial-14-nov)) | Nav2's moves | `lattice_moves:=smooth` (1 m/s) or `smooth_fast` (2.5 m/s), with `planner:=lattice` or `own`; `measure controllers --planners lattice lattice_smooth own own_smooth` |
 | The lidar as 0.25 m cubes over the fitted road (`aav_voxels`) | the flat scan (`lidar_scan`) | `voxels:=true` |
 | A diffusion model draws the path, a guard checks it, the lattice behind it (`aav_diffusion_planner`; on the car only with `diffusion_trial:=true`, 0.5 m/s) | the lattice | `planner:=diffusion` (after `pixi install --locked -e learn`, `pixi run diffusion data`, `pixi run diffusion train`) |
+
+## Moved from costmaps.md on 29 Dec
+
+!!! warning "Known problem, 10 October: the car doesn't finish this drive"
+  In Gazebo (our simulator then), with Nav2, the car followed the curve around the box,
+  but overshot the goal and ended about 6 m off. Nav2 then couldn't plan a way back, because the car only drives forward,
+  so the goal fails. It's open work for the navigation team (N7, the lookahead). A
+  straight 8 m goal on the empty map succeeds.
+
+### N7: why Nav2's turn command flipped (11 October)
+
+In Gazebo (then our simulator), with Nav2, on the empty map, each run on a fresh simulator. This was Regulated Pure
+Pursuit, before MPPI became the default (22 Oct; [Path followers](path-followers.md)):
+
+| Turn-sign flips a second | Straight goals (8 m, 25 m) | The curve to (15, 8) |
+|---|---|---|
+| Lookahead 1.5 m (then) | 0.86-0.99 | 0.48-0.71 |
+| Lookahead 3 m (tried) | 0.85-1.44 | 0.25-0.52 |
+
+- **Not the lookahead:** a longer one didn't help on straight drives, so it stayed 1.5 m.
+  Both reached every straight goal; each failed the curve once.
+- **The GPS:** the flips come in steps, five times a second, with the fixes. One step in
+  ten turns the global EKF's heading (`map -> odom`) by more than 4 degrees, and the whole
+  path swings with it.
+- **Tried, not kept:** with `ekf_global` trusting GPS less, one step in ten turned it by
+  more than 0.6 degrees, and the flips fell to 0.06-0.5 a second; but one goal then
+  overshot and looped for 45 s.
+- **Next:** tune `ekf_global` against the real receiver's noise (Q18).

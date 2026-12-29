@@ -1059,7 +1059,7 @@ def straight_line(tour, leg_index):
 
 # --trackers words beyond vehicle.TRACKERS: a tracker with its own launch switches.
 # The MPC's variants (safe_mpc, mpc_smooth, mpc_calm) went on 3 Dec: the one MPC has their
-# parts always on (git tag save/mpc-variants; their scores: docs/league-results-2026-12-02.md).
+# parts always on (git tag save/mpc-variants; their scores: docs/history/league-results-2026-12-02.md).
 TRACKER_VARIANTS = {}
 # <tracker>+keep: the same follower with the navigator keeping the line
 # (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.

@@ -1,6 +1,6 @@
 # 0.9: the release candidate for car day
 
-<p class="release-line">The AAV 2026–27 autonomy stack · 26 December 2026</p>
+<p class="release-line">The AAV 2026–27 autonomy stack · 26 December 2026, with what came after</p>
 
 > **0.9 is a phase, not a tag** (Ben, 17 Nov: the numbers are "just for me to make sense of
 > the phases"). It is 0.6 to 0.9 together, on Ben's fork, branch `next-09`, waiting for the
@@ -144,6 +144,24 @@ They would have happened on the real car too (the last one once it may pass).
 | **A kerb that was gone still held the car**: the costmap kept its own copy of the mark | the kerbs' memory is the only one ([kerbs](kerbs.md#one-memory-not-two-26-dec)) |
 | **Coming back from a pass, the car stopped across the line** for 3-5 s with nothing coming: under 1 m out it took the pass as not begun | a pass begun is finished until the car is back in its lane ([stopping](stopping.md#a-pass-waits-for-the-oncoming-lane-14-dec)) |
 
+## New since 26 December
+
+Tried on virtual cars and in tests. **None of it on the real car.**
+
+| What | In plain words | Page |
+|---|---|---|
+| **The Garage** | one command, then dropdowns in the browser: the cars, their worlds, their sensors | [design](designs/2026-12-28_the-garage.md) |
+| **Who drives** | the **Drive** tab: a person, a pattern, a goal; any gamepad, on any computer | [design](designs/2026-12-28_the-garage.md#5-who-drives-a-dropdown) |
+| **Eyes** | the **Eyes** tab: what the camera and the lidar see, live | [bench to road](bench-to-road.md) |
+| **Real sensors, a virtual car** | walk in front of a real lidar, and the virtual car stops. A sensor on another computer works too | [Real sensors](real-sensors.md) |
+| **Whose car it is** | take over with the joystick, and the car stays yours until **GIVE IT BACK** | [taking over](every-step.md#taking-over) |
+| **ONLY TALKS** | a person drives; the computer writes down what it would have done. `pixi run measure would` compares | [taking over](every-step.md#taking-over) |
+| **The car's test, with buttons** | the test on stands and in the hall, from the **Tests** tab | [Actuator tests](actuator-tests.md#from-the-page) |
+| **Always recording** | the last half hour is kept, and a **KEEP** button | [Always recording](drive-and-record.md#always-recording) |
+| **The map editor in the browser** | take out parked cars; draw lanes, stop lines and signs | [Map editor](map-editor.md#in-the-browser) |
+| **How far off are we?** | `pixi run measure where`: the wheels, GPS, the lidar's map and the mix, against tape marks | [Every step](every-step.md#which-way-of-knowing-where-we-are) |
+| **Every step** | 124 small jobs, from a laptop to the road, each with its exact steps | [Every step](every-step.md) |
+
 ## Run it
 
 | To | Command |
@@ -161,8 +179,8 @@ They would have happened on the real car too (the last one once it may pass).
 ## On the real car
 
 **Nothing of 0.6 to 0.9 has run on the real car yet.** The car still runs what it ran in
-0.5 ([Release 0.5](release-0.5.md#on-the-real-car)). The order for car day:
-[TODO.md](../TODO.md)'s "Car day" rows, then [the ladder](car-day.md).
+0.5 ([Release 0.5](history/release-0.5.md#on-the-real-car)). The order for car day:
+[From the bench to the road](bench-to-road.md), then [Car day](car-day.md).
 
 ## Known issues
 
@@ -187,5 +205,5 @@ They would have happened on the real car too (the last one once it may pass).
 
 ## Older releases
 
-[0.5](release-0.5.md) (12 Dec) · [0.4-rc1 on the car](history/release-0.4-rc1.md) (18 Nov) ·
+[0.5](history/release-0.5.md) (12 Dec) · [0.4-rc1 on the car](history/release-0.4-rc1.md) (18 Nov) ·
 [0.4](history/release-0.4.md) · [0.2 and 0.3](history/release-0.2.md)

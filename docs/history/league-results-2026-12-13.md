@@ -15,7 +15,7 @@ lot is within 10 % of MPPI's and it reaches every leg** on the same tours.
 > - The safety filter now runs in shadow on a switch (`safety_filter:=shadow`): 2 % of
 >   commands it would have trimmed.
 
-How the league works: [league](league.md). The day before: [12 Dec](league-results-2026-12-12.md).
+How the league works: [league](../league.md). The day before: [12 Dec](league-results-2026-12-12.md).
 History docs keep the old names (`mppi_lag` is `mppi`, `mpc_lag_rs` is `mpc`).
 
 ## How it was run
@@ -147,7 +147,7 @@ worse beyond the noise. Swapped on 13 Dec:
 | `config/mpc.yaml` | `lateral_jerk: 0.1` (the crate's default stays 0.03: its path bounds at 2-3 m/s are set for it) |
 | The sensor watchdog | watches the MPC's node and status (`node_mpc`, `status_mpc`, warn only), as it did MPPI's |
 
-The car still needs its own win, on the Orin ([league](league.md#how-a-challenger-wins)).
+The car still needs its own win, on the Orin ([league](league-2026-12.md#how-a-challenger-wins)).
 `tracker:=mppi` brings MPPI back in the simulator.
 
 ## What went wrong, or was odd

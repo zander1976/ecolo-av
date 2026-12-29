@@ -5,7 +5,7 @@
   and fix that problem"). Steps 1-4 built (13 Dec): `aav_lidar_group`, the default;
   step 5 waits for car day
 * **Date:** 2026-12-13
-* **Builds on:** [the load check](../load-check-2026-12-13.md)
+* **Builds on:** [the load check](../history/load-check-2026-12-13.md)
 
 ---
 
@@ -69,7 +69,7 @@ Ego already does this: `ego` and `look_ahead` are two nodes in one program
 | 1 | New package `ros/perception/aav_lidar_group` (the plain name: no `_rs`, ros/README.md): one binary that builds the four nodes from the existing crates | it builds; `cargo clippy` clean. **Done** (13 Dec): each node's logic moved from its program's `main.rs` into its own crate's `lib.rs`, which both programs build from; `lidar-group-core` (no ROS) holds the wiring and the newest-only slot |
 | 2 | The same answers: the group's topics against the four separate programs', on the same recorded clouds and radar points (the crates' golden vectors) | a test, to the bit. **Done**: `test_same_answers.py`, 261 messages the same, byte for byte (the scan, cubes, road, kerbs, status but its `ms`, clusters, boxes, and 9 things lists with 12 radar speeds) |
 | 3 | Launch: `lidar_group:=true` (the default) starts the group; `false` starts the four programs as today | `sim.launch.py` and `car.launch.py` tests. **Done**: `navigation.launch.py`, and `sim`, `car`, `bench`, `carla` pass `radar_clusters:=true` to it; a test checks each node in the group gets the parameters it gets alone |
-| 4 | Measure: the virtual car round the campus, before and after (the load check's way) | CPU, memory and process count written on the load-check page. **Done**: [the load check, "The lidar group"](../load-check-2026-12-13.md#the-lidar-group-13-dec): the four nodes 4 processes, 10.5 % of a core and 234 MB before; 1, 7.5 % and 158 MB after |
+| 4 | Measure: the virtual car round the campus, before and after (the load check's way) | CPU, memory and process count written on the load-check page. **Done**: [the load check, "The lidar group"](../history/load-check-2026-12-13.md#the-lidar-group-13-dec): the four nodes 4 processes, 10.5 % of a core and 234 MB before; 1, 7.5 % and 158 MB after |
 | 5 | After car day: the four separate programs go (a `save/` tag first) | the group has run on the car |
 
 ## Risks

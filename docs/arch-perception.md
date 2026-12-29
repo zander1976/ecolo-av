@@ -55,24 +55,23 @@ From [`interfaces.yaml`](interfaces.md), the main ones:
 | `aav_voxels` | Rust | the cloud as 0.25 m cubes, ground and steps (kerbs) |
 | `aav_things` | Rust | cubes and clusters as tracked things, with a speed |
 | `aav_radar_clusters` | Rust | the radar's points as clusters |
-| `aav_detector` | Rust | the object detector (ONNX; Core ML on a Mac). The Python one went 17 Dec |
+| `aav_detector` | Rust | the object detector (ONNX; Core ML on a Mac). |
 | `aav_stop_sign` | Rust | the stop-sign watcher: a 4 s stop, then time to pass |
 | `aav_lane_finder` | Rust | lane lines from a camera |
 | `aav_lane_geometry` | messages | the `LaneGeometry` message |
-| `aav_voxel_map` | Rust | the one voxel map (the simulator's costmap, the car's challenger) |
-| `aav_voxels_py` | Python | the first cubes trial |
+| `aav_voxel_map` | Rust | the one voxel map: feeds the simulator's costmap; off on the car |
 
 The camera's stream and its detector start in `ros/sensors/aav_camera_stream`
 ([Camera pipeline](camera-pipeline.md)).
 
-## Defaults and challengers
+## What runs
 
-| Level | Default | Challenger | Where it stands |
-|---|---|---|---|
-| Lidar nodes | one program (`lidar_group:=true`) | each its own program | the group saves the cloud's trips ([design](designs/2026-12-13_lidar-merge.md)) |
-| The costmap's lidar | the flat scan | the one voxel map (`voxel_map:=true`) | **no win yet**: slower, nearer the cones, 320-430 MB ([Trials](trials.md#the-one-voxel-map-feeds-the-costmap-15-dec)) |
-| Lane finder | `lane_finder_impl:=rust` | `learned` (`aav_lane_finder_learned`) | not scored yet |
-| Things | on in `stack:=ours` | off | [The league](league.md) |
+| Job | What runs | Good to know |
+|---|---|---|
+| The lidar's nodes | one program (`lidar_group`) | it saves passing the cloud between programs |
+| The costmap's lidar | the car: the flat scan. Ravensim: the one voxel map | the voxel map isn't on the car: slower, and it needs 320-430 MB ([its scores](history/trials-2026-12.md#the-one-voxel-map-feeds-the-costmap-15-dec)) |
+| Lane lines | `aav_lane_finder` | |
+| Things, tracked | `aav_things` | |
 
 ## What is tested
 

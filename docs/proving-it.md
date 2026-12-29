@@ -6,7 +6,7 @@ car and in the simulator. Written 22 November 2026 by Ben Woodhead (Ben: "Testin
 Not just feelings. Systematic").
 
 The detail is in [the testing plan](testing-plan.md), [Every test](tests.md),
-[Actuator tests](actuator-tests.md) and [the league](league.md). This page adds nothing to
+[Actuator tests](actuator-tests.md) and [what the car runs](league.md). This page adds nothing to
 run: it is the map, and the list of what is missing.
 
 > **The short version**
@@ -857,7 +857,7 @@ every one takes the same tests.
 | A ghost ahead | does it stop, and how far before? | `sim-check --ghost` | 🟡 runs; it reports FAIL for every follower (it listens for the costmap on an old name) |
 | The time of a tick | does it answer inside its period? | the follower's status | ✅ per follower; ⬜ one table |
 
-A challenger replaces the default only by [the league's rules](league.md#how-a-challenger-wins).
+Something new replaces what runs only by [the rules for a trial](trials.md).
 
 ## What is missing
 

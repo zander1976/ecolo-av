@@ -427,7 +427,7 @@ def check_goal_snap(name):
 # NDT matched into ekf_global (ndt_ekf:=). auto, the default since 3 Dec (Ben, 3 Dec: "Yes,
 # default with a map"): on wherever the world or the car has an NDT map, off (the GPS and
 # the EKF alone) where it doesn't. true and false given by hand win; the launch refuses
-# true without its map. The lot's scores: docs/league-results-2026-12-03.md.
+# true without its map. The lot's scores: docs/history/league-results-2026-12-03.md.
 NDT_EKF_CHOICES = ('auto', 'true', 'false')
 DEFAULT_NDT_EKF = 'auto'
 
@@ -576,7 +576,7 @@ def car_costmap_chunks(given, map_yaml):
 # (Ben: "commit to the path"), is aav_mpc's node (Rust): the one MPC with its barriers
 # (3 Dec, docs/designs/2026-12-03_one-mpc.md). The switch stays so a new one can join it.
 # MPPI (aav_mppi, Nav2's MPPI ported, the champion from 17 Nov to 13 Dec) went on 15 Dec
-# (git tag save/mppi-2026-12-15; its scores in docs/league-results-2026-12-13.md).
+# (git tag save/mppi-2026-12-15; its scores in docs/history/league-results-2026-12-13.md).
 # Nav2's controller_server went with Nav2 (17 Nov), Regulated Pure Pursuit with it;
 # pure_pursuit, stanley and lqr on 26 Nov (Ben:
 # "aren't used really at all"; git tag save/trackers-stanley-lqr-pp-2026-11-26); the

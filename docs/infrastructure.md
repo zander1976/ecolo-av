@@ -28,13 +28,13 @@ ecolo-av/
   pixi.lock           the exact version of every package: committed, so every laptop matches
   ros/                ROS 2 packages, one folder per area (colcon builds these)
     sensors/            drivers that turn devices into standard messages: IMU, GPS, lidar, cameras, radar
-    perception/         the detector (RF-DETR, YOLO), radar clustering, lanes, the lidar, voxels, things
+    perception/         the detector (RF-DETR), radar clustering, lanes, the lidar, voxels, things
     pose/               the two EKFs and navsat_transform, the GPS heading, NDT, AMCL, the lane pose
     plan/               navigation (ours, in Rust): navigator, planner, costmap, behaviour; street routes
     control/            the path follower (the MPC), the smoother, and ego: one command into
                         speed and steering
     safety/             twist_mux and its locks, the sensor and output muxes, the watchdogs,
-                        the safety filter, the stop zone
+                        the stop zone
     spine/              the real car: the spine bridge (CAN) and today's ESP32 link
     inputs/             people and scripts: teleop, RC, actuator tests, scripted, drive to point,
                         plain English
@@ -110,7 +110,7 @@ because `pixi.lock` pins them all.
 ## The one-word tasks
 
 All defined in `pixi.toml`, and run from the repo's top folder: `pixi run <task>`.
-Every one, with what it does: README's [Every command](../README.md#every-command).
+Every one, with what it does: [Every command](commands.md).
 
 ## The scripts in tools/
 

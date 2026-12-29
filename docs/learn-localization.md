@@ -537,7 +537,7 @@ pose to `ekf_global` beside GPS.
 
 ### Two ways the lidar can feed the EKFs
 
-| | KISS-ICP into `ekf_local` (`kiss_ekf:=true`, removed 13 Dec) | NDT into `ekf_global` (`ndt_ekf:=true`, a trial) |
+| | KISS-ICP into `ekf_local` (tried, removed 13 Dec) | NDT into `ekf_global` (in use, where there is a map) |
 |---|---|---|
 | Needs a map? | **No**: each scan is matched to the last few | **Yes**: a saved map of the lot (`pixi run ndt-map drive` in the simulator) |
 | What it says | how far the car moved since the last scan | where the car **is** on the map |
@@ -591,6 +591,6 @@ That's the GPS soaking up the drift.
 | The heading from the GPS velocity | `ros/pose/aav_gps_heading` (`gps-heading-core`: the sums, no ROS) |
 | Measure the heading in Ravensim | `pixi run tools/ros.sh --local python3 tools/heading_check.py` (`tools/heading_check.py`) |
 | Sensor positions on the car | `ros/bringup/aav_description/config/vehicle.yaml` |
-| Wheel speed into `/vehicle/odom` | `aav_spine_py/spine_bridge.py`, `aav_legacy` `encoder_udp` (Rust), `aav_sim_nodes` `sim_adapter.rs` |
+| Wheel speed into `/vehicle/odom` | `aav_spine` (Rust), `aav_legacy` `encoder_udp` (Rust), `aav_sim_nodes` `sim_adapter.rs` |
 | Why the EKFs meet in TF, not on a topic | [Topic areas](naming.md) |
 | Frames in the contract | `docs/interfaces.yaml`, `frames:` |

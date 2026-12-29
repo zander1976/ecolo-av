@@ -46,16 +46,16 @@ RavenWorld is mostly files, read at start and as the car moves. Its few topics:
 | `tools/campus_world.py` (`pixi run campus`) | Carleton from OpenStreetMap ([The campus](campus.md)) |
 | `pixi run map-drive`, `pixi run map-area` | maps from recorded drives, with KISS-SLAM ([Maps from drives](maps-from-drives.md)) |
 | `pixi run ndt-map` | NDT's map of a simulated world |
-| `aav_voxel_map` (in `ros/perception/`) | the one voxel map: the simulator's costmap, the car's challenger |
+| `aav_voxel_map` (in `ros/perception/`) | the one voxel map: feeds the simulator's costmap; off on the car |
 
-## Defaults and challengers
+## What runs
 
-| Level | Default | Challenger | Where it stands |
-|---|---|---|---|
-| The map of a place | `pixi run campus` (OpenStreetMap) | drives baked in by the map joiner | [design](designs/2026-12-15_map-joiner.md), proposed, nothing built |
-| Lanes | `lanes.yaml` | our own lane layer in the tiles | [build plan](designs/2026-12-15_lane-layer-plan.md), proposed |
-| Costmap chunks | the whole map (the car's map is empty) | `ours_all_chunks` | [The league](league.md) |
-| The live lidar map | the flat scan and cubes | the one voxel map (`voxel_map:=true`) | **no win yet** ([Trials](trials.md#the-one-voxel-map-feeds-the-costmap-15-dec)) |
+| Job | What runs | Good to know |
+|---|---|---|
+| The map of a place | `pixi run campus` (OpenStreetMap) | drives join it with the map joiner ([design](designs/2026-12-15_map-joiner.md)), steps 1-7 built |
+| The lanes | our lane layer, in the tiles | since 22 Dec; a world without one reads its `lanes.yaml` |
+| The costmap's map | the tiles round the car | a third of the memory of the whole map |
+| Fixing a map | the map editor, in the browser | the Garage, "Edit a map" ([Map editor](map-editor.md)) |
 
 ## What is tested
 

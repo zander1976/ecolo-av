@@ -224,7 +224,7 @@ the spine: 0.6 rad/s, slower than the motor).
 
 ### The kinematic bicycle
 
-The same model as ego and MPPI, about the rear axle (`base_link`), the path along x:
+The same model as ego and the MPC, about the rear axle (`base_link`), the path along x:
 
 ```text
 x' = v · cos θ

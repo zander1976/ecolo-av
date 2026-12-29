@@ -9,7 +9,7 @@ of the current pages on 3 Dec, word for word. Nav2 went on 17 Nov ([as it was](n
 
 All ours (`navigator:=own planner:=own costmap:=own tracker:=mppi_lag`) against all Nav2
 (`bt_navigator`, the lattice, Nav2's costmaps, MPPI). Both forward only: on 8 Nov
-`mppi_lag` couldn't reverse (it can since 14 Nov: [MPPI that knows the lag](../mppi.md#reversing)). `pixi run measure controllers --stacks nav2 own`.
+`mppi_lag` couldn't reverse (it can since 14 Nov: [MPPI that knows the lag](mppi.md#reversing)). `pixi run measure controllers --stacks nav2 own`.
 
 #### The test lot, 1 m/s, 3 runs
 

@@ -3,7 +3,7 @@
 One card for every car session: what will run, who does each job, when to stop, and who
 signed it off. The proposal's rule (section 13.2): "Every car session has a written test
 card: what will be run, by whom, the stop conditions, and the safety driver's name."
-This is task S-1 in [the plan](plan.md#safety-cross-cutting).
+This is task S-1 in [the plan](history/plan-2026-10.md#safety-cross-cutting).
 
 The card doesn't replace the runbook. [Car day](car-day.md) and [the tests](tests.md) say
 **how** to run each step. The card says **which** steps run today, and that a person checked

@@ -80,31 +80,32 @@ runs, because Ravensim builds the lot from OpenStreetMap.
 Today a recorded drive becomes its **own** map folder, beside the campus. The joiner bakes
 it **into** the campus tiles, one area at a time, after a person approves it in the map
 editor. Each join is a new folder; `maps/campus/current` points at the newest approved one.
-Proposed 15 Dec, nothing built: [the map joiner](designs/2026-12-15_map-joiner.md).
+Steps 1-7 of [the map joiner](designs/2026-12-15_map-joiner.md) are built (17 Dec), and tried
+on simulated drives only: nobody has made a real lidar drive yet.
 
-## The one voxel map (a challenger)
+## The one voxel map (the simulator only, for now)
 
 One map of hashed blocks for every reader: the costmap, NDT, the things and the bakes;
 fine near the car, coarse far away; its top level is one RavenTiles chunk.
 
 | Run (s-course, lot P5) | Gates | Closest cone | Memory |
 |---|---|---|---|
-| the flat scan (default) | 5 of 5 | 2.74 m | a few MB |
+| the flat scan (the car's) | 5 of 5 | 2.74 m | a few MB |
 | the voxel map as the costmap | 5 of 5 | 1.50 m | 320-430 MB |
 
-**Verdict so far: lost as the costmap.** It drives the course, but slower and nearer the
-cones. Memory first, then three runs each ([Trials](trials.md#the-one-voxel-map-feeds-the-costmap-15-dec);
+**On the car it is off.** It drives the course, but slower and nearer the cones. The
+simulator's local costmap has used it since 15 Dec ([Trials](history/trials-2026-12.md#the-one-voxel-map-feeds-the-costmap-15-dec);
 [the design](designs/2026-12-14_one-voxel-map.md)).
 
 ## Lanes
 
 | Piece | Today | Next |
 |---|---|---|
-| The route along lanes | `lanes.yaml` (`lane_route`) | our own lane layer in the tiles ([build plan](designs/2026-12-15_lane-layer-plan.md)) |
+| The route along lanes | our own lane layer, in the tiles, since 22 Dec ([build plan](designs/2026-12-15_lane-layer-plan.md)) | `lanes.yaml` goes |
 | The path in the lane | `path:=lane`: the right lane's centre, in the sim | the car, once it has a lane map |
 | Lanelet2 | an `.osm` importer only; never the default | - |
-| Lanes from the camera | `lane_finder` → `lane_pose` → `ekf_global` | the learned lane finder, a challenger |
-| Drives fix lanes | - | the map joiner |
+| Lanes from the camera | `lane_finder` → `lane_pose` → `ekf_global` | - |
+| Fix a lane | the map editor, in the browser | the map joiner, from drives |
 
 ## Read more
 

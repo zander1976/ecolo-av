@@ -138,11 +138,11 @@ Sizes, cells, layers and sensors: [Costmaps](costmaps.md#the-two-costmaps).
 | A street route → the navigator | ✅ in the simulator ([Street routes](routes.md)); untested on the car |
 | A map of the real test site | ❌ only `empty` and an example lot |
 | Navigation knowing about roads and lanes | 🔧 the lane map and `path:=lane` (16 Nov, in `stack:=ours`) |
-| A failing GPS stops mattering | 🔧 `pose_source:=ndt` ([below](#8-ndt-leads-the-gps-checks)): a challenger, sim only |
+| A failing GPS stops mattering | 🔧 `pose_source:=ndt` ([below](#8-ndt-leads-the-gps-checks)): built, off, tried in the simulator only |
 
 ## 8. NDT leads, the GPS checks
 
-**A challenger (TODO 210), `pose_source:=ndt`.** Ben, 18 Nov: "The gps is seeming to fail".
+**Built, off (TODO 210): `pose_source:=ndt`.** Ben, 18 Nov: "The gps is seeming to fail".
 Today `ekf_global` takes the GPS. With `pose_source:=ndt` it takes **NDT** (the lidar on a
 saved map), and the GPS only **checks** it ([the design](designs/2026-11-19_ndt-leads.md)).
 

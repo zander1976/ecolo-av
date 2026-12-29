@@ -60,10 +60,10 @@ end (85 on the campus), so the camera, the map and the behaviour planner agree.
 
 Until 26 Nov the line sat on the junction's middle (the road crossed), and no sign stood there.
 Since 2 Dec each Lanelet2 lane ends on its stop line (every lane stops short of a junction
-by that same setback, so its join can curve: [own planner](own-planner.md#how-far-a-lane-stops-short-2-dec)).
+by that same setback, so its join can curve: [own planner](history/own-planner-2026-12.md#how-far-a-lane-stops-short-2-dec)).
 The joins turn no tighter than the car; where a turn has no room, the lane after the
 junction starts later, and the stop lines stay where they are painted
-([joins](own-planner.md#joins-that-turn-within-the-radius-2-dec)).
+([joins](history/own-planner-2026-12.md#joins-that-turn-within-the-radius-2-dec)).
 
 **The water (5 Dec):** Ben: "There is also water on either side of the campus ... It's like
 a V". The Rideau Canal runs up the west side to Dow's Lake, the Rideau River along the
@@ -212,7 +212,7 @@ campus: NDT is watched, and doesn't steer the estimate.
 | MPPI stayed near 1 m/s at any `sim_speed`: its 3 m of path was shorter than its futures | fixed: the path now grows with the speed. Campus default 2.5 m/s (mean 2.2) |
 | The car wiggles: the turn rate flips about once a second | TODO 124; to be tested on its own (TODO 149) |
 | Kerbs sit at the flat scan's 0.3 m floor | TODO 119: test it now this world exists |
-| Two ways of one road at an angle left a wedge of grass outside the bend: on University Drive at (51, -415) its kerb stuck 1.5 m into the right lane, and the planner passed it over the centre line (Ben, 5 Dec: "nav was a little janky") | fixed 6 Dec: a disc at every joint of two road ways (`road_joints`), as at a bend; `pixi run campus` again. On the `ring` lap the bend's offset went from 0.76-0.81 m RMS to 0.14-0.18 ([scores](own-planner.md#the-last-metres-to-a-goal-one-ease-6-dec)) |
+| Two ways of one road at an angle left a wedge of grass outside the bend: on University Drive at (51, -415) its kerb stuck 1.5 m into the right lane, and the planner passed it over the centre line (Ben, 5 Dec: "nav was a little janky") | fixed 6 Dec: a disc at every joint of two road ways (`road_joints`), as at a bend; `pixi run campus` again. On the `ring` lap the bend's offset went from 0.76-0.81 m RMS to 0.14-0.18 ([scores](history/own-planner-2026-12.md#the-last-metres-to-a-goal-one-ease-6-dec)) |
 | A lot's middle is far from anything | the lidar sees little there: NDT may lose the fit |
 | Lidar cubes reach 30 m, NDT's points 45 m | so the top view can look empty in open space |
 

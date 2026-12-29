@@ -7,7 +7,7 @@ measured it**. TODO 159, from [the whole car](designs/2026-11-14_the-whole-car.m
 !!! warning "Nothing here has been measured on the car"
     Every number below comes from Ravensim (Gazebo before 16 Nov), bench mode, QEMU or unit tests.
     The car drove on 13 Nov "and stopped well" (Ben), with only the localization update
-    installed: no recording, no numbers ([status](status.md#on-the-car)).
+    installed: no recording, no numbers ([status](status.md#on-the-real-car)).
 
 ## How to read it
 
@@ -351,7 +351,7 @@ stop." ([stopping](stopping.md#anything-moving-near-stop-and-wait-17-nov))
 |---|---|---|
 | `sim-check --movers`, 2 runs each: held every time. Oncoming car 11.6 s, 2.4-3.5 m clear; a person on the roadside 20.3 s, 6.6-6.8 m clear; cross traffic 2.0 s, 19 m clear | sim (ours), 17 Nov | Ben |
 | `sim-check --moving` (a person crossing): APPROACH, then held 17.7 s, 1.9 m clear | sim (ours), 17 Nov | Ben |
-| `sim-check --movers-only`, 3 runs: cross traffic held every run again (WAIT moving), 19.1-19.7 m clear; it had not held since 15 Dec ([trials](trials.md#cross-traffic-held-again-19-dec)) | sim (ours), 19 Dec | Ben |
+| `sim-check --movers-only`, 3 runs: cross traffic held every run again (WAIT moving), 19.1-19.7 m clear; it had not held since 15 Dec ([trials](history/trials-2026-12.md#cross-traffic-held-again-19-dec)) | sim (ours), 19 Dec | Ben |
 | `sim-check --behaviour-things` (a parked box): passed, never held, once the hold waits for 1.5 s of moving, not growing (it held 8 times before) | sim (ours), 17 Nov | Ben |
 | the car | not measured | |
 

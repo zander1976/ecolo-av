@@ -18,7 +18,7 @@ laptops, Bevy, and in a browser).
                         ▼                       │ the panel's buttons, heartbeats
    in the car (the Pi, raylib)        on a laptop or phone
    ┌──────────────┬─────────────┐     ┌──────────────────────────────────────┐
-   │ HUD          │ map window  │     │ web page (Orin): Places, Tests, MAP  │
+   │ HUD          │ map window  │     │ web page: Drive, Eyes, Tests, Places │
    │ speed, the   │ the Fresh   │     │ developer window (Bevy)              │
    │ trajectory   │ street map, │     │ the world sim: every car on domain   │
    │ line         │ the route   │     │ 101; open ONE car to look inside it  │
@@ -51,14 +51,13 @@ safety locks stay in front of every write.
 | `aav_web_views` | Rust | the views in a browser |
 | `aav_world` | Rust (Bevy) | the world sim: every car, watch only (`pixi run world`) |
 
-## Defaults and challengers
+## The web pages
 
-Screens are not in the league. The choices:
-
-| Choice | Default | Other |
+| Page | Where | For |
 |---|---|---|
-| HUD face | `campus` (the bright map) | `classic` (the gauge) |
-| Street map | the Fresh light theme, 2.5D, a bold blue route | - |
+| **The Garage** | <http://127.0.0.1:8770>, on your laptop | the virtual cars: their worlds, sensors and pads; editing a map |
+| **The car's page** | port 8780, on the car or a virtual car | **Drive**, **Eyes**, **Tests**, **Places**, the map |
+| The map editor | port 8771, opened from the Garage | fix a map |
 
 ## What is tested
 

@@ -5,7 +5,7 @@ lag-aware MPC in Rust, with every MPC variant's best parts always on. It plans t
 and the set speed through the car's own lags, follows a smoothed line, costs the sideways
 jerk, takes the trajectory's speed, keeps off things by barriers, and knows the steering's
 deadband. **The only path follower since 15 Dec** (`tracker:=mpc`; the default since
-13 Dec, [the scores](../../../docs/league-results-2026-12-13.md); MPPI went on 15 Dec,
+13 Dec, [the scores](../../../docs/history/league-results-2026-12-13.md); MPPI went on 15 Dec,
 git tag `save/mppi-2026-12-15`, its scores the baseline).
 
 ```
@@ -157,14 +157,14 @@ the league's definition) · left-right changes /100 m · worst off the **raw** p
 | The jerk cost alone, 0.001 to 0.1 | it scales with v⁴: little at 1 m/s; at 2 m/s 0.03 takes the staircase to 0.088. Best on top of the smoothing |
 | The cost on the sideways push itself (v²κ) | not tried: it is `q`'s wheels − r term again, scaled by v², and it fights a real bend |
 
-| Ravensim, 2 Dec (2 runs, `docs/league-results-2026-12-02.md`) | Legs | Sway lot | Sway Univ. |
+| Ravensim, 2 Dec (2 runs, `docs/history/league-results-2026-12-02.md`) | Legs | Sway lot | Sway Univ. |
 |---|---|---|---|
 | raw | 14/14 | 0.046 | 0.123 |
 | smooth (`mpc_smooth`) | 14/14 | 0.040 | 0.093 |
 | smooth + jerk 0.03 (`mpc_calm`, the one MPC until 13 Dec) | 14/14 | 0.038 | 0.050 |
 
 The jerk's weight, 13 Dec: the car's stack (`stack:=car`), lot, University and the campus
-([scores](../../../docs/league-results-2026-12-13.md)). Sway (m/s²); in the lane: the
+([scores](../../../docs/history/league-results-2026-12-13.md)). Sway (m/s²); in the lane: the
 campus's two road legs.
 
 | `lateral_jerk` | Runs | Legs | Lot | Univ. | Campus | In the lane (campus) |
@@ -345,7 +345,7 @@ The planner's first plan round the car came 9.9 s and 5.2 s after the lidar had 
 The smoothing (±2 m) was not it: it moves a lane pass's middle by under 0.1 m. A plan
 at 0.00 m is the first one, made before the lidar had the car. MPPI kept 3.60 m on
 12 Dec because its own costmap cost pushes it off the plan.
-[Scores](../../../docs/league-results-2026-12-13.md#how-the-mpc-avoids-13-dec).
+[Scores](../../../docs/history/league-results-2026-12-13.md#how-the-mpc-avoids-13-dec).
 
 ### Why our own QP, not clarabel
 

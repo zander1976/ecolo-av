@@ -22,7 +22,7 @@ day's step tests measure it.
 ```text
              ESTIMATION                         CONTROL
  sensors ──► EKF: where am I? ──► follower: what do I do? ──► ego ──► ESP32 ──► actuators
- wheels,     (section 9)          MPPI or MPC (6, 7)          limits   speed loop   steering
+ wheels,     (section 9)          the one MPC (6)             limits   speed loop   steering
  IMU, GPS,                        steering + set speed        ramps    PI (3)       Jrk PID
  lidar                            every 50 ms                 50 Hz    every 10 ms  (its own)
 ```
@@ -30,7 +30,7 @@ day's step tests measure it.
 | Layer | Asks | Answers with | How often |
 |---|---|---|---|
 | EKF | Where is the car, which way, how fast? | a best guess and how sure it is | 30 Hz |
-| Follower (MPPI, MPC) | Which steering and speed keep us on the path? | a steering angle and a set speed | 20 Hz |
+| Follower (the MPC) | Which steering and speed keep us on the path? | a steering angle and a set speed | 20 Hz |
 | ego | Is that safe and possible? | the same, limited and smoothed | 50 Hz |
 | ESP32 speed loop | How much throttle or brake gives that speed? | a pedal level | 100 Hz |
 | Steering actuator (Jrk) | How do I turn the motor to that angle? | motor power | its own loop |
@@ -102,7 +102,7 @@ mean nothing pulls it back to the path. That's why we need a controller.
 | Its numbers | `vehicle.yaml` `actuators:` |
 | The linear version, poles and margins | `tools/vehicle_model.py`, [vehicle-model.md](vehicle-model.md) |
 
-The same model is used by ego (its look-ahead), MPPI, the MPC and the simulator.
+The same model is used by ego (its look-ahead), the MPC and the simulator.
 
 ### Better
 
@@ -260,7 +260,7 @@ has. That's what MPC fixes (section 6).
 
 | Where | |
 |---|---|
-| `tracker:=lqr` | `aav_track`'s LQR, a trial follower: removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` |
+| A path follower | tried in November and taken out: the MPC knows the limits, LQR doesn't ([Lessons learned](history/lessons-learned.md)) |
 | `VehicleModel.speed_lqi` | the speed loop's gains (next section) |
 | Pure pursuit | is secretly a hand-made u = −K x (vehicle-model.md, section 3), which is why it fits on the same graph |
 
@@ -290,7 +290,7 @@ in steps of 10 ms, not continuously).
 
 | What | Where |
 |---|---|
-| `speed_loop:=lqi` | `spine-core`; one signed acceleration for both throttle and brake |
+| The LQI speed loop | `spine-core`; compared, not used: the PI is the pick ([Controllers](controllers.md)) |
 | Its gains | `VehicleModel.speed_lqi` (the discrete Riccati equation), in [vehicle-model.md](vehicle-model.md#the-lqi-todo-3) |
 | Result on the model | 0 % overshoot, settles in 5.0 s, 44° margin: as good as `smooth` |
 
@@ -351,17 +351,14 @@ centre. Outside, the cost rises as before. Tuned 21 Nov: **w = 0.3 m** is the de
 | What | Where |
 |---|---|
 | The Rust MPC | `ros/control/aav_mpc/` (`tracker:=mpc`), 1.6 ms a tick |
-| The Python one | `aav_track` (`tracker:=mpc_lag`, removed 3 Dec), 6.8 ms |
 | Reversing | cut at cusps, a backwards stretch mirrored (20 Nov) |
-| League, 21 Nov | every leg, the closest to the path, but **2x MPPI's sway** ([results](history/league-results-2026-11-20.md#mpc-against-mppi-21-nov-todo-213)) |
+| Its scores, 13 Dec | 30 of 30 legs, and calmer than MPPI on the lot and on University Drive ([results](history/league-results-2026-12-13.md)) |
 
 ### Better
 
 - **The tube** ✅ tuned 21 Nov: 0.3 m cut University Drive's sway from 0.251 to 0.160
   (MPPI: 0.132), every leg still reached.
 - **Tune r_rate** (the cost on steering changes): more = calmer.
-- **The costmap in the cost** (Ben's idea): the kerb as a wall, the yellow line costly,
-  the other side costlier. Today the MPC follows only the path.
 - **A terminal cost from LQR's P** makes the finite horizon provably stable.
 
 ## 7. MPPI: sampling instead of solving
@@ -388,21 +385,16 @@ c_k = sample k's cost, ε_k = its wiggle, λ = how picky.
 | Cost must be | smooth, quadratic | anything: walls, lanes, if-then |
 | Limits | exact constraints | samples clipped |
 | Result | the exact best, for a linearised model | close to the best, for the full model |
-| Calm? | can chase small errors | averaging smooths it: **the calmest today** |
+| Calm? | can chase small errors | averaging smooths it |
 
 **Our change:** the noise is **correlated** (smooth wiggles, AR(1) 0.8). White noise
 averages away through the slow steering, so every sample drives alike and MPPI learns
-nothing ([mppi.md](mppi.md#why-the-noise-is-correlated)).
+nothing ([mppi.md](history/mppi.md#why-the-noise-is-correlated)).
 
 ### On our car
 
-`ros/control/aav_mppi/` (`tracker:=mppi`), the default follower until 13 Dec (the one MPC since): 3.4 ms a tick on
-a Mac; about 10 ms on the Orin.
-
-### Better
-
-- **Time `mppi`'s 1,000 samples on the Orin** (TODO 152), then use it on the car.
-- **Lane and kerb costs** from the map (already a `LaneCritic`).
+It was our follower until 13 Dec, and went on 15 Dec: the MPC is calmer for half the CPU
+([MPPI, as it was](history/mppi.md)). The idea is still worth knowing.
 
 ## 8. Stability: will it settle?
 
@@ -415,7 +407,7 @@ check:
 |---|---|---|
 | **Poles** (eigenvalues of the closed loop) | do all of them have a negative real part? | every linear loop here |
 | **Margins** (Bode) | how much extra delay or gain before it oscillates? | the delays: vehicle-model.md, section 4 |
-| **Lyapunov** | is there an "energy" that always goes down? | LQR (its P is one); MPC with a terminal cost; Ben's safety filter |
+| **Lyapunov** | is there an "energy" that always goes down? | LQR (its P is one); MPC with a terminal cost |
 
 ### The maths
 
@@ -443,12 +435,6 @@ V' < 0. Then x must go to 0. This is the "maths proof it will resolve".
 |---|---|---|
 | Speed, `smooth` | −0.28, −1.61, −8.2 (all real: no ringing) | vehicle-model.md |
 | Pure pursuit at 1 m/s | −0.76 ± 0.78j, −4.6 (ζ 0.7) | vehicle-model.md |
-
-### Better
-
-- **Barrier functions (CBF)**, the safety filter idea: like Lyapunov, but proving the car
-  never **enters** a bad set (the kerb, another car), instead of always reaching a good
-  one. The MPC's barriers do this (off by default; `aav_mpc`'s README).
 
 ## 9. The EKF: where am I?
 
@@ -516,12 +502,10 @@ heading.
 | # | Do | Helps | Needs |
 |---|---|---|---|
 | 1 | **Measure the car** (step tests, lock to lock, throttle map) | every model, every controller | car day |
-| 2 | **The MPC's `r_rate`**, then the costmap in its cost (the tube is done: 0.3 m) | MPC sway | the sim |
-| 3 | **Re-solve LQI and pole placement** on measured numbers | the speed loop | 1 |
+| 2 | **The MPC's `r_rate`** (the tube is done: 0.3 m) | MPC sway | the sim |
+| 3 | **Work the PI's gains out again** on measured numbers | the speed loop | 1 |
 | 4 | **A speed feedforward** from the measured throttle map | faster speed response | 1 |
 | 5 | **Tune the EKFs' Q and R** from recorded drives | where-am-I | car day's bags |
-| 6 | **The costmap in the MPC's cost** (kerb wall, yellow line) | lane keeping | after car day |
-| 7 | **The safety filter** (barriers) on every program driver | safety | built, in shadow, off by default |
 
 ## Glossary
 

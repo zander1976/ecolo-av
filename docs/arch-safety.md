@@ -1,7 +1,7 @@
 # RavenSafety: the locks
 
 **Its job:** stop the car when anything is wrong, whatever the rest of the stack does.
-**The locks are never swapped out**: no challenger, no league.
+**The locks are never swapped out.**
 
 One of the nine parts ([How it fits](how-it-fits.md#the-parts-by-name)). Folder:
 `ros/safety/`; the last layers live in the firmware ([RavenSpine](arch-spine.md)).

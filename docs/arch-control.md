@@ -36,7 +36,7 @@ real car or a virtual one: [The real car = the virtual car](arch-real-and-virtua
 | `/world/things`, `/safety/ghost/marker` | [RavenPerception](arch-perception.md), the ghost: the MPC keeps out of their pills |
 | `/localization/odom/local`, `/vehicle/odom` | [RavenPose](arch-pose.md), the car |
 | `/control/cmd_vel` | twist_mux, for ego |
-| `/drivers/<driver>/car_cmd` | the car-command challengers, for ego |
+| `/drivers/<driver>/car_cmd` | the steering angle beside a twist (`car_command:=true`, off), for ego |
 | `/safety/estop` | everyone with a red button |
 
 | Out | Read by |
@@ -53,7 +53,7 @@ real car or a virtual one: [The real car = the virtual car](arch-real-and-virtua
 |---|---|---|
 | `aav_mpc` | Rust | the one MPC: the car's lags, follow-smoothing, the sideways jerk's cost, barriers round things ([README](../ros/control/aav_mpc/README.md)) |
 | `aav_smoother` | Rust | the command limiter ([Our smoother](own-smoother.md)) |
-| `aav_ego` | Rust (+ Python yardstick) | ego and `look_ahead`; the car model (Ackermann, lags) |
+| `aav_ego` | Rust | ego and `look_ahead`; the car model (Ackermann, lags) |
 
 ## The three smoothers
 
@@ -63,15 +63,14 @@ real car or a virtual one: [The real car = the virtual car](arch-real-and-virtua
 | **Follow-smoothing** (MPC reference smoothing) | the MPC: the path averaged over ±2 m before it is followed |
 | **Command limiter** (`aav_smoother`) | after the follower: speed, acceleration, the steering's rate |
 
-## Defaults and challengers
+## What runs
 
-| Level | Default | Challenger | Where it stands |
-|---|---|---|---|
-| Follower | the MPC (`tracker:=mpc`, since 13 Dec) | none: MPPI removed 15 Dec, git tag `save/mppi-2026-12-15` | MPC sway 0.021 lot / 0.038 University against MPPI's 0.038 / 0.069; half the CPU ([13 Dec](league-results-2026-12-13.md)) |
-| Command limiter | ours | none | the only one |
-| ego | Rust | none | the Python removed 20 Nov |
-| Joystick to ego | twist (`teleop_twist_joy`) | `joy_teleop:=ackermann` | untested on the car |
-| Navigation to ego | twist | `car_command:=true` (the steering angle beside the twist) | a challenger |
+| Job | What runs | Good to know |
+|---|---|---|
+| Follow the path | the one MPC | sway 0.021 on the lot, 0.038 on University Drive, in Ravensim ([13 Dec](history/league-results-2026-12-13.md)) |
+| Limit the command | `aav_smoother` | |
+| The command point | ego | |
+| Joystick and navigation to ego | a speed and a turn rate (`TwistStamped`) | `car_command:=true` sends the steering angle beside it: built, off, not tried on the car |
 
 ## What is tested
 
@@ -86,4 +85,4 @@ real car or a virtual one: [The real car = the virtual car](arch-real-and-virtua
 ## Read more
 
 [Learn: control](learn-control.md) · [Control, explained](control-explained.md) ·
-[The car model](car-model.md) · [Controllers](controllers.md) · [MPPI, removed](mppi.md)
+[The car model](car-model.md) · [Controllers](controllers.md) · [What the car runs](league.md)

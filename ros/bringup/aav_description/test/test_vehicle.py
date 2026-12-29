@@ -601,7 +601,7 @@ EGO_YAML = ROOT / 'ros/control/aav_ego/config/ego.yaml'
 
 def test_the_mpc_is_the_only_follower():
     # Nav2's controller_server (tracker:=none) went on 17 Nov; the MPC is the default
-    # since 13 Dec (docs/league-results-2026-12-13.md), the only one since 15 Dec.
+    # since 13 Dec (docs/history/league-results-2026-12-13.md), the only one since 15 Dec.
     assert vehicle.TRACKERS == ('mpc',) and vehicle.DEFAULT_TRACKER == 'mpc'
     assert vehicle.check_tracker(' MPC ') == 'mpc'
     # The Python MPCs went on 3 Dec (the one MPC); the _lag names on 13 Dec; mppi 15 Dec.

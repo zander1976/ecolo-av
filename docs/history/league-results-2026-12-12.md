@@ -1,6 +1,6 @@
 # League results, 12 December 2026: GPS drift
 
-How the global EKF copes with the car's NEO-M9N drifting, in Ravensim ([the world-systems design](designs/2026-12-12_world-systems.md), W1e). The older scores: [2 Dec](league-results-2026-12-02.md).
+How the global EKF copes with the car's NEO-M9N drifting, in Ravensim ([the world-systems design](../designs/2026-12-12_world-systems.md), W1e). The older scores: [2 Dec](league-results-2026-12-02.md).
 
 The world-systems design's league (W1e, G2): Ravensim's GPS as the car's NEO-M9N
 (`sensor_noise:=measured`: white 0.05 m, a drift of 0.49 m per axis over 300 s), the

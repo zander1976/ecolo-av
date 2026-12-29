@@ -49,7 +49,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 
 | Term | Plain words | Where you meet it |
 |---|---|---|
-| cubes | our word for voxels: see voxel | `voxels:=true` |
+| cubes | our word for voxels: see voxel | `aav_voxels` |
 | D* Lite | a path planner that repairs its plan as the map changes | the 2025-26 planner, now replaced |
 | DAC | Digital-to-Analog Converter: turns a number into a voltage | the throttle |
 | datum | the one GPS point where the map's (0, 0) sits | `navsat.yaml` |
@@ -98,9 +98,9 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | Jrk G2 | a Pololu motor driver with feedback: "go to position X" | steering, brake |
 | Kar-Tech | the wireless e-stop on the car | the safety layer |
 | KEFC request | Ben's October 2026 hardware request: the CAN bus, the wheel nodes, a second Orin, a rear camera | [CAN plan](can-plan.md) |
-| KISS-ICP | lidar odometry: how far the car moved, from matching each lidar cloud to the last ones. Open source (MIT); a trial here (`kiss_icp:=true`) | `ros/localization/aav_kiss_icp`, [Trials](trials.md) |
+| KISS-ICP | lidar odometry: how far the car moved, from matching each lidar cloud to the last ones. Open source (MIT). We tried it live and took it out; `map-drive` still uses it (in KISS-SLAM) | [Maps from drives](maps-from-drives.md) |
 | KTC-100 | a linear position sensor (a potentiometer) | the steering, new (KEFC) |
-| lattice (State Lattice) | a planner that joins short pre-computed curves the car can drive, reversing too. Nav2's, ported to Rust in `aav_planner`: our default planner since 1 Nov (`planner:=own`); Hybrid-A* with `planner_search:=hybrid` | `nav2.yaml`, [Controllers](controllers.md#planners) |
+| lattice (State Lattice) | a planner that joins short pre-computed curves the car can drive, reversing too. Nav2's, ported to Rust in `aav_planner`; ours plans with it off the lanes | [Our planner](own-planner.md) |
 | launch file | a Python file that starts many nodes with their settings | `ros/*/*/launch/` |
 | lidar | a laser scanner: 3D points around the car | the roof Velodyne VLP-16, stock `velodyne` driver, `/sensors/lidar/points` |
 | lock (twist_mux) | a `true`/`false` topic that blocks lower drivers | `/safety/estop`, `/perception/stop_sign` |
@@ -113,11 +113,11 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | mock | a pretend sensor or board, for tests | `mock_imu`, `spine_sim` |
 | Motor-Pi | the Raspberry Pi 4 that drives the ESP32 today, over UART | the 2025-26 path |
 | MPC | model-predictive control: each tick, solve for the best next few seconds of steering and speed on a model of the car, then use only the first step. **Our path follower** since 13 Dec (`tracker:=mpc`) | [aav_mpc](../ros/control/aav_mpc/README.md) |
-| MPPI | Model-predictive path integral: our path follower until 13 Dec (removed 15 Dec, tag `save/mppi-2026-12-15`). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](mppi.md)) | [path followers](history/path-followers.md) |
-| Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` and `nav2_amcl` | `ros/plan/aav_navigation` |
+| MPPI | Model-predictive path integral: a path follower that tries thousands of futures and blends the best. Ours until 13 Dec; the MPC took its place | [as it was](history/mppi.md) |
+| Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` | `ros/plan/aav_navigation` |
 | `NavSatFix` | a ROS message: latitude, longitude, altitude | `/sensors/gps/fix` |
 | `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom`, `/localization/gps/odom_ekf` |
-| NDT | Normal Distributions Transform: finds where the car is by matching the lidar's cloud to a saved lidar map. Our own, in Rust; a trial (`ndt:=true`), never TF | `ros/pose/aav_ndt`, [the design](designs/2026-10-29_ndt.md) |
+| NDT | Normal Distributions Transform: finds where the car is by matching the lidar's cloud to a saved lidar map. Our own, in Rust; corrects the global EKF where the place has a map | `ros/pose/aav_ndt`, [the design](designs/2026-10-29_ndt.md) |
 | NMEA | a plain-text GPS format | `gps_driver:=nmea` |
 | node | one ROS program with one job | `ros2 node list` |
 
@@ -147,7 +147,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | raylib | a small graphics library; our Rust HUD uses it | `ros/hud/aav_hud` |
 | RC | Radio Control: a hand-held transmitter | the FlySky override |
 | RF-DETR | a neural network that finds objects in a picture; RF-DETR Nano is our detector | `aav_detector` |
-| Regulated Pure Pursuit | a Nav2 controller: steers toward a point ahead on the path. Ours until 22 Oct; gone with Nav2 (17 Nov). Our pure pursuit, `tracker:=pure_pursuit`, removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` (`aav_drive_to_point` still steers by it) | [path followers](history/path-followers.md) |
+| Regulated Pure Pursuit | a Nav2 controller: steers toward a point ahead on the path. Ours until 22 Oct | [path followers](history/path-followers.md) |
 | REP-103, REP-105 | ROS's rules for units and frames | `CLAUDE.md` |
 | RoboStack | ROS 2 packaged for Pixi and conda | `pixi.toml` |
 | ROS 2 | Robot Operating System: programs (nodes) that talk over topics | everywhere |
@@ -158,11 +158,11 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | RViz | ROS's 3D viewer (ours until 28 Nov; the developer window since) | - |
 | safety locks | the sensor mux, the output mux, the watchdog, the e-stop and the spine: never parts, never swapped | `ros/safety/`, `ros/spine/` |
 | service | a ROS request with one quick answer | `/spine/arm`, `/fromLL` |
-| SmacPlannerHybrid (Hybrid-A*) | Nav2's planner that only plans turns a car can make. The default until 1 Nov; ours now runs it with `planner_search:=hybrid`: see lattice | `nav2.yaml` |
+| SmacPlannerHybrid (Hybrid-A*) | Nav2's planner that only plans turns a car can make. Ours until 1 Nov: see lattice | `nav2.yaml` |
 | slot | one job with one part at a time: `gps`, `imu`, `lidar`, `follower`... | a car file |
 | SocketCAN | Linux's way to use a CAN bus like a network | `can0`, `ros2_socketcan` |
 | source kind | where a sensor's data comes from: `REAL`, `SIM`, `BENCH`, `REPLAY` (and `STANDS`, planned) | `/system/source` |
-| spine | the board that turns CAN commands into steering, brake and throttle | `firmware/spine`, `aav_spine_py` |
+| spine | the board that turns CAN commands into steering, brake and throttle | `firmware/spine`, `aav_spine` |
 | stamped | a message with a time stamp and frame | `TwistStamped` |
 | stands model | `stands_twin` (planned): a pose on the campus moved by the real car's wheels while it's on stands. Not `stands:=true`, which turns the geofence off | the [digital twin](designs/2026-12-03_digital-twin.md) |
 | switch | joins many Ethernet cables into one network | TP-Link TL-SG116E |
@@ -186,7 +186,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | USB | the plug on any computer | the IMU, the GPS board |
 | `vehicle.yaml` | the only file with the car's measurements | `ros/bringup/aav_description/config` |
 | virtual car | a car on a laptop, fed by its own Ravensim, on ROS domain 61-80. ego is no longer called "the virtual car" | `pixi run virtualcar`, the [digital twin](designs/2026-12-03_digital-twin.md) |
-| voxel | a small cube of space. The lidar's cloud as 0.25 m cubes for the costmap is a trial (`voxels:=true`) beside the flat scan | `ros/perception/aav_voxels`, [the design](designs/2026-10-30_voxels.md) |
+| voxel | a small cube of space. The lidar's cloud as 0.25 m cubes, for the things and the kerbs | `ros/perception/aav_voxels`, [the design](designs/2026-10-30_voxels.md) |
 | W5500 | an Ethernet chip for small boards | the wheel encoder today |
 | watchdog | a timer that acts if a program stops checking in | the spine, the ESP32 |
 | wheel node | a small CAN board that reads one wheel's speed | 0x200 left, 0x201 right (KEFC) |

@@ -247,7 +247,7 @@ things on the car's true pose (a map → odom jump is localization's, not percep
 | a 0.3 m piece behind a parked car named truck, then grown 4.5 m | drawn from the road up, its box overlapped the car's | `name_vehicle_side`: only a thing 0.9 m or more across takes a vehicle's name |
 | the car seen from behind never named | Ravensim's car was a slab and a seat box: a bench to the detector (0.27) | a car's cabin, windows, lights and plate (`aav_sim_models` `car`) |
 
-The scores: [docs/trials.md](../../../docs/trials.md#the-perception-course-19-dec).
+The scores: [docs/trials.md](../../../docs/history/trials-2026-12.md#the-perception-course-19-dec).
 
 ### Moving statics and the parked car's box (19 Dec, 0.8 row 5a)
 
@@ -261,7 +261,7 @@ The scores: [docs/trials.md](../../../docs/trials.md#the-perception-course-19-de
 
 Walkers and an oncoming car are found moving as soon as before (`sim-check
 --people-only`, `--movers-only`). Grouping costs 0.25 ms for a 695-cube cloud, not 0.15
-(`--example timing`). The scores: [docs/trials.md](../../../docs/trials.md#moving-statics-and-the-parked-cars-box-19-dec).
+(`--example timing`). The scores: [docs/trials.md](../../../docs/history/trials-2026-12.md#moving-statics-and-the-parked-cars-box-19-dec).
 
 ## Invariants
 

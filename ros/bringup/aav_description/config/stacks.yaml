@@ -88,13 +88,13 @@ levels:
       # MPPI (Nav2's ported, with the lag) was the champion from 17 Nov to 13 Dec, then a
       # challenger; it went on 15 Dec (Ben: "commit to the path"; git tag
       # save/mppi-2026-12-15). Its last scores, the baseline: sway 0.038 lot / 0.069
-      # University / 0.090 campus (docs/league-results-2026-12-13.md).
+      # University / 0.090 campus (docs/history/league-results-2026-12-13.md).
       # The one MPC (aav_mpc, 3 Dec): calm, the barriers, the steering's deadband. The
       # Python mpc_lag went with it (git tag save/mpc-variants). The champion and ours'
       # pick since 13 Dec (Ben's rule: its sway on the lot within 10 % of MPPI's and every
       # leg): the car's stack, 3 runs each, sway 0.021 lot / 0.038 University / 0.093
       # campus against MPPI's 0.038 / 0.069 / 0.090, 30 of 30 legs
-      # (docs/league-results-2026-12-13.md).
+      # (docs/history/league-results-2026-12-13.md).
       mpc: {tracker: mpc}
     score: '2026-12-13: ~/aav-tests/2026-12-13-mpc/ (baseline, confirm_jerk0.1)'
   smoother:

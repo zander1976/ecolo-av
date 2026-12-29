@@ -13,7 +13,7 @@ touching the others.
 Seven parts on the car, two around it (Ben, 9 Dec; RavenSim became RavenBody on 14 Dec).
 A Raven name marks a part you could swap out whole; anything smaller has a plain name
 inside its part. Each part has its own page: its job, a picture, its topics, its packages,
-its defaults and challengers, and what is tested. The folders under `ros/` follow the
+what runs, and what is tested. The folders under `ros/` follow the
 parts (13 Dec): `perception`, `pose`, `plan`, `control`, `safety`, `spine`, `sim`, `hud`
 and `view`, beside `sensors`, `inputs`, `bringup` and `interfaces`
 ([ros/README.md](../ros/README.md)).
@@ -96,9 +96,11 @@ it without changing anything downstream.
   top of `ekf_local`'s `odom → base_link`. Chained together, they give the car's true
   position, and the local estimate stays smooth.
 
-Two more localizers run **beside** the EKFs as trials, off by default ([Trials](trials.md)):
-NDT on a saved lidar map (`aav_ndt`, `ndt:=true`; into `ekf_global` with `ndt_ekf:=true`)
-and AMCL (`amcl:=true`). KISS-ICP lidar odometry went on 13 Dec.
+Two more things correct `ekf_global`, where the place has them:
+
+- **the painted lanes** (`aav_lane_pose`), sideways, with a lane map;
+- **NDT** (`aav_ndt`): the lidar's cloud matched to a saved lidar map of the place. It is on
+  by itself where there is a map; without one, GPS alone.
 
 ## 3. Drivers propose, the mux picks
 
@@ -122,7 +124,7 @@ topic. None of them knows what kind of vehicle it's driving.
 `/control/cmd_vel`. Publishing `true` on `/safety/estop` blocks every driver until someone publishes
 `false`.
 
-Locks hold every driver below their priority: the e-stop (255), the no-timeout lock (60),
+Locks hold every driver below their priority: the e-stop (255), whose car it is (61), the no-timeout lock (60),
 the geofence (51), the stop sign and the sensor watchdog (30), the stop hold (21). See
 [section 7](#7-safety-layers).
 
@@ -132,21 +134,18 @@ mux, ego, then the turtle or the car.
 ### Inside the navigation driver
 
 `/drivers/nav/cmd_vel` is the end of a chain. Every step is ours, in the simulator and on
-the car: Nav2 went on 17 Nov ([Nav2, as it was](history/nav2-as-it-was.md)). Each step is a
-level of [the league](league.md), with challengers beside the champion
-([Switches](switches.md)).
+the car. Why each was picked: [What the car runs](league.md).
 
-| Step | Ours | Other choices |
-|---|---|---|
-| Which roads | none: a goal on the map | street routes (Valhalla) or the campus's road graph, `aav_routes` |
-| The rules: slow, stop, wait | the behaviour planner, `aav_behaviour` ([Stopping](stopping.md)), in `stack:=ours` | `behaviour:=false` |
-| Plan, follow, replan, recover | `aav_navigator` | |
-| Where may I go | `aav_costmap` | |
-| The path | `aav_planner` (Nav2's lattice in Rust) | Hybrid-A* (`path:=hybrid`), the lane's centre (`path:=lane`) |
-| Round the path's corners (**path rounding**) | the planner's plan smoothing | |
-| Steer along it | `aav_mpc`, the one MPC (since 13 Dec), with **follow-smoothing** (its reference averaged over ±2 m) | none (MPPI removed 15 Dec, git tag `save/mppi-2026-12-15`) |
-| Limit the command (**command limiter**) | `aav_smoother` | |
-| Stop for what is ahead | `aav_stop_zone` | |
+| Step | What runs |
+|---|---|
+| Which roads | the map's lane layer; or the campus's road graph for a named place (`aav_routes`) |
+| The rules: slow, stop, wait | the behaviour planner, `aav_behaviour` ([Stopping](stopping.md)) |
+| Plan, follow, replan, recover | `aav_navigator` |
+| Where may I go | `aav_costmap` |
+| The path | `aav_planner`: the lane's centre; off the lanes, the lattice |
+| Steer along it | `aav_mpc`, the one MPC. It follows the path averaged over ±2 m |
+| Limit the command | `aav_smoother` |
+| Stop for what is ahead | `aav_stop_zone` |
 
 ## 4. ego: the car's brain
 
@@ -172,7 +171,7 @@ files hand them to every part that needs them.
 | URDF (`robot_state_publisher`) | where each sensor sits |
 | Navigation (costmaps, planner, mpc, stop zone) | the footprint, and the tightest turn: wheelbase ÷ tan(max steer) = 2.86 m |
 | `turtlesim_adapter`, `sim_adapter` | the wheelbase, so the turtle and the simulated car turn like the car |
-| `aav_spine_py`, `aav_legacy` | the wheelbase, track and wheel size |
+| `aav_spine`, `aav_legacy` | the wheelbase, track and wheel size |
 | The car model (`car_model.py`, and its Rust twin) | the actuators' lags and dead times, the mass: shared by ego, the simulators and the lag-aware followers |
 
 The wheelbase and track are measured (1 Nov); most other numbers are still guesses: see [Car numbers](car_measurements.md).
@@ -258,7 +257,7 @@ still drive ([Geofence](geofence.md)).
 ## 8. The real graph, three ways
 
 The same layers, as they really run: `pixi run tools/ros.sh python3 tools/graph_picture.py` saved each one from a live
-profile on Ben's Mac (saved 20 Oct: before the output mux, the trials and Ravensim, so today's graphs have more nodes). Read them left to right. The middle stays the same in all
+profile on Ben's Mac (saved 20 Oct: before the output mux and Ravensim, so today's graphs have more nodes). Read them left to right. The middle stays the same in all
 three; only the left edge (where the data comes from) and the right edge (who plays the
 car) change.
 

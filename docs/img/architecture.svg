@@ -48,9 +48,9 @@
   <rect class="stock" x="565" y="30" width="130" height="56" rx="8"/>
   <text class="t" x="630" y="54" text-anchor="middle">GPS</text>
   <text class="s" x="630" y="72" text-anchor="middle">u-blox USB</text>
-  <rect class="later" x="710" y="30" width="150" height="56" rx="8"/>
+  <rect class="stock" x="710" y="30" width="150" height="56" rx="8"/>
   <text class="t" x="785" y="54" text-anchor="middle">lidar · cameras</text>
-  <text class="s" x="785" y="72" text-anchor="middle">next year</text>
+  <text class="s" x="785" y="72" text-anchor="middle">roof · front</text>
 
   <!-- localization -->
   <rect class="stock" x="190" y="140" width="190" height="56" rx="8"/>
@@ -58,10 +58,10 @@
   <text class="s" x="285" y="182" text-anchor="middle">smooth, never jumps</text>
   <rect class="stock" x="520" y="140" width="190" height="56" rx="8"/>
   <text class="t" x="615" y="164" text-anchor="middle">ekf_global</text>
-  <text class="s" x="615" y="182" text-anchor="middle">+ GPS: true position</text>
-  <rect class="later" x="730" y="140" width="130" height="56" rx="8"/>
-  <text class="t" x="795" y="164" text-anchor="middle">costmap_2d</text>
-  <text class="s" x="795" y="182" text-anchor="middle">no-go cells</text>
+  <text class="s" x="615" y="182" text-anchor="middle">+ GPS, lanes, lidar map</text>
+  <rect class="ours" x="730" y="140" width="130" height="56" rx="8"/>
+  <text class="t" x="795" y="164" text-anchor="middle">costmap</text>
+  <text class="s" x="795" y="182" text-anchor="middle">what is in the way</text>
 
   <path class="line" d="M185,86 L240,140"/>
   <path class="line" d="M335,86 L300,140"/>
@@ -90,7 +90,7 @@
   <text class="t" x="465" y="355" text-anchor="middle">scripted</text>
   <text class="s" x="465" y="374" text-anchor="middle">speed profile · 50</text>
   <rect class="ours" x="545" y="330" width="130" height="62" rx="8"/>
-  <text class="t" x="610" y="355" text-anchor="middle">Nav2</text>
+  <text class="t" x="610" y="355" text-anchor="middle">navigation</text>
   <text class="s" x="610" y="374" text-anchor="middle">map goals · 20</text>
   <rect class="later" x="690" y="330" width="130" height="62" rx="8"/>
   <text class="t" x="755" y="355" text-anchor="middle">AI</text>
@@ -100,7 +100,7 @@
   <path class="dash" d="M755,278 L755,330"/>
 
   <!-- mux -->
-  <rect class="ours" x="380" y="456" width="200" height="56" rx="8"/>
+  <rect class="ours" x="350" y="456" width="260" height="56" rx="8"/>
   <text class="t" x="480" y="480" text-anchor="middle">twist_mux</text>
   <text class="s" x="480" y="498" text-anchor="middle">highest priority wins · /safety/estop</text>
   <path class="redline" d="M175,392 L420,456"/>
@@ -112,7 +112,7 @@
 
   <!-- ego -->
   <rect class="ego" x="355" y="556" width="250" height="62" rx="10"/>
-  <text class="w" x="480" y="582" text-anchor="middle">ego · the virtual car</text>
+  <text class="w" x="480" y="582" text-anchor="middle">ego · the command point</text>
   <text class="ws" x="480" y="602" text-anchor="middle">Ackermann model · limits · timeout</text>
   <path class="redline" d="M480,512 L480,556"/>
   <text class="lbl" x="492" y="540">/control/cmd_vel</text>
@@ -123,13 +123,13 @@
   <text class="s" x="185" y="718" text-anchor="middle">Motor Pi → UART</text>
   <rect class="later" x="275" y="676" width="150" height="56" rx="8"/>
   <text class="t" x="350" y="700" text-anchor="middle">CAN spine</text>
-  <text class="s" x="350" y="718" text-anchor="middle">KEFC plan · later</text>
+  <text class="s" x="350" y="718" text-anchor="middle">later</text>
   <rect class="stock" x="440" y="676" width="130" height="56" rx="8"/>
   <text class="t" x="505" y="700" text-anchor="middle">turtlesim</text>
   <text class="s" x="505" y="718" text-anchor="middle">laptop test</text>
   <rect class="stock" x="585" y="676" width="130" height="56" rx="8"/>
   <text class="t" x="650" y="700" text-anchor="middle">Ravensim</text>
-  <text class="s" x="650" y="718" text-anchor="middle">full simulation</text>
+  <text class="s" x="650" y="718" text-anchor="middle">our simulator</text>
   <rect class="stock" x="730" y="676" width="130" height="56" rx="8"/>
   <text class="t" x="795" y="700" text-anchor="middle">bench mode</text>
   <text class="s" x="795" y="718" text-anchor="middle">stand-ins</text>
@@ -141,7 +141,7 @@
 
   <!-- firmware -->
   <rect class="ours" x="110" y="780" width="315" height="56" rx="8"/>
-  <text class="t" x="267" y="804" text-anchor="middle">ESP32 firmware (C++, then Rust)</text>
+  <text class="t" x="267" y="804" text-anchor="middle">ESP32 firmware (Rust)</text>
   <text class="s" x="267" y="822" text-anchor="middle">watchdog · limits · speed loop · RC override</text>
   <path class="line" d="M185,732 L185,780"/>
   <path class="line" d="M350,732 L350,780"/>
