@@ -15,7 +15,6 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import time
 
 import pytest
 
