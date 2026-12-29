@@ -92,7 +92,7 @@ def test_mux_config_reads_our_twist_mux_yaml():
     assert inputs[0].name == 'joy'
     assert {lk.name for lk in locks} == {'estop', 'no_timeout', 'stop_sign', 'sensors',
                                          'stop_zone', 'geofence', 'programs_zone',
-                                         'hand_lost'}
+                                         'hand_lost', 'hand_kept'}
 
 
 def test_the_stop_hold_holds_nav2_not_the_point_driver():

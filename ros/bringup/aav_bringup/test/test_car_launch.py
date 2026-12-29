@@ -243,14 +243,18 @@ def test_a_picked_place_gives_its_maps_and_no_other_places(monkeypatch, tmp_path
     assert nav['map'] == nav['amcl_map'] == hall + 'map2d.yaml' and nav['amcl'] == 'true'
     # The campus's lanes, the car's default, are another place's.
     assert nav['lane_map'] == '' and nav['lanemap'] == ''
-    page = json.loads(car['web.launch.py']['place'])
-    assert (page['id'], page['how'], page['restart']) == ('hall', 'page', 'systemd')
-    assert page['asked'] == {'ndt': hall + 'ndt.pcd', 'occupancy': hall + 'map2d.yaml',
-                             'amcl': hall + 'map2d.yaml'}
+    # colcon's own run can't see aav_hud (aav_bringup doesn't depend on it).
+    web = CAR.installed('aav_hud')
+    if web:
+        page = json.loads(car['web.launch.py']['place'])
+        assert (page['id'], page['how'], page['restart']) == ('hall', 'page', 'systemd')
+        assert page['asked'] == {'ndt': hall + 'ndt.pcd', 'occupancy': hall + 'map2d.yaml',
+                                 'amcl': hall + 'map2d.yaml'}
     # One typed by hand wins, and the page is told.
     car = included(started(CAR, machine='orin', web_maps=maps, places='true', map='/x.yaml'))
     assert car['navigation.launch.py']['map'] == '/x.yaml'
-    assert json.loads(car['web.launch.py']['place'])['by_hand'] == ['map:=/x.yaml']
+    if web:
+        assert json.loads(car['web.launch.py']['place'])['by_hand'] == ['map:=/x.yaml']
 
 
 def test_nobody_picked_changes_nothing(monkeypatch, tmp_path):
@@ -259,9 +263,10 @@ def test_nobody_picked_changes_nothing(monkeypatch, tmp_path):
     page = included(started(CAR, machine='orin'))
     assert page['navigation.launch.py'] == plain['navigation.launch.py']
     assert 'ndt.launch.py' not in page
-    said = json.loads(page['web.launch.py']['place'])
-    assert (said['id'], said['how']) == ('', 'none')
-    assert said['asked']['occupancy'].endswith('empty.yaml')
+    if CAR.installed('aav_hud'):
+        said = json.loads(page['web.launch.py']['place'])
+        assert (said['id'], said['how']) == ('', 'none')
+        assert said['asked']['occupancy'].endswith('empty.yaml')
 
 
 def test_the_lidar_runs_where_its_packets_go_and_navigation_reads_it():
