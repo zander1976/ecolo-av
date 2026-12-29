@@ -120,6 +120,7 @@ def others(folder):
             continue
         said = subprocess.run(['ps', '-o', 'command=', '-p', note.name],
                               capture_output=True, text=True, check=False).stdout
+        print('SEE', note.name, repr(said), flush=True)
         if 'record' in said:
             return True
         note.unlink(missing_ok=True)
@@ -308,6 +309,9 @@ class Rolling:
             self.said = f'the recorder ended by itself ({self.proc.returncode}): again soon'
             self.proc, self.doing, self.failed = None, None, time.monotonic()
         want = self.wanted(free)
+        if getattr(self, 'dbg', None) != (want, self.doing, self.what):
+            self.dbg = (want, self.doing, self.what)
+            print('LOOK want, doing, what', self.dbg, str(self.bags), sorted((self.bags / '.recording').glob('*')), flush=True)
         if want != self.doing:
             self.stop()
             # One that can't start (no ROS yet) isn't started twice a second.

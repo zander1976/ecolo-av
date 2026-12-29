@@ -133,6 +133,7 @@ def test_the_cloud_is_written_once_while_a_real_recording_runs(rolling, tmp_path
     # record.sh's note: a process with "record" in its command.
     child = rr.subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)  # record'])
     (folder / str(child.pid)).touch()
+    print('CHILD', child.pid, list(folder.iterdir()), flush=True)
     try:
         until(rolling, lambda: rolling.doing == 'light')
     finally:
