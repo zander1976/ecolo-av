@@ -36,8 +36,8 @@ STYLE = DOCS / 'style.css'
 # The published site's links to code go to the file on GitHub, on main (--site).
 GITHUB_REPO = 'https://github.com/AAV-2025-2026/ecolo-av'
 WPM = 150          # an unhurried reading speed, so the times are a promise
-READ_FIRST = 25    # PAGES[:25] are the reading list: the core pages
-LEARN_END = 41    # PAGES[25:41] are the learn pages; the rest are reference
+READ_FIRST = 26    # PAGES[:26] are the reading list: the core pages
+LEARN_END = 42    # PAGES[26:42] are the learn pages; the rest are reference
 
 # (file in docs/, menu title, what it's for). A name in ROOT_PAGES is a page kept at the
 # repository's root instead, built the same way (none since 25 Oct: every page is in docs/).
@@ -45,6 +45,8 @@ PAGES = [
     ('index.md', 'Start here', 'The picture, and where to go next'),
     ('team-tasks.md', 'Team tasks',
      'Tracks to own and task cards: how to test, what is untested, the steps'),
+    ('bench-to-road.md', 'From the bench to the road',
+     'What is left, in order: a desk, stands, the hallway, the lot, the campus'),
     ('how-it-fits.md', 'How it fits', 'What each box does, and the safety layers'),
     ('arch-perception.md', 'RavenPerception',
      'What is around the car: the lidar group, cameras, radar, things'),
@@ -265,6 +267,7 @@ ROOT_PAGES = {}
 ROOT_LINKS = {'../' + file: name for name, file in ROOT_PAGES.items()}
 # Pages also printed on their own, with a cover, to share: page -> (PDF, footer words).
 SHARED = {'what-we-built.md': ('aav-what-we-built.pdf', 'what we built'),
+          'bench-to-road.md': ('aav-bench-to-road.pdf', 'from the bench to the road'),
           'release-0.9.md': ('aav-0.9.pdf', 'release 0.9'),
           'release-0.5.md': ('aav-0.5.pdf', 'release 0.5'),
           'testing-plan.md': ('aav-testing-plan.pdf', 'the testing plan'),

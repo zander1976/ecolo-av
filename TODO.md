@@ -10,6 +10,7 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 
 | Who can move it | Section |
 |---|---|
+| **everyone: read this first** | [From the bench to the road](docs/bench-to-road.md): the stages in order, how to switch the sensors, what each test gives us |
 | anyone, any time | [Team tasks](docs/team-tasks.md): pick a card |
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
@@ -118,6 +119,23 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | 5 | [Watching ROS](docs/designs/2026-12-21_watching-ros.md): the safety locks and the screens (W10, Ben), its step 8 | 🔧 |
 | 6 | The things tracker: a parked car 30 m off read at 0.7-1.15 m/s for 3-4 looks. Needs its cubes recorded | ⬜ |
 | 7 | Perception scored on the real car: a few hundred hand-labelled frames | ⬜ |
+
+### Beside the car: seeing further
+
+Ben, 28 Dec. None is needed for A to B; each library comes in with the feature that needs it
+([the list](docs/bench-to-road.md#what-we-can-build-beside-it),
+[the design](docs/designs/2026-12-28_hints-between-vehicles.md)).
+
+| # | What | Library | Status |
+|---|---|---|---|
+| 1 | The drone's eyes: a camera under it, people named, the tilt taken out | - | ⬜ |
+| 2 | Land on a marker; then real rotational inertia, then wind | an AprilTag reader | ⬜ |
+| 3 | Hints between vehicles: the hidden person, the blind hill, the red light | - | ⬜ |
+| 4 | Two vehicles' recordings on one timeline | `rerun` | ⬜ |
+| 5 | A recorded moment played again in the rebuilt street | - | ⬜ |
+| 6 | The road with no painted lines; a distance from one camera | TwinLiteNet, Depth Anything V2 Small (licences first) | ⬜ |
+| 7 | Maps that look real: the camera's colours on the lidar's map | `gsplat`, GLIM | ⬜ |
+| 8 | Hints over a slow radio, signed; lined up on shared landmarks | `postcard`, `ed25519-dalek`, `factrs` | ⬜ later |
 
 **Watch list:** Alpamayo 2 Edge Robotics (NVIDIA, waypoints from cameras): no Orin support,
 research-only weights. Look again if the car moves to a Thor.
