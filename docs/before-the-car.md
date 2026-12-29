@@ -1,7 +1,8 @@
 # Before the live car test
 
-The one page to read before the next car day (written 30 Nov, before the exam break).
-The full runbook is [Car day](car-day.md); the tests are [Proving it](proving-it.md).
+The one page to read before the next car day. Written 30 Nov, brought up to date 29 Dec. The
+order of the places is [From the bench to the road](bench-to-road.md); the full runbook is
+[Car day](car-day.md); the tests are [Proving it](proving-it.md).
 
 > Nothing below has run on the car yet. "Passes" means it passes in Ravensim.
 
@@ -9,7 +10,7 @@ The full runbook is [Car day](car-day.md); the tests are [Proving it](proving-it
 
 | Step | Who | Check |
 |---|---|---|
-| Merge the PRs, in order: #55, #56, #57, then `held-car` | a teammate approves each | CI green on each |
+| [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) reviewed and merged | a teammate approves it | CI green |
 | `pixi run test` on the laptop that goes | laptop person | all green |
 | `pixi run ladder all --sim` on that laptop | laptop person | rungs 1, 2, 3, 4, 5 and 7 PASS |
 | [Car day A0](car-day.md#session-0-before-leaving-at-home) | laptop person | its list |
@@ -43,13 +44,18 @@ time (`ladder all --car` is refused), and recorded with `pixi run ladder record`
 
 ## 3. What changed since the last car day (21 Nov)
 
+The newest first: a person who takes the car **keeps it until GIVE IT BACK**
+([whose car it is](every-step.md#taking-over)); the last half hour is always recorded; a person
+**arms** the car before it can move; the computer starts at 0.3 m/s; it never passes. All of
+it: [Release 0.9](release-0.9.md). **The ESP32 needs one flash first.**
+
 | What | Was | Now | Why |
 |---|---|---|---|
 | The follower's line (`map_correction`) | `newest` | **`slow`** | the straight-line wander fell from 0.63 to 0.18 m (Ben, 29 Nov) |
 | The navigator's back up when held | 1 m | **4.94 m**, at 0.25 m/s | a kerb taken away held the car for good (Ben, 30 Nov) |
 | A kept kerb the lidar sees through | kept | **forgotten** | the same fix; a real kerb stays |
 | The stop for people (`people:=true`) | on | on | kept on (Ben, 29 Nov) |
-| The throttle | codes 475-700 | **0-100 %** | only once #56 is merged |
+| The throttle | codes 475-700 | **0-100 %** | a percent means the same on every car |
 | The Motor Pi's speed loop | `open` | **try `pi`** on rung 3, the ground only | the default changes only if it passes (Ben, 29 Nov) |
 
 > ⚠️ **The back up is now 4.94 m.** Keep 6 m clear behind the car whenever it navigates.

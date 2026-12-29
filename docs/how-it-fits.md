@@ -124,7 +124,7 @@ topic. None of them knows what kind of vehicle it's driving.
 `/control/cmd_vel`. Publishing `true` on `/safety/estop` blocks every driver until someone publishes
 `false`.
 
-Locks hold every driver below their priority: the e-stop (255), the no-timeout lock (60),
+Locks hold every driver below their priority: the e-stop (255), whose car it is (61), the no-timeout lock (60),
 the geofence (51), the stop sign and the sensor watchdog (30), the stop hold (21). See
 [section 7](#7-safety-layers).
 
