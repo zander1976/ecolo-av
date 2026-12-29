@@ -48,7 +48,7 @@ PAGES = [
     ('team-tasks.md', 'Team tasks',
      'Tracks to own and task cards: how to test, what is untested, the steps'),
     ('bench-to-road.md', 'From the bench to the road',
-     'What is left, in order: a desk, stands, the hallway, the lot, the campus'),
+     'Every job left, in order: a laptop, the bench, the hall, the lot, the roads'),
     ('how-it-fits.md', 'How it fits', 'What each box does, and the safety layers'),
     ('arch-perception.md', 'RavenPerception',
      'What is around the car: the lidar group, cameras, radar, things'),

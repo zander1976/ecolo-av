@@ -157,7 +157,7 @@ vehicles, and the simulator itself. **Hardware choices are the hardware lead's.*
 
 ## The road to April
 
-The stages, with what each must pass: [From the bench to the road](bench-to-road.md).
+Every job left, numbered, with a box for your name: [From the bench to the road](bench-to-road.md).
 
 | When (a proposal: the team decides) | The car | The team |
 |---|---|---|
