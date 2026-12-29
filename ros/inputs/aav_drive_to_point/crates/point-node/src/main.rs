@@ -18,6 +18,13 @@
 //!                                        runs (twist_mux priority 25)
 //!             drivers/point/plan         nav_msgs/Path (map), latched: the line A -> B while a
 //!                                        drive runs, empty when it ends
+//!
+//! By the wheels alone (by:=wheels; the launch file names it wheels_driver): no GPS, no map,
+//! B asked from where the car stands (the goal's x ahead, y left). Then it reads
+//! localization/odom/local, not odom/global; serves drive_by_wheels; and sends on the
+//! scripted driver's slot, drivers/scripted/cmd_vel (50), which it also reads, to give way.
+//! No fix, watchdog, fence or plan: as a scripted drive, twist_mux's locks hold it there.
+//!
 //! Calls       /fromLL                    robot_localization/srv/FromLL: lat/lon to the map
 //!             /ego/get_parameters        rcl_interfaces/srv/GetParameters: ego's caps
 //! Parameters  config/drive_to_point.yaml's (rate_hz, cruise_speed, ... stop_law), and
@@ -44,7 +51,8 @@ use point_core::ego_core::car_model::ActuatorConfig;
 use point_core::fmt_g;
 use point_core::line::{min_radius, Point, Pose};
 use point_core::rules::{self, Limits, Now, Refusal};
-use point_core::run::{self, Caps, Outcome, PlanError, Run, Settings, Status};
+use point_core::run::{self, Caps, Halt, Outcome, PlanError, Run, Settings, Status};
+use point_core::wheels::{self, Rival, Steady};
 use rclrs::*;
 use ros_env::aav_interfaces::action::{DriveToPoint, DriveToPoint_Feedback, DriveToPoint_Result};
 use ros_env::aav_interfaces::msg::DataSource;
@@ -71,6 +79,38 @@ const TAKEOVER_TIME: f64 = 0.3;
 const OURS: usize = 50;
 /// sensor_msgs/NavSatStatus.STATUS_FIX.
 const STATUS_FIX: i8 = 0;
+
+/// What it knows its place by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    /// The global EKF: GPS, IMU, wheels.
+    Map,
+    /// The local EKF: the wheels and the gyro (dead reckoning).
+    Wheels,
+}
+
+impl By {
+    fn odometry(self) -> &'static str {
+        match self {
+            By::Map => "localization/odom/global",
+            By::Wheels => "localization/odom/local",
+        }
+    }
+
+    fn slot(self) -> &'static str {
+        match self {
+            By::Map => "drivers/point/cmd_vel",
+            By::Wheels => "drivers/scripted/cmd_vel",
+        }
+    }
+
+    fn action(self) -> &'static str {
+        match self {
+            By::Map => "drive_to_point",
+            By::Wheels => "drive_by_wheels",
+        }
+    }
+}
 
 /// How it slows into B.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +142,7 @@ struct Params {
     limits: Limits,
     radius: f64,
     law: StopLaw,
+    by: By,
 }
 
 fn read_params(node: &Node, keep: &mut Handles) -> Result<Params> {
@@ -169,6 +210,24 @@ fn read_params(node: &Node, keep: &mut Handles) -> Result<Params> {
         "hybrid" => StopLaw::Hybrid,
         other => bail!("stop_law:={other}: pick one of approach, hybrid"),
     };
+    let by = node
+        .declare_parameter::<Arc<str>>("by")
+        .default("map".into())
+        .read_only()?;
+    let by_name = by.get().to_string();
+    keep.push(Box::new(by));
+    let by = match by_name.as_str() {
+        "map" => By::Map,
+        "wheels" => By::Wheels,
+        other => bail!("by:={other}: pick one of map, wheels"),
+    };
+    if by == By::Wheels {
+        // As a scripted drive: no fix, and the sensors' lock is not this slot's.
+        limits.require_gps = false;
+        limits.watchdog_timeout = 0.0;
+        limits.max_distance = limits.max_distance.min(wheels::MAX_DISTANCE);
+        limits.by_wheels = true;
+    }
     let radius = min_radius(wheelbase, max_steering).map_err(|e| anyhow!("{e}"))?;
     Ok(Params {
         rate_hz,
@@ -176,6 +235,7 @@ fn read_params(node: &Node, keep: &mut Handles) -> Result<Params> {
         limits,
         radius,
         law,
+        by,
     })
 }
 
@@ -213,6 +273,8 @@ fn twist(clock: &Clock, v: f64, curvature: f64) -> TwistStamped {
 struct Active {
     run: Run,
     cancel_asked: bool,
+    /// By the wheels: their count jumped this far (m).
+    jumped: Option<f64>,
     done: Option<oneshot::Sender<()>>,
     feedback: FeedbackPublisher<DriveToPoint>,
 }
@@ -233,9 +295,12 @@ struct Core {
     ours: VecDeque<(f64, f64)>,
     other_since: Option<f64>,
     fence: Option<Polygon>,
+    steady: Steady,
+    rival: Rival,
     active: Option<Active>,
     cmd: Publisher<TwistStamped>,
-    plan: Publisher<Path>,
+    /// None by the wheels.
+    plan: Option<Publisher<Path>>,
     clock: Clock,
     logger: Logger,
 }
@@ -251,15 +316,19 @@ impl Core {
         if !(q.position.x.is_finite() && q.position.y.is_finite() && v.is_finite()) {
             return; // a NaN is no position: it goes stale, and the drive stops
         }
-        self.pose = Some((
-            Pose {
-                x: q.position.x,
-                y: q.position.y,
-                yaw: yaw_of(&q.orientation),
-            },
-            v,
-        ));
-        self.pose_time = Some(self.seconds());
+        let pose = Pose {
+            x: q.position.x,
+            y: q.position.y,
+            yaw: yaw_of(&q.orientation),
+        };
+        let t = self.seconds();
+        if self.p.by == By::Wheels {
+            if let (Some(far), Some(a)) = (self.steady.hears(pose, v, t), self.active.as_mut()) {
+                a.jumped = a.jumped.or(Some(far));
+            }
+        }
+        self.pose = Some((pose, v));
+        self.pose_time = Some(t);
     }
 
     fn on_fix(&mut self, msg: &NavSatFix) {
@@ -307,6 +376,14 @@ impl Core {
         }
     }
 
+    /// By the wheels: a command in the slot we share. Not ours: the scripted driver's.
+    fn on_slot(&mut self, msg: &TwistStamped) {
+        let theirs = (msg.twist.linear.x, msg.twist.angular.z);
+        if rules::taken_over(self.ours.iter().copied(), theirs) {
+            self.rival.hears(self.seconds());
+        }
+    }
+
     fn now(&self) -> Now {
         let t = self.seconds();
         let age = |at: Option<f64>| at.map(|s| t - s);
@@ -316,7 +393,8 @@ impl Core {
             estop: self.estop,
             locked: self.locked,
             kind: rules::source_kind(self.sources.values().flatten().copied()),
-            taken_over: self.other_since.is_some_and(|s| t - s > TAKEOVER_TIME),
+            taken_over: self.other_since.is_some_and(|s| t - s > TAKEOVER_TIME)
+                || self.rival.drives(t),
             lock_age: age(self.lock_time),
         }
     }
@@ -329,12 +407,15 @@ impl Core {
         self.ours
             .push_back((msg.twist.linear.x, msg.twist.angular.z));
         if let Err(e) = self.cmd.publish(msg) {
-            log_warn!(&self.logger, "drivers/point/cmd_vel: {e}");
+            log_warn!(&self.logger, "{}: {e}", self.p.by.slot());
         }
     }
 
     /// Send the drive's line A -> B (map), or an empty path: no drive.
     fn publish_line(&self, points: &[Point]) {
+        let Some(plan) = &self.plan else {
+            return; // by the wheels: no place on the map to draw it
+        };
         let header = Header {
             stamp: stamp(&self.clock),
             frame_id: "map".into(),
@@ -353,7 +434,7 @@ impl Core {
             pose.pose.orientation.w = 1.0;
             msg.poses.push(pose);
         }
-        if let Err(e) = self.plan.publish(msg) {
+        if let Err(e) = plan.publish(msg) {
             log_warn!(&self.logger, "drivers/point/plan: {e}");
         }
     }
@@ -368,9 +449,12 @@ impl Core {
         let Some(active) = self.active.as_mut() else {
             return;
         };
-        let step = active
-            .run
-            .tick(t, &now, &pose, measured, active.cancel_asked);
+        let step = match active.jumped.take() {
+            Some(far) => active.run.stop_now(Halt::Jumped(far)),
+            None => active
+                .run
+                .tick(t, &now, &pose, measured, active.cancel_asked),
+        };
         if let Some(why) = step.stopped {
             log_warn!(&self.logger, "drive to point stopping: {why}");
         }
@@ -396,14 +480,23 @@ impl Core {
     /// Start a drive: Ok(the done signal), or why not.
     fn begin(
         &mut self,
-        target: Point,
+        asked: Point,
         caps: &Caps,
         goal: &ros_env::aav_interfaces::action::DriveToPoint_Goal,
         feedback: FeedbackPublisher<DriveToPoint>,
     ) -> Result<oneshot::Receiver<()>, String> {
         let s = self.p.settings;
+        let mut cruise = f64::from(goal.cruise_speed);
+        if self.p.by == By::Wheels {
+            if let Some(cap) = wheels::speed_cap(self.now().kind) {
+                // A bad number (negative, NaN) goes on as it is: the plan refuses it.
+                if cruise == 0.0 || cruise > cap {
+                    cruise = cap;
+                }
+            }
+        }
         let approach = run::plan(
-            f64::from(goal.cruise_speed),
+            cruise,
             f64::from(goal.acceleration),
             f64::from(goal.deceleration),
             caps,
@@ -414,6 +507,12 @@ impl Core {
         let Some((start, _)) = self.pose else {
             return Err(Refusal::Stop(rules::Stop::NoPosition).to_string());
         };
+        let target = match self.p.by {
+            By::Map => asked,
+            By::Wheels => {
+                wheels::target(&start, asked.0, asked.1).map_err(|why| why.to_string())?
+            }
+        };
         let why = rules::refuse_target(&start, target, &self.p.limits, self.p.radius)
             .or_else(|| {
                 rules::refuse_outside(self.fence.as_ref().map(|f| f.depth(target.0, target.1)))
@@ -422,7 +521,7 @@ impl Core {
         if let Some(why) = why {
             return Err(why.to_string());
         }
-        let run = Run::new(
+        let mut run = Run::new(
             target,
             approach,
             s,
@@ -432,6 +531,9 @@ impl Core {
             self.seconds(),
         )
         .map_err(|e| PlanError::Line(e).to_string())?;
+        if self.p.by == By::Wheels {
+            run.limit_path(wheels::max_path(run.distance()));
+        }
         log_info!(
             &self.logger,
             "drive to ({:.2}, {:.2}): {:.1} m; cruise {} m/s, up {} m/s^2, down {} m/s^2 \
@@ -452,6 +554,7 @@ impl Core {
         self.active = Some(Active {
             run,
             cancel_asked: false,
+            jumped: None,
             done: Some(done),
             feedback,
         });
@@ -494,6 +597,7 @@ async fn within<T>(promise: Promise<T>, seconds: f64) -> Option<T> {
 /// The services a goal calls.
 #[derive(Clone)]
 struct Calls {
+    by: By,
     from_ll: Client<FromLL>,
     ego: Client<GetParameters>,
 }
@@ -506,6 +610,9 @@ impl Calls {
     ) -> Result<Point, String> {
         if !goal.use_lat_lon {
             return Ok((goal.x, goal.y));
+        }
+        if self.by == By::Wheels {
+            return Err(wheels::Refused::Gps.to_string());
         }
         let (lat, lon) = (goal.latitude, goal.longitude);
         if !(lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0) {
@@ -689,9 +796,9 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
             )
         }
     };
-    let rate = p.rate_hz;
+    let (rate, by) = (p.rate_hz, p.by);
     let latched = |topic: &'static str| topic.keep_last(1).reliable().transient_local();
-    let cmd: Publisher<TwistStamped> = node.create_publisher("drivers/point/cmd_vel")?;
+    let cmd: Publisher<TwistStamped> = node.create_publisher(by.slot())?;
     let core = Core {
         p,
         car,
@@ -707,9 +814,14 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
         ours: VecDeque::with_capacity(OURS),
         other_since: None,
         fence: None,
+        steady: Steady::default(),
+        rival: Rival::default(),
         active: None,
         cmd: cmd.clone(),
-        plan: node.create_publisher(latched("drivers/point/plan"))?,
+        plan: match by {
+            By::Map => Some(node.create_publisher(latched("drivers/point/plan"))?),
+            By::Wheels => None,
+        },
         clock: node.get_clock(),
         logger: node.logger().clone(),
     };
@@ -717,15 +829,34 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
     let watch = Watch::new(node)?;
     let worker = node.create_worker(core);
     keep.push(Box::new(worker.create_subscription(
-        "localization/odom/global",
-        watch.worker_sub("localization/odom/global", |c: &mut Core, m: Odometry| {
-            c.on_pose(&m)
-        }),
+        by.odometry(),
+        watch.worker_sub(by.odometry(), |c: &mut Core, m: Odometry| c.on_pose(&m)),
     )?));
-    keep.push(Box::new(worker.create_subscription(
-        "sensors/gps/fix".keep_last(5).best_effort(),
-        watch.worker_sub("sensors/gps/fix", |c: &mut Core, m: NavSatFix| c.on_fix(&m)),
-    )?));
+    match by {
+        By::Map => {
+            keep.push(Box::new(worker.create_subscription(
+                "sensors/gps/fix".keep_last(5).best_effort(),
+                watch.worker_sub("sensors/gps/fix", |c: &mut Core, m: NavSatFix| c.on_fix(&m)),
+            )?));
+            keep.push(Box::new(worker.create_subscription(
+                "safety/sensor_watchdog/lock",
+                watch.worker_sub("safety/sensor_watchdog/lock", |c: &mut Core, m: Bool| {
+                    c.on_lock(&m)
+                }),
+            )?));
+            keep.push(Box::new(worker.create_subscription(
+                latched("safety/geofence/fence"),
+                watch.worker_sub(
+                    "safety/geofence/fence",
+                    |c: &mut Core, m: PolygonStamped| c.on_fence(&m),
+                ),
+            )?));
+        }
+        By::Wheels => keep.push(Box::new(worker.create_subscription(
+            by.slot(),
+            watch.worker_sub(by.slot(), |c: &mut Core, m: TwistStamped| c.on_slot(&m)),
+        )?)),
+    }
     // A true on /safety/estop is a press; the keeper's state says when a person cleared it
     // (a false on the raw topic clears nothing since 24 Dec).
     keep.push(Box::new(worker.create_subscription(
@@ -739,24 +870,11 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
         }),
     )?));
     keep.push(Box::new(worker.create_subscription(
-        "safety/sensor_watchdog/lock",
-        watch.worker_sub("safety/sensor_watchdog/lock", |c: &mut Core, m: Bool| {
-            c.on_lock(&m)
-        }),
-    )?));
-    keep.push(Box::new(worker.create_subscription(
         // One latched message per announcer: deep enough for them all.
         latched("system/source").keep_last(50),
         watch.worker_sub("system/source", |c: &mut Core, m: DataSource| {
             c.on_source(&m)
         }),
-    )?));
-    keep.push(Box::new(worker.create_subscription(
-        latched("safety/geofence/fence"),
-        watch.worker_sub(
-            "safety/geofence/fence",
-            |c: &mut Core, m: PolygonStamped| c.on_fence(&m),
-        ),
     )?));
     keep.push(Box::new(worker.create_subscription(
         "control/cmd_vel",
@@ -773,12 +891,13 @@ fn start(node: &Node) -> Result<(Handles, Publisher<TwistStamped>)> {
         ),
     )?));
     let calls = Calls {
+        by,
         from_ll: node.create_client::<FromLL>("/fromLL")?,
         ego: node.create_client::<GetParameters>("/ego/get_parameters")?,
     };
     let w = worker.clone();
     keep.push(Box::new(node.create_action_server::<DriveToPoint, _>(
-        "drive_to_point",
+        by.action(),
         move |requested: RequestedGoal<DriveToPoint>| {
             let worker = w.clone();
             let calls = calls.clone();

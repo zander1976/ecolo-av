@@ -115,6 +115,8 @@ pub struct Limits {
     pub require_gps: bool,
     /// s without the watchdog's lock (a heartbeat): stop; 0 where no watchdog runs.
     pub watchdog_timeout: f64,
+    /// The position is the wheels' own count ([`crate::wheels`]): said so in the reasons.
+    pub by_wheels: bool,
 }
 
 impl Default for Limits {
@@ -125,6 +127,7 @@ impl Default for Limits {
             gps_timeout: 2.0,
             require_gps: true,
             watchdog_timeout: 1.0,
+            by_wheels: false,
         }
     }
 }
@@ -161,6 +164,10 @@ pub enum Stop {
     NoPosition,
     /// The position is this old (s).
     StalePosition(f64),
+    /// By the wheels: nothing on `/localization/odom/local`.
+    NoCount,
+    /// By the wheels: their count is this old (s).
+    StaleCount(f64),
     /// No GPS fix.
     NoFix,
     /// The fix is this old (s).
@@ -189,6 +196,10 @@ impl fmt::Display for Stop {
             }
             Stop::NoPosition => f.write_str("no position: nothing on /localization/odom/global"),
             Stop::StalePosition(a) => write!(f, "the position is stale: {a:.1} s old"),
+            Stop::NoCount => {
+                f.write_str("the wheels don't count: nothing on /localization/odom/local")
+            }
+            Stop::StaleCount(a) => write!(f, "the wheels' count is stale: {a:.1} s old"),
             Stop::NoFix => f.write_str("no GPS fix on /sensors/gps/fix"),
             Stop::StaleFix(a) => write!(f, "the GPS fix is stale: {a:.1} s old"),
             Stop::TakenOver => {
@@ -302,7 +313,9 @@ pub fn stop_reason(now: &Now, limits: &Limits) -> Option<Stop> {
         return Some(Stop::WatchdogSilent(now.lock_age));
     }
     match now.pose_age {
+        None if limits.by_wheels => return Some(Stop::NoCount),
         None => return Some(Stop::NoPosition),
+        Some(a) if a > limits.pose_timeout && limits.by_wheels => return Some(Stop::StaleCount(a)),
         Some(a) if a > limits.pose_timeout => return Some(Stop::StalePosition(a)),
         Some(_) => {}
     }

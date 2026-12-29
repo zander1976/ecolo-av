@@ -14,7 +14,7 @@ pub const LOT_CHECKLIST: [&str; 5] = [
 
 /// One line of help, as argparse writes it.
 pub const USAGE: &str = "usage: drive-to-point [-h] [--lat LAT] [--lon LON] [--x X] [--y Y] \
-                         [--ahead AHEAD] [--left LEFT] [--speed SPEED] [--sim]";
+                         [--ahead AHEAD] [--left LEFT] [--speed SPEED] [--wheels] [--sim]";
 
 /// Where B is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,6 +36,8 @@ pub struct Args {
     pub speed: f64,
     /// Ravensim: this computer, the simulator's clock.
     pub sim: bool,
+    /// By counting the wheels alone: no GPS, no map ([`crate::wheels`]).
+    pub wheels: bool,
 }
 
 /// A command line argparse would refuse (exit 2).
@@ -53,6 +55,8 @@ pub enum ArgsError {
     LatLon,
     /// --x without --y, or the other way.
     Xy,
+    /// --wheels with a GPS or a map point.
+    Wheels,
 }
 
 impl fmt::Display for ArgsError {
@@ -66,6 +70,7 @@ impl fmt::Display for ArgsError {
             }
             ArgsError::LatLon => f.write_str("--lat needs --lon, and --lon needs --lat"),
             ArgsError::Xy => f.write_str("--x needs --y, and --y needs --x"),
+            ArgsError::Wheels => f.write_str("--wheels knows no map: give --ahead [--left]"),
         }
     }
 }
@@ -79,11 +84,15 @@ impl std::error::Error for ArgsError {}
 /// [`ArgsError`] for a command line argparse would refuse.
 pub fn parse(argv: &[String]) -> Result<Args, ArgsError> {
     let mut v: [Option<f64>; 7] = [None; 7]; // lat lon x y ahead left speed
-    let mut sim = false;
+    let (mut sim, mut wheels) = (false, false);
     let mut it = argv.iter();
     while let Some(arg) = it.next() {
         if arg == "--sim" {
             sim = true;
+            continue;
+        }
+        if arg == "--wheels" {
+            wheels = true;
             continue;
         }
         let (flag, inline) = match arg.split_once('=') {
@@ -121,10 +130,14 @@ pub fn parse(argv: &[String]) -> Result<Args, ArgsError> {
         (.., Some(a)) => Where::Ahead(a, left.unwrap_or(0.0)),
         _ => return Err(ArgsError::OneKind),
     };
+    if wheels && !matches!(target, Where::Ahead(..)) {
+        return Err(ArgsError::Wheels);
+    }
     Ok(Args {
         target,
         speed: speed.unwrap_or(0.0),
         sim,
+        wheels,
     })
 }
 
@@ -179,6 +192,8 @@ mod tests {
         let a = args("--ahead 20 --sim").unwrap();
         assert!(a.sim && a.target == Where::Ahead(20.0, 0.0));
         assert_eq!(args("--x 1 --y 2 --speed=0.5").unwrap().speed, 0.5);
+        assert!(!a.wheels && args("--wheels --ahead 5").unwrap().wheels);
+        assert_eq!(args("--wheels --x 1 --y 2"), Err(ArgsError::Wheels));
         assert_eq!(args("--x 1"), Err(ArgsError::Xy));
         assert_eq!(args("--lat 45"), Err(ArgsError::LatLon));
         assert_eq!(args("--lat 45 --ahead 3"), Err(ArgsError::OneKind));

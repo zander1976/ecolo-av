@@ -450,6 +450,10 @@ def test_the_laptop_can_take_the_orins_place():
     assert 'teleop.launch.py' in sent                       # the joystick, plugged in here
     assert 'scripted.launch.py' in sent                     # drive 3 m and stop
     assert 'drive_to_point.launch.py' in sent               # drive to a point and stop
+    # By the wheels alone: on the real car only when somebody asks for it.
+    assert sent['drive_to_point.launch.py']['drive_by_wheels'] == 'false'
+    asked = included(started(CAR, machine='laptop_orin', drive_by_wheels='true'))
+    assert asked['drive_to_point.launch.py']['drive_by_wheels'] == 'true'
     found = {exe for _, exe in nodes(started(CAR, machine='laptop_orin'))}
     assert 'legacy_uart_bridge' not in found                # the Pi's, never two
     pi = CAR.load_machine('motor_pi')['parts']

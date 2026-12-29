@@ -109,6 +109,8 @@ The real car. One launch file for every machine; a machine file picks the parts.
       [localization_health_impl:=rust] [lidar_impl:=rust] [things_impl:=rust]
       [io_mux_impl:=rust] [legacy_impl:=rust] [rc_impl:=rust] [lane_finder_impl:=rust]
       [joy_alive_impl:=rust] [stop_sign_impl:=rust] [drive_to_point_impl:=rust]
+      [drive_by_wheels:=true]   (with the drive_to_point part: also /drive_by_wheels, to a
+                           point by counting the wheels alone, at most 0.5 m/s; off)
       [camera_stream_impl:=rust] [detector_impl:=rust]
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
                           (Rust on the car since Ben, 16 Nov: aav_ego, aav_behaviour,
@@ -1133,7 +1135,8 @@ def launch_setup(context):
         actions.append(include('aav_scripted', 'scripted.launch.py'))
     if on('drive_to_point'):
         actions.append(include('aav_drive_to_point', 'drive_to_point.launch.py',
-                               drive_to_point_impl=impls['drive_to_point_impl']))
+                               drive_to_point_impl=impls['drive_to_point_impl'],
+                               drive_by_wheels=arg('drive_by_wheels')))
     # stands_twin: the real IMU and GPS drivers aren't started (the stands model's stand-ins
     # give their topics), and the lidar's cloud goes to lidar_merge first.
     drivers = {'imu': on('imu') and not stands_twin, 'gps': on('gps') and not stands_twin,
@@ -1490,6 +1493,10 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_impl', default_value=vehicle.DEFAULT_LIDAR_IMPL,
                               description='rust (aav_lidar; the Python removed 22 Nov): '
                                           'which lidar_scan flattens the lidar'),
+        DeclareLaunchArgument('drive_by_wheels', default_value='false',
+                              description='true: also wheels_driver: to a point by counting '
+                                          'the wheels alone, no GPS, no map; a person '
+                                          'confirms, at most 0.5 m/s'),
         DeclareLaunchArgument('drive_to_point_impl',
                               default_value=vehicle.DEFAULT_DRIVE_TO_POINT_IMPL,
                               description='rust (aav_drive_to_point; the Python '

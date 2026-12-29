@@ -460,6 +460,7 @@ def test_the_mux_needs_the_watchdogs_heartbeat_only_where_it_runs():
     # The point driver stops when the watchdog goes quiet, as the mux holds it: only if one runs.
     point = 'drive_to_point.launch.py'
     assert included(started(SIM))[point]['watchdog'] == 'true'
+    assert included(started(SIM))[point]['drive_by_wheels'] == 'true'
     assert included(started(SIM, watchdog='false'))[point]['watchdog'] == 'false'
 
 

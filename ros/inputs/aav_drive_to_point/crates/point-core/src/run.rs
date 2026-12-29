@@ -202,6 +202,8 @@ pub enum Halt {
     Corridor(Breach),
     /// Stood still this long (s) though asked to move.
     Stuck(f64),
+    /// The wheels' count jumped this far (m): it started again, or it is wrong.
+    Jumped(f64),
 }
 
 impl fmt::Display for Halt {
@@ -216,6 +218,10 @@ impl fmt::Display for Halt {
                 fmt_g(cruise)
             ),
             Halt::Corridor(b) => write!(f, "{b}"),
+            Halt::Jumped(m) => write!(
+                f,
+                "the wheels' count jumped {m:.1} m: it no longer says where B is"
+            ),
             Halt::Stuck(t) => write!(
                 f,
                 "the car stood still for {} s though asked to move: something holds it",
@@ -371,6 +377,16 @@ impl Run {
         self.max_time
     }
 
+    /// Drive at most `max` m, when that is less than the drive's own limit.
+    pub fn limit_path(&mut self, max: f64) {
+        self.max_path = py_min(self.max_path, max);
+    }
+
+    /// Stops the drive for a reason seen outside its ticks. Its zeros come with the next.
+    pub fn stop_now(&mut self, why: Halt) -> Tick {
+        self.halt(why)
+    }
+
     fn halt(&mut self, why: Halt) -> Tick {
         if self.stop.is_none() && !self.cancel {
             self.stop = Some(why);
@@ -490,6 +506,9 @@ impl Run {
                 false,
                 format!("cancelled; stopped {left:.2} m from B"),
             )
+        } else if let Some(why @ Halt::Jumped(_)) = self.stop {
+            // How far B is, nobody knows any more.
+            (Status::Aborted, false, format!("stopped: {why}"))
         } else if let Some(why) = self.stop {
             (
                 Status::Aborted,

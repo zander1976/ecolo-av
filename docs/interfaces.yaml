@@ -148,9 +148,9 @@ topics:
     note: A person on the hardware panel asks for the steering actuator's calibration mode, to find its ends and centre (docs/actuator-tests.md) - MODE_LIMP (its motor off, the wheels turned by hand) or MODE_JOG to target counts (moved slowly, at 300 counts a second, inside the software limits), MODE_OFF to stop. Sent at 10 Hz while the person holds the mode, and only while the panel's window draws; the bridge drops it after 0.5 s of silence. Only from the panel, or the Orin's web page as the panel's twin (aav_web --lab, the Places tab's Lab page, 14 Dec - the same calibration page, panel-core's, under the same 10 Hz beat while the page is fed), never navigation or a program; not through twist_mux - it carries no motion. legacy_uart_bridge passes it on in its version 3 frames only with steering_calibration stands or bench (the hardware lead's say-so; none by default, and in legacy.yaml), frame_version 3, a fresh uplink, no e-stop, ego not asking for speed and the wheel speed under 0.05 m/s; meanwhile its frames stand the car still (no speed, brake full, not armed). The firmware then checks again (standing, braked, analog feedback, no e-stop or other driver) and holds the throttle at 0 (legacy-link's SteerCal). The panel's STEERING CAL page sends it (1 Nov) - GO LIMP, HOLD and STEP (jog, inside jog_min..jog_max, 400-3500), and its lock-to-lock check (jog inside the measured limits, stopped and held on resistance); END sends MODE_OFF for 0.5 s. ros2 topic pub works on the bench too.
   /drivers/scripted/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
-    pub: [scripted_driver]
-    sub: [twist_mux, language_drive, ego]
-    note: Priority 50. Only while a /scripted_drive goal runs. language_drive (aav_language, plain-English driving) only reads the mux inputs' arrival times, to tell who drives.
+    pub: [scripted_driver, wheels_driver]
+    sub: [twist_mux, language_drive, ego, wheels_driver]
+    note: Priority 50. Only while a /scripted_drive or a /drive_by_wheels goal runs. One slot, as both drive by the wheels alone and need no GPS - wheels_driver reads it too, refuses to start while the scripted driver sends, and stops if it begins. language_drive (aav_language, plain-English driving) only reads the mux inputs' arrival times, to tell who drives.
   /drivers/replay/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: []
@@ -323,7 +323,7 @@ topics:
   /safety/estop:
     type: std_msgs/msg/Bool
     pub: [joy_teleop, hud, language_drive, actuator_test, hw_panel, dev_window, car_test, web]
-    sub: [estop_keeper, spine_bridge, legacy_uart_bridge, language_drive, actuator_test, point_driver, hw_panel, behaviour, ego, car_test, web, web_watch]
+    sub: [estop_keeper, spine_bridge, legacy_uart_bridge, language_drive, actuator_test, point_driver, hw_panel, behaviour, ego, car_test, web, web_watch, wheels_driver]
     note: true = a press. estop_keeper (aav_safety) latches it and says it on /safety/estop/state until a person clears it (/safety/estop/clear, pixi run clear estop); a false here clears nothing since 23 Dec (the audit's 1.3). ego and the backends brake on a press at once. The HUD's e-stop button (hud, aav_hud) only ever publishes true (five times in 0.5 s), reliable like the backends' subscriptions; language_drive (aav_language) does the same from its estop() tool, and the hardware panel (hw_panel) from its E-STOP button, as does the Orin web page's Drive tab (web, only with drive:=true); actuator_test's preflight sets it when the car is still moving 5 s after its stop, and car_test the same after any of its steps; car_test --sim also presses it as its last step (the e-stop), standing in for the person. None of them ever publishes false.
   /safety/hand/lock:
     type: std_msgs/msg/Bool
@@ -334,13 +334,13 @@ topics:
   /safety/estop/state:
     type: std_msgs/msg/Bool
     pub: [estop_keeper]
-    sub: [navigator, twist_mux, command_mux_state, ego, spine_bridge, legacy_uart_bridge, behaviour, point_driver, scripted_driver, hw_panel, web, language_drive]
+    sub: [navigator, twist_mux, command_mux_state, ego, spine_bridge, legacy_uart_bridge, behaviour, point_driver, scripted_driver, hw_panel, web, language_drive, wheels_driver]
     live: [turtle, sim, car, bench]
     note: The e-stop as a state (the audit, 23 Dec, row 1.3) - true from a press on /safety/estop until a person clears it (/safety/estop/clear); a false on /safety/estop changes nothing. estop_keeper (aav_safety, started by mux.launch.py beside twist_mux in every profile) says it at 10 Hz and on each change. twist_mux's estop lock (255) reads it with a 0.5 s timeout, so a dead keeper locks everyone; ego (no command, no pedal) and the bridges (brake frames) take its true, or 0.5 s of silence once heard, as a press. On the real car the keeper keeps a press in ~/.local/state/aav/estop, so a restart remembers it. The behaviour planner, the point and scripted drivers, the hardware panel, the web page and language_drive read it too (24 Dec) - a true on /safety/estop is a press for them, and this topic's false says a person cleared it.
   /control/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [twist_mux]
-    sub: [ego, actuator_test, point_driver, hw_panel, ekf_local, ekf_global, map, web, dev_window, web_watch, web_views, web_cars, web_lab]
+    sub: [ego, actuator_test, point_driver, hw_panel, ekf_local, ekf_global, map, web, dev_window, web_watch, web_views, web_cars, web_lab, wheels_driver]
     live: [turtle, sim, car, bench]
     note: The one command ego obeys. v (m/s) and w (rad/s) in base_link.
   /control/command_mux/state:
@@ -457,7 +457,7 @@ topics:
   /system/source:
     type: aav_interfaces/msg/DataSource
     pub: [sim_adapter, sim_gps, sim_imu, turtlesim_adapter, spine_bridge, legacy_uart_bridge, mock_imu, mock_gps, mock_battery, mock_camera, mock_radar, mock_lidar, replay_source, camera_stream_front_left, camera_stream_front_right, stands_twin, lidar_merge]
-    sub: [hud, map, actuator_test, language_drive, point_driver, point_cli, sensor_mux, output_mux, debug_hud, hw_panel, dev_window, web, web_watch, web_views, web_cars]
+    sub: [hud, map, actuator_test, language_drive, point_driver, point_cli, sensor_mux, output_mux, debug_hud, hw_panel, dev_window, web, web_watch, web_views, web_cars, wheels_driver]
     live: [turtle, sim, car, replay, bench]
     note: Latched (reliable, transient local) - each announcer publishes depth 1, one message; every subscriber keeps depth 50 (more than the announcers), so a late joiner, handed every announcer's message at once, loses none (the watch-only screens on the real car stay best-effort, so they write nothing into its domain). Where the data comes from - REAL, SIM, BENCH or REPLAY - per sensor, one list per announcer. Ravensim and turtlesim announce SIM (sim_gps its GPS and sim_imu its IMU too - each part's own say, which the parts keeper waits for after a swap); spine_bridge REAL on the car, BENCH on the bench and SIM in Ravensim's spine profile (its source parameter; sim_adapter then announces only the sensors), with each bench stand-in - with role:=sensors (today's wiring, the Orin's CAN bus with only the wheel sensors) only odometry and wheels, never an actuator; legacy_uart_bridge REAL; replay.launch.py REPLAY; each camera_stream_<camera> its camera (camera_front_left...) as its source parameter says, REAL on the car. The HUD shows a banner when anything isn't REAL. The sensor mux and the output mux count an announcement only while its announcer still publishes here, and refuse a run where any announcement differs from the source the run asked for.
   /system/record/mark:
@@ -634,6 +634,12 @@ topics:
     sub: [web_health]
     live: []  # only with watch:=true
     note: "point_driver watching itself - as /system/localization_health/health: the poses, fix, locks, fence and the mux's command it takes, its tick, the process."
+  /system/wheels_driver/health:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [wheels_driver]
+    sub: [web_health]
+    live: []  # only with watch:=true
+    note: "wheels_driver (point_driver's program with by:=wheels) watching itself - as /system/point_driver/health."
   /system/scripted_driver/health:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [scripted_driver]
@@ -1358,7 +1364,7 @@ topics:
   /localization/odom/local:
     type: nav_msgs/msg/Odometry
     pub: [ekf_local]
-    sub: [mpc, navigator, scripted_driver, language_drive, actuator_test, sensor_watchdog, debug_hud, ndt, localization_health, dev_window, behaviour, ego, things, hud, voxels, voxel_map, web_views, web_cars, web_lab, web_monitor, level_body, web_eyes]
+    sub: [mpc, navigator, scripted_driver, language_drive, actuator_test, sensor_watchdog, debug_hud, ndt, localization_health, dev_window, behaviour, ego, things, hud, voxels, voxel_map, web_views, web_cars, web_lab, web_monitor, level_body, web_eyes, wheels_driver, point_cli]
     live: [turtle, sim, car, replay, bench]
     note: odom frame. Smooth; drifts.
   /localization/odom/global:
@@ -1799,6 +1805,10 @@ actions:
     type: aav_interfaces/action/DriveToPoint
     server: point_driver
     note: Drive to one point B (lat/lon through /fromLL, or map x/y) and stop there - speed up gently, hold, slow down by the distance left at half vehicle.yaml's max_brake. Pure pursuit, turning towards B first. Refuses B over 200 m away or inside the tightest turn; on REAL only with confirmed (pixi run drive-to-point asks). Sent by point_cli (pixi run drive-to-point) and tools/sim_check.py --drive-to-point.
+  /drive_by_wheels:
+    type: aav_interfaces/action/DriveToPoint
+    server: wheels_driver
+    note: To one point by counting the wheels alone (dead reckoning on /localization/odom/local) - no GPS, no map. x = metres ahead of where the car stands, y = metres to its left; lat/lon is refused. Refuses B behind or beside, or over 50 m away; stops when the count jumps or goes quiet; at most 0.5 m/s unless /system/source says SIM or BENCH, and on REAL only with confirmed. The simulator starts it; the real car only with drive_by_wheels:=true. Sent by point_cli (pixi run drive-to-point --wheels --ahead 10 --left 5).
   /follow_path:
     type: nav2_msgs/action/FollowPath
     server: mpc

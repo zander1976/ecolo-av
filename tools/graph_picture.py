@@ -29,7 +29,7 @@ LAYERS = [
      r'^(object_detector(_\w+)?|stop_sign_watcher|radar_clusters|lane_finder)$'),
     ('Localization', '#E8F1FB', r'^(ekf_local|ekf_global|navsat_transform)$'),
     ('Drivers', '#EAF6EA',
-     r'^(scripted_driver|joy_node|teleop_twist_joy_node|joy_teleop|teleop_twist_keyboard'
+     r'^(scripted_driver|wheels_driver|joy_node|teleop_twist_joy_node|joy_teleop|teleop_twist_keyboard'
      r'|navigator|planner|costmap|mppi|track|mpc|velocity_smoother'
      r'|map_server|stop_zone|behaviour)$'),
     ('HUD', '#E8F1FB', r'^(hud|map)$'),

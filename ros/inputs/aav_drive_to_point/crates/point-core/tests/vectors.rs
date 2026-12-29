@@ -89,6 +89,7 @@ fn limits(v: &Value) -> Limits {
         gps_timeout: num(&v["gps_timeout"]),
         require_gps: v["require_gps"].as_bool().unwrap(),
         watchdog_timeout: num(&v["watchdog_timeout"]),
+        by_wheels: false,
     }
 }
 

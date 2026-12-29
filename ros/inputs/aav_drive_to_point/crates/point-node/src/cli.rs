@@ -7,12 +7,16 @@
 //! pixi run drive-to-point --sim --x 30 --y 5               a map point (x east, y north, m)
 //! pixi run drive-to-point --lat 45.38630 --lon -75.69580   the real car: a GPS point
 //! pixi run drive-to-point --lat ... --lon ... --speed 0.5  slower (ego caps it anyway)
+//! pixi run drive-to-point --sim --wheels --ahead 10 --left 5   by counting the wheels alone
 //! ```
 //!
 //! Ctrl-C stops the car (it cancels the goal: zero commands). On the real car
 //! (/system/source REAL, or nobody announcing) it shows what it will do and a checklist, and
 //! drives only after you type "drive". --sim keeps ROS on this computer
 //! (tools/drive_to_point.sh) and uses the simulator's clock.
+//!
+//! --wheels asks wheels_driver (/drive_by_wheels) instead: no GPS, no map, at most 50 m, and
+//! on the real car at most 0.5 m/s. It reads localization/odom/local, not odom/global.
 //!
 //! Subscribes  system/source             aav_interfaces/DataSource, latched
 //!             localization/odom/global  nav_msgs/Odometry: for --ahead/--left, and the distance
@@ -97,6 +101,11 @@ fn main() -> ExitCode {
 
 fn run(a: &Args) -> Result<u8> {
     let context = Context::default_from_env()?;
+    let (odometry, server) = if a.wheels {
+        ("localization/odom/local", "drive_by_wheels")
+    } else {
+        ("localization/odom/global", "drive_to_point")
+    };
     let mut executor = context.create_basic_executor();
     let sim = if a.sim { "true" } else { "false" };
     let node = executor.create_node("point_cli".arguments([
@@ -117,13 +126,13 @@ fn run(a: &Args) -> Result<u8> {
         },
     )?;
     let h = Arc::clone(&heard);
-    let _odom = node.create_subscription("localization/odom/global", move |m: Odometry| {
+    let _odom = node.create_subscription(odometry, move |m: Odometry| {
         let p = &m.pose.pose;
         let q = &p.orientation;
         let yaw = (2.0 * (q.w * q.z + q.x * q.y)).atan2(1.0 - 2.0 * (q.y * q.y + q.z * q.z));
         lock(&h).odom = Some((p.position.x, p.position.y, yaw));
     })?;
-    let action = node.create_action_client::<DriveToPoint>("drive_to_point")?;
+    let action = node.create_action_client::<DriveToPoint>(server)?;
     let never = AtomicBool::new(false);
 
     let h = Arc::clone(&heard);
@@ -167,21 +176,29 @@ fn run(a: &Args) -> Result<u8> {
             (f64::NAN, f64::NAN)
         }
         (Where::Map(x, y), _) => (x, y),
+        // The driver itself puts it where the car stands: x ahead, y left.
+        (Where::Ahead(ahead, left), Some(_)) if a.wheels => (ahead, left),
         (Where::Ahead(ahead, left), Some(p)) => cli::ahead_of(p, ahead, left),
         (Where::Ahead(..), None) => {
-            say("REFUSED: no /localization/odom/global: --ahead needs the car's position");
+            say(&format!(
+                "REFUSED: no /{odometry}: --ahead needs the car's position"
+            ));
             return Ok(1);
         }
     };
     let where_ = if goal.use_lat_lon {
         format!("lat {:.7}, lon {:.7}", goal.latitude, goal.longitude)
+    } else if a.wheels {
+        goal.x = x;
+        goal.y = y;
+        format!("{x:.2} m ahead, {y:.2} m left, by the wheels alone")
     } else {
         goal.x = x;
         goal.y = y;
         format!("map x {x:.2} m, y {y:.2} m")
     };
     let far = match pose {
-        Some((x, y, _)) if !goal.use_lat_lon => format!(
+        Some((x, y, _)) if !goal.use_lat_lon && !a.wheels => format!(
             ", {:.1} m from the car",
             point_core::hypot(goal.x - x, goal.y - y)
         ),
@@ -232,10 +249,17 @@ fn run(a: &Args) -> Result<u8> {
         return Ok(130);
     }
     if !ready {
-        say(
-            "REFUSED: no /drive_to_point action: is point_driver running? (sim, bench and car \
-             start it)",
-        );
+        say(&if a.wheels {
+            format!(
+                "REFUSED: no /{server} action: wheels_driver isn't running (the simulator \
+                 starts it; on the car, drive_by_wheels:=true)"
+            )
+        } else {
+            format!(
+                "REFUSED: no /{server} action: is point_driver running? (sim, bench and car \
+                 start it)"
+            )
+        });
         return Ok(1);
     }
 
@@ -293,7 +317,7 @@ fn run(a: &Args) -> Result<u8> {
         &stop,
     );
     if !stop.load(Ordering::SeqCst) && lock(&heard).accepted != Some(true) {
-        say("REFUSED: point_driver would not take it (another drive is running?)");
+        say("REFUSED: the driver would not take it (another drive is running?)");
         return Ok(1);
     }
     let h = Arc::clone(&heard);

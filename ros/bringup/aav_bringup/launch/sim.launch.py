@@ -1055,7 +1055,7 @@ def launch_setup(context):
         include(context, 'aav_scripted', 'scripted.launch.py', use_sim_time='true',
                 **({'scripted_max_speed': str(max(2.0, float(sim_speed)))} if sim_speed else {})),
         include(context, 'aav_drive_to_point', 'drive_to_point.launch.py', use_sim_time='true',
-                watchdog=arg('watchdog'),
+                watchdog=arg('watchdog'), drive_by_wheels='true',
                 drive_to_point_impl=vehicle.check_drive_to_point_impl(
                     arg('drive_to_point_impl'))),
         # Only the IMU filter: Ravensim stands in for the drivers.
