@@ -216,10 +216,12 @@ pub fn free_from_df(text: &str) -> Option<u64> {
     available.checked_mul(1024)
 }
 
-/// Bytes free where `dir` is, from `df`.
+/// Bytes free where `dir` is, or will be, from `df`: on a computer that never recorded there
+/// is no `bags/` yet, and its first REC was refused for it (29 Dec).
 #[must_use]
 pub fn free_bytes(dir: &Path) -> Option<u64> {
-    let out = Process::new("df").arg("-Pk").arg(dir).output().ok()?;
+    let there = dir.ancestors().find(|d| d.is_dir())?;
+    let out = Process::new("df").arg("-Pk").arg(there).output().ok()?;
     free_from_df(&String::from_utf8_lossy(&out.stdout))
 }
 
@@ -871,6 +873,8 @@ mod tests {
         let linux = "Filesystem     1024-blocks     Used Available Capacity Mounted on\n/dev/nvme0n1p1   61255492 31469764  26644372      55% /\n";
         assert_eq!(free_from_df(linux), Some(26_644_372 * 1024));
         assert_eq!(free_from_df("nonsense"), None);
+        let new = std::env::temp_dir().join("aav-never-recorded/bags");
+        assert!(free_bytes(&new).is_some(), "the first recording's folder");
     }
 
     #[test]
