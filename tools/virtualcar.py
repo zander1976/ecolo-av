@@ -49,7 +49,9 @@ BEHIND = 8.0   # m between cars on the road: beside each other is the oncoming l
 # clock_hz: with the launch's 1000 a second on the first car, two cars and a third starved
 # each other: sensors came in bursts, the watchdogs held both, no goal reached. With 200
 # both arrived (29 Dec).
-HERE = {'world_peer': 'true', 'world_range': 'LOCALHOST', 'clock_hz': str(vc.CLOCK_HZ)}
+# places: its page records, processes and copies recordings (what a person at the bench needs).
+HERE = {'world_peer': 'true', 'world_range': 'LOCALHOST', 'clock_hz': str(vc.CLOCK_HZ),
+        'places': 'true'}
 OPEN_WITHIN = 60.0    # s: the Garage answers long before this
 GARAGE = 8770         # its page's port (tools/garage.py)
 # This terminal's own room: the Garage's first car belongs there, whoever starts it.
