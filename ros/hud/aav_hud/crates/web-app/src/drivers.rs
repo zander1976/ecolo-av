@@ -7,6 +7,7 @@
 //! |---|---|---|
 //! | `pattern` | `aav_scripted`: speed up, hold, slow down (`tools/drive_pattern.py`) | 50 |
 //! | `metres` | the same, so many metres by the wheels alone: no GPS | 50 |
+//! | `turn` | `aav_drive_to_point`'s wheels_driver: ahead and to the side, by the wheels alone | 50 |
 //! | `point` | `aav_drive_to_point`: straight to a place, by where it thinks it is | 25 |
 //! | `map` | our navigator: plans a way, stops for things (`tools/go_there.py`) | 20 |
 //! | `test` | `aav_actuator_tests`: how it speeds up, coasts, brakes, turns | 60 |
@@ -97,7 +98,7 @@ const SPEED: Field = field(
 );
 
 /// Every driver, in the page's order.
-const OFFERS: [Offer; 5] = [
+const OFFERS: [Offer; 6] = [
     Offer {
         driver: "pattern",
         words: "A pattern: speed up, hold, slow down",
@@ -115,6 +116,17 @@ const OFFERS: [Offer; 5] = [
         words: "Straight, so many metres",
         by: "the wheels only (dead reckoning)",
         fields: &[SPEED, field("metres", "metres", [1.0, 10.0, 100.0])],
+        tests: &[],
+    },
+    Offer {
+        driver: "turn",
+        words: "Ahead and to the side, by the wheels",
+        by: "the wheels and the gyro only (dead reckoning)",
+        fields: &[
+            SPEED,
+            field("ahead", "metres ahead", [2.0, 10.0, 40.0]),
+            field("left", "metres to the left (- right)", [-30.0, 5.0, 30.0]),
+        ],
         tests: &[],
     },
     Offer {
@@ -180,6 +192,11 @@ enum Recipe {
         speed: f64,
         metres: f64,
     },
+    Turn {
+        speed: f64,
+        ahead: f64,
+        left: f64,
+    },
     Point {
         speed: f64,
         ahead: f64,
@@ -231,6 +248,11 @@ impl Recipe {
                 speed: number("speed")?,
                 metres: number("metres")?,
             },
+            "turn" => Self::Turn {
+                speed: number("speed")?,
+                ahead: number("ahead")?,
+                left: number("left")?,
+            },
             "point" => Self::Point {
                 speed: number("speed")?,
                 ahead: number("ahead")?,
@@ -259,6 +281,9 @@ impl Recipe {
             }
             Self::Metres { speed, metres } => {
                 format!("{metres} m straight by the wheels, {speed} m/s")
+            }
+            Self::Turn { ahead, left, .. } => {
+                format!("by the wheels to {ahead} m ahead, {left} m left")
             }
             Self::Point { ahead, left, .. } => {
                 format!("straight to a point {ahead} m ahead, {left} m left")
@@ -298,8 +323,11 @@ impl Recipe {
                 ]);
                 w
             }
-            Self::Point { speed, ahead, left } => {
+            Self::Turn { speed, ahead, left } | Self::Point { speed, ahead, left } => {
                 let mut w = strings(&["tools/drive_to_point.sh", "--sim"]);
+                if matches!(self, Self::Turn { .. }) {
+                    w.push("--wheels".into());
+                }
                 w.push(format!("--ahead={ahead:.2}"));
                 w.push(format!("--left={left:.2}"));
                 w.push(format!("--speed={speed:.2}"));
@@ -571,6 +599,22 @@ mod tests {
             "tools/ros.sh --local python3 tools/drive_pattern.py --speed=1.50 --up=5.00 \
              --hold=10.00 --down=3.00"
         );
+    }
+
+    #[test]
+    fn a_turn_by_the_wheels_never_asks_for_the_gps_driver() {
+        let numbers = "speed=0.5&ahead=10&left=-5";
+        let words = |driver: &str| {
+            recipe(&format!("driver={driver}&{numbers}"))
+                .expect("fine")
+                .command()
+                .join(" ")
+        };
+        assert_eq!(
+            words("turn"),
+            "tools/drive_to_point.sh --sim --wheels --ahead=10.00 --left=-5.00 --speed=0.50"
+        );
+        assert!(!words("point").contains("--wheels"));
     }
 
     #[test]
