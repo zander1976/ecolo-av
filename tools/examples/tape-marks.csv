@@ -1,0 +1,11 @@
+# Tape marks, in metres from the START mark: x straight ahead, y to the LEFT (right is minus).
+# The START mark is first. The mark is under the middle of the REAR axle: the car's zero point.
+# In the order the car stopped on them. Copy this file, and put your own numbers in.
+# Optional columns: stop (which stop, 1 = the first) or time (s into the recording).
+mark,x,y
+start,0.0,0.0
+1,10.0,0.0
+2,20.0,0.0
+3,20.0,8.0
+4,10.0,8.0
+5,0.0,8.0
