@@ -38,6 +38,7 @@
 //! | serves | with `--places REPO`: the record strip (Places as the home, step 2; [`record`]): `POST /api/places?do=rec&place=&step=`, `do=mark&text=`, `do=rec_stop`; REC starts `tools/record.sh` in its own process group, STOP is Ctrl-C to it; with `--preroll` two snapshot recorders (`tools/record.sh --preroll`) keep the last minute, asked for it on REC (`ros2 service call /web_preroll_<kind>/snapshot`); MARK publishes `/system/record/mark` (node `web_lab`) |
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
 //! | serves | with `--drive` and `--places REPO`, on a virtual car only: `GET /api/drivers`, `POST /api/drivers?do=start&driver=..` and `do=stop`: WHO DRIVES ([`drivers`]) |
+//! | serves | with `--places REPO`: `GET /api/always`, `POST /api/always?do=keep` and `do=set`: the recording that is always on ([`always`]; `tools/rolling_record.py`), its last minutes kept |
 //! | serves | `GET /api/cartest`, `POST /api/cartest?do=start&test=stands\|hallway`, `beat`, `answer`, `stop`: `pixi run car-test` with buttons for its questions ([`cartest`]); on the real car only where its launch said so (`--lab` with `--stands`, `--hall`) |
 //! | serves | `GET /api/jobs`: every job from the bench to the road, from `docs/jobs.yaml` ([`jobs`]) |
 //! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
@@ -51,6 +52,7 @@
 #![cfg_attr(not(feature = "ros"), allow(dead_code))]
 
 mod about;
+mod always;
 mod behind;
 mod cars;
 #[cfg(feature = "ros")]
@@ -2181,6 +2183,10 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             .merge(jobs::routes())
             .merge(drivers::routes(Arc::clone(&drivers), ours))
             .merge(cartest::routes(car_test, ours))
+            .merge(always::routes(
+                places_dirs.as_ref().map(|(r, _)| r.clone()),
+                ours,
+            ))
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)
@@ -2889,7 +2895,8 @@ mod tests {
         // /api/places, the ESP32's echoes into the Lab's record (/api/lab/esp32), and the
         // E-STOP's retries (pressEstop: only those three routes' do=estop).
         // And the held buttons' beats (`beat`, holds.rs): the same three routes.
-        assert_eq!(page.matches("method: \"POST\"").count(), 10);
+        assert_eq!(page.matches("method: \"POST\"").count(), 11);
+        assert!(page.contains("\"/api/always?\" + query"));
         assert!(page.contains("\"/api/cartest?\" + query"));
         assert!(page.contains("\"/api/drivers?\" + query"));
         assert_eq!(page.matches("beat(\"/api/").count(), 3);

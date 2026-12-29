@@ -362,6 +362,13 @@ details.why code{white-space:pre-wrap}
     <button id="rec-go" class="go">● REC</button><input id="rec-words" placeholder="what happened (MARK)" maxlength="80" style="width:16em"><button id="rec-mark">MARK</button><button id="rec-stop" class="stop">■ STOP</button></div>
     <p class="note" id="rec-say"></p>
     <p class="note">④ Record, on every step: REC keeps the last minute from before it too (the IMU, odometry and commands 60 s; the lidar and cameras 10 s), so press it after a good hard stop. MARK puts your words in the bag. Recording only listens: it sends nothing to the car.</p></div>
+  <div class="card" id="alw" hidden><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+    <b class="st" id="alw-st">ALWAYS RECORDING</b><span id="alw-have" class="note"></span>
+    <input id="alw-words" placeholder="what happened" maxlength="80" aria-label="What happened" style="width:16em"><button id="alw-keep" class="go">KEEP THE LAST MINUTES</button>
+    <label>Record <select id="alw-what" aria-label="What is always recorded"><option value="off">nothing</option><option value="light">everything but pictures and the lidar</option><option value="lidar">the lidar and the front camera too</option></select></label>
+    <label>Last <select id="alw-min" aria-label="How many minutes"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label></div>
+    <p class="note" id="alw-say"></p>
+    <p class="note">Something interesting just happened? Press KEEP: it saves what came before, and the rest of this minute. Older minutes are deleted by themselves, at most 4 GB: with the lidar that is about 7 minutes.</p></div>
   <div class="card" id="pl-maplive" hidden><h2>① Map, live <span class="st" id="map-st">-</span></h2>
     <div class="row"><button id="map-start" class="go">START PASS</button><button id="map-end" class="stop">END PASS</button><button id="map-again">START AGAIN</button></div>
     <canvas id="map-view" style="width:100%;height:420px"></canvas>
@@ -1985,6 +1992,30 @@ $("ct-stop").onclick = async () => { ctSaid = await ctPress("do=stop"); ctAsk();
 setInterval(ctAsk, 500);
 // "I am still here": without it for 2 s the test stops the car.
 setInterval(() => { if (ctMine()) ctPress("do=beat"); }, 400);
+// The recording that is always on: the KEEP card, on every place.
+let alwSaid = "";
+async function alwPress(query) {
+  try { const r = await fetch("/api/always?" + query + ownQuery(), {method: "POST"}); alwSaid = r.ok ? "" : await r.text(); }
+  catch (e) { alwSaid = "no answer from the car"; }
+  setTimeout(alwAsk, 700);
+}
+async function alwAsk() {
+  const own = !!(last && last.car && last.car.own);
+  if (tab !== "places" || document.hidden || !own) { if (!own) $("alw").hidden = true; return; }
+  let a = null;
+  try { const r = await fetch("/api/always", {cache: "no-store"}); if (r.ok) a = await r.json(); } catch (e) { /* the page says it elsewhere */ }
+  $("alw").hidden = !a;
+  if (!a) return;
+  $("alw-st").textContent = a.doing ? "ALWAYS RECORDING" : a.what === "off" ? "NOT ALWAYS RECORDING" : "PAUSED";
+  $("alw-st").className = "st " + (a.doing ? "ok" : a.what === "off" ? "" : "bad");
+  $("alw-have").textContent = `the last ${Math.floor(a.have / 60)} min ${a.have % 60} s here, ${(a.bytes / 1e9).toFixed(2)} GB`;
+  $("alw-keep").disabled = !a.bytes && !a.doing;
+  for (const [id, v] of [["alw-what", a.what], ["alw-min", String(a.minutes)]]) if (document.activeElement !== $(id)) $(id).value = v;
+  $("alw-say").textContent = alwSaid || a.said || "";
+}
+$("alw-keep").onclick = () => { alwPress("do=keep&place=" + stripPlace() + "&words=" + encodeURIComponent($("alw-words").value)); $("alw-words").value = ""; };
+for (const id of ["alw-what", "alw-min"]) $(id).onchange = e => { e.target.blur(); alwPress(`do=set&what=${$("alw-what").value}&minutes=${$("alw-min").value}`); };
+setInterval(alwAsk, 1000);
 // Tests, Jobs: docs/jobs.yaml, asked for once.
 let jobs = null;
 // The file's **bold**, `code` and [links](page.md), after esc: nothing in it is HTML.

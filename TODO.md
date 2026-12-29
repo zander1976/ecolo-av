@@ -140,7 +140,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | A30 | Passing on the real car (`go_round:=true`): the car must know how far it sees, and be able to give a pass up. Off until then ([stopping](docs/stopping.md)). On cars with hidden differences it still pulls out behind a queue at a stop line, 2 runs of 4 (27 Dec, [the seeds](docs/release-0.9.md#known-issues)) | ⬜ |
 | - | The heading as the car sets off after a long wait (30 s and more) with a gyro that drifts: up to 20° wrong for a moment in Ravensim ([why](docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). Measure the real gyro standing (step 5), then learn its offset while the car stands | ⬜ |
 | A22 | `split_gap`: a person beside a long thing seen as a thing. Built, off; try it on recorded clouds | 🟡 |
-| A63 | Recording always on, with the commit and the launch arguments | ⬜ |
+| A63 | Recording always on, with the commit and the launch arguments: built 29 Dec ([how](docs/drive-and-record.md#always-recording)). **On the Orin**: how many GB an hour, and how much processor? Then press KEEP after something odd | 🟡 |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |

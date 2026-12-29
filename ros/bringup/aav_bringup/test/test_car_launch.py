@@ -6,6 +6,7 @@ some arguments, and looks at what it would start. Nothing starts: no ROS, no dev
 """
 
 import importlib.util
+import json
 import os
 
 from aav_description import stacks, vehicle
@@ -1570,3 +1571,19 @@ def test_one_stack_on_a_computer_before_any_node():
     first = next(i for i, a in enumerate(actions) if isinstance(a, CAR.OneStack))
     assert not any(isinstance(a, (Node, IncludeLaunchDescription)) for a in actions[:first])
     assert {'mux', 'ego', 'navigation'} <= set(actions[first].parts)
+
+
+def test_the_last_minutes_are_always_recorded_beside_the_page():
+    def recorder(**args):
+        found = [a for a in started(CAR, machine='orin', **args)
+                 if isinstance(a, ExecuteProcess) and not isinstance(a, Node)
+                 and any('rolling_record.py' in perform_substitutions(LaunchContext(), word)
+                         for word in a.cmd)]
+        return [[perform_substitutions(LaunchContext(), w) for w in a.cmd] for a in found]
+    # TODO A63: with the Places tab, whose KEEP asks for them; light unless asked for more.
+    (words,) = recorder(places='true')
+    assert words[words.index('--what') + 1] == 'light'
+    said = json.loads(words[words.index('--arguments') + 1])
+    assert said['machine'] == 'orin' and said['places'] == 'true'
+    assert os.path.exists(words[1])
+    assert recorder() == [] and recorder(places='true', always_record='off') == []

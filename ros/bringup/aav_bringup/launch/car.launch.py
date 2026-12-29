@@ -144,7 +144,7 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            pulses the pedals (with stands:=true), records and bakes the
                            room there; things takes the baked room out. docs/car-day.md,
                            "The Lab page")
-      [places:=false] [hall:=false] [hall_scene:=hall]
+      [places:=false] [hall:=false] [hall_scene:=hall] [always_record:=light|lidar|off]
                           (places:=true: the web page's Places tab, Hall, Lot and Campus: their
                            tools run in this repository, and the record strip keeps the last
                            minute before REC. hall:=true: the car is in the hall, on
@@ -314,6 +314,7 @@ The detector is aav_detector's Rust node (detector.launch.py): no Python and no 
 the car (TODO 2a, 17 Dec). docs/onnx.md says how the Orin gets its ONNX Runtime.
 """
 
+import json
 import os
 import re
 import shutil
@@ -476,6 +477,14 @@ def workspace():
     head, found, _ = get_package_share_directory('aav_bringup').partition(
         f'{os.sep}install{os.sep}')
     return head if found else os.getcwd()
+
+
+def always_record(context, what):
+    """Start tools/rolling_record.py: the last minutes of the drive, with this launch's words."""
+    return ExecuteProcess(name='rolling_record', output='log', cwd=workspace(), cmd=[
+        'python3', os.path.join(workspace(), 'tools', 'rolling_record.py'),
+        '--what', what, '--launch', 'car.launch.py',
+        '--arguments', json.dumps(dict(context.launch_configurations))])
 
 
 def load_machine(machine):
@@ -1182,6 +1191,9 @@ def launch_setup(context):
         else:
             actions += skipped('web', 'aav_hud is not built here '
                                       '(car_install.sh builds its web page)')
+        # Recording always on (TODO A63): on the web page's computer, whose KEEP asks for it.
+        if flag('places') and arg('always_record') != 'off':
+            actions.append(always_record(context, arg('always_record')))
     if on('camera'):
         if installed('usb_cam'):
             actions.append(include('aav_sensors', 'cameras.launch.py',
@@ -1586,6 +1598,12 @@ def generate_launch_description():
         DeclareLaunchArgument('places', default_value='false',
                               description="true: the web page's Places tab, Hall, Lot and "
                                           'Campus (their tools run in this repository)'),
+        DeclareLaunchArgument('always_record', default_value='light',
+                              choices=['off', 'light', 'lidar'],
+                              description='With places:=true, the last 30 minutes are always '
+                                          'recorded, at most 4 GB (tools/rolling_record.py; '
+                                          'KEEP on the page). light: all but the pictures and '
+                                          "the lidar's cloud. The page's own choice wins"),
         DeclareLaunchArgument('hall', default_value='false',
                               description='true: the car is in the hall, on the ground, '
                                           "spotters out: the Hall page's held moves may "

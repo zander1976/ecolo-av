@@ -89,6 +89,25 @@ KB/s.
 | the IMU, the GPS, the EKFs, `/tf` | how it moved, and where it was |
 | the lidar, the front camera (JPEG) | what it saw |
 
+## Always recording
+
+The car's last minutes are always there (`places:=true`, on the Orin; `tools/rolling_record.py`).
+Something odd just happened? The page, **Places**: **KEEP THE LAST MINUTES**.
+
+| | |
+|---|---|
+| Kept | what came before, and the rest of this minute: `bags/<time>_kept-<place>/`, an ordinary bag |
+| With it | `about-...yaml`: the commit, the computer, and every argument of the launch |
+| How much | the last 30 minutes, at most 4 GB; older minutes are deleted. 5 to 60 minutes on the page |
+| The disk | under 25 GB free it pauses, before REC's own 20 GB. KEEP makes no second copy |
+| *Everything but pictures and the lidar* (the start) | a few hundred KB/s, so about 1 GB an hour written |
+| *The lidar and the front camera too* | about 9 MB/s: 4 GB is 7 minutes. While REC runs, it leaves those to REC |
+| Off | *nothing* on the page, or `always_record:=off` |
+
+**Why light is the start:** it costs little on any disk and says who drove, what was asked and
+what the car did. The lidar is 30 times more, all day, for a moment that may not come. **Not yet
+measured on the Orin.** It isn't instead of REC: a test you planned gets its own recording.
+
 ## What to do, in order
 
 Each move 3 times, a few seconds still between moves, so each one stands out in the bag.

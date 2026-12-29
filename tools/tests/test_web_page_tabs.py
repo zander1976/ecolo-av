@@ -593,3 +593,26 @@ def test_car_test_asks_with_buttons_and_only_its_own_page_answers(browser):
     assert '0.4 m <b>' in page.locator('#ct-report-text').inner_text()
     assert len(posts('stop')) == 1 and errors == []
     page.close()
+
+
+def test_keep_saves_the_last_minutes_from_any_place(browser):
+    said = {'at': 0, 'what': 'light', 'minutes': 30, 'doing': 'light', 'have': 754,
+            'bytes': 2e8, 'free': 1e11, 'waiting': 0, 'said': '', 'last': None}
+    page, errors, asked = open_with(browser, {'/api/always': said})
+    page.wait_for_selector('#alw:not([hidden])')
+    assert '12 min 34 s' in page.locator('#alw-have').inner_text()
+    assert page.locator('#alw-min').input_value() == '30'
+    page.click('.places button[data-place="hall"]')
+    page.fill('#alw-words', 'near the cone & back')
+    page.click('#alw-keep')
+    page.select_option('#alw-what', 'lidar')
+    page.wait_for_timeout(100)
+    posts = [parse_qs(urlparse(u).query) for m, u in asked
+             if m == 'POST' and '/api/always' in u]
+    assert posts[0]['do'] == ['keep'] and posts[0]['place'] == ['hall']
+    assert posts[0]['words'] == ['near the cone & back']
+    assert posts[1] == {'do': ['set'], 'what': ['lidar'], 'minutes': ['30']}, posts[1]
+    said.update(doing=None, said='paused: the disk is nearly full. Copy the bags off')
+    page.wait_for_function('document.getElementById("alw-st").textContent === "PAUSED"')
+    assert errors == []
+    page.close()
