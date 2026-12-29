@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use map_edit::{
-    next_free, Align, Cell, CellFill, Edit, EditLog, Editor, HeightBand, LabelClass, LabelsFile,
-    MapFolder, Point, Point3, Region, SaveError,
+    check_by, next_free, Align, Cell, CellFill, Edit, EditLog, Editor, HeightBand, LabelClass,
+    LabelsFile, MapFolder, Point, Point3, Region, RoadEdit, SaveError, SignKind,
 };
 
 /// A fresh folder under the system's temporary folder.
@@ -459,4 +459,82 @@ fn a_lane_save_shares_the_approve_and_the_link() {
         PathBuf::from("chunks-2")
     );
     let _ = fs::remove_dir_all(root);
+}
+
+/// A road drawn on a map with none: saved, opened again by the editor, by the lane layer's own
+/// reader and by the tiles' (what the car reads), and checked by somebody else.
+#[test]
+fn a_road_drawn_saved_and_read_by_everybody() {
+    let root = scratch("road");
+    let source = root.join("map");
+    fs::create_dir_all(&source).expect("source");
+    write_source(&source);
+    let mut ed = Editor::new(MapFolder::load(&source).expect("loads"));
+    ed.set_edited_by("Ada");
+    for change in [
+        RoadEdit::AddLane {
+            points: vec![[0.0, 0.0], [18.0, 0.0]],
+            width_m: 3.0,
+            two_way: true,
+        },
+        RoadEdit::AddStop { at: [17.0, -1.5] },
+        RoadEdit::AddSign {
+            kind: SignKind::Stop,
+            at: [18.0, -4.0],
+        },
+        RoadEdit::AddCrossing { region: the_car() },
+    ] {
+        ed.apply(Edit::Road { change }).expect("drawn");
+    }
+    // Back and forth: the same road.
+    let was = ed.roads().clone();
+    (0..3).for_each(|_| assert!(ed.undo().is_some()));
+    assert!(ed.roads().layer.stops.is_empty() && ed.can_redo());
+    (0..3).for_each(|_| assert!(ed.redo().is_some()));
+    assert!(!ed.can_redo());
+    assert_eq!(ed.roads(), &was);
+
+    let out = next_free(&source);
+    let saved = ed.save(&out).expect("saved");
+    assert!(saved.layers[1] >= 1);
+    assert!(
+        !source.join("marks.yaml").exists(),
+        "the source is only read"
+    );
+    let again = MapFolder::load(&out).expect("opens again");
+    assert_eq!(again.roads, was);
+    let (layer, report) =
+        lanelet_map::LaneLayer::load_checked(&out.join("chunks"), &lanelet_map::Checks::default())
+            .expect("the planner's reader takes it");
+    assert_eq!((layer.lanes.len(), layer.stops.len()), (2, 1));
+    assert!(report.ok());
+    let tiles = map_tiles::Tiles::open(&out.join("chunks")).expect("tiles");
+    assert_eq!(tiles.keys(map_tiles::Layer::Stops).len(), 1);
+
+    // Edited again without touching the road: it stays.
+    let mut second = Editor::new(again);
+    second
+        .apply(Edit::Label {
+            class: LabelClass::Tree,
+            region: the_car(),
+            band: None,
+        })
+        .expect("labelled");
+    let third = next_free(&out);
+    second.save(&third).expect("saved");
+    assert_eq!(MapFolder::load(&third).expect("opens").roads, was);
+
+    // The second pair of eyes.
+    assert!(check_by(&source, "Bo", 0).is_err(), "not a saved edit");
+    assert!(
+        check_by(&out, " ada ", 0).is_err(),
+        "not by the same person"
+    );
+    assert!(
+        check_by(&third, "Bo", 0).is_err(),
+        "nobody said who edited it"
+    );
+    assert_eq!(check_by(&out, "Bo", 0).expect("checked").approved_by, "Bo");
+    assert!(check_by(&out, "Cy", 0).is_err(), "once");
+    let _ = fs::remove_dir_all(&root);
 }

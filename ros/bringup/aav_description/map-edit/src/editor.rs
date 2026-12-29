@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::folder::{Cell, Grid2d, MapFolder, Point3};
 use crate::geom::{Align, HeightBand, Point, Region};
 use crate::labels::{Label, LabelClass, LabelSource};
+use crate::roads::{RoadEdit, Roads};
 
 /// What box-delete does to the 2D map's cells inside the box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -83,6 +84,11 @@ pub enum Edit {
         /// Which label.
         id: u32,
     },
+    /// Change the road: a lane, a stop line, a sign or a crossing (map frame).
+    Road {
+        /// The change.
+        change: RoadEdit,
+    },
 }
 
 /// What an edit changed.
@@ -108,6 +114,8 @@ pub enum EditError {
     BadAlign,
     /// No label has this number.
     NoSuchLabel(u32),
+    /// The road can't be changed so: why, in words.
+    Road(String),
 }
 
 impl fmt::Display for EditError {
@@ -117,6 +125,7 @@ impl fmt::Display for EditError {
             Self::BadBand => write!(f, "the height band's bottom is above its top"),
             Self::BadAlign => write!(f, "the alignment must be numbers"),
             Self::NoSuchLabel(id) => write!(f, "there is no label {id}"),
+            Self::Road(why) => f.write_str(why),
         }
     }
 }
@@ -129,10 +138,14 @@ pub struct Editor {
     map: MapFolder,
     edits: Vec<Edit>,
     effects: Vec<Effect>,
+    /// Edits taken back, the newest last: [`Editor::redo`]'s.
+    undone: Vec<Edit>,
     align: Align,
     kept: Vec<bool>,
     cells: Vec<Cell>,
     labels: Vec<Label>,
+    roads: Roads,
+    edited_by: Option<String>,
 }
 
 impl Editor {
@@ -143,9 +156,12 @@ impl Editor {
             kept: vec![true; map.points.len()],
             cells: map.grid.cells.clone(),
             labels: map.labels.clone(),
+            roads: map.roads.clone(),
             map,
             edits: Vec::new(),
             effects: Vec::new(),
+            undone: Vec::new(),
+            edited_by: None,
             align: Align::IDENTITY,
         };
         editor.replay();
@@ -221,8 +237,20 @@ impl Editor {
     ///
     /// [`EditError`] if the edit makes no sense; nothing changes then.
     pub fn apply(&mut self, edit: Edit) -> Result<Effect, EditError> {
+        let effect = self.add(edit)?;
+        self.undone.clear();
+        Ok(effect)
+    }
+
+    fn add(&mut self, edit: Edit) -> Result<Effect, EditError> {
         self.check(&edit)?;
-        let effect = self.run(&edit);
+        let effect = match &edit {
+            Edit::Road { change } => {
+                self.roads.apply(change).map_err(EditError::Road)?;
+                Effect::default()
+            }
+            _ => self.run(&edit),
+        };
         self.edits.push(edit);
         self.effects.push(effect);
         Ok(effect)
@@ -231,10 +259,46 @@ impl Editor {
     /// Takes back the last edit; returns it, or `None` if there was none.
     pub fn undo(&mut self) -> Option<Edit> {
         let last = self.edits.pop();
-        if last.is_some() {
+        if let Some(edit) = &last {
+            self.undone.push(edit.clone());
             self.replay();
         }
         last
+    }
+
+    /// Does the last edit taken back again; `None` if there is none (a new edit forgets them).
+    pub fn redo(&mut self) -> Option<Effect> {
+        let edit = self.undone.pop()?;
+        self.add(edit).ok()
+    }
+
+    /// Is there an edit to do again?
+    #[must_use]
+    pub fn can_redo(&self) -> bool {
+        !self.undone.is_empty()
+    }
+
+    /// The lanes, stop lines, signs and crossings now (map frame; an alignment leaves them).
+    #[must_use]
+    pub fn roads(&self) -> &Roads {
+        &self.roads
+    }
+
+    /// Has the road been changed?
+    #[must_use]
+    pub fn road_changed(&self) -> bool {
+        self.edits.iter().any(|e| matches!(e, Edit::Road { .. }))
+    }
+
+    /// Who is editing: written into the save's log, so that somebody else checks it.
+    pub fn set_edited_by(&mut self, name: &str) {
+        self.edited_by = Some(name.trim().to_owned()).filter(|n| !n.is_empty());
+    }
+
+    /// Who said they are editing.
+    #[must_use]
+    pub fn edited_by(&self) -> Option<&str> {
+        self.edited_by.as_deref()
     }
 
     /// The 2D map now, after the alignment (new cells if it moved: [`Grid2d::aligned`]).
@@ -295,6 +359,7 @@ impl Editor {
         self.kept = vec![true; self.map.points.len()];
         self.cells = self.map.grid.cells.clone();
         self.labels = self.map.labels.clone();
+        self.roads = self.map.roads.clone();
         self.align = Align::IDENTITY;
         let edits = std::mem::take(&mut self.edits);
         self.effects = edits.iter().map(|e| self.run(e)).collect();
@@ -343,6 +408,11 @@ impl Editor {
                     label: Some(*id),
                     ..Effect::default()
                 }
+            }
+            Edit::Road { change } => {
+                // It went through once, on the same road: it does again.
+                let _ = self.roads.apply(change);
+                Effect::default()
             }
             Edit::Unlabel { id } => {
                 self.labels.retain(|l| l.id != *id);
@@ -432,6 +502,7 @@ pub(crate) mod tests {
             grid_yaml: serde_json::Map::new(),
             path: Vec::new(),
             labels: Vec::new(),
+            roads: Roads::default(),
         }
     }
 

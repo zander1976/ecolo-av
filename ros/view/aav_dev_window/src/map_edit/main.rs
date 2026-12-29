@@ -359,6 +359,7 @@ fn describe(edit: &Edit) -> String {
         Edit::Label { class, .. } => format!("label: {}", class.name()),
         Edit::Relabel { id, class } => format!("label {id} is a {}", class.name()),
         Edit::Unlabel { id } => format!("label {id} removed"),
+        Edit::Road { change } => change.describe(),
     }
 }
 
