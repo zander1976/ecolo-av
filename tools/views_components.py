@@ -58,7 +58,7 @@ def summarise(samples, after=10.0):
 
 def process_memory(root_pid):
     """Return the RSS (MB) of every process under `root_pid`, and of the GPU's, by `ps`."""
-    rows = subprocess.run(['ps', '-axo', 'pid=,ppid=,rss=,command='], capture_output=True,
+    rows = subprocess.run(['ps', '-axww', '-o', 'pid=,ppid=,rss=,command='], capture_output=True,
                           text=True, check=False).stdout.splitlines()
     table = {}
     for row in rows:

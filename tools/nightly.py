@@ -88,7 +88,7 @@ class Usage(threading.Thread):
 
     def run(self):
         while not self.stop.wait(SAMPLE):
-            out = subprocess.run(['ps', '-A', '-o', '%cpu=,rss=,command='],
+            out = subprocess.run(['ps', '-Aww', '-o', '%cpu=,rss=,command='],
                                  capture_output=True, text=True).stdout
             cpu = mem = 0.0
             for line in out.splitlines():

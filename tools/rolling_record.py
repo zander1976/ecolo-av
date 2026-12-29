@@ -118,7 +118,9 @@ def others(folder):
     for note in folder.glob('*'):
         if not note.name.isdigit():
             continue
-        said = subprocess.run(['ps', '-o', 'command=', '-p', note.name],
+        # -ww, the whole line: with no screen (a service, a test) Linux's ps cuts it at 80
+        # letters, before the word when the path is long.
+        said = subprocess.run(['ps', '-ww', '-o', 'command=', '-p', note.name],
                               capture_output=True, text=True, check=False).stdout
         if 'record' in said:
             return True

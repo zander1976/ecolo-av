@@ -514,7 +514,7 @@ def process_cpu():
     """Return {program: CPU seconds} for the running launch's costmap processes."""
     if 'pgid' not in LAUNCH:
         return {}
-    out = subprocess.run(['ps', '-A', '-o', 'pgid=,time=,command='], capture_output=True,
+    out = subprocess.run(['ps', '-Aww', '-o', 'pgid=,time=,command='], capture_output=True,
                          text=True).stdout
     cpu = {}
     for line in out.splitlines():

@@ -379,7 +379,7 @@ def rss_mb(pid):
 
 def follower_pid(pgid, name='lib/aav_mpc/mpc'):
     """Return the pid of the run's follower (the MPC, or another by `name`)."""
-    out = subprocess.run(['ps', '-ax', '-o', 'pid=,pgid=,command='], capture_output=True,
+    out = subprocess.run(['ps', '-axww', '-o', 'pid=,pgid=,command='], capture_output=True,
                          text=True).stdout
     for line in out.splitlines():
         parts = line.split(None, 2)
