@@ -29,7 +29,8 @@ timeout: open, no answer yet ([its checks](#755-the-humble-checks)). **Ben posts
 pull request's text and every comment written by a person. The test branches below are
 local, in `~/Code/ros2_rust`.
 
-**Ready on Ben's fork, not posted (27 Dec):** each one commit on their latest `main`, with
+**Written 27 Dec, posted since** as [#756](https://github.com/ros2-rust/ros2_rust/pull/756) and
+[#757](https://github.com/ros2-rust/ros2_rust/pull/757), no review yet: each one commit on their latest `main`, with
 tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS, Cyclone DDS).
 
 | Branch | Fixes | For us today |
