@@ -109,7 +109,7 @@ a while **fade** back to unknown, so a person who walked away doesn't stay.
 
 !!! note "Built since 30 Oct"
     `aav_voxels` (Rust; the Python went 15 Dec) cuts the cloud
-    into 0.25 m cubes (`voxels:=true`; on in `stack:=ours`). The debug HUD and the
+    into 0.25 m cubes (they feed the things and the kerbs). The debug HUD and the
     developer window draw them. Section 5 has the trial.
 
 ## 4. Not Tesla's "occupancy network"
@@ -178,33 +178,19 @@ The local costmap (ours, `aav_costmap`, set in `nav2.yaml`) stacks its layers:
 A flat scan loses one thing: a table with an empty space under it looks like a wall.
 That's fine for a car. A 3D layer (as Nav2's `VoxelLayer`) could follow if 2D ever misses something.
 
-### The trial: cubes for the costmap (`voxels:=true`)
+### What the cubes are for
 
-Ben, 30 Oct: "this is a car not a needle. We need to quickly know something is in our way."
-`voxels` (`ros/perception/aav_voxels`) reads the cloud once and keeps **0.25 m cubes**.
+`voxels` (`ros/perception/aav_voxels`) reads the cloud once and keeps 0.25 m cubes, over a
+road **fitted to each cloud**. So a car leaning in a turn doesn't see the road as a wall.
 
-```
-   flat scan (today)                     cubes (the trial)
-   one dot a direction:                  every cube in the band:
-   the nearest thing only                behind and under it too
+| Reads the cubes | For |
+|---|---|
+| the things tracker | people, cars and boxes, each with a speed |
+| the kerbs | sudden steps in the ground ([Kerbs](kerbs.md)) |
+| the screens | to draw them |
 
-        ·  ·  ·                               ■ ■ ■
-     ·    car    ·                         ■ ■ car ■ ■
-        ·  ·  ·                               ■ ■ ■
-```
-
-| | Flat scan | Cubes |
-|---|---|---|
-| What it keeps | the nearest point, 720 directions | one point per 0.25 m cube (its nearest) |
-| The road's height | the car taken as level | **fitted to each cloud**: a plane through the lowest points |
-| A car leaning 2° in a turn | the road far out rises into the band: a wall that isn't there | still flat road |
-| Clears old marks with | rays to "nothing there" | rays to the road it saw (`/perception/voxels/ground`) |
-| Size | 3 kB | about 10 kB, and 20 kB of road |
-
-The costmap's `lidar_layer` and the stop zone read the cubes instead of the scan. It's
-off unless asked for (`pixi run virtualcar world:=test_lot voxels:=true`); `stack:=ours` runs the cubes for the things and the kerbs. The numbers:
-[Trials](history/trials-log.md#voxels-30-oct-the-lidar-as-cubes). The design:
-`docs/designs/2026-10-30_voxels.md`.
+We also tried the costmap on cubes in October: no better than the flat scan
+([the scores](history/trials-log.md#voxels-30-oct-the-lidar-as-cubes)).
 
 ## 6. Cubes into objects, with names
 
@@ -243,7 +229,7 @@ inside a box, it gets the box's name, and the cubes give its distance.
 
 GPS is good to 1-3 m. A lidar matched to a **saved map** of the lot is good to centimetres
 (research picks, pick 2; built 29 Oct as `aav_ndt`,
-in Rust: `ndt:=true` scores it, `ndt_ekf:=true` feeds it to `ekf_global`, a challenger).
+in Rust). Where the place has a map, it corrects `ekf_global` by itself.
 
 **NDT** (Normal Distributions Transform) keeps the map as cubes too, but each cube holds a
 **bell curve**: the centre of its points, and how spread out they are.
@@ -329,8 +315,8 @@ it starts. Built on the raylib HUD (`ros/hud/aav_hud`).
 | Cubes drawn on the camera picture | ✅ on the debug HUD; on the car, needs calibration | `hud-core` `picture.rs`, research pick 4 |
 | Cubes into named objects | ✅ built (`/world/things`); names from the camera's boxes | `aav_things`, `aav_things` |
 | Kerbs from the cubes | ✅ the step finder (`kerbs:=true`); [[untested]] on a real kerb | `aav_voxels`, [Kerbs](kerbs.md) |
-| A map of the lot | ✅ `pixi run ndt-map`; the campus guessed from OpenStreetMap | `tools/ndt_map.py`; KISS-ICP a trial |
-| NDT pose into `ekf_global` | a challenger (`ndt_ekf:=true`, TODO 210) | `aav_ndt` |
+| A map of the lot | ✅ `pixi run ndt-map`; the campus guessed from OpenStreetMap | `tools/ndt_map.py`; KISS-SLAM for recorded drives |
+| NDT pose into `ekf_global` | ✅ where there is a map; the simulator | `aav_ndt` |
 | AMCL beside the EKF | ✅ a trial, ours in Rust since 18 Nov | `aav_amcl` |
 | The debug HUD | ✅ built | `pixi run debug-hud` |
 | A 3D costmap layer (as Nav2's `VoxelLayer`) | an idea: only if 2D misses something | |

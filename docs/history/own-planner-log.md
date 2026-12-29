@@ -70,7 +70,7 @@ so that was the lattice, as before (the status wasn't recorded).
 
 | | Legs | Time (s) | Sway (m/s²) | Off the path, mean / worst (m) | Off the lane's centre (m) | Over the centre line |
 |---|---|---|---|---|---|---|
-| Before (16 Nov, [chunks](../own-costmap.md#the-scores)) | 6 of 6 | 342 | 0.060 | 0.09 / 0.57 | 0.05-0.17 | 0 % |
+| Before (16 Nov, [chunks](own-costmap-2026-12.md#the-scores)) | 6 of 6 | 342 | 0.060 | 0.09 / 0.57 | 0.05-0.17 | 0 % |
 | Now | 6 of 6 | 341 | 0.056 | 0.09 / 0.58 | 0.06-0.18 | 0 % |
 
 **In `ours` since 16 Nov** (the defaults: `lane_pass:=true`, the 18 m layer).

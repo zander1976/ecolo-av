@@ -88,7 +88,7 @@ comes back from an offset as fast (a shorter look-ahead near the car, TODO 262).
 
 ## What replaces them
 
-The lanes layer from the camera ([our costmap](../own-costmap.md#the-lanes-from-the-camera-19-nov-todo-264)):
+The lanes layer from the camera ([our costmap](own-costmap-2026-12.md#the-lanes-from-the-camera-19-nov-todo-264)):
 the lines priced in the global costmap, the planner keeping right and crossing a line only
 when it pays. Stage 2 scores it on the same roads against these numbers (PID 3.9 cm,
 pure pursuit 2.4 cm RMS on Library Road).

@@ -412,7 +412,7 @@ whole files, so they never see a join:
 | the map editor | the Lanes, Stop lines and Objects layers; opens a tiles folder as a map |
 | our costmap, NDT | the costmap and NDT layers, as before |
 | the views in a browser, `aav_web --maps` (5 Dec, off) | coarse, the lane layer, objects and scene round the camera; fine (and NDT with its key) round the car ([the design](designs/2026-12-05_screens-in-the-browser.md#9-the-chunk-streamer)) |
-| **our planner, behaviour, the costmap, the MPC's corridor, lane pose** (`lanemap:=`, `lane_graph:=lanemap`, challengers) | the **lane layer**, loaded whole and validated at the start ([the lane layer](#the-lane-layer)) |
+| **our planner, behaviour, the costmap, the MPC's corridor, lane pose** (the default since 22 Dec) | the **lane layer**, loaded whole and validated at the start ([the lane layer](#the-lane-layer)) |
 
 By default the lane parts still read `lanes.yaml` (until gate 2 of the lane layer plan).
 The planner's Lanelet2 lanes from `lanes/`, loaded as it went (`lanes_from:=tiles`, 2 Dec),

@@ -373,8 +373,8 @@ The rings are where each beam meets the flat ground (a picture from Gazebo, 15 O
 | Argument | Default | Starts |
 |---|---|---|
 | (always, where the world renders sensors) | | `radar_clusters`, and the costmap's obstacle layer and the stop zone; `lidar_scan` and the lidar layer; the sensor watchdog |
-| `perception` | `false` | the object detector (RF-DETR Nano; YOLO with `detector:=yolo`) and `stop_sign_watcher`: twist_mux's stop-sign lock. Needs `pixi run -e ml` |
-| `lane` | `false` | `true`: the lane finder alone, on `/perception/lane/geometry` (the lane follower went on 19 Nov (TODO 264; git tag `save/lane-followers`; [as it was](history/lane-followers.md))). `lanes:=camera` draws its lines into the costmap, and starts it |
+| `perception` | `false` | the object detector (RF-DETR Nano) and `stop_sign_watcher`: twist_mux's stop-sign lock. Needs `pixi run -e ml` |
+| `lane` | `false` | `true`: the lane finder alone, on `/perception/lane/geometry` (the lane follower went on 19 Nov (TODO 264; git tag `save/lane-followers`; [as it was](history/lane-followers.md))). |
 | `camera_obstacles` | `false` | the detectors' boxes into the local costmap |
 | `hud` | `false` | the HUD window (raylib) |
 | `obstacle` | `false` | the bench's 1 m box, in the lane 15 m ahead |

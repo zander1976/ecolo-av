@@ -196,7 +196,7 @@ not been tried where it matters. Pick a row, then its card. From [Status](status
 | The ESP32's stop when the link dies, timed on stands | 111-120 ms in QEMU only | 18 (with the hardware lead) |
 | The RC taking the car from the computer | laptop (`rc-pad`) and QEMU; partly at the car | 19 |
 | **RTK** (`aav_ntrip`) | built, off; needs an RTK receiver (the NEO-M9N is not one) and a caster | needs hardware lead (a receiver) |
-| **The voxel map** (`voxel_map:=true`) on real data | the simulator's default; on the car a challenger, off | after 2 (a real lidar bag) |
+| **The voxel map** (`voxel_map:=true`) on real data | the simulator's default; off on the car | after 2 (a real lidar bag) |
 | The real GPS on our stack, outside | a fix in every one of 13,449 readings on the RC drive of 4 Dec; how far it wanders standing still: not measured | 3 |
 | The real IMU | its noise measured (Betsi, 17 Dec, 2 hours); its drift on our stack, with the car's other parts on: not yet | 4 |
 | **Reverse and back-up on the real car** | Ravensim only. It waits 20 s before it backs up | 17 |

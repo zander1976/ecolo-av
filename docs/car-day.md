@@ -826,8 +826,8 @@ Stands first (wheels off the ground), then walking pace in the lot (A10's rules)
 |---|---|---|---|---|
 | 4 | Wheels and IMU agree | drive 10 m straight by the stick, then stop hard | no `odom DISAGREE` latch (`pixi run check car`) | `pixi run clear watchdog`; the wheel numbers (row 3) |
 | 5 | The last metres to a goal (planner, 6 Dec) | a goal 10 m ahead in a lane | the green path is one smooth curve, no S; the car ends in its lane | record it (`record.sh --lidar`) |
-| 6 | A cone in the lane (the costmap and the planner go round it; the MPC, the car's follower since 13 Dec, follows that path and keeps out of a pill round each thing the lidar sees (a cone: a small circle); MPPI reads the costmap itself) | a cone 3 m inside the lane ahead, a goal past it | the car slows and passes or stops; it never touches the cone | the e-stop; record it |
-| 7 | (MPPI removed 15 Dec, git tag `save/mppi-2026-12-15`; the MPC reads no costmap, the planner does) MPPI held on a late costmap (5 Dec) | a goal 30 m away | it arrives; the log has no `107` abort | write down the costmap's age warnings |
+| 6 | A cone in the lane (the costmap and the planner go round it; the MPC, the car's follower since 13 Dec, follows that path and keeps out of a pill round each thing the lidar sees (a cone: a small circle)) | a cone 3 m inside the lane ahead, a goal past it | the car slows and passes or stops; it never touches the cone | the e-stop; record it |
+| 7 | A late costmap doesn't hold the car (5 Dec) | a goal 30 m away | it arrives; the log has no `107` abort | write down the costmap's age warnings |
 | 8 | GPS guard drops (0, 0) fixes | parked, cover the GPS antenna until it loses fix | `/sensors/gps/fix` stays out of the EKF (no jump to (0, 0) on the map) | stop: the geofence is the backstop |
 
 ### The Orin serves the browser views (watch only)
@@ -858,10 +858,10 @@ Since 13 Dec the car runs **ours' picks**, as the virtual car does (Ben, 13 Dec:
 `car.launch.py stack:=car`). Each part below passed in Ravensim and the tests, **never on
 the car**. Stands first, then walking pace in the lot (A10's rules, `max_speed:=0.3`).
 
-**Back out:** `stack:=best` runs the car as before 13 Dec. One part alone: its switch
+**Back out**, one part at a time: its switch
 (`behaviour:=false`, `things:=false`, `kerbs:=false`, `lane_pose:=false`, `lane_route:=false`).
-**If the MPC misbehaves** (sways, stalls, cuts close): stop and write it down. MPPI, the
-fallback until 15 Dec, went (Ben, 15 Dec: one path; git tag `save/mppi-2026-12-15`).
+**If the MPC misbehaves** (sways, stalls, cuts close): stop and write it down. There is no
+other follower to fall back to; a person drives.
 
 **At home:** `pixi run campus --to-orin` (it copies the lane map). Without it the car still
 starts: the lane parts step back, and the log says so in one line.
@@ -870,7 +870,7 @@ starts: the lane parts step back, and the log says so in one line.
 
 | # | Check | Do | Pass | If not |
 |---|---|---|---|---|
-| 1 | The stack | start the car; read the launch log | `stack:=car - pose ekf_lane, ...` and `lane map: ~/aav/maps/campus/lanes.yaml: lane_pose, lane_route, road ahead on it` | the lane map: `pixi run campus --to-orin`; or `stack:=best` |
+| 1 | The stack | start the car; read the launch log | `stack:=car - pose ekf_lane, ...` and `lane map: ~/aav/maps/campus/lanes.yaml: lane_pose, lane_route, road ahead on it` | the lane map: `pixi run campus --to-orin` |
 | 2 | The lane pose, in Rust | `ros2 node list` on the Orin | `/lane_pose`; every 10 s a `pictures in 10 s:` line | `lane_pose:=false` |
 | 3 | The lane finder on the Orin | `ros2 topic hz /perception/lane/geometry` | about the camera's rate | `lane_pose:=false` |
 | 4 | The behaviour planner and the things | `ros2 topic hz /drivers/nav/behaviour/state` and `/world/things` | 5 Hz; `/world/things` publishes | `behaviour:=false things:=false` |
@@ -1139,7 +1139,7 @@ rule uses the simulator's lens and the car stops too early.
 | 2 | `ip -br link \| grep -i can` | `can0` (and maybe `can1`) | none: a USB adapter? (H7) |
 | 3 | `sudo ip link set can0 up type can bitrate 500000` | no error; `ip -details link show can0`: `ERROR-ACTIVE` | the bitrate (H7) |
 | 4 | `candump can0` (if can-utils is there) | `can0  200  [8] ...` and `201`, 100 a second each | nothing: the Arduino's power, the wiring, H4 |
-| 5 | Or ours: `~/aav-jazzy/aav.sh ros2 launch aav_spine_py spine.launch.py interface:=can0 role:=sensors`, then `~/aav-jazzy/aav.sh ros2 topic echo /vehicle/wheels` | spin a front wheel by hand: its speed | `/can/rx` has frames but no wheels: the CRC or counter (H4) |
+| 5 | Or ours: `~/aav-jazzy/aav.sh ros2 launch aav_spine spine.launch.py interface:=can0 role:=sensors`, then `~/aav-jazzy/aav.sh ros2 topic echo /vehicle/wheels` | spin a front wheel by hand: its speed | `/can/rx` has frames but no wheels: the CRC or counter (H4) |
 | 6 | `ip -details -statistics link show can0` | errors 0 | write the counts down |
 | 7 | `sudo ip link set can0 down` | | |
 

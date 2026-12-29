@@ -35,7 +35,7 @@ The cards themselves were not checked again after 25 Oct, apart from the lines c
 | [bringup, pose](#description-and-localization) | `aav_description`, `aav_localization`, `aav_gps_heading`; `aav_localization_health`, `aav_ndt`, `aav_run_info` ([one line](#more-packages-see-their-readmes)) |
 | [inputs, plan, control](#drivers) | `aav_teleop`, `aav_actuator_tests`, `aav_scripted`, `aav_drive_to_point`, `aav_language`, `aav_navigation`; `aav_rc`, `aav_joy_teleop`, `aav_routes`, `aav_costmap`, `aav_planner`, `aav_navigator`, `aav_smoother`, `aav_behaviour` ([one line](#more-packages-see-their-readmes)) |
 | [safety, control](#mux-and-ego) | `aav_command_mux`, `aav_io_mux`, `aav_ego` |
-| [spine, sim](#backends) | `aav_spine_py`, `aav_legacy`, `aav_turtlesim`, `aav_sim_models`; `aav_spine`, `aav_simulator`, `aav_sim_cameras` ([one line](#more-packages-see-their-readmes)) |
+| [spine, sim](#backends) | `aav_spine`, `aav_legacy`, `aav_turtlesim`, `aav_sim_models`; `aav_simulator`, `aav_sim_cameras` ([one line](#more-packages-see-their-readmes)) |
 | [perception](#perception) | `aav_detector`, `aav_radar_clusters`, `aav_lane_finder`, `aav_lane_geometry`; `aav_lidar`, `aav_voxels` ([one line](#more-packages-see-their-readmes)) |
 | [hud, view](#hud) | `aav_hud`; `aav_dev_window` ([one line](#more-packages-see-their-readmes)) |
 | [sim: bench mode](#bench) | `aav_spine_sim`, `aav_bench` |
@@ -282,7 +282,7 @@ The cards themselves were not checked again after 25 Oct, apart from the lines c
 Exactly one runs at a time. Each reads ego's commands from the output mux, on its own
 `/control/<target>/actuator_cmd`, and reports `/vehicle/odom`.
 
-### aav_spine_py
+### aav_spine
 
 | | |
 |---|---|
@@ -291,11 +291,11 @@ Exactly one runs at a time. Each reads ego's commands from the output mux, on it
 | **Runs on** | the Orin (`spine: true` in `orin.yaml`: the CAN bus is wired to it) |
 | **In → out** | `/control/car/actuator_cmd` (or `bench`, `sim`), `/safety/estop`, `/can/rx` → `/can/tx`, `/vehicle/odom`, `/vehicle/status`, `/vehicle/joint_states`; service `/spine/arm` |
 | **Origin** | ours; `ros2_socketcan` (stock, Linux only) puts the frames on the wire |
-| **Language** | the node runs in Rust by default: `aav_spine`, on `spine-core`'s CAN code. `bridge:=python` runs this package's Python one. Both read `config/spine.yaml` |
-| **Status** | [[works]] on the bench against `spine_sim`, both languages. No spine board on the car yet |
-| **Run alone** | `ros2 launch aav_spine_py spine.launch.py [bridge:=rust\|python]` |
-| **Test** | `test/test_can_codec.py`, `test_spine_bridge.py`; the Rust: `cargo test -p spine-bridge` (the same cases, and the shared vectors); both: `aav_io_mux`'s `test_real_backend_guard.py`, `pixi run bench-check [--python-bridge]` |
-| **Read first** | `aav_spine_py/can_codec.py`, then `firmware/can/aav.dbc` |
+| **Language** | Rust, on `spine-core`'s CAN code; its settings are in `config/spine.yaml` |
+| **Status** | [[works]] on the bench against `spine_sim`. No spine board on the car yet |
+| **Run alone** | `ros2 launch aav_spine spine.launch.py` |
+| **Test** | `cargo test -p spine-bridge` (with the shared CAN vectors); `aav_io_mux`'s `test_real_backend_guard.py`; `pixi run bench-check` |
+| **Read first** | `crates/spine-bridge`, then `firmware/can/aav.dbc` |
 
 ### aav_legacy
 
@@ -486,11 +486,10 @@ These have no card here yet. Each package's README answers the same questions.
 
 | Package | Does | Read first |
 |---|---|---|
-| `aav_rc` | `rc_driver` in Rust, the only one (the Python removed 15 Dec) | `ros/inputs/aav_rc/README.md` |
+| `aav_rc` | `rc_driver` in Rust | `ros/inputs/aav_rc/README.md` |
 | `aav_routes` | street routes (Valhalla) as GPS waypoints for the navigator | `ros/plan/aav_routes/README.md`, then [Routes](routes.md) |
-| `aav_spine` | `spine_bridge` in Rust, the default; the same node as `aav_spine_py`'s Python one | `ros/spine/aav_spine/README.md` |
 | `aav_lidar` | the flat scan's maths in Python (`scan.py`, `ground.py`); its node removed 22 Nov | `ros/perception/aav_lidar/README.md` |
-| `aav_lidar` | `lidar_scan` in Rust, the only one (the Python removed 22 Nov): the roof lidar's cloud as a 2D scan for the costmap and the stop zone | `ros/perception/aav_lidar/README.md` |
+| `aav_lidar` | `lidar_scan` in Rust: the roof lidar's cloud as a 2D scan for the costmap and the stop zone | `ros/perception/aav_lidar/README.md` |
 | `aav_voxels` | `voxels` in Rust: the lidar's cubes, the Python node's drop-in (`voxels_impl:=rust`) | `ros/perception/aav_voxels/README.md` |
 | `aav_safety` | the sensor watchdog: a twist_mux lock (30) when a sensor fails | `ros/safety/aav_safety/README.md`, then [Simulation](simulation.md#the-sensor-watchdog) |
 | `aav_ghost` | ghost obstacles: a pretend person only navigation sees | `ros/sim/aav_ghost/README.md`, then [Ghost obstacles](ghost-obstacles.md) |
@@ -505,22 +504,22 @@ These have no card here yet. Each package's README answers the same questions.
 | `aav_simulator` | Ravensim, our own simulator in Rust: the only one since Gazebo went (16 Nov) | `ros/sim/aav_simulator/README.md`, then [Ravensim](own-simulator.md) |
 | `aav_sim_cameras` | Ravensim's cameras (Bevy, offscreen; needs a GPU); a cargo program, not a colcon package | `ros/sim/aav_sim_cameras/README.md`, then [its page](own-simulator-cameras.md) |
 | `aav_dev_window` | the developer window (Bevy), for a laptop: `pixi run dev-window`; a cargo program, not a colcon package | `ros/view/aav_dev_window/README.md` |
-| `aav_ego` | `ego` and `look_ahead` in Rust, the default (the Python removed 22 Nov) | `ros/control/aav_ego/README.md` |
-| `aav_watchdog` | the sensor watchdog in Rust, the default (the Python removed 20 Nov) | `ros/safety/aav_watchdog/README.md` |
-| `aav_io_mux` | the sensor mux and the output mux in Rust, the default (the Python removed 22 Nov) | `ros/safety/aav_io_mux/README.md`, then [Sources and targets](sources-and-targets.md) |
-| `aav_rc` | `rc_driver` in Rust, the only one (the Python removed 15 Dec) | `ros/inputs/aav_rc/README.md` |
-| `aav_joy_teleop` | the joystick as an Ackermann driver, a challenger (`joy_teleop:=ackermann`) | `ros/inputs/aav_joy_teleop/README.md` |
-| `aav_joy_alive` | `joy_alive` in Rust, the default (the Python removed 20 Nov) | `ros/safety/aav_joy_alive/README.md` |
-| `aav_safety` | `geofence`, `stop_hold`, `goal_leash` in Rust, the defaults (the Python removed 20 Nov) | `ros/safety/aav_safety/README.md` |
+| `aav_ego` | `ego` and `look_ahead` in Rust | `ros/control/aav_ego/README.md` |
+| `aav_watchdog` | the sensor watchdog in Rust | `ros/safety/aav_watchdog/README.md` |
+| `aav_io_mux` | the sensor mux and the output mux in Rust | `ros/safety/aav_io_mux/README.md`, then [Sources and targets](sources-and-targets.md) |
+| `aav_rc` | `rc_driver` in Rust | `ros/inputs/aav_rc/README.md` |
+| `aav_joy_teleop` | the joystick as an Ackermann driver, off (`joy_teleop:=ackermann`) | `ros/inputs/aav_joy_teleop/README.md` |
+| `aav_joy_alive` | `joy_alive` in Rust | `ros/safety/aav_joy_alive/README.md` |
+| `aav_safety` | `geofence`, `stop_hold`, `goal_leash` in Rust | `ros/safety/aav_safety/README.md` |
 | `aav_mux_state` | `command_mux_state` (Rust): who twist_mux passes on, on `/control/command_mux/state`, for the debug screen | `ros/safety/aav_mux_state/README.md` |
-| `aav_stop_sign` | `stop_sign_watcher` in Rust, the default (the Python removed 22 Nov) | `ros/perception/aav_stop_sign/README.md` |
-| `aav_lane_finder` | `lane_finder` in Rust, the default (the Python removed 22 Nov) | `ros/perception/aav_lane_finder/README.md` |
+| `aav_stop_sign` | `stop_sign_watcher` in Rust | `ros/perception/aav_stop_sign/README.md` |
+| `aav_lane_finder` | `lane_finder` in Rust | `ros/perception/aav_lane_finder/README.md` |
 | `aav_camera_stream` | `camera_stream` in Rust, one per front camera: the camera Pi's H.264 stream decoded and undistorted, for the detector (the only one since 17 Dec) | `ros/sensors/aav_camera_stream/README.md`, then [Camera pipeline](camera-pipeline.md) |
-| `aav_drive_to_point` | `point_driver` and `drive_to_point` in Rust, the default (the Python removed 22 Nov) | `ros/inputs/aav_drive_to_point/README.md`, then [A to B](a-to-b.md) |
+| `aav_drive_to_point` | `point_driver` and `drive_to_point` in Rust | `ros/inputs/aav_drive_to_point/README.md`, then [A to B](a-to-b.md) |
 | `aav_detector` | the detector in Rust: Core ML on a Mac, ONNX Runtime elsewhere ([card](#aav_detector)) | `ros/perception/aav_detector/README.md`, then [ONNX](onnx.md) |
-| `aav_amcl` | AMCL in Rust, the default AMCL (stock `nav2_amcl` removed 20 Nov); a trial, `amcl:=true` | `ros/pose/aav_amcl/README.md`, then [Trials](history/trials-log.md#18-nov-amcl-in-rust-against-stock) |
-| `aav_lane_pose` | `lane_pose` in Rust, the only one (the Python went 15 Dec) | `ros/pose/aav_lane_pose/README.md` |
-| `aav_mpc` | `mpc`: the one MPC in Rust, a challenger (`tracker:=mpc`) | `ros/control/aav_mpc/README.md`, then [Trials](trials.md) |
+| `aav_amcl` | AMCL in Rust, beside the EKFs when asked (`amcl:=true`) | `ros/pose/aav_amcl/README.md`, then [Trials](history/trials-log.md#18-nov-amcl-in-rust-against-stock) |
+| `aav_lane_pose` | `lane_pose` in Rust | `ros/pose/aav_lane_pose/README.md` |
+| `aav_mpc` | `mpc`: the one MPC in Rust, our path follower | `ros/control/aav_mpc/README.md`, then [Controllers](controllers.md) |
 | `aav_things` | the things near the car: the cubes grouped and tracked, on `/world/things` (`things:=true`) | `ros/perception/aav_things/README.md`, then [How the car stops](stopping.md) |
 | `aav_stop_zone` | the stop zone in Rust: the lock that zeroes navigation's command for points just ahead or behind | `ros/safety/aav_stop_zone/README.md`, then [The safety case](safety-case.md) |
 

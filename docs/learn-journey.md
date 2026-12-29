@@ -110,7 +110,7 @@ Navigation is just another driver, at priority 20. Its command joins the same pa
 | 1 | You, in the developer window: a click on its map | `/goal_pose` | `geometry_msgs/PoseStamped` | once | the goal is off the map | `ros2 topic echo /goal_pose` |
 | 2 | the navigator (`aav_navigator`) starts the action | `/navigate_to_pose` | `NavigateToPose` action | once | | `ros2 action list` |
 | 3 | the planner (`aav_planner`, the State Lattice: paths a car can drive) | `/plan` | `nav_msgs/Path` | when asked | no path fits the turning circle | the developer window shows the path |
-| 4 | `mppi` (MPPI with lag) | `cmd_vel_nav` | `TwistStamped` | 20 Hz | no TF `map → odom → base_link` | `ros2 topic hz /cmd_vel_nav` |
+| 4 | `mpc` (the one MPC) | `cmd_vel_nav` | `TwistStamped` | 20 Hz | no TF `map → odom → base_link` | `ros2 topic hz /cmd_vel_nav` |
 | 5 | `velocity_smoother` | `/drivers/nav/cmd_vel`, or `/control/cmd_vel_smoothed` where the radar runs | `TwistStamped` | 20 Hz | | `ros2 topic echo /drivers/nav/cmd_vel` |
 | 6 | the stop zone (`aav_stop_zone`, where the radar or lidar runs) | `/drivers/nav/cmd_vel` | `TwistStamped` | 20 Hz | a radar point in the 1 m stop zone, or a silent radar: it sends zero | `ros2 topic echo /safety/stop_zone/state` |
 | 7 | `twist_mux`, then ego and the backend | as in sections 1 to 3 | | | the joystick, the keyboard or a stop sign outranks navigation | `ros2 topic echo /control/cmd_vel` |
@@ -178,7 +178,7 @@ with `docs/interfaces.yaml`.
 | twist_mux priorities | `ros/safety/aav_command_mux/config/twist_mux.yaml` |
 | ego | `ros/control/aav_ego/` (the maths: `ackermann.py`; the limits: `config/`) |
 | Today's backend | `ros/spine/aav_legacy/` (Rust: `legacy_uart_bridge`, `encoder_udp`) |
-| The CAN backend | `ros/spine/aav_spine_py/` (`spine_bridge.py`, `can_codec.py`) |
+| The CAN backend | `ros/spine/aav_spine/` (Rust) |
 | The CAN frames | `firmware/can/aav.dbc` |
 | The board's logic | `firmware/spine/crates/spine-core` |
 | Navigation | `ros/plan/aav_navigation/` |

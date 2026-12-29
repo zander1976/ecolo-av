@@ -25,16 +25,15 @@ good at, bad at, and where it is in our car. Our scores live in
 | [Maps](#5-maps-what-the-car-remembers) | what do I remember? | occupancy grids, NDT maps, Lanelet2, costmaps, chunks, multi-drive merging |
 | [Route](#61-route-planning-which-streets) | which streets? | Dijkstra, **A\***, OpenStreetMap, Valhalla |
 | [Path](#62-path-planning-a-line-the-car-can-drive) | which line? | A\* on a grid, **Hybrid-A\***, state lattice, RRT and RRT\*, Dubins and Reeds-Shepp, smoothing |
-| [Motion](#63-motion-planning-and-control-the-next-few-seconds) | the next few seconds? | Pure Pursuit, Stanley, PID, **MPC**, **MPPI**, **diffusion** |
+| [Motion](#63-motion-planning-and-control-the-next-few-seconds) | the next few seconds? | Pure Pursuit, Stanley, PID, **MPC**, MPPI, diffusion |
 | [Behaviour](#7-behaviour-deciding-what-to-do) | what should I do now? | **state machines**, hierarchical state machines, behaviour trees, traffic-rule modules (Apollo, Autoware), speed round obstacles and **hysteresis**, gap acceptance and yielding, POMDPs and games, imitation and reinforcement learning, **our behaviour planner** |
 | [Control](#8-control-and-the-car) | how do I move the wheels? | Ackermann, bicycle model, transfer functions, feed-forward plus PID, braking with a load |
 | [Safety](#9-safety-the-locks-under-everything) | what if it goes wrong? | watchdogs, e-stops, geofences, stop zones, simplex fallback |
 | [End-to-end](#10-end-to-end-learning-one-big-network) | why not one network? | UniAD, world models, Tesla, Wayve |
 
 **The status words** ([how to read them](history/stack-survey.md#how-to-read-this-page)):
-**Default** (runs in `stack:=ours`), **Car champion** (what `car.launch.py` runs, where it
-differs), **In use** (always runs), **Challenger** (scored beside the default), **Retired**,
-**Studied** (read, not built).
+**In use** (it runs, on the virtual car and in the real car's software), **Retired** (we tried it
+and took it out: [Lessons learned](history/lessons-learned.md)), **Studied** (read, not built).
 
 ## 1. The big picture
 
@@ -189,8 +188,8 @@ scan fits both equally well.
 | repeated buildings, rows of trees | two places look the same | start near the right place (GPS); place recognition (3.8) |
 | a car parked where the map had none | the scan doesn't match the map | maps from several drives (5.6) |
 
-**In our car:** `aav_ndt` (Rust). NDT into the EKF: **challenger**. NDT leads, the GPS
-checks (TODO 210): **challenger**: it drove every GPS fault in Ravensim, 12 of 12 legs.
+**In our car:** `aav_ndt` (Rust), **in use** where the place has a lidar map: it corrects the
+global EKF, beside the GPS.
 Numbers: [survey](history/stack-survey.md#3-localization-where-am-i),
 [what we decided](history/decisions-2026-11-19.md#4-where-am-i-ndt-leads-the-gps-checks).
 
@@ -220,8 +219,8 @@ map, keep the ones that explain what the lidar sees, and let them gather on the 
 |---|---|
 | finds the car from far off, even when lost ("kidnapped"); needs only a 2D map; holds several guesses at once | wide open spaces give it little to match; tuning matters a lot: default settings lost the car (21 m worst); less exact than NDT |
 
-**In our car:** `aav_amcl` (our Rust port of Nav2's `nav2_amcl`), **challenger**
-(`amcl:=true`): NDT's restart when it is lost. Tuned: 0.05-0.09 m a leg in Ravensim.
+**In our car:** `aav_amcl` (our Rust port of Nav2's `nav2_amcl`), only beside
+the EKFs, when asked (`amcl:=true`); it never steers. Tuned: 0.05-0.09 m a leg in Ravensim.
 Numbers: [survey](history/stack-survey.md#3-localization-where-am-i).
 
 From: D. Fox, W. Burgard, F. Dellaert, S. Thrun, AAAI 1999; D. Fox, IJRR 2003 (KLD);
@@ -386,7 +385,7 @@ Good at: exact distances with names. Bad at: needs exact calibration; one sensor
 | **NDT map** | a cube's blob | SLAM from drives | NDT |
 | **Lane map** (Lanelet2) | lanes, their edges, neighbours, stop lines | drawn or imported | the lane path, the lane pose |
 | **Street map** | roads and names | OpenStreetMap | routes |
-| **Costmap** | a square's cost, 0 to 254 | the sensors, live | the planners, MPPI |
+| **Costmap** | a square's cost, 0 to 254 | the sensors, live | the planner |
 
 More: [Maps and position](maps-and-position.md), [Costmaps](costmaps.md).
 
@@ -426,7 +425,7 @@ From: F. Poggenhans et al., ITSC 2018.
 3. **Inscribed** (253): the car's centre here means its body touches it.
 4. **Inflation:** the cost fades with distance: "close is risky, far is fine". So paths
    keep a margin.
-5. The planners and MPPI add up the costs along each path and pick low ones.
+5. The planner adds up the costs along each path and picks a low one.
 
 | Good at | Bad at |
 |---|---|
@@ -528,7 +527,7 @@ straight to it (below); if it's free, done.
 |---|---|
 | smooth paths in open space, parking lots; reversing | slower than a grid; knows no lanes: on roads it took the wrong side (74 % over the centre line) |
 
-**In our car:** `path:=hybrid` (ported from Nav2's Smac Hybrid), **challenger**.
+**In our car:** ported from Nav2 and scored: calm, but on the wrong side of the road. Not used.
 From: D. Dolgov, S. Thrun, M. Montemerlo, J. Diebel, IJRR 2010.
 
 #### State lattices
@@ -546,8 +545,8 @@ joins them round the costmap's obstacles, and a smoother rounds off the joins.
 |---|---|
 | fast (3-5 ms a plan in ours); every path drivable, reversing too | only as good as its list of moves; knows no lanes on its own |
 
-**In our car:** `aav_planner`, `path:=lattice`, **car champion**; the default joins
-it to the lane's centre. Our moves: [Controllers](controllers.md).
+**In our car:** `aav_planner`, **in use** off the lanes; on a road the path is the lane's
+centre ([Our planner](own-planner.md)).
 From: M. Pivtoraiko, R. Knepper, A. Kelly, J. Field Robotics 2009.
 
 #### RRT and RRT\*
@@ -651,9 +650,9 @@ horizon**).
 |---|---|
 | closest to the path; knows the limits and the lag; plans ahead for bends | needs a good model; a QP every tick |
 
-**In our car:** **the one MPC**, `mpc` (3 Dec), **challenger**: it plans the steering
-and the speed through the car's lags, smooths its line, keeps off things by barriers, and
-reverses. It follows closer than MPPI, but swayed more ([The league](league.md)).
+**In our car:** **the one MPC**, **in use**, our only path follower: it plans the steering
+and the speed through the car's lags, smooths its line, keeps off things, and
+reverses ([Controllers](controllers.md)).
 
 #### MPPI: Model Predictive Path Integral
 
@@ -675,8 +674,7 @@ and send the **weighted average** of the good ones.
 |---|---|
 | avoids obstacles and reverses, with no special case; any cost, any model, no derivatives | heavy: thousands of futures each tick; many settings; random, so a little noisy |
 
-**In our car:** `aav_mppi` (ported from Nav2, with our lag model): **default**. Every leg of every tour in the league; it predicts
-the car 70 times better with the lag. Numbers:
+**In our car:** **retired** 15 Dec. It reached every leg, but the MPC was calmer for half the CPU. Numbers:
 [survey](history/stack-survey.md#5-planning-which-way-and-how-fast), [MPPI with lag](history/mppi.md).
 From: G. Williams, A. Aldrich, E. Theodorou, J. Guidance, Control, and Dynamics 2017.
 
@@ -706,7 +704,7 @@ never beat the lattice and was **removed on 13 Dec** (tag `save/diffusion-2026-1
 | Avoids obstacles itself | no | no | yes (barriers) | **yes** (the costmap) |
 | Reverses | no | no | yes | **yes** |
 | CPU | tiny | tiny | small | big |
-| Ours | A to B only | retired | **challenger** | **default** |
+| Ours | A to B only | retired | **in use** | retired |
 
 ## 7. Behaviour: deciding what to do
 
@@ -810,7 +808,7 @@ crosswalk, traffic light).
 
 **In our car:** stop signs, **in use** (a safety lock: the watcher holds the car 4 s at
 4.7 m, then ignores signs 10 s); stop lines from the route's lane map (stand 2 s, then go),
-**challenger**. Crosswalks, traffic lights and right of way: **not built**. Ours is
+**in use**. Crosswalks, traffic lights and right of way: **not built**. Ours is
 Autoware's shape in small: each rule adds a stop to the road ahead.
 
 ### 7.6 Speed planning round obstacles: approach, follow, stop
@@ -914,7 +912,7 @@ thing is the **path planner's** to go round; behaviour only waits for what **mov
 |---|---|
 | one law for every planned stop; the reason is on screen; the locks still make every final stop | holds for anyone walking within 10 m; no traffic lights, crosswalks or right of way yet; not yet on the car |
 
-**In our car:** **default** in `stack:=ours`; the car champion: off. Every state, stop and
+**In our car:** **in use**. Every state, stop and
 setting: [its README](../ros/plan/aav_behaviour/README.md),
 [How the car stops](stopping.md#2-the-behaviour-planner); numbers:
 [survey](history/stack-survey.md#the-behaviour-planner-and-the-stopping-law-aav_behaviour).
@@ -923,12 +921,12 @@ setting: [its README](../ros/plan/aav_behaviour/README.md),
 
 | Idea | Decides by | Ours |
 |---|---|---|
-| Finite state machine | the current state's events | **default** (behaviour planner, navigator) |
+| Finite state machine | the current state's events | **in use** (behaviour planner, navigator) |
 | Hierarchical state machine | states inside states | studied |
 | Behaviour tree | ticking small tasks | **retired** (Nav2's `bt_navigator`) |
-| Traffic-rule modules | one module per rule, lowest stop wins | stop signs **in use** (a lock); stop lines **challenger** |
-| Speed round obstacles, with a hold | the stopping law; hysteresis | **default** |
-| Prediction-aware | where things will be | **default** (crossing, moving near) |
+| Traffic-rule modules | one module per rule, lowest stop wins | **in use**: stop signs (a lock) and stop lines |
+| Speed round obstacles, with a hold | the stopping law; hysteresis | **in use** |
+| Prediction-aware | where things will be | **in use** (crossing, moving near) |
 | POMDP, games | odds over intentions | studied |
 | Imitation, reinforcement | learned from data | studied |
 
@@ -957,7 +955,7 @@ likewise. Then:
 
 v = speed, δ = steering angle, L = wheelbase (1.56 m, `vehicle.yaml`). Good at: right at
 our low speeds. Bad at: no tyre slip (fine below a few m/s). **In our car:** ego
-(`aav_ego`), **in use**, and inside MPPI, MPC and Ravensim.
+(`aav_ego`), **in use**, and inside the MPC and Ravensim.
 
 ### 8.3 Transfer functions: dead time plus a lag
 

@@ -115,7 +115,7 @@ pixi run measure controllers --trackers mppi_lag --tours lot university --revers
   --launch $BASE lane_route:=false planner_search:=hybrid --out ~/aav-tests/hybrid-time
 ```
 
-Details: [own-planner.md](../own-planner.md#a-far-goal-round-a-bend-the-step-goes-down-the-road-2-dec).
+Details: [own-planner.md](own-planner-2026-12.md#a-far-goal-round-a-bend-the-step-goes-down-the-road-2-dec).
 
 ## The MPC's sway: tuning or model? (2 Dec, afternoon)
 

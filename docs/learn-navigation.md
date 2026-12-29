@@ -22,7 +22,7 @@ GPS is in [Maps and position](maps-and-position.md).
 
 ```text
 goal ─► navigator ─► planner ─► path follower ─► smoother ─► stop zone ─► /drivers/nav/cmd_vel
-        (replan,     (lattice)   (mppi)                  (radar,        ─► twist_mux ─► ego
+        (replan,     (lattice)   (the MPC)                  (radar,        ─► twist_mux ─► ego
          recover)        └── costmaps ──┘                     lidar)
 ```
 
@@ -30,8 +30,8 @@ goal ─► navigator ─► planner ─► path follower ─► smoother ─►
 |---|---|---|
 | **Goal** | where to go: a pose in the `map` frame | a click on the developer window's map, an action call, or GPS waypoints from `street_router` or the language tools |
 | **Navigator** | the boss: plan, follow, replan, recover | `aav_navigator` ([page](own-navigator.md)) |
-| **Planner** | finds a path from here to the goal | `aav_planner`: the State Lattice; Hybrid-A* with `planner_search:=hybrid` ([page](own-planner.md)) |
-| **Path follower** | steers along that path, 20 Hz | the one MPC (`aav_mpc`, the default since 13 Dec): it plans the steering and speed through the actuators' lag and keeps out of circles round things; `aav_mppi`, MPPI that knows the lag ([page](history/mppi.md)), is its challenger ([The league](league.md)) |
+| **Planner** | finds a path from here to the goal | `aav_planner`: the lane's centre on a road, the lattice elsewhere ([page](own-planner.md)) |
+| **Path follower** | steers along that path, 20 Hz | the one MPC (`aav_mpc`): it plans the steering and speed through the actuators' lag, and keeps out of circles round things ([Controllers](controllers.md)) |
 | **Costmaps** | what is in the way | `aav_costmap` ([page](own-costmap.md)) |
 | **Smoother** | caps speed, acceleration and the steering's rate | `aav_smoother` ([page](own-smoother.md)) |
 | **Stop zone** | last-moment stop for radar or lidar points ahead | `aav_stop_zone`, a safety lock |
@@ -50,21 +50,21 @@ make: straight on, and arcs no tighter than the car's turning radius (**2.87 m**
 `vehicle.yaml`). The moves are made once, ahead of time, into a file
 (`config/lattice_ackermann*.json`). So every path it returns is one our car can follow.
 
-**Hybrid-A\*** (`planner_search:=hybrid`) is the same idea, with the arcs worked out as
-it searches.
+**Hybrid-A\*** is the same idea, with the arcs worked out as it searches. We tried it and kept
+the lattice.
 
 | Setting (`nav2.yaml`'s lattice block) | Ours | Means |
 |---|---|---|
 | `allow_reverse_expansion` | true with `reversing:=true` | forward and back ([Reversing](#reversing)) |
 | `reverse_penalty` | 2.0 | a reverse metre costs twice a forward one |
 | `cusp_penalty` | 4 m | each change of gear costs as much as 4 m of driving ([own planner](own-planner.md)) |
-| headings | 16 (32 with `lattice_headings:=32`) | the directions a path may point in |
+| headings | 16 | the directions a path may point in |
 
 ## 2. The path follower
 
-Our follower is **MPPI**: it tries 2000 futures through a model of the car, and picks a
-blend of the best ([MPPI with lag](history/mppi.md)). **Pure pursuit** is the easiest way in,
-and `aav_drive_to_point` steers by it (as a follower it went on 26 Nov: [Trials](trials.md)).
+Our follower is **the one MPC**: it plans the next few seconds with a model of the car and
+sends the first step, twenty times a second ([Controllers](controllers.md#follow-the-path-the-one-mpc)).
+**Pure pursuit** is the easiest way in, and `aav_drive_to_point` steers by it.
 
 **Pure pursuit** is how you steer a bike: look at a point on the path a little ahead (the
 **carrot**), and turn so you'd arc through it.
@@ -130,7 +130,7 @@ behind it: the roof lidar (the radar faces forward; the rear camera, later). Wit
 | | `reversing:=false` | `reversing:=true` (the default everywhere) |
 |---|---|---|
 | Planner | forward only | forward and back; a reverse metre costs 2x, a change of gear 4 m |
-| MPPI's `vx_min` | 0 | -0.5 m/s |
+| The MPC's lowest speed | 0 | -0.5 m/s |
 | Smoother's lowest speed | 0 | -0.5 m/s |
 | Navigator's recoveries | no back-up | back up to 4.94 m at 0.25 m/s, where it is clear |
 | Stop zone | the box ahead | the box ahead going forward, a box behind reversing ([5](#5-the-stop-zone-the-last-word)) |
@@ -186,7 +186,7 @@ street route (lat/lon points) ─► follow_gps_waypoints ─► each to map x, 
 
 | Where | Result |
 |---|---|
-| Ravensim | the league's scores ([The league](league.md)) |
+| Ravensim | the scores ([What the car runs](league.md)) |
 | Bench | the whole car graph with stand-ins (`pixi run bench-check`) |
 | The car | never run yet |
 | A street route → GPS waypoints | ✅ in the simulator ([Street routes](routes.md)); untested on the car |

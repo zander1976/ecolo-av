@@ -470,7 +470,7 @@ cd ros/control/aav_mppi && cargo test --release -p mppi-core
 | The goal at speed, the CPU | passes a goal at 2.5 m/s; twice Nav2's MPPI's CPU (8 Nov; TODO 152) |
 | A gap in odometry | gives up after 1 s (Nav2's MPPI drove on) |
 | A live swap | it is its own node: `tracker:=` at launch only |
-| The lane's soft edge, opened | ✅ 16 Nov: while our planner passes something parked (status `how: pass`), the road ahead follows the pass and its left soft edge opens to the kerb there; `LaneCritic` reads it as sent ([own-planner.md](../own-planner.md#passing-something-parked-16-nov)). Not yet driven with `lane_map:=` on |
+| The lane's soft edge, opened | ✅ 16 Nov: while our planner passes something parked (status `how: pass`), the road ahead follows the pass and its left soft edge opens to the kerb there; `LaneCritic` reads it as sent ([own-planner.md](own-planner-2026-12.md#passing-something-parked-16-nov)). Not yet driven with `lane_map:=` on |
 
 Code: `ros/control/aav_mppi`, removed on 15 Dec (git tag `save/mppi-2026-12-15`). Ported
 from Nav2 (Apache-2.0): its `PROVENANCE.md` is in that tag.

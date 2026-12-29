@@ -190,16 +190,15 @@ needs a tool we don't have yet.
 
 ### The stack for every test on the ground
 
-The car's defaults: the best of the Gazebo trials. `test_car_launch.py` pins them. The
-trials wait for 4.22. The simulator runs our stack by default since 14 Nov (`stack:=ours`,
-[the league](league.md)); the car keeps this set until ours wins on it too.
+The car runs what the virtual car runs ([why each was picked](league.md)).
+`test_car_launch.py` holds the defaults to it.
 
 | Job | On the car | Why this one |
 |---|---|---|
-| Where am I | the two EKFs, with the GPS | NDT needs a map of the lot first (4.21) |
-| Draws the route | the lattice (Hybrid-A* if forward only) | with reversing: every leg, 29 s quicker a tour |
-| Steers along it | the one MPC (MPPI until 13 Dec) | MPPI reads the costmap; the MPC doesn't: the planner plans round what the costmap holds, the MPC keeps out of circles round the things the lidar sees, and the stop zone stops it |
-| Sees obstacles | the flat lidar scan | the cubes are a trial |
+| Where am I | the two EKFs, with the GPS and the painted lanes | NDT joins once the lot has a lidar map (4.21) |
+| Draws the path | the lane's centre with the lane map; else the lattice | it keeps to the right side; the lattice can reverse |
+| Steers along it | the one MPC | the planner plans round what the costmap holds, the MPC keeps out of circles round the things the lidar sees, and the stop zone stops it |
+| Sees obstacles | the flat lidar scan | small, and it stopped for the post every time |
 | Reverses? | yes, 0.5 m/s at most, where the lidar sees behind | the U-turn needs it (4.26); the sign is the command's until H5 |
 
 ## Stage 5: the whole drive

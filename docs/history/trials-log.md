@@ -1389,3 +1389,31 @@ league is [The league](../league.md).
 | Smooth lattice moves: curvature no faster than the steering turns, the smoother off ([page](controllers-2026-12.md#smooth-moves-a-trial-14-nov)) | Nav2's moves | `lattice_moves:=smooth` (1 m/s) or `smooth_fast` (2.5 m/s), with `planner:=lattice` or `own`; `measure controllers --planners lattice lattice_smooth own own_smooth` |
 | The lidar as 0.25 m cubes over the fitted road (`aav_voxels`) | the flat scan (`lidar_scan`) | `voxels:=true` |
 | A diffusion model draws the path, a guard checks it, the lattice behind it (`aav_diffusion_planner`; on the car only with `diffusion_trial:=true`, 0.5 m/s) | the lattice | `planner:=diffusion` (after `pixi install --locked -e learn`, `pixi run diffusion data`, `pixi run diffusion train`) |
+
+## Moved from costmaps.md on 29 Dec
+
+!!! warning "Known problem, 10 October: the car doesn't finish this drive"
+  In Gazebo (our simulator then), with Nav2, the car followed the curve around the box,
+  but overshot the goal and ended about 6 m off. Nav2 then couldn't plan a way back, because the car only drives forward,
+  so the goal fails. It's open work for the navigation team (N7, the lookahead). A
+  straight 8 m goal on the empty map succeeds.
+
+### N7: why Nav2's turn command flipped (11 October)
+
+In Gazebo (then our simulator), with Nav2, on the empty map, each run on a fresh simulator. This was Regulated Pure
+Pursuit, before MPPI became the default (22 Oct; [Path followers](path-followers.md)):
+
+| Turn-sign flips a second | Straight goals (8 m, 25 m) | The curve to (15, 8) |
+|---|---|---|
+| Lookahead 1.5 m (then) | 0.86-0.99 | 0.48-0.71 |
+| Lookahead 3 m (tried) | 0.85-1.44 | 0.25-0.52 |
+
+- **Not the lookahead:** a longer one didn't help on straight drives, so it stayed 1.5 m.
+  Both reached every straight goal; each failed the curve once.
+- **The GPS:** the flips come in steps, five times a second, with the fixes. One step in
+  ten turns the global EKF's heading (`map -> odom`) by more than 4 degrees, and the whole
+  path swings with it.
+- **Tried, not kept:** with `ekf_global` trusting GPS less, one step in ten turned it by
+  more than 0.6 degrees, and the flips fell to 0.06-0.5 a second; but one goal then
+  overshot and looped for 45 s.
+- **Next:** tune `ekf_global` against the real receiver's noise (Q18).

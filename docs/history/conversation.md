@@ -1686,7 +1686,7 @@ On a mapped road `ours` already planned the right lane's centre (`path:=lane`). 
 parked on that line gave the whole path to the lattice, which stayed over the centre
 line 18 m past it. Now only the blocked stretch moves left, the least that clears it,
 then back; a person or moving thing is still waited for (the behaviour planner). Scores:
-[own-planner.md](../own-planner.md#passing-something-parked-16-nov); TODO 208.
+[own-planner.md](own-planner-2026-12.md#passing-something-parked-16-nov); TODO 208.
 
 ## 16 November: Ravensim, and Gazebo goes
 
@@ -1758,7 +1758,7 @@ What the car felt: the campus map's joins stepped backwards at every turn, so th
 looped there; a car in a junction could start only on the join it stood on (once 606 m
 round a dead end); and Lanelet2 stops at every stop sign on the route (since 17 Nov).
 The first two are fixed, and a dead end's turn-round now costs 100 m more. To score in
-Ravensim ([own-planner](../own-planner.md#why-slower-and-the-fixes-1-dec)).
+Ravensim ([own-planner](own-planner-2026-12.md#why-slower-and-the-fixes-1-dec)).
 
 **Q (2 Dec):** the fix cut each lane 6 m short of a junction, but the stop lines (26 Nov)
 stand half the road met and 1 m back. Which wins?
@@ -1766,7 +1766,7 @@ stand half the road met and 1 m back. Which wins?
 **A:** One number for both: a lane stops short by its stop line's own setback (a third of
 its road at most). A lane with a stop sign ends on its line, where the world paints it;
 every lane ends outside the road it meets, so the join still curves
-([own-planner](../own-planner.md#how-far-a-lane-stops-short-2-dec)).
+([own-planner](own-planner-2026-12.md#how-far-a-lane-stops-short-2-dec)).
 
 ## 2 December: one MPC, the trajectory, a clean slate
 
