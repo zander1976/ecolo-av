@@ -163,13 +163,14 @@ vehicles, and the simulator itself. **Hardware choices are the hardware lead's.*
 
 ## The road to April
 
-Every job left, numbered, with a box for your name: [From the bench to the road](bench-to-road.md).
+Every job, with exactly how to do it: [Every step](every-step.md). The same in short tables:
+[From the bench to the road](bench-to-road.md).
 
 | When (a proposal: the team decides) | The car | The team |
 |---|---|---|
 | **January** | the sensors on a desk; the car on stands; every stop signed | **explain what is built**: this page's sections 1 to 5, live. Everyone picks a piece |
 | **February** | the hallway: its real numbers; then the hall, by itself | the first real recordings and maps |
-| **March** | the lot: cones, a sign, a person; then one stretch of campus | the April demo rehearsed on the virtual car |
+| **March** | the lot: cones, a sign, a dummy on a rope; then one stretch of campus | the April demo rehearsed on the virtual car |
 | **April** | **tell it where to go, and it drives there** | show it |
 
 ### What we show in April

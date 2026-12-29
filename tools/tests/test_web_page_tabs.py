@@ -338,7 +338,9 @@ def open_with(browser, answers):
 def test_a_job_can_be_found_and_taken(browser):
     # As docs/jobs.yaml (this environment has no YAML reader; jobs.rs tests the file).
     job = {'part': 'L', 'how': '`pixi run x`, [how](page.md#a)', 'pass': '**9** of 10',
-           'left': '', 'who': '', 'done': ''}
+           'left': '', 'who': '', 'done': '', 'ask': 'Does it?', 'time': '1 h', 'fools': '',
+           'steps': ['Do `this`', 'Then that'], 'shows': 'It does', 'not': 'It always does',
+           'photo': ''}
     part = {'needs': 'a laptop', 'code': ['tools']}
     spec = {'site': 'https://site.test/', 'code': 'https://code.test/',
             'parts': [{**part, 'id': 'L', 'title': 'Your laptop', 'stage': 'laptop'},
@@ -360,9 +362,18 @@ def test_a_job_can_be_found_and_taken(browser):
     issue = parse_qs(urlparse(take.get_attribute('href')).query)
     assert take.get_attribute('href').startswith('https://code.test/issues/new?')
     assert issue['title'] == ['L2: Break every sensor'] and 'It counts when' in issue['body'][0]
+    assert '1. Do this' in issue['body'][0]
+    # Its steps unfold, and stay so when the list is drawn again.
+    assert not page.locator('#jb-list ol').is_visible()
+    page.click('#jb-list summary')
+    assert page.locator('#jb-list ol li').all_inner_texts() == ['Do this', 'Then that']
+    page.uncheck('#jb-free')
+    assert page.locator('#jb-list details[data-job="L2"] ol').is_visible()
+    assert page.locator('#jb-list a', has_text='this card').nth(1).get_attribute(
+        'href') == 'https://site.test/steps-0-laptop.html#l2'
     text = page.locator('#jb-list').inner_text()
     assert '**' not in text and '`' not in text   # its marks are drawn
-    assert page.locator('#jb-list a', has_text='how').get_attribute(
+    assert page.locator('#jb-list a', has_text='how').first.get_attribute(
         'href') == 'https://site.test/page.html#a'
     # The four first steps are kept on this computer.
     page.check('[data-four="watch"]')

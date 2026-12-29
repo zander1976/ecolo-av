@@ -48,6 +48,7 @@ main{max-width:none;min-width:0}
 .four{margin:6px 0;padding-left:22px;font-size:17px;line-height:1.9}.four input{width:20px;height:20px;vertical-align:middle}
 .job{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:54px 1fr auto;gap:4px 12px;align-items:start}
 .job>b:first-child{color:var(--red)}.job p{margin:2px 0;max-width:900px}.job .left{color:var(--wait)}
+.job details{margin:6px 0;max-width:900px}.job summary{cursor:pointer;font-weight:700;padding:4px 0}.job ol{margin:6px 0;padding-left:24px}.job li{margin:4px 0}
 .job a.take{border:2px solid var(--ink);border-radius:6px;padding:8px 12px;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap}
 section{display:none}section.on{display:block}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -538,7 +539,7 @@ details.why code{white-space:pre-wrap}
       </ol>
       <p class="note"><a id="jb-walk" target="_blank" rel="noopener">The walkthrough</a> says more. A test that fails is a result: write down what happened.</p></div>
     <div class="card"><h2>Jobs <span class="st" id="jb-count">-</span></h2>
-      <div class="switches"><label>Where <select id="jb-stage"><option value="">everywhere</option><option value="laptop">Your laptop (no car)</option><option value="bench">The bench</option><option value="hall">The hall</option><option value="lot">A parking lot</option><option value="roads">The roads</option></select></label>
+      <div class="switches"><label>Where <select id="jb-stage"><option value="">everywhere</option><option value="laptop">Your laptop (no car)</option><option value="setup">Set up the car</option><option value="bench">The bench</option><option value="hall">The hall</option><option value="lot">A parking lot</option><option value="roads">The roads</option></select></label>
         <label><input type="checkbox" id="jb-free"> only jobs nobody has</label></div>
       <div id="jb-list"></div>
       <p class="note">I'LL TAKE IT opens a GitHub issue, filled in: you read it and send it. Done counts only on the real thing: a pass in the simulator is not one.
@@ -1916,9 +1917,21 @@ function jobWords(t) {
 }
 const jobPlain = t => t.replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
 function jobIssue(j, part) {
-  const body = `**The job:** ${jobPlain(j.job)}\n**How:** ${jobPlain(j.how)}\n**It counts when:** ${jobPlain(j.pass)}\n**It takes:** ${part.needs}\n\n` +
+  const body = `**The job:** ${jobPlain(j.job)}\n**We want to know:** ${jobPlain(j.ask)}\n**Steps:**\n${j.steps.map((s, i) => `${i + 1}. ${jobPlain(s)}`).join("\n")}\n\n**It does not prove:** ${jobPlain(j.not)}\n**It counts when:** ${jobPlain(j.pass)}\n**It takes:** ${part.needs}\n\n` +
     `- [ ] I'm on it (my name: )\n- [ ] Done, on (date), with (who)\n\n**What happened:**\n\n**The recording or pictures:**\n\nThen: name and proof into docs/jobs.yaml, row ${j.id}.`;
   return jobs.code + "issues/new?title=" + encodeURIComponent(`${j.id}: ${jobPlain(j.job)}`) + "&body=" + encodeURIComponent(body);
+}
+const STAGES = ["laptop", "setup", "bench", "hall", "lot", "roads"];
+// The steps, folded away; the ones a person opened stay open when the list is drawn again.
+const jobOpen = new Set();
+function jobSteps(j, part) {
+  const card = `${jobs.site}steps-${STAGES.indexOf(part.stage)}-${part.stage}.html#${j.id.toLowerCase()}`;
+  return `<details data-job="${esc(j.id)}"${jobOpen.has(j.id) ? " open" : ""}><summary>Show me how, step by step</summary>` +
+    `<p class="note">${jobWords(j.time)}</p><ol>${j.steps.map(s => `<li>${jobWords(s)}</li>`).join("")}</ol>` +
+    `<p><b>It proves:</b> ${jobWords(j.shows)}</p><p><b>It does not prove:</b> ${jobWords(j.not)}</p>` +
+    (j.fools ? `<p class="left"><b>What can fool us:</b> ${jobWords(j.fools)}</p>` : "") +
+    (j.photo ? `<p><b>Take this photo:</b> ${jobWords(j.photo)}</p>` : "") +
+    `<p>More: ${jobWords(j.how)} · <a href="${esc(card)}" target="_blank" rel="noopener">this card, with its picture</a> (needs the internet)</p></details>`;
 }
 function jobsNow() {
   if (!jobs) return;
@@ -1926,9 +1939,9 @@ function jobsNow() {
   const mine = p => jobs.jobs.filter(j => j.part === p.id && !(free && (j.who || j.done)));
   const parts = jobs.parts.filter(p => (!stage || p.stage === stage) && mine(p).length);
   $("jb-count").textContent = `${jobs.jobs.filter(j => j.done).length} of ${jobs.jobs.length} done · ${jobs.jobs.filter(j => !j.who && !j.done).length} need a name`;
-  $("jb-list").innerHTML = parts.map(p => `<h3>${esc(p.title)}</h3><p class="note">It takes: ${esc(p.needs)} · the code: ` +
+  $("jb-list").innerHTML = parts.map(p => `<h3>${esc(p.title)}</h3><p class="note">It takes: ${esc(p.needs)} · leads it: ${esc(p.lead || "nobody yet")} · the code: ` +
     p.code.map(c => `<a href="${jobs.code}tree/main/${esc(c)}" target="_blank" rel="noopener">${esc(c)}</a>`).join(", ") + "</p>" +
-    mine(p).map(j => `<div class="job"><b>${esc(j.id)}</b><div><p><b>${jobWords(j.job.replace(/\*\*/g, ""))}</b></p><p>How: ${jobWords(j.how)}</p><p>It counts when: ${jobWords(j.pass)}</p>` +
+    mine(p).map(j => `<div class="job"><b>${esc(j.id)}</b><div><p><b>${jobWords(j.job.replace(/\*\*/g, ""))}</b></p><p>We want to know: ${jobWords(j.ask)}</p><p>It counts when: ${jobWords(j.pass)}</p>${jobSteps(j, p)}` +
       (j.left ? `<p class="left">Left: ${jobWords(j.left)}</p>` : "") +
       (j.try ? `<p><button data-try="${esc(j.try)}">TRY IT ON A VIRTUAL CAR</button></p>` : "") + "</div>" +
       (j.done ? `<span class="st ok">✅ ${esc(j.who)} ${jobWords(j.done)}</span>` : j.who ? `<span class="st">${esc(j.who)}</span>`
@@ -1940,6 +1953,9 @@ async function jobsAsk() {
   catch (e) { $("jb-count").textContent = "no list: " + e.message; $("jb-count").className = "st bad"; }
 }
 setInterval(jobsAsk, 1000);
+$("jb-list").addEventListener("toggle", e => {
+  if (e.target.dataset.job) jobOpen[e.target.open ? "add" : "delete"](e.target.dataset.job);
+}, true);
 // Rehearse a job: the Drive tab, its driver picked; the person sets the numbers and starts it.
 $("jb-list").addEventListener("click", async e => {
   const b = e.target.closest("[data-try]");

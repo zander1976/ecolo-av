@@ -11,7 +11,8 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 | Who can move it | Section |
 |---|---|
 | **new here** | [How to help](#how-to-help-start-here), then [the walkthrough](docs/walkthrough.md): try everything, then pick your piece |
-| **everyone: the order of it all** | [From the bench to the road](docs/bench-to-road.md): every job left at each place (bench, hall, lot, roads), one at a time, with a box for a name |
+| **everyone: what exactly do I do?** | [Every step](docs/every-step.md): 124 jobs, from an unpacked car to the roads. The steps, pictures, addresses, what each proves and **what it doesn't** |
+| the same, on one page | [From the bench to the road](docs/bench-to-road.md): every job as a table, with a box for a name |
 | anyone, any time | [Team tasks](docs/team-tasks.md): pick a card |
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
@@ -28,9 +29,10 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 | **A laptop with a camera** | how far away does it still know a person? ([card 1](docs/team-tasks.md#1-camera-finds-a-person)) | 1 h | a table in your issue |
 | **A GitHub account** | **review pull request #87.** Everybody waits for it | an evening | approve it, or say what is wrong |
 | **A friend with a laptop** | two cars from two laptops in one world. **Never been tried** ([card 6](docs/team-tasks.md#6-two-virtual-cars-one-world)) | 2 h | did each see the other? |
-| **An evening at the car** | one job from [the bench](docs/bench-to-road.md#stage-1-the-bench), with the hardware lead | 2 to 3 h | your name on its row |
+| **You like being in charge** | **lead a part**: the computers, the sensors, measuring, the bench, the hall, the lot, the roads ([the empty boxes](docs/every-step.md#who-does-it)) | a few evenings | your name in the box |
+| **An evening at the car** | one job from [Set up the car](docs/steps-1-setup.md) or [the bench](docs/steps-2-bench.md), with the hardware lead | 2 to 3 h | your name on its row |
 | **Some Rust or Python** | a row marked **anyone** in [The Garage](#the-garage-everything-in-the-browser) | a week | a pull request |
-| **A phone** | film and photograph every real test. We have almost none, and April needs them | any time | the team's folder |
+| **A phone** | film and photograph every real test. Each card with **📷 Take this photo** has no picture yet | any time | the team's folder |
 
 **Taking a job:** on any car's page, **Tests, Jobs**, press **I'LL TAKE IT**: it opens an issue,
 filled in, for you to send. Your name then goes on the job's row in
@@ -51,8 +53,9 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 3b | The **Eyes** tab: the camera's boxes, the wireframes and SEE & HEAR: built. **Stand in front of a real camera with it open**: is the capsule where you are? | **anyone** with a laptop camera | ⬜ |
 | 4 | **Who drives**, as a dropdown on the Drive tab: built, five drivers. **Try each one, and try to break it**: STOP at a bad moment, close the page, touch the joystick | **anyone** | ⬜ |
 | 4b | A to B with a **turn**, by counting wheels only. Straight works; `point_driver` needs a switch from `/localization/odom/global` to `odom/local` ([where](ros/inputs/aav_drive_to_point/README.md)) | **anyone**, Rust | ⬜ |
-| 5 | The Tests page (Tests, **Jobs**): built, all 75 jobs, with I'LL TAKE IT and TRY IT. **Take one** | **everybody** | ⬜ |
+| 5 | The Tests page (Tests, **Jobs**): built, all 124 jobs, each with its steps, what it proves and what it doesn't, I'LL TAKE IT and TRY IT. **Take one** | **everybody** | ⬜ |
 | 5b | **Read ten jobs in [`docs/jobs.yaml`](docs/jobs.yaml)**: would *it counts when* convince you? What is left (`left:`)? Say it better | **anyone**, no code | ⬜ |
+| 5c | **T9: a tool that scores every way of knowing** (wheels, GPS, the lidar's map, the mix) from one recording and a list of tape marks. Until then it is done by hand ([P13](docs/steps-4-lot.md#p13)) | **anyone**, Python | ⬜ |
 | 6a | A controller on any computer drives any virtual car: share it in the Garage, pick it on the car's Drive tab. Built, tried only with a pretend controller. **Plug in a real PlayStation or Xbox pad**: is ✕ (or A) and the left stick right? Pull its cable: does the car stop? | **anyone** with a gamepad | ⬜ |
 | 6b | The same from a **second laptop**: both say *everyone on this network* | **two people**, two laptops | ⬜ |
 | 6c | A camera or a lidar on another computer: share it in that computer's Garage, *look for other sensors* in yours, pick it under Cameras or Lidar. Built, tried on one computer with a video file and a pretend lidar. **Two laptops**: does the picture keep up over WiFi (it is sent as JPEG, 10 a second)? | **two people**, two laptops, a camera | ⬜ |

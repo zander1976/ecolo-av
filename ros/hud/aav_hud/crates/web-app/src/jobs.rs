@@ -6,7 +6,7 @@
 //! |---|---|
 //! | `GET /api/jobs` | the parts and the jobs, as in the file, and where their links go |
 //!
-//! `docs/bench-to-road.md`'s tables are made from the same file (`tools/gen_jobs.py`).
+//! `docs/steps-*.md`, a card for each with its picture, are made from the same file (`tools/gen_jobs.py`).
 //! Taking a job is the page's: it opens a GitHub issue, filled in, for the person to send.
 
 use axum::{http::header, response::IntoResponse, routing::get, Router};
@@ -25,6 +25,7 @@ const CODE: &str = "https://github.com/AAV-2025-2026/ecolo-av/";
 #[serde(rename_all = "lowercase")]
 enum Stage {
     Laptop,
+    Setup,
     Bench,
     Hall,
     Lot,
@@ -39,6 +40,9 @@ struct Part {
     stage: Stage,
     /// Who and what it takes.
     needs: String,
+    /// Who sees that it gets done; empty: nobody yet.
+    #[serde(default)]
+    lead: String,
     /// The folders its code is in.
     code: Vec<String>,
 }
@@ -49,9 +53,23 @@ struct Job {
     id: String,
     part: String,
     job: String,
+    /// The question it answers.
+    ask: String,
+    time: String,
     how: String,
+    /// Exactly what to do, in order.
+    steps: Vec<String>,
     /// When it counts.
     pass: String,
+    /// What a pass proves, and what it does not.
+    shows: String,
+    not: String,
+    /// A wrong answer that looks right.
+    #[serde(default)]
+    fools: String,
+    /// The photo nobody has taken yet.
+    #[serde(default)]
+    photo: String,
     /// What nobody has done yet, in words.
     #[serde(default)]
     left: String,
@@ -114,10 +132,12 @@ mod tests {
     #[test]
     fn every_job_reads_and_has_its_part() {
         let all = read(FILE).expect("the repository's own list");
-        assert!(all.jobs.len() >= 75);
+        assert!(all.jobs.len() >= 124);
         for job in &all.jobs {
             assert!(all.parts.iter().any(|p| p.id == job.part), "{}", job.id);
             assert!(!job.pass.is_empty(), "{}: when does it count?", job.id);
+            assert!(!job.steps.is_empty(), "{}: how?", job.id);
+            assert!(!job.not.is_empty(), "{}: what is left open?", job.id);
             assert!(
                 job.rehearse.is_empty() || crate::drivers::offers(&job.rehearse),
                 "{}: no driver {}",
@@ -127,6 +147,7 @@ mod tests {
         }
         for stage in [
             Stage::Laptop,
+            Stage::Setup,
             Stage::Bench,
             Stage::Hall,
             Stage::Lot,

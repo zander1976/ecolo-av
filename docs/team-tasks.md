@@ -9,7 +9,7 @@
 car, testing it one step at a time, and fixing what the car shows us. Every card below
 was checked against that version.
 
-**Every job in order, with a box for your name:** [From the bench to the road](bench-to-road.md).
+**Every job in order, step by step:** [Every step](every-step.md). As one table, with a box for your name: [From the bench to the road](bench-to-road.md).
 
 Jobs anyone on the team can pick up. Each card walks you through it: what to install,
 where the code is, the exact commands, what "done" looks like, and how to tell the team.
