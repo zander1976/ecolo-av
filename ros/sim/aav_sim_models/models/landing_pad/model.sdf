@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!--
+  A pad for the drone to land on (29 Dec): the AprilTag tag36h11 number 0, 0.8 m across its
+  black square, on a white square of 1 m. Its top points along the model's +x. Only the
+  cameras see it (visibility_flags 2, no collision): flat on the ground, a lidar wouldn't
+  either. The same picture to print: docs/img/landing-marker.png.
+-->
+<sdf version="1.9">
+  <model name="landing_pad">
+    <static>true</static>
+    <link name="link">
+      <visual name="pad">
+        <visibility_flags>2</visibility_flags>
+        <geometry>
+          <mesh><uri>model://landing_pad/meshes/landing_pad.obj</uri></mesh>
+        </geometry>
+        <material>
+          <diffuse>1 1 1 1</diffuse>
+          <ambient>1 1 1 1</ambient>
+          <specular>0 0 0 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>model://landing_pad/materials/textures/landing_pad.png</albedo_map>
+              <metalness>0.0</metalness>
+              <roughness>0.9</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

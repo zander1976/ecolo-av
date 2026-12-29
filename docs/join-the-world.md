@@ -137,6 +137,33 @@ rover's links are in its tree. Not yet: the GPS's node, `/vehicle/odom`, a names
 `/control/sim/cmd_vel`: `linear.x` forward, `linear.y` left, `linear.z` up, `angular.z` turn;
 with no twist for 0.2 s it hovers.
 
+### The drone's eyes, and landing on a marker
+
+Built 29 Dec. **It passes in its tests; nobody has flown it in the live simulator yet.**
+
+![What the drone's camera sees from 3 m, tilted: the printed marker on the road](img/drone-sees-marker.png)
+
+*Drawn by Ravensim's cameras: from 3 m up, tilted.*
+
+| Do | How |
+|---|---|
+| Land on the marker | `pixi run drone --land`, or **The drone** in the Garage |
+| ... in wind | add `--wind 4,0,0 --gusts 1` (m/s: east, north, up) |
+| See it fly | add `--watch` |
+| Print the marker | [landing-marker.png](img/landing-marker.png): the black square 0.8 m across |
+
+| Step | What the drone does |
+|---|---|
+| 1. Look | climbs, and flies to roughly where the marker should be |
+| 2. Over it | moves above the middle, and turns the marker's way |
+| 3. Down | only while it sees the marker |
+| Lost it? | climbs and looks again; after three climbs it hovers, and a person decides |
+| 4. The last metre | straight down, and stands |
+
+The tilt is taken out: each pixel becomes a place on the ground, from the drone's height and
+its tilt when the picture was taken, with how unsure that is. It is told where it is by the
+simulator; a real drone would have to work that out itself.
+
 | Direction | Topic | Type |
 |---|---|---|
 | you send | `/control/sim/cmd_vel` | `geometry_msgs/TwistStamped`, reliable, depth 1; base_link frame; no message for 0.2 s = stop. Read by `diff_drive` and `drone` vehicles |

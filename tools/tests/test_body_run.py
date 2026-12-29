@@ -3,6 +3,7 @@
 import math
 
 import body_run
+import pytest
 
 
 def test_the_plan_runs_in_order_then_ends():
@@ -46,6 +47,31 @@ def test_a_drone_too_low_or_short_or_still_up_fails():
     assert not body_run.judge_drone(flight(3.0, 12.0, 0.0))[0]
     assert not body_run.judge_drone(flight(3.0, 15.0, 1.0))[0]
     assert not body_run.landed_at_goal(flight(3.0, 15.0, 1.0))
+
+
+def landing(x, y, z=0.0, top=8.0):
+    return [(0.0, 0.0, 0.0, 0.0, 0.0), (9.0, 11.0, 1.0, top, 0.0), (40.0, x, y, z, 0.7)]
+
+
+def test_a_landing_on_the_marker_passes_and_wind_gets_more_room():
+    passed, why = body_run.judge_landing(landing(10.1, 2.0), False)
+    assert passed, why
+    assert not body_run.judge_landing(landing(10.3, 2.0), False)[0]
+    assert body_run.judge_landing(landing(10.3, 2.0), True)[0]
+
+
+def test_a_landing_beside_it_still_up_or_never_flown_fails_and_says_why():
+    assert not body_run.judge_landing(landing(11.0, 1.0), True)[0]
+    passed, why = body_run.judge_landing(landing(10.0, 2.0, 12.0), False, 'no marker')
+    assert not passed and 'no marker' in why
+    assert not body_run.judge_landing(landing(10.0, 2.0, top=0.0), False)[0]
+
+
+def test_the_wind_is_three_numbers():
+    assert body_run.air('4,0,-1') == [4.0, 0.0, -1.0]
+    for wrong in ('4', '4,0,nan', '99,0,0', 'a,b,c'):
+        with pytest.raises(ValueError):
+            body_run.air(wrong)
 
 
 def test_the_mission_names_the_height_and_goal():

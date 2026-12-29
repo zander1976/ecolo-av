@@ -5,6 +5,9 @@ Run a virtual vehicle that is not our car, from its vehicle file (RavenBody).
     pixi run robot                  # the sample rover on the road world: a square, PASS or FAIL
     pixi run drone                  # the sample quad: takes off to 3 m, holds, flies 15 m,
                                     #   lands; PASS or FAIL; its body on the world domain
+    pixi run drone --land           # it finds a printed marker with its own camera and lands
+                                    #   on it; PASS within 0.2 m of the middle (0.4 in wind)
+    pixi run drone --land --wind 4,0,0 --gusts 1     # ... in 4 m/s of wind, gusting
     pixi run drone --watch          # ... with the world sim open (pixi run world): see it fly
     pixi run robot --hold           # either, then keep it running: drive or fly it yourself
                                     #   on /control/sim/cmd_vel (TwistStamped); Ctrl-C ends it
@@ -21,10 +24,16 @@ nodes and TF tree came too (0.8): its IMU on `/rover_1/sensors/imu/data_raw`, it
 `/rover_1/sensors/lidar/points`, and every link of its URDF on `/rover_1/tf` or
 `/rover_1/tf_static`, odom -> its root among them. Ends 0: passed, 1: not, 2: can't run.
 
+With `--land` a `landing_pad` is put on the road at PAD, the drone is told it is somewhere
+near NEAR (1.4 m off), and `drone_eyes` and `drone_land` (aav_drone) do the rest. Its cameras
+are built first: minutes, the first time.
+
 Subscribes  /<ns>/vehicle/sim/truth (nav_msgs/Odometry); a robot's /<ns>/sensors/imu/data_raw
             (sensor_msgs/Imu), /<ns>/sensors/lidar/points (sensor_msgs/PointCloud2),
-            /<ns>/tf and /<ns>/tf_static (tf2_msgs/TFMessage)
+            /<ns>/tf and /<ns>/tf_static (tf2_msgs/TFMessage); with --land,
+            /<ns>/drivers/land/state (diagnostic_msgs/DiagnosticStatus)
 Publishes   /control/sim/cmd_vel (geometry_msgs/TwistStamped, 20 Hz; the robot only)
+Calls       /<ns>/vehicle/sim/spawn_entity (simulation_interfaces/SpawnEntity): the landing pad
 """
 
 import argparse
@@ -39,7 +48,7 @@ import xml.etree.ElementTree as ET
 
 from _source_tree import ROOT
 from aav_description import car_file as car_files
-from aav_sim_models import bodies
+from aav_sim_models import bodies, worlds
 
 ROBOTS = ROOT / 'ros/sim/aav_sim_models/robots'
 ROVER = ROBOTS / 'rover/rover.yaml'
@@ -55,6 +64,13 @@ ROBOT_PLAN = ((4.0, 0.8, 0.0), (math.pi / 2 / 0.8 + 0.4, 0.0, 0.8), (3.0, 0.8, 0
 HEIGHT = 3.0
 GOAL = (15.0, 0.0)
 MISSION = f'takeoff {HEIGHT:g}; hold 3; goto {GOAL[0]:g} {GOAL[1]:g}; hold 2; land'
+
+# The landing: where the pad lies (m, m, rad), and where the drone is told to look for it.
+PAD = (10.0, 2.0, 0.7)
+NEAR = (11.0, 1.0)
+LAND_TIME = 150.0    # s: a climb, the flight there, and up to three climbs to look again
+ON_IT = 0.2          # m from the pad's middle, in still air
+ON_IT_IN_WIND = 0.4
 
 
 def plan_at(plan, t):
@@ -101,6 +117,50 @@ def judge_drone(poses, height=HEIGHT, goal=GOAL):
     return abs(top - height) <= 0.1 * height and off <= 0.5 and z < 0.05, why
 
 
+def judge_landing(poses, windy, said='', pad=PAD):
+    """
+    Return (passed, why) for a landing on the marker: [(t, x, y, z, yaw)] from the truth.
+
+    It must have flown (over 2 m up) and stand on the pad: within ON_IT of its middle, or
+    ON_IT_IN_WIND. `said`: the last thing drone_land said.
+    """
+    if len(poses) < 2:
+        return False, 'no truth heard'
+    top = max(z for _, _, _, z, _ in poses)
+    _, x, y, z, yaw = poses[-1]
+    off = math.hypot(x - pad[0], y - pad[1])
+    turned = abs(math.atan2(math.sin(yaw - pad[2]), math.cos(yaw - pad[2])))
+    why = (f'rose to {top:.1f} m, ended {off:.2f} m from the middle of the marker at '
+           f'{z:.2f} m, {math.degrees(turned):.0f} deg off its way'
+           + (f' (drone_land: {said})' if said else ''))
+    return top > 2.0 and z < 0.05 and off <= (ON_IT_IN_WIND if windy else ON_IT), why
+
+
+def air(text):
+    """Return --wind's three numbers (m/s: map x, y, up), or raise ValueError."""
+    numbers = [float(v) for v in text.split(',')]
+    if len(numbers) != 3 or not all(math.isfinite(v) and abs(v) <= 15 for v in numbers):
+        raise ValueError(f'{text}: three numbers, x,y,up in m/s, 15 at most')
+    return numbers
+
+
+def place_pad(node, space):
+    """Lay the landing pad on the road; return whether the simulator did."""
+    from simulation_interfaces.srv import SpawnEntity
+    import rclpy
+    client = node.create_client(SpawnEntity, f'/{space}/vehicle/sim/spawn_entity')
+    if not client.wait_for_service(timeout_sec=20.0):
+        return False
+    request = SpawnEntity.Request(name='landing_pad', uri='model://landing_pad')
+    request.initial_pose.header.frame_id = 'map'
+    pose = request.initial_pose.pose
+    pose.position.x, pose.position.y = PAD[:2]
+    pose.orientation.z, pose.orientation.w = math.sin(PAD[2] / 2), math.cos(PAD[2] / 2)
+    placed = client.call_async(request)
+    rclpy.spin_until_future_complete(node, placed, timeout_sec=10.0)
+    return placed.done() and placed.result().result.result == 1
+
+
 def urdf_links(car_file):
     """Return (the vehicle's namespace, every link of its URDF) from its vehicle file."""
     car = car_files.load(car_file)
@@ -135,12 +195,13 @@ def landed_at_goal(poses, goal=GOAL):
     return z < 0.02 and math.hypot(x - goal[0], y - goal[1]) < 0.5
 
 
-def run(drone, hold, space, heard=None):
+def run(drone, hold, space, heard=None, landing=None):
     """
     Fly the drone's mission or drive the robot's plan; return [(t, x, y, z, yaw)].
 
     `space`: the vehicle's namespace. `heard` (a robot's): filled with what its sensor nodes
-    and TF tree sent, as `judge_parts` reads it.
+    and TF tree sent, as `judge_parts` reads it. `landing` (a drone's, --land): filled with
+    `said`, the last thing drone_land said.
     """
     import rclpy
     from rclpy.executors import ExternalShutdownException
@@ -187,7 +248,24 @@ def run(drone, hold, space, heard=None):
     end = time.monotonic() + START_TIME
     while not poses and time.monotonic() < end:
         rclpy.spin_once(node, timeout_sec=0.1)
-    if poses and drone:
+    if poses and landing is not None:
+        from diagnostic_msgs.msg import DiagnosticStatus
+
+        def state(msg):
+            if msg.message != landing.get('said'):
+                print(f'  {msg.message}, {poses[-1][3]:.1f} m up')
+            landing.update(said=msg.message,
+                           over=any(v.key == 'over' and v.value == 'true' for v in msg.values))
+
+        node.create_subscription(DiagnosticStatus, f'/{space}/drivers/land/state', state, 10)
+        if place_pad(node, space):
+            end = time.monotonic() + LAND_TIME
+            while time.monotonic() < end and not landing.get('over'):
+                spin_for(0.5)
+            spin_for(1.0)
+        else:
+            landing['said'] = 'the simulator did not place the landing pad'
+    elif poses and drone:
         end = time.monotonic() + FLIGHT_TIME
         while time.monotonic() < end:
             spin_for(0.5)
@@ -243,12 +321,22 @@ def main(argv=None):
     parser.add_argument('--car-file', help='a vehicle file (default: the sample rover or quad)')
     parser.add_argument('--world', default='road')
     parser.add_argument('--mission', default=MISSION, help="a drone's mission")
+    parser.add_argument('--land', action='store_true',
+                        help='a drone: land on a marker its own camera finds')
+    parser.add_argument('--wind', default='0,0,0', help="a drone's air: x,y,up in m/s")
+    parser.add_argument('--gusts', type=float, default=0.0, help='gusts round it, m/s')
     parser.add_argument('--hold', action='store_true', help='keep it running afterwards')
     parser.add_argument('--watch', action='store_true',
                         help='open the world sim first (pixi run world), to see it')
     parser.add_argument('--log', default='/tmp/aav-body-run.log')
     args = parser.parse_args(argv)
     drone = args.kind == 'drone'
+    try:
+        windy = any(air(args.wind)) or args.gusts > 0
+    except ValueError as e:
+        parser.error(f'--wind {e}')
+    if not drone and (args.land or windy):
+        parser.error('--land, --wind and --gusts: a drone only')
     car_file = args.car_file or str(QUAD if drone else ROVER)
     space, links = urdf_links(car_file)
     from aav_io_mux.domains import free_domain
@@ -263,7 +351,17 @@ def main(argv=None):
     command = ['ros2', 'launch', 'aav_sim_models', 'vehicle.launch.py',
                f'car_file:={car_file}', f'world:={args.world}']
     if drone:
-        command += [f'mission:={args.mission}', 'world_peer:=true']
+        command += ['world_peer:=true', f'wind:={args.wind}', f'gusts:={args.gusts}']
+    if args.land:
+        command += ['land:=true', f'near_x:={NEAR[0]}', f'near_y:={NEAR[1]}']
+        print('building its camera, if it changed (minutes, the first time)')
+        if subprocess.run(['cargo', 'build', '--release', '-q', '--features',
+                           worlds.sim_cameras_features(os.environ), '--manifest-path',
+                           str(ROOT / worlds.SIM_CAMERAS)], cwd=ROOT).returncode:
+            print("can't run: its camera did not build")
+            return 2
+    elif drone:
+        command.append(f'mission:={args.mission}')
         print(f'mission: {args.mission}')
     started = []
     try:
@@ -275,7 +373,8 @@ def main(argv=None):
             started.append(subprocess.Popen(command, start_new_session=True, stdout=f,
                                             stderr=subprocess.STDOUT))
         parts = None if drone else {}
-        poses = run(drone, args.hold, space, parts)
+        landing = {} if args.land else None
+        poses = run(drone, args.hold, space, parts, landing)
     finally:
         for process in reversed(started):
             stop(process)
@@ -283,7 +382,10 @@ def main(argv=None):
         print(f"can't run: the simulator sent no truth in {START_TIME:.0f} s (its log: "
               f'{args.log})')
         return 2
-    passed, why = (judge_drone if drone else judge_robot)(poses)
+    if args.land:
+        passed, why = judge_landing(poses, windy, landing.get('said', ''))
+    else:
+        passed, why = (judge_drone if drone else judge_robot)(poses)
     print(f"{'PASS' if passed else 'FAIL'}: {why}")
     if parts is not None:
         found, said = judge_parts(parts, links)

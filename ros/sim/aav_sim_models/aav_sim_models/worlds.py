@@ -381,6 +381,17 @@ def sim_cameras_command(root: str, world: str, models, chase: bool = True,
     return cmd + list(extra) + ['--season', season(time_of_year), '--graphics', graphics(looks)]
 
 
+def rig_cameras_command(root: str, world: str, models, rig: str, space: str) -> list:
+    """
+    Return the command that draws another vehicle's cameras (a drone's downward one).
+
+    rig: its cameras' file, as the car's cameras.yaml, each camera with its own mount.
+    space: its namespace: the pictures, and the simulator's truth they follow, are under it.
+    """
+    return sim_cameras_command(root, world, models, time_of_year='none',
+                               extra=('--rig', rig, '--namespace', space))
+
+
 def has_sensors(path: str) -> bool:
     """Return True if the world says it renders sensors: cameras, the lidar and the radar."""
     root = ElementTree.parse(path).getroot()

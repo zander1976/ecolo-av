@@ -1,0 +1,16 @@
+# The sample quad's eye: one camera under its body, looking straight down, the top of its
+# picture ahead (29 Dec). As aav_sim_cameras' config/cameras.yaml, for the drone:
+# sim_cameras --rig this --namespace drone_1. drone-core's eye.rs `under_the_quad` is the
+# same camera, and its tests check the two agree. Units: m, rad, px.
+cameras:
+  - name: down
+    topic: /sensors/camera/down
+    frame_id: camera_down_link
+    mount_xyz: [0.0, 0.0, 0.05]
+    mount_rpy: [0.0, 1.5707963267948966, 0.0]
+    width: 640
+    height: 480
+    focal_px: 400.0        # 77 degrees across
+    rate_hz: 10.0
+    near: 0.02
+    far: 150.0

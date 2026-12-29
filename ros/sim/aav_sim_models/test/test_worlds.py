@@ -376,3 +376,19 @@ def test_courses_place_the_figures():
     assert "models/person_walking/model.sdf'" in run
     assert 'position.z = 0.0' in run          # the walker's feet on the ground
     assert "'person': ('person', 0.0)" in (tools / 'courses.py').read_text()
+
+
+def test_a_drones_cameras_are_drawn_under_its_own_name():
+    command = worlds.rig_cameras_command('/repo', 'w.sdf', ['m'], 'quad/cameras.yaml', 'drone_1')
+    assert command[command.index('--rig') + 1] == 'quad/cameras.yaml'
+    assert command[command.index('--namespace') + 1] == 'drone_1'
+    assert command[command.index('--pose') + 1] == 'truth'
+    assert '--cameras' not in command       # every camera in its file
+
+
+def test_the_landing_pads_files_are_there():
+    pad = PACKAGE / 'models' / 'landing_pad'
+    uris = [e.text for e in sdf(pad / 'model.sdf').iter() if e.tag in ('uri', 'albedo_map')]
+    assert uris
+    for uri in uris:
+        assert (PACKAGE / 'models' / uri.removeprefix('model://')).is_file()

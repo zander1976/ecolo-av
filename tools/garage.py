@@ -13,6 +13,7 @@ computer only, and:
 | changes | a car's world and sensors: it stops the car and starts it again with them |
 | stops | a car, by its own launch, never by name |
 | shares | this computer's controller, camera or lidar, for virtual cars to pick (step 6) |
+| flies | the virtual drone: its mission, or a landing on a marker (29 Dec) |
 | finds | the cameras and lidars other computers share |
 
 It is not part of any car: closing it stops none, and a car that it restarts keeps its
@@ -65,6 +66,20 @@ HOW = {'off': None, 'here': ['--local'], 'network': []}
 # The dropdowns that may take a sensor another computer shares, as `from/<computer>`.
 SHARED = {'cameras': 'camera', 'lidar': 'lidar'}
 WORLD_DOMAIN = '101'
+
+# The drone's dropdowns: what each choice adds to `tools/body_run.py drone`. The first is
+# the default. It is virtual only: it runs on a domain of its own, and never moves a car.
+DRONE = {
+    'driver': ('Driver', (
+        ('mission', 'its mission: up, 15 m ahead, down', []),
+        ('land', 'land on the marker', ['--land']))),
+    'air': ('The air', (
+        ('still', 'still', []),
+        ('wind', 'a wind of 4 m/s, with gusts', ['--wind', '4,0,0', '--gusts', '1']))),
+    'watch': ('Watch it', (
+        ('window', 'in the world window', ['--watch']),
+        ('no', 'no window', []))),
+}
 
 
 def chosen(args):
@@ -188,6 +203,67 @@ class Shared:
                 if ended else ''}
 
 
+def drone_command(picks):
+    """Return the program that flies the drone as `picks` says; the defaults if not given."""
+    for key in picks:
+        if key not in DRONE:
+            raise ValueError(f'{key}: no such dropdown')
+    out = [str(ROOT / 'tools/ros.sh'), '--local', 'python3', str(ROOT / 'tools/body_run.py'),
+           'drone']
+    for key, (_, options) in DRONE.items():
+        adds = {value: words for value, _, words in options}
+        value = picks.get(key, options[0][0])
+        if value not in adds:
+            raise ValueError(f'{key}: {value} is not one of its choices')
+        out += adds[value]
+    return out
+
+
+class Drone:
+    """The one virtual drone: a flight at a time, and what it said last."""
+
+    def __init__(self, log, command=drone_command):
+        self.log, self.command = log, command
+        self.process, self.picks = None, {}
+        self.stopped = False
+        self.lock = threading.Lock()
+        atexit.register(self.stop)
+
+    def flying(self):
+        return self.process is not None and self.process.poll() is None
+
+    def fly(self, picks):
+        """Start a flight."""
+        command = self.command(picks)
+        with self.lock:
+            if self.flying():
+                raise ValueError('it is flying: stop it first')
+            with self.log.open('w') as out:
+                self.process = subprocess.Popen(
+                    command, cwd=ROOT, start_new_session=True, stdin=subprocess.DEVNULL,
+                    stdout=out, stderr=subprocess.STDOUT,
+                    env={**os.environ, 'PYTHONUNBUFFERED': '1'})
+            self.picks, self.stopped = dict(picks), False
+
+    def stop(self):
+        """Ask the flight to end, as Ctrl-C: it stops its own simulator, within a minute."""
+        with self.lock:
+            if self.flying() and not self.stopped:
+                self.stopped = True
+                os.killpg(self.process.pid, signal.SIGINT)
+
+    def state(self):
+        """Return what it does now, and its last words: PASS or FAIL, and why."""
+        lines = []
+        if self.process is not None:
+            lines = [line.strip() for line in self.log.read_text(errors='replace').splitlines()
+                     if line.strip()]
+        flying = self.flying()
+        said = '' if not lines or (self.stopped and not flying) else lines[-1][:300]
+        return {'state': ('stopping' if self.stopped else 'flying') if flying else 'down',
+                'said': said, 'picks': self.picks}
+
+
 def allowed(headers, port):
     """
     Return why a request that changes something is refused, or '' when it is our own page's.
@@ -212,6 +288,7 @@ class Garage:
     def __init__(self, folder):
         self.folder = folder
         self.shared = {what: Shared(what) for what in ('pad', 'camera', 'lidar', 'look')}
+        self.drone = Drone(folder / 'drone.log')
         self.busy = {}      # number: 'stopping', 'starting'
         self.said = {}      # number: why a car did not start
         self.lock = threading.Lock()
@@ -365,7 +442,10 @@ def handler(garage, port):
                 self.send(200, json.dumps({
                     'most': vcar.vc.MOST, 'cars': garage.cars(), 'name': computer_name(),
                     'shared': {what: one.state() for what, one in garage.shared.items()},
-                    'choices': garage.choices()}))
+                    'choices': garage.choices(), 'drone': {**garage.drone.state(), 'choices': [
+                        {'key': key, 'label': label,
+                         'options': [[value, words] for value, words, _ in options]}
+                        for key, (label, options) in DRONE.items()]}}))
             else:
                 self.send(404, '{}')
 
@@ -383,6 +463,10 @@ def handler(garage, port):
                     garage.add()
                 elif self.path == '/api/stop':
                     garage.stop(int(asked['car']))
+                elif self.path == '/api/drone/fly':
+                    garage.drone.fly(dict(asked['picks']))
+                elif self.path == '/api/drone/stop':
+                    garage.drone.stop()
                 elif self.path == '/api/share':
                     garage.share(str(asked['what']), str(asked['how']))
                 elif self.path == '/api/change':
@@ -431,7 +515,7 @@ def main():
     while True:
         time.sleep(5.0)
         cars = [c for c in garage.cars() if c['state'] != 'stopped']
-        if cars or any(one.state()['how'] != 'off' for one in garage.shared.values()):
+        if cars or garage.drone.flying() or any(one.state()['how'] != 'off' for one in garage.shared.values()):
             server.seen = max(server.seen, time.monotonic() - QUIT_AFTER / 2)
         elif time.monotonic() - server.seen > QUIT_AFTER:
             return 0

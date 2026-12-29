@@ -173,8 +173,8 @@ Ben, 28 Dec. None is needed for A to B; each library comes in with the feature t
 
 | # | What | Library | Status |
 |---|---|---|---|
-| 1 | The drone's eyes: a camera under it, people named, the tilt taken out | - | ⬜ |
-| 2 | Land on a marker; then real rotational inertia, then wind | an AprilTag reader | ⬜ |
+| 1 | The drone's eyes: a camera under it, people named, the tilt taken out. **Built 29 Dec, not flown live**; left: does the detector name people from above? | - | 🟡 |
+| 2 | Land on a marker; then real rotational inertia, then wind. **Built 29 Dec, passes in tests, not flown live**: `pixi run drone --land`, then `--wind 4,0,0 --gusts 1` | ours | 🟡 |
 | 3 | Hints between vehicles: the hidden person, the blind hill, the red light | - | ⬜ |
 | 4 | Two vehicles' recordings on one timeline | `rerun` | ⬜ |
 | 5 | A recorded moment played again in the rebuilt street | - | ⬜ |

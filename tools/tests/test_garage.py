@@ -264,3 +264,43 @@ def test_the_page_over_http(cars):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_drones_dropdowns_make_its_program():
+    said = g.drone_command({})
+    assert said[1:3] == ['--local', 'python3'] and said[4:] == ['drone', '--watch']
+    assert g.drone_command({'driver': 'land', 'air': 'wind', 'watch': 'no'})[4:] == [
+        'drone', '--land', '--wind', '4,0,0', '--gusts', '1']
+    for wrong in ({'driver': 'car'}, {'colour': 'red'}):
+        with pytest.raises(ValueError):
+            g.drone_command(wrong)
+
+
+def test_the_drone_flies_once_says_how_it_went_and_stops(tmp_path):
+    program = ('import time\nprint("PASS: down" if {!r} else "up", flush=True)\n'
+               'time.sleep(0 if {!r} else 60)')
+
+    def pretend(picks):
+        short = 'short' in picks
+        return [sys.executable, '-c', program.format(short, short)]
+
+    def until(state, said=''):
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            now = drone.state()
+            if now['state'] == state and said in now['said']:
+                return True
+            time.sleep(0.05)
+        return False
+
+    drone = g.Drone(tmp_path / 'drone.log', pretend)
+    assert drone.state()['state'] == 'down'
+    drone.fly({'short': 'yes'})
+    assert until('down', 'PASS: down')
+    drone.fly({})
+    assert until('flying', 'up')
+    with pytest.raises(ValueError):
+        drone.fly({})
+    drone.stop()
+    assert until('down')
+    assert drone.state()['said'] == ''

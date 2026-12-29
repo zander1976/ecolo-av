@@ -37,6 +37,9 @@ SIM_READERS = {'sim_adapter', 'sim_gps', 'spine_sim', 'chase_jpeg', 'debug_hud',
                # from the twin's own truth, which stands_twin makes; it is the twin's
                # sensor, as sim_gps is Ravensim's.
                'lidar_merge',
+               # the virtual drone's own programs (aav_drone): the truth stands in for the
+               # drone's estimate of itself; they fly the drone alone, never a car.
+               'drone_eyes', 'drone_land',
                # the test courses' judge (tools/course_run.py): it scores Ravensim's
                # contacts (a person hit, a cone pushed); it drives nothing.
                'course_run'}

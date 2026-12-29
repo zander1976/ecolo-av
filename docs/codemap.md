@@ -111,6 +111,7 @@ current): after adding, moving or removing a package, run
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
 | [aav_bench](../ros/sim/aav_bench/README.md) | Python | Bench mode's pretend sensors | `aav_bench/(4 modules)` | - | `test/` | `config/` |
+| [aav_drone](../ros/sim/aav_drone/README.md) | Rust | The virtual drone's eyes and its landing (Rust, rclrs) | `crates/drone-core` | `crates/drone-node` | - | - |
 | [aav_ghost](../ros/sim/aav_ghost/README.md) | Rust | Ghost obstacles | `crates/ghost-core` | `crates/ghost-node` | `test/` | `config/` |
 | [aav_peer](../ros/sim/aav_peer/README.md) | Rust | The peer-to-peer world (docs/designs/2026-12-14_p2p-world.md | `crates/peer-core` | `crates/peer-node` | `test/` | `launch/` |
 | [aav_sim_cameras](../ros/sim/aav_sim_cameras/README.md) | Rust | The simulator's cameras | `crates/camera-core`, `crates/sky-look`, `crates/world-look` | - | `tests/` | `config/` |

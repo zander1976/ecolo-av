@@ -1,0 +1,32 @@
+[package]
+name = "drone-node"
+description = "The virtual drone's ROS 2 nodes: drone_eyes (the marker and the people it sees), drone_land (lands on the marker)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "drone_eyes"
+path = "src/bin/drone_eyes.rs"
+
+[[bin]]
+name = "drone_land"
+path = "src/bin/drone_land.rs"
+
+[dependencies]
+anyhow = "1"
+# SIGINT, plus SIGTERM and SIGHUP: rclrs 0.8 has no signal handling of its own yet.
+ctrlc = { version = "3", features = ["termination"] }
+drone-core = { path = "../drone-core" }
+rclrs = "0.8"
+# The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
+ros-env = "0.3"
+sim-core = { path = "../../../aav_simulator/crates/sim-core" }
+# The node watching itself: watch:=, trace:= (off by default).
+# world-core: which domain is the real car's: these nodes refuse it.
+watch-rclrs = { path = "../../../../bringup/aav_watch/crates/watch-rclrs" }
+world-core = { path = "../../../../view/aav_world/crates/world-core" }
+
+[lints]
+workspace = true
