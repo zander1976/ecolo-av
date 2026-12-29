@@ -120,7 +120,7 @@ Switches:
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
                           whose stops (the map's stop lines) it stops at too
   lane_costs:=, lane_source:=, costmap_chunks:=, local_chunks:=true, lane_route:=,
-  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk,
+  lane_pass:=, lane_corners:=,
   lane_graph:=, lanemap:=
                           our costmap's lanes and chunks, our planner's lane-centre route
                           (TODO 148, 175; docs/own-costmap.md, docs/own-planner.md)
@@ -204,14 +204,6 @@ def things_chunks(given):
 
 def flag(context, name):
     return LaunchConfiguration(name).perform(context).lower() == 'true'
-
-
-def check_lane_pass_shape(value):
-    """Return lane_pass_shape:= checked: 'cosine' (empty too) or 'jerk' (TODO 214)."""
-    value = value.strip().lower() or 'cosine'
-    if value not in ('cosine', 'jerk'):
-        raise ValueError(f'lane_pass_shape:={value}: cosine or jerk')
-    return value
 
 
 def check_lane_corners(value):
@@ -748,11 +740,6 @@ def nodes(context):
             context).strip().lower() != 'false'
         settings['lanes']['corners'] = check_lane_corners(
             LaunchConfiguration('lane_corners').perform(context))
-        # TODO 214: the pass a jerk-limited QP at the car's top speed (a challenger).
-        if check_lane_pass_shape(LaunchConfiguration('lane_pass_shape').perform(
-                context)) == 'jerk':
-            settings['lanes']['pass_shape'] = 'jerk'
-            settings['lanes']['pass_speed'] = max_speed or 1.0
         # The smooth join (Ben, 1 Dec; the only one since 3 Dec): the car eased onto the
         # lane over about 3 s at the top speed.
         settings['lanes']['join_speed'] = max_speed or 1.0
@@ -1058,11 +1045,6 @@ def generate_launch_description():
                               description='with lane_route: true, a parked obstacle on the '
                                           'lane is passed by moving only its stretch left; '
                                           "false: the whole path is the lattice's"),
-        DeclareLaunchArgument('lane_pass_shape', default_value='',
-                              description='with lane_route: a pass round a parked obstacle '
-                                          'as a half cosine (empty, cosine: the default) or '
-                                          'jerk, a QP holding the lateral jerk (TODO 214, a '
-                                          'challenger)'),
         DeclareLaunchArgument('lane_corners', default_value='arc',
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '

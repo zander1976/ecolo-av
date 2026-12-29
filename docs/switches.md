@@ -54,10 +54,6 @@ Ours is the default everywhere since Nav2 went (17 Nov); the simulator ran it fr
 Nav2's planners (`lattice`, `hybrid`, `smac2d`, `navfn`, `theta_star`) went with it; their
 scores stay in [Controllers, Planners](controllers.md). The real car takes only `own`. More: [Controllers, Planners](controllers.md), [the runs](history/trials-log.md#planners-30-oct-reversing-on-hybrid-lattice-and-lattice32).
 
-`path:=lane_jerk` (or `lane_pass_shape:=jerk` with `lane_route`; TODO 214, a challenger,
-scored in stage 2): a parked obstacle on the lane is passed by a QP that holds the
-**lateral jerk** at the car's top speed (Apollo's piecewise-jerk path), not the half cosine.
-
 ## Who steers along the path
 
 | Switch | In plain words | Gazebo, 29 Oct |
@@ -187,7 +183,6 @@ Each is off by default, and a drop-in: the same topics as the champion.
 
 | Switch (league option) | In plain words | TODO |
 |---|---|---|
-| `lane_pass_shape:=jerk` (`path:=lane_jerk`) | a parked obstacle passed within a lateral-jerk limit (a QP) | 214 |
 
 ## The defaults: what runs if you say nothing
 

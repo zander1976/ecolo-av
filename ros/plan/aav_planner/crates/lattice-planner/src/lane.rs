@@ -43,7 +43,6 @@ use std::path::{Path, PathBuf};
 use costmap::{Grid, Road};
 use lanelet_map::{Checks, LaneLayer, LaneletMap, LayerError, Place, Route as LaneRoute};
 
-use crate::jerk_pass::{self, JerkAt, JerkSettings};
 use crate::join::{Join, SmoothJoin};
 use crate::pass::{self, PassSettings};
 use crate::steps::{self, EDGE_MARGIN};
@@ -107,9 +106,6 @@ pub struct LaneSettings {
     /// Something parked on the line: pass it ([`crate::pass`]); None: the lattice, all of
     /// it, as before 16 Nov.
     pub pass: Option<PassSettings>,
-    /// The pass's shape: None, the half cosine ([`crate::pass`]); Some, the jerk-limited
-    /// QP ([`crate::jerk_pass`], TODO 214, a challenger) at this speed (m/s).
-    pub pass_jerk: Option<(JerkSettings, f64)>,
     /// How the car and the goal join the line: the smooth join ([`crate::join`]; 1 Dec,
     /// the only join since 3 Dec: the lattice's join, the default from 16 Nov, went), the
     /// lattice only where it can't (too far off or turned, or in the way of something).
@@ -141,7 +137,6 @@ impl Default for LaneSettings {
             // loops to goals 44-103 m away, inside (2, 40); the sim drove them.
             detour_lanelets: (1.5, 20.0),
             pass: Some(PassSettings::default()),
-            pass_jerk: None,
             smooth_join: SmoothJoin::default(),
             hold: false,
         }
@@ -1191,17 +1186,7 @@ impl LaneRouter {
             };
             let half = planner.half_width();
             let room = |p: &Pose| self.room_left(p, half) + settings.shoulder;
-            let passed = match &self.settings.pass_jerk {
-                Some((jerk, speed)) => {
-                    let at = JerkAt {
-                        settings: jerk,
-                        speed: *speed,
-                    };
-                    jerk_pass::plan(&line, &along, radius, settings, at, &fits, &room)
-                }
-                None => pass::plan(&line, &along, radius, settings, &fits, &room),
-            };
-            match passed {
+            match pass::plan(&line, &along, radius, settings, &fits, &room) {
                 Ok(None) => {}
                 Ok(Some(p)) => {
                     passing = p.shift();

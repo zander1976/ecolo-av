@@ -73,7 +73,7 @@ Three different things smooth the drive. Their plain names:
 | Level | Default | Challengers | Where it stands |
 |---|---|---|---|
 | Route | `lanes.yaml` | street routes (`router:=campus`) | [Routes](routes.md) |
-| Path | `lane` with a lane map, else the lattice | `hybrid` (calmest), `lane_jerk` | [The league](league.md) |
+| Path | `lane` with a lane map, else the lattice | `hybrid` (calmest) | [The league](league.md) |
 | Speed ahead | the trajectory | `trajectory:=false reference:=path` | the fallback |
 | Behaviour | on | off | untested on the car |
 | Kerbs in the costmap | on | off | untested on the car |

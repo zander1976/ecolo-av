@@ -176,12 +176,6 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map(tmp_path):
     assert lane_route(world='road', stack='best') == ''
     assert lane_route(world='road', path='hybrid') == ''
 
-    # TODO 214: path:=lane_jerk passes with the jerk-limited QP; the others the cosine.
-    def pass_shape(**args):
-        return included(started(SIM, **args))['navigation.launch.py']['lane_pass_shape']
-    assert pass_shape(world='road', path='lane_jerk') == 'jerk'
-    assert pass_shape(world='road') == ''
-
     # 3 Dec: the smooth join is the only one; no lane_join:= (Ben, 2 Dec).
     assert 'lane_join' not in included(started(SIM, world='road'))['navigation.launch.py']
 

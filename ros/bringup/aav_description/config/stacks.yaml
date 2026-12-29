@@ -71,11 +71,6 @@ levels:
       # (the tiles' lanemap/) since 22 Dec: gate 2 passed 20 Dec (docs/trials.md), the lane
       # layer plan's step 9; a world without one reads lanes.yaml.
       lane: {planner: own, plan_smoothing: strong, lane_route: 'true', lane_graph: lanemap}
-      # The lane-centre planner, a parked obstacle passed by a QP along the lane that holds
-      # the lateral jerk (0.5 m/s³) at the car's top speed: Apollo's piecewise-jerk path
-      # (TODO 214). A challenger (19 Nov), scored in stage 2.
-      lane_jerk: {planner: own, plan_smoothing: strong, lane_route: 'true', lane_graph: lanemap,
-                  lane_pass_shape: jerk}
       # The lane-centre planner on lanes.yaml's roads: the default until 22 Dec, when the
       # lane layer took its place (`lane`, gate 2 passed). Kept to compare until the lane
       # layer plan's step 11 removes lanes.yaml.

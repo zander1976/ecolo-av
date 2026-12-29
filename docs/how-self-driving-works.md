@@ -588,7 +588,7 @@ within the steering's limits.
 
 Ways: move each point toward its neighbours and away from obstacles (ours, after Nav2's);
 **clothoids**, curvature that ramps, not jumps (our smooth lattice moves; T. Fraichard,
-A. Scheuer, 2004); an optimisation along the lane (Apollo's piecewise-jerk: our `lane_jerk`).
+A. Scheuer, 2004); an optimisation along the lane (Apollo's piecewise-jerk; ours was tried and [removed](history/lessons-learned.md)).
 
 ### 6.3 Motion planning and control: the next few seconds
 
