@@ -66,21 +66,25 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 > **We want to know:** Does the map know the rules of the road?
 
-![The campus map with its roads](img/map-campus-2d.png)
+![A road drawn on a map. On a simulated drive](img/map-editor-browser.png)
 
-*Picture: The campus map with its roads*
+*Picture: A road drawn on a map. On a simulated drive*
 
 **Time, people, things:** 2 h a stretch, two people
 
-1. `pixi run map-edit`: lanes, stop lines, signs, crossings
-2. **Somebody else** checks it, standing in the street with it
+1. `pixi run virtualcar`. In the Garage: **Edit a map**, pick the stretch
+2. **Lane**: click along it, the way cars drive. A two-way street: tick *Both ways*, draw its middle
+3. **Stop line**: click on the lane where cars must stop. Then the signs and the crossings
+4. Your name, **Save as a new map**
+5. **Somebody else** checks it, standing in the street with it, and puts their name on it
 
 | | |
 |---|---|
 | **It counts when** | a second person has checked it |
 | **It proves** | The car knows where it must stop, even when the paint is under snow |
-| **It does not prove** | Changes: a new sign needs a new check |
-| **More** | [Labelling](labelling.md), then the map editor |
+| **It does not prove** | Changes: a new sign needs a new check. And the car reads lanes and stop lines only: a **sign** or a **crossing** drawn here does nothing yet |
+| **Nobody has yet** | Nobody has driven on a map drawn in the browser yet, and its lanes don't go into the campus map yet. |
+| **More** | [Labelling](labelling.md), then [Edit a map](map-editor.md#in-the-browser) in the Garage |
 | **Name** | ________ |
 
 ### R4 · The camera's lanes against the map's {#r4}

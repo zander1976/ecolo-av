@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -236,6 +237,34 @@ def test_a_car_that_will_not_start_says_why(cars):
     cars.change(1, {'imu': 'off'})
     until(lambda: states(cars) == {1: 'stopped'})
     assert 'pretend trouble' in cars.cars()[0]['why']
+
+
+def test_the_map_editor_starts_once_and_says_why_not(tmp_path):
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    starts = tmp_path / 'starts'
+    serve = [sys.executable, '-c', 'import http.server, sys; open(sys.argv[2], "a").write("x"); '
+             'http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), None).serve_forever()',
+             str(port), str(starts)]
+    editor = g.MapEditor(tmp_path / 'log', lambda: serve, port)
+    assert editor.state() == {'state': 'off', 'why': '', 'port': port}
+    try:
+        editor.start()
+        editor.start()
+        end = time.monotonic() + 20.0
+        while editor.state()['state'] == 'starting' and time.monotonic() < end:
+            time.sleep(0.05)
+        editor.start()
+        assert editor.state()['state'] == 'on' and starts.read_text() == 'x'
+    finally:
+        editor.process.kill()
+        editor.process.wait()
+    broken = g.MapEditor(tmp_path / 'log', lambda: [sys.executable, '-c', 'exit("no cargo")'],
+                         port)
+    broken.start()
+    broken.process.wait()
+    assert broken.state() == {'state': 'off', 'why': 'no cargo', 'port': port}
 
 
 def test_the_page_over_http(cars):

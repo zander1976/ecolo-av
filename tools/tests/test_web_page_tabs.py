@@ -532,3 +532,17 @@ def test_a_held_button_beats_with_its_own_number_and_lets_go_when_refused(browse
     assert again[0]['n'] == '1' and again[0]['hold'] != first[0]['hold']
     assert not errors
     page.close()
+
+
+def test_the_map_editor_is_the_garages_on_this_computer_only(browser):
+    # The car has no maps to edit: its page, opened from a laptop, says where; no dead link.
+    page, errors = open_page(browser)
+    page.evaluate('plStep = "process"; copyShown = true; copyNow(null, false)')
+    assert page.evaluate('!document.getElementById("pl-edit").hidden')
+    assert page.evaluate('document.getElementById("pl-edit-go").hidden')
+    assert 'pixi run virtualcar' in page.evaluate(
+        'document.getElementById("pl-edit-say").textContent')
+    page.evaluate('plStep = "map"; copyNow(null, false)')
+    assert page.evaluate('document.getElementById("pl-edit").hidden')
+    assert not errors
+    page.close()

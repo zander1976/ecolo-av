@@ -151,8 +151,9 @@ def render():
             '| `docs/` | the guide; `interfaces.yaml` is the topic contract |',
             '| `maps/`, `models/` | maps and trained models (most made, not kept in git) |',
             '| `ros/bringup/aav_description/map-chunks/`, `map-tiles/`, `lanelet-map/`, '
-            '`map-edit/` | the map crates (Rust, no ROS): 64 m chunks; every layer of a tile '
-            "and its reader (`docs/map-tiles.md`); Lanelet2; the map editor's logic |",
+            '`map-edit/`, `map-edit-web/` | the map crates (Rust, no ROS): 64 m chunks; every '
+            "layer of a tile and its reader (`docs/map-tiles.md`); Lanelet2; the map editor's "
+            'logic, and its page |',
             '']
     return '\n'.join(out)
 

@@ -173,6 +173,8 @@ if command -v cargo >/dev/null; then
   (cd ros/bringup/aav_description/map-chunks && cargo test -q --locked)
   section "ros/bringup/aav_description/map-edit: the map editor's edits, saves and layers (TODO 251)"
   (cd ros/bringup/aav_description/map-edit && cargo test -q --locked)
+  section "ros/bringup/aav_description/map-edit-web: the map editor's page, its routes and refusals"
+  (cd ros/bringup/aav_description/map-edit-web && cargo test -q --locked)
   section "ros/bringup/aav_description/lanelet-map: Lanelet2 maps in Rust (TODO 175)"
   (cd ros/bringup/aav_description/lanelet-map && cargo test -q --locked)
   section "ros/bringup/aav_description/map-tiles: RavenTiles with every layer (1 Dec)"
@@ -289,6 +291,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/bringup/aav_description/cloud-view
   rust_style ros/bringup/aav_description/map-chunks
   rust_style ros/bringup/aav_description/map-edit
+  rust_style ros/bringup/aav_description/map-edit-web
   rust_style ros/bringup/aav_description/lanelet-map
   rust_style ros/bringup/aav_description/map-tiles --features sdf,bag
   rust_style ros/safety/aav_stop_zone -p stop-zone

@@ -50,15 +50,17 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 **Time, people, things:** 2 h, on a laptop
 
 1. `pixi run map-area lot bags/<1> bags/<2> bags/<3>`
-2. `pixi run map-edit`: box the parked cars that are left, delete them. Label the poles and kerbs
-3. A second person looks at it before anybody drives on it
+2. `pixi run virtualcar`. In the Garage: **Edit a map**, then pick `maps/lot`
+3. **Box**: drag it over a parked car that is left. **Delete what is in the box**. Label the poles
+4. Your name, **Save as a new map**
+5. A second person opens the new map, looks at all of it, and puts **their** name on it
 
 | | |
 |---|---|
 | **It counts when** | no parked cars left in the map |
 | **It proves** | The car won't stop for a car that left on Tuesday |
 | **It does not prove** | That it is in the right place on the earth: P3 |
-| **More** | `pixi run map-area lot bags/<1> bags/<2> bags/<3>`, then `pixi run map-edit` |
+| **More** | `pixi run map-area lot bags/<1> bags/<2> bags/<3>`, then the Garage: [Edit a map](map-editor.md#in-the-browser) |
 | **Name** | ________ |
 
 ### P3 · **Where am I?** GPS against the lidar {#p3}

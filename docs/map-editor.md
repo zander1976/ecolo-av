@@ -5,7 +5,54 @@ won't be there next time (parked cars), labels what is, then **approves** it. Ph
 the [testing plan](testing-plan.md) (TODO 251). The maps come from
 [Maps from drives](maps-from-drives.md).
 
+| You want to | Use |
+|---|---|
+| take out parked cars, draw lanes and stop lines, check a friend's map | **[the browser](#in-the-browser)**: the Garage, *Edit a map* |
+| line a map up on the street map, or edit the campus's tiles | [the window](#open-it): `pixi run map-edit` |
+
+## In the browser
+
+`pixi run virtualcar` opens the Garage. Under **Maps**, press **Edit a map**. (On a car's page:
+Places, ⑤ Process, *Edit a map* goes to the same place.) It runs on the laptop that has the maps.
+
+![The map editor in the browser: a road drawn beside a row of parked cars, which a yellow box is about to delete](img/map-editor-browser.png)
+
+*A simulated drive. Red line: the way we drove. Yellow: the box.*
+
+| Step | Do |
+|---|---|
+| 1. Pick a map | every map from `pixi run map-drive` (`bags/<drive>/map`) and `map-area` (`maps/<area>`) |
+| 2. **Box** | drag it over a parked car, **Delete what is in the box**. "Only up to 2 m high" keeps the tree above it |
+| **Lane** | click along it, the way cars drive; double-click ends it. *Both ways*: draw the middle. Start near another lane's end and they join |
+| **Stop line** | click on a lane. Near the lane's end it goes on the end |
+| **Sign**, **Crossing** | click where the post stands; drag a box over the crossing |
+| **Move or delete** | click a thing, then drag it, or a lane's white dots, or press Delete |
+| 3. Undo, Redo | Cmd/Ctrl+Z, with Shift for redo. As far back as the start |
+| 4. **Save as a new map** | your name, then a **new** folder, `<map>-edit-1`. The old map never changes |
+| 5. **A friend checks** | they open the new map, look at all of it, write **their** name. The same person can't check their own |
+
+| What you draw | Goes in | Who reads it |
+|---|---|---|
+| lanes, stop lines | `chunks/lanemap/`, `chunks/stops/` | the format the planner reads. **Nobody has driven on a map drawn here yet** |
+| signs, crossings | `marks.yaml` | **nothing yet**. To make the car stop, draw a stop line |
+| labels | `labels.yaml` | as the window's |
+
+A road that breaks the lane rules (edges that cross, a gap between joined lanes) is refused, and
+the page says why.
+
+| Not in the browser yet | Where it is |
+|---|---|
+| lining a map up, the street map underneath | the window. A map lined up there opens here |
+| the campus's tiles (`maps/campus/chunks`), and approving a join | the window |
+| turning a box; lanes side by side the same way; a warning for a bend too tight for the car | nowhere: to build |
+| putting the lanes drawn here into the campus's map | nowhere: `tile-join` takes the points and labels only |
+
+**Safe by design:** it listens on this computer only; only its own page can change a map; a
+page names a map from the list, never a path; every save is a new folder.
+
 ## Open it
+
+The window:
 
 ```sh
 pixi run map-edit maps/campus/chunks         # the campus's tiles (pixi run campus first)
@@ -220,6 +267,7 @@ Room is left for the camera's labels, and the editor reads their fields already:
 
 | Where | What |
 |---|---|
-| `ros/bringup/aav_description/map-edit/` | the logic, no ROS, no window: load, the edits, undo, save, the layers' pictures; `map-edit-batch` |
+| `ros/bringup/aav_description/map-edit/` | the logic, no ROS, no window: load, the edits, undo, redo, save, the layers' pictures; `roads.rs`: lanes, stop lines, signs, crossings; `map-edit-batch` |
+| `ros/bringup/aav_description/map-edit-web/` | the browser's page and its small server, on the same `Editor`; `tools/garage.py` starts it |
 | `ros/view/aav_dev_window/src/map_edit/` | the window (Bevy and egui, the developer window's setup), the binary `map_edit` |
 | `map-edit/src/tiles.rs`, `map-tiles/` | the tiles: labels saved as objects, a tiles folder opened as a map, the lanes, stops and objects drawn ([Map tiles](map-tiles.md)); `JoinView`: a join's change and Approve (`map_tiles::link::approve`) |

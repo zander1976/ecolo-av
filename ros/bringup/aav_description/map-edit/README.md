@@ -24,6 +24,8 @@ crate with no ROS and no window. The window is `map_edit` in
 | `Edit::Align { to }` | the whole map moved by hand (x, y, yaw): one logged edit |
 | `Edit::Delete { region, band, cells }` | a box (turned or not) and a height band: NDT's points go; the 2D cells become unknown, free or stay |
 | `Edit::Label`, `Relabel`, `Unlabel` | a box with a class: tree, building, parked car, pole, other |
+| `Edit::Road { change: RoadEdit }`, `Editor::roads()` | a lane (one way or both), stop line, sign or crossing drawn, moved, deleted on a drive's map; the lane layer's validator refuses a broken one. Saved in `chunks/lanemap`, `chunks/stops`, `marks.yaml`; once the road is changed, an old `lanes.osm` is not copied on |
+| `Editor::redo()`, `set_edited_by(name)`, `check_by(folder, name, now)` | the edit taken back, again; who edited; a second person's `approval.yaml`, never the editor's own |
 | `Editor::save(out)`, `next_free(source)` | approve: a new folder (`<map>-edit-<n>`), never over one that exists or the source |
 | `tiles::write_tile_layers`, `object_of`, `lane_map_in` | a save's chunks get every layer ([map tiles](../../../../docs/map-tiles.md)): the labels as `objects`; with a `lanes.osm` in the folder (or its only `.osm`), copied beside them and imported into the lane layer (`lanemap/`, `LaneLayer::import`; Lanelet2's `lanes/` until 18 Dec) |
 | `HeightImage`, `grid_rgba`, `chunk_outlines` | the layers as pictures and outlines |
@@ -41,7 +43,7 @@ cargo run --release --bin map-edit-batch -- bags/<drive>/map \
 
 - The source folder is only read (a lane save's tiles folder too: the new one is `chunks-<n+1>/`).
   A save writes `<out>.partial/`, then renames it.
-- Boxes in edits are in the source map's frame, before the alignment.
+- Boxes in edits are in the source map's frame, before the alignment. The road is in the map frame: an alignment leaves it.
 - An aligned save moves the points, the 2D map, the path and the labels together, and says
   so: `placed: aligned_by_hand`, `slam_to_map` followed by the move, `edited:` in both YAMLs.
 - An aligned 2D map gets new cells on whole metres (NDT's chunks need 1 m cube edges).
