@@ -119,7 +119,7 @@ impl Talker {
 /// (Ben, 28 Dec: "the object detector and other stuff seem to be noise".)
 #[must_use]
 pub fn is_routine(line: &str) -> bool {
-    ["in 10 s", "real-time factor", "background: "]
+    ["in 10 s", "real-time factor", "background: ", "chunks "]
         .iter()
         .any(|words| line.contains(words))
 }
@@ -259,6 +259,7 @@ mod tests {
             "[object_detector] 100 frames in 10 s, 11.5 ms each",
             "[things] background: 0 cubes on the saved map so far, not things",
             "[simulator] real-time factor 0.94 over the last 30 s",
+            "[costmap] local costmap: 3x3 chunks from (9, 11); read 3, dropped 3, redo 0; 0.2 ms",
         ] {
             assert!(!hearing.shows(Level::Info, line), "{line}");
             assert!(hearing.shows(Level::Warn, line), "{line}");

@@ -38,6 +38,13 @@
 main{max-width:none;min-width:0}
 .jobs td:first-child{white-space:nowrap}.jobs small{color:var(--muted)}
 .card{box-sizing:border-box}.card>p.note{max-width:1100px}
+.eyes{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:10px;align-items:start}
+.eyes .card{margin:0}.eyes canvas{display:block;width:100%;height:auto;background:#0b0d10;border-radius:4px}
+#ey-cam{aspect-ratio:16/9}#ey-top{aspect-ratio:16/9}
+.switches{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:6px 0}
+.switches label{display:flex;gap:6px;align-items:center;font-size:16px}.switches input{width:20px;height:20px}
+#ey-lines{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
+#ey-lines .Warn{color:var(--wait);font-weight:700}#ey-lines .Error{color:var(--stop);font-weight:700}
 section{display:none}section.on{display:block}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .v-OK,.v-LIVE,.v-RUNNING{color:var(--ok);font-weight:700}
@@ -162,15 +169,32 @@ details.why code{white-space:pre-wrap}
   <button data-top="places" class="on">Places</button>
   <div class="sub" data-under="places"><button data-place="lab" class="on">Lab</button><button data-place="hall">Hall</button><button data-place="lot">Test track</button><button data-place="campus">Campus</button></div>
   <button data-top="drive">Drive</button>
+  <button data-top="eyes">Eyes</button>
   <button data-top="car">Car</button>
   <button data-top="tests">Tests</button>
   <div class="sub" data-under="tests" hidden><button data-tgroup="bench" class="on">Bench</button><button data-tgroup="hall">Hall</button><button data-tgroup="lot">Lot</button><button data-tgroup="scores">Scores</button><button data-tgroup="perception">Perception</button><button data-tgroup="safety">Safety</button><button data-tgroup="carfits">Car fits</button><button data-tgroup="performance">Performance</button></div>
   <button data-top="system">System</button>
   <div class="sub" data-under="system" hidden><button data-tab="nodes">Nodes</button><button data-tab="health">Health</button><button data-tab="ros">ROS</button><button data-tab="hops">Hops</button><button data-tab="parts">Parts</button><button data-tab="views">Views</button></div>
-  <small>The car at the top: every tab follows it. Places (home): pick a place, then ① Map ② Watch ③ Test ⑤ Process, with ④ Record on every step. Drive: the buttons slot (this page's own car only). Car: the Monitor, everything the car senses and does. Tests: the scores and every recording. System: Nodes, ROS, Hops, Parts and Views.</small>
+  <small>The car at the top: every tab follows it. Places (home): pick a place, then ① Map ② Watch ③ Test ⑤ Process, with ④ Record on every step. Drive: the buttons slot (this page's own car only). Eyes: what the camera and the lidar see, and who says what. Car: the Monitor, everything the car senses and does. Tests: the scores and every recording. System: Nodes, ROS, Hops, Parts and Views.</small>
 </nav>
 <main>
 <div class="places" id="system-bar" hidden><button data-tab="nodes">Nodes</button><button data-tab="health">Health</button><button data-tab="ros">ROS</button><button data-tab="hops">Hops</button><button data-tab="parts">Parts</button><button data-tab="views">Views</button></div>
+<section id="eyes">
+  <div class="eyes">
+    <div class="card"><h2>What the camera sees <span class="st" id="ey-det">-</span></h2>
+      <canvas id="ey-cam" role="img" aria-label="The front camera, with a box round each thing it names"></canvas>
+      <div class="switches" id="ey-see-cam"></div></div>
+    <div class="card"><h2>Around the car, from above <span class="st" id="ey-near">-</span></h2>
+      <canvas id="ey-top" role="img" aria-label="The lidar, the radar and the things round the car, from above"></canvas>
+      <div class="switches" id="ey-see-top"></div></div>
+  </div>
+  <div class="card" style="margin-top:10px"><h2>HEAR: who may talk</h2>
+    <div class="switches" id="ey-hear"></div>
+    <ol id="ey-lines"></ol>
+    <p class="note">A switch hides drawing or words <b>on this page only</b>: the car keeps every sensor. A warning or an error always shows.
+    A <b>?</b> on a name is a guess (under 50 %). <b>Camera only</b>: the lidar has nothing there, so how far is a guess too.</p></div>
+  <p class="note" id="ey-own" hidden>The Eyes tab shows this page's own car only: open the other car's page for its eyes.</p>
+</section>
 <section id="car">
   <div class="card mon-head"><div class="row mon-bar">
     <h2>Monitor <span class="st" id="mon-st">-</span></h2>
@@ -1798,6 +1822,97 @@ function processNow(p, own) {
   }).join("") || `<tr><td colspan="6" class="note">No recording here yet: press ● REC on any step.</td></tr>`;
   $("pr-lines").textContent = (pr.running ? `${JOB_WORDS[pr.running[1]]} on ${pr.running[0]}, ${Math.round(pr.running[2])} s\n` : "") + pr.lines.join("\n");
 }
+// The Eyes tab: asked for 5 times a second, only while it is open; the car's side stops 5 s after.
+const eyes = {since: 0, picture: null, image: null, view: null, busy: false, lines: [], built: false,
+  see: {boxes: true, wires: true, guesses: true, virtual: true, lidar: true, radar: true}, hear: {"Lanes": false}, routine: false};
+try { const kept = JSON.parse(localStorage.getItem("aav-eyes")); if (kept) for (const k of ["see", "hear", "routine"]) if (k in kept) eyes[k] = typeof eyes[k] === "object" ? {...eyes[k], ...kept[k]} : kept[k]; } catch (e) { /* none kept */ }
+const eyesKeep = () => { try { localStorage.setItem("aav-eyes", JSON.stringify({see: eyes.see, hear: eyes.hear, routine: eyes.routine})); } catch (e) { /* private window */ } };
+function eyesSwitch(box, words, on, set) {
+  const label = document.createElement("label"), input = document.createElement("input");
+  input.type = "checkbox"; input.checked = on;
+  input.onchange = () => { set(input.checked); eyesKeep(); eyesDraw(); eyesLines(); };
+  label.append(input, words); $(box).append(label);
+}
+function eyesBuild(who) {
+  eyes.built = true;
+  const see = (box, key, words) => eyesSwitch(box, words, eyes.see[key], on => { eyes.see[key] = on; });
+  see("ey-see-cam", "boxes", "the camera's boxes"); see("ey-see-cam", "wires", "wireframes round things");
+  see("ey-see-cam", "guesses", "camera only"); see("ey-see-cam", "virtual", "virtual things");
+  see("ey-see-top", "lidar", "lidar"); see("ey-see-top", "radar", "radar");
+  for (const w of who) eyesSwitch("ey-hear", w, eyes.hear[w] !== false, on => { eyes.hear[w] = on; });
+  eyesSwitch("ey-hear", "still-working lines", eyes.routine, on => { eyes.routine = on; });
+}
+const eyesShown = s => s.from === "camera" ? eyes.see.guesses : s.from === "things" ? eyes.see.wires : eyes.see.virtual;
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function eyesTag(g, words, x, y, colour) {
+  g.font = "600 14px system-ui"; const w = g.measureText(words).width + 10;
+  x = Math.max(0, Math.min(x, g.canvas.clientWidth - w)); y = Math.max(20, y);
+  g.fillStyle = "rgba(0,0,0,0.72)"; g.fillRect(x, y - 20, w, 20);
+  g.fillStyle = colour; g.fillText(words, x + 5, y - 5);
+}
+function eyesDraw() {
+  const v = eyes.view;
+  if (!v || tab !== "eyes") return;
+  let [g, w, h] = fitCanvas($("ey-cam"));
+  if (eyes.image && v.picture != null) g.drawImage(eyes.image, 0, 0, w, h);
+  else { g.fillStyle = "#9aa4b0"; g.font = "16px system-ui"; g.fillText("No picture: this car's camera is off, or silent.", 16, 32); }
+  const spots = v.spots.filter(eyesShown);
+  for (const s of spots) {
+    g.strokeStyle = rgb(s.colour); g.lineWidth = 1.5; g.beginPath();
+    for (const [a, b, c, d] of s.lines) { g.moveTo(a * w, b * h); g.lineTo(c * w, d * h); }
+    g.stroke();
+  }
+  if (eyes.see.boxes) for (const b of v.boxes) {
+    g.strokeStyle = b.sure ? "#ffd400" : "#b9a94a"; g.lineWidth = b.sure ? 3 : 1.5; g.setLineDash(b.sure ? [] : [6, 5]);
+    g.strokeRect(b.at[0] * w, b.at[1] * h, (b.at[2] - b.at[0]) * w, (b.at[3] - b.at[1]) * h); g.setLineDash([]);
+    eyesTag(g, b.words, b.at[0] * w, b.at[1] * h, "#ffd400");
+  }
+  for (const s of spots) if (s.words && s.top && s.lines.length) eyesTag(g, s.words, s.top[0] * w, s.top[1] * h, rgb(s.colour));
+  // From above: forward is up. 25 m ahead of a wide picture's middle-low.
+  [g, w, h] = fitCanvas($("ey-top"));
+  const k = h / 34, cx = w / 2, cy = h * 0.72, at = (x, y) => [cx - y * k, cy - x * k];
+  g.strokeStyle = "#2c333b"; g.fillStyle = "#7d8894"; g.font = "12px system-ui"; g.lineWidth = 1;
+  for (const m of [5, 10, 20]) { g.beginPath(); g.arc(cx, cy, m * k, 0, 2 * Math.PI); g.stroke(); g.fillText(m + " m", cx + 4, cy - m * k - 3); }
+  const dots = (list, colour, size) => { g.fillStyle = colour; for (let i = 0; i + 1 < list.length; i += 2) { const [x, y] = at(list[i] / 10, list[i + 1] / 10); g.fillRect(x - size / 2, y - size / 2, size, size); } };
+  if (eyes.see.lidar && v.lidar) dots(v.lidar, "#5aa9e6", 2);
+  if (eyes.see.radar && v.radar) dots(v.radar, "#ff5db1", 5);
+  if (v.body) { const [front, rear, wide] = v.body, [x, y] = at(front, wide / 2); g.fillStyle = "#E91C24"; g.fillRect(x, y, wide * k, (front - rear) * k); }
+  for (const s of spots) {
+    g.strokeStyle = rgb(s.colour); g.lineWidth = 2.5; g.beginPath();
+    let top = null;
+    for (const [a, b, c, d] of s.foot) { const p = at(a, b), q = at(c, d); g.moveTo(...p); g.lineTo(...q); if (!top || p[1] < top[1]) top = p; }
+    g.stroke();
+    if (s.words && top) eyesTag(g, s.words, top[0] + 6, top[1] - 2, rgb(s.colour));
+  }
+  $("ey-det").textContent = !v.detector ? "the detector is off or silent" : v.boxes.length ? v.boxes.map(b => b.words).join(", ") : "sees nothing it knows";
+  $("ey-det").className = "st " + (v.detector ? "ok" : "");
+  $("ey-near").textContent = `${v.lidar ? "lidar" : "no lidar"} · ${v.radar ? "radar" : "no radar"} · ${v.spots.length} thing${v.spots.length === 1 ? "" : "s"}`;
+}
+function eyesLines() {
+  const shown = eyes.lines.filter(l => l.level !== "Info" || (eyes.hear[l.who] !== false && (eyes.routine || !l.routine)));
+  $("ey-lines").innerHTML = shown.slice(-80).reverse().map(l => `<li class="${l.level}">${esc(l.text)}</li>`).join("") || `<li class="note">Nothing said yet.</li>`;
+}
+async function eyesAsk() {
+  const own = !!(last && last.car && last.car.own);
+  $("ey-own").hidden = own || !last;
+  if (tab !== "eyes" || document.hidden || eyes.busy || !own) return;
+  eyes.busy = true;
+  try {
+    const r = await fetch("/api/eyes?since=" + eyes.since, {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const v = eyes.view = await r.json();
+    if (!eyes.built) eyesBuild(v.who);
+    if (v.lines.length) { eyes.since = v.lines[v.lines.length - 1].id; eyes.lines = eyes.lines.concat(v.lines).slice(-300); eyesLines(); }
+    if (v.picture != null && v.picture !== eyes.picture) {
+      const p = await fetch("/api/eyes/picture", {cache: "no-store"});
+      if (p.ok) { const image = await createImageBitmap(await p.blob()); eyes.image?.close(); eyes.image = image; eyes.picture = v.picture;
+        const shape = `${image.width}/${image.height}`, cv = $("ey-cam"); if (cv.style.aspectRatio.replace(/ /g, "") !== shape) { cv.style.aspectRatio = shape; cv.width = 0; } }
+    }
+    eyesDraw();
+  } catch (e) { eyes.view = null; eyes.since = 0; eyes.lines = []; $("ey-det").textContent = "no answer from the car"; $("ey-det").className = "st bad"; }
+  eyes.busy = false;
+}
+setInterval(eyesAsk, 200);
 // Copy a recording: asked for when ⑤ Process opens and on LOOK AGAIN, not polled.
 let copyShown = false;
 async function copyList() {

@@ -134,6 +134,20 @@ fn xyz(m: &PointCloud2) -> Vec<[f32; 3]> {
         .unwrap_or_default()
 }
 
+/// A lidar's cloud in `base_link`: `lidar_link`'s moved by the mount's offset
+/// (`vehicle.yaml`: no turn).
+pub fn in_base(m: &PointCloud2, mount: [f32; 3]) -> Vec<[f32; 3]> {
+    let shift = if m.header.frame_id.ends_with("base_link") {
+        [0.0; 3]
+    } else {
+        mount
+    };
+    xyz(m)
+        .into_iter()
+        .map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]])
+        .collect()
+}
+
 /// The subscriptions a hub is fed by; dropped, they go.
 pub struct Kept(#[expect(dead_code)] Vec<Box<dyn std::any::Any + Send + Sync>>);
 
@@ -448,16 +462,7 @@ impl Attached {
                 {
                     return;
                 }
-                // lidar_link to base_link: the mount's offset (vehicle.yaml: no turn).
-                let shift = if m.header.frame_id.ends_with("base_link") {
-                    [0.0; 3]
-                } else {
-                    mount
-                };
-                let points = xyz(&m)
-                    .into_iter()
-                    .map(|p| [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]])
-                    .collect();
+                let points = in_base(&m, mount);
                 let stamp =
                     f64::from(m.header.stamp.sec) + f64::from(m.header.stamp.nanosec) * 1e-9;
                 v.lock()

@@ -2692,6 +2692,7 @@ dependencies = [
  "hud-core",
  "ladder-core",
  "map-core",
+ "nav-core",
  "panel-core",
  "panel-feed",
  "rclrs",

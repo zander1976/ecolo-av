@@ -69,11 +69,15 @@ One address for each car. Nothing to install.
 
 *Picture: The Orin's page, here on a virtual car: every sensor, OK or not. Not the real car.*
 
+![The Eyes tab on a virtual car: the camera with a box round a person, and the same from above](img/eyes.png)
+
+*Picture: the Eyes tab, on a virtual car. The orange box is the lidar's. The person is a drawing, so the camera has no name for them. Not the real car.*
+
 | In the browser now | Not in the browser yet |
 |---|---|
 | every sensor and actuator, live | the map editor (`pixi run map-edit`) |
-| the 3D world, the lidar, the cubes, the map | the camera box, the capsules and the SEE & HEAR tab (`pixi run ravensim`) |
-| the camera's pictures | `car-test` and `actuator-test`: a terminal |
+| the 3D world, the lidar, the cubes, the map | |
+| **Eyes**: the camera with its boxes, what is round the car, who says what | `car-test` and `actuator-test`: a terminal |
 | Places: map the lab and the hall, record, process | making a campus map (`pixi run map-area`) |
 | Tests: the bench, the hall, the lot, and their results | |
 | **Copy a recording to your laptop** (Places, ⑤ Process) | |
@@ -370,7 +374,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | # | Tool | Why | Holds up | Name |
 |---|---|---|---|---|
 | T1 | ✅ **Download a recording from the Orin's page** | built 29 Dec; **try it on the Orin**: how long does 1 GB take over the WiFi? | nothing | ____ |
-| T2 | **SEE & HEAR, the camera box and the capsules, in the browser** | today only in the desktop viewer | nothing | ____ |
+| T2 | ✅ **SEE & HEAR, the camera box and the capsules, in the browser** | built 29 Dec, the **Eyes** tab; **try it with a real camera and a person** | nothing | ____ |
 | T3 | **The one cube map for everything**: where am I, and finding things | one map, less work for the Orin | B7 first | ____ |
 | T4 | **Pick the place on the page, and its maps load** | today it is typed at the start | nothing | ____ |
 | T5 | **The map editor in the browser** | anyone can label, on any laptop | nothing | ____ |

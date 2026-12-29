@@ -47,7 +47,7 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 2 | One page: every car, its world and sensors in dropdowns | Ben | 🟡 the same |
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
 | 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
-| 3b | The camera's boxes, the capsules and SEE & HEAR in the browser | Ben | ⬜ |
+| 3b | The **Eyes** tab: the camera's boxes, the wireframes and SEE & HEAR: built. **Stand in front of a real camera with it open**: is the capsule where you are? | **anyone** with a laptop camera | ⬜ |
 | 4 | Who drives, as a dropdown; a test attaches its own driver and puts it back | Ben | ⬜ |
 | 4b | A to B by counting wheels only (dead reckoning) | **anyone**, Rust | ⬜ |
 | 5 | The Tests page: what, the proof, what is left, who | Ben | ⬜ |

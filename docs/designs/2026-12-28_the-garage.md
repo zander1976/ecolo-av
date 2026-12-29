@@ -266,7 +266,7 @@ Each step works by itself, and today's commands work until it does.
 |---|---|---|
 | 1 | ✅ **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
 | 2 | ✅ **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
-| 3 | **Its eyes in the browser**, and downloading a recording | the bench needs these first |
+| 3 | ✅ **Its eyes in the browser** (the **Eyes** tab), and downloading a recording (Places, ⑤ Process) | the bench needs these first |
 | 4 | **Who drives**: the dropdown, and tests as recipes | the hall's tests with a button |
 | 5 | **The Tests page** from one file | everyone sees what is left |
 | 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |

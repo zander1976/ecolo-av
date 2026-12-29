@@ -66,7 +66,7 @@ pub mod radar;
 pub mod scene;
 #[cfg(feature = "desktop")]
 pub mod scene3d;
-#[cfg(feature = "desktop")]
+#[cfg(feature = "feed")]
 pub mod spot;
 #[cfg(feature = "desktop")]
 pub mod static3d;

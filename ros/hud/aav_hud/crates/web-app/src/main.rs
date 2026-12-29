@@ -37,6 +37,7 @@
 //! | serves | with `--tls-cert FILE --tls-key FILE`: the same over HTTPS on `--bind`:`--tls-port` (8781; HTTP/2 by ALPN), beside the plain HTTP: browsers give WebGPU only to a secure page (`docs/designs/2026-12-05_screens-in-the-browser.md`, section 2) |
 //! | serves | with `--places REPO`: the record strip (Places as the home, step 2; [`record`]): `POST /api/places?do=rec&place=&step=`, `do=mark&text=`, `do=rec_stop`; REC starts `tools/record.sh` in its own process group, STOP is Ctrl-C to it; with `--preroll` two snapshot recorders (`tools/record.sh --preroll`) keep the last minute, asked for it on REC (`ros2 service call /web_preroll_<kind>/snapshot`); MARK publishes `/system/record/mark` (node `web_lab`) |
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
+//! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
 //! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
 //! | serves | with `--lab DIR`, the Lab's checklist (`do=tick&step=..&done=..`, `do=new_session`), its ticks in `DIR/checklists/`; with `--places REPO`, `GET /api/places/fit?bag=<name>` (a recording's Allan picture, `fit/allan/allan.svg`, a plain name only) |
 //! | checks | every request's `Host`: `localhost`, this computer's name (or `<name>.local`), an IP address or a `--host NAME`, else 421 (no DNS rebinding) |
@@ -54,6 +55,9 @@ mod cars_ros;
 mod contract;
 mod download;
 mod drive;
+mod eyes;
+#[cfg(feature = "ros")]
+mod eyes_ros;
 mod health;
 #[cfg(feature = "ros")]
 mod health_ros;
@@ -389,6 +393,10 @@ fn main() -> Result<()> {
     let own_health = health::Health::shared();
     #[cfg(feature = "ros")]
     let _health = health_ros::start_own(Arc::clone(&own_health), &stop)?;
+    // The Eyes tab: its own node, subscribing only while a browser has it open.
+    let own_eyes = eyes::Eyes::shared();
+    #[cfg(feature = "ros")]
+    let _eyes = eyes_ros::start_own(Arc::clone(&own_eyes), &stop, own)?;
     let addr: SocketAddr = format!("{}:{}", opts.bind, opts.port)
         .parse()
         .context("--bind and --port")?;
@@ -462,6 +470,7 @@ fn main() -> Result<()> {
             others: Arc::new(other_cars),
             own_monitor,
             own_health,
+            own_eyes,
             estop,
             may_copy,
         },
@@ -1614,6 +1623,8 @@ struct Served {
     own_monitor: monitor::Shared,
     /// The Health tab's store (this car's nodes only).
     own_health: health::Shared,
+    /// The Eyes tab: this car's front camera and what it has picked up.
+    own_eyes: eyes::Shared,
     /// The E-STOP, pressed straight from the handlers.
     estop: EstopNow,
     /// May a recording be copied now ([`download`]).
@@ -1637,6 +1648,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         others,
         own_monitor,
         own_health,
+        own_eyes,
         estop,
         may_copy,
     } = served;
@@ -2102,6 +2114,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             ))
             .merge(ladder::routes(tests, same_origin))
             .merge(downloads)
+            .merge(eyes::routes(own_eyes))
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)

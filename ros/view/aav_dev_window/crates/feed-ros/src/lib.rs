@@ -551,6 +551,78 @@ fn try_place(
     }
 }
 
+/// What the Orin's Eyes page draws (`aav_web`): the car's pose, the detector's boxes, the
+/// things (real and virtual), the ghost, the radar and the console. The cameras and the
+/// lidar are the page's own: it thins them.
+///
+/// # Errors
+///
+/// rclrs refused a subscription.
+pub fn subscribe_eyes(
+    node: &Node,
+    topics: &Topics,
+    rules: Rules,
+    sink: &Sink,
+) -> Result<Kept, RclrsError> {
+    let mut kept: Vec<Box<dyn Any + Send + Sync>> = Vec::new();
+    let q = |class: Class| rules.qos(class);
+    for (topic, wrap) in [
+        (&topics.local_odom, Update::CarInOdom as fn(Pose) -> Update),
+        (&topics.global_odom, Update::CarInMap),
+    ] {
+        let s = Arc::clone(sink);
+        kept.push(Box::new(node.create_subscription(
+            topic.as_str().qos(q(Class::Newest)),
+            move |m: Odometry| s(wrap(pose(&m.pose.pose))),
+        )?));
+    }
+    let s = Arc::clone(sink);
+    kept.push(Box::new(node.create_subscription(
+        topics.detections.as_str().qos(q(Class::Newest)),
+        move |m: Detection2DArray| s(Update::Seen(seen(&m))),
+    )?));
+    for (topic, wrap) in [
+        (&topics.things, Update::Things as fn(Vec<Thing>) -> Update),
+        (&topics.virtual_things, Update::VirtualThings),
+    ] {
+        let s = Arc::clone(sink);
+        kept.push(Box::new(node.create_subscription(
+            topic.as_str().qos(q(Class::Newest)),
+            move |m: Things| s(wrap(things(&m))),
+        )?));
+    }
+    let s = Arc::clone(sink);
+    kept.push(Box::new(node.create_subscription(
+        topics.ghost.as_str().qos(q(Class::Newest)),
+        move |m: Marker| s(Update::Ghost(marker_outline(&m))),
+    )?));
+    // No radar on this car: nothing to draw.
+    if let Ok(mount) = radar::mount() {
+        let s = Arc::clone(sink);
+        kept.push(Box::new(node.create_subscription(
+            topics.radar_points.as_str().qos(q(Class::Newest)),
+            move |m: PointCloud2| {
+                if let Ok(read) = radar_xy(&m) {
+                    let xy: Vec<_> = read.into_iter().map(|(p, _)| p).collect();
+                    let mount = mount.for_frame(&m.header.frame_id);
+                    s(Update::RadarPoints(radar::points(mount, &xy)));
+                }
+            },
+        )?));
+    }
+    let s = Arc::clone(sink);
+    kept.push(Box::new(node.create_subscription(
+        topics.log.as_str().qos(q(Class::Busy)),
+        move |m: Log| {
+            s(Update::Log(
+                Level::from_ros(m.level),
+                format!("[{}] {}", m.name, m.msg),
+            ));
+        },
+    )?));
+    Ok(Kept(kept))
+}
+
 /// Every subscription [`Which`] asks for on `node`, each message into `sink`, with the QoS
 /// `rules` give. Subscriptions only: nothing is published, called or served.
 ///

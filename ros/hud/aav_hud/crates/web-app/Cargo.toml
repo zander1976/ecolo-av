@@ -57,6 +57,8 @@ panel-feed = { path = "../panel-feed", default-features = false, optional = true
 hud-core = { path = "../hud-core" }
 # --maps: the campus's parking lots cut out of OpenStreetMap's export (streets.rs). No SQLite.
 map-core = { path = "../map-core", default-features = false }
+# The Eyes tab: the ghost's outline, as the developer window reads it (no ROS, no Bevy).
+nav-core = { path = "../../../../view/aav_dev_window/crates/nav-core" }
 # The car picker (--domains; the screens in the browser, step 2): the world sim's registry and
 # guard (no ROS), and with ROS a watch-only context per other domain from its plan.
 world-core = { path = "../../../../view/aav_world/crates/world-core" }
