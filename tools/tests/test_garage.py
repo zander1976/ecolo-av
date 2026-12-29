@@ -3,17 +3,20 @@
 import http.client
 import json
 import os
+import sys
 import threading
 import time
 
 import garage as g
 import pytest
+import shared_sensors
 import virtualcar as v
 
 
 def test_a_car_with_nothing_given_shows_the_defaults():
     assert g.chosen([]) == {'world': 'campus', 'lidar': 'true', 'cameras': 'true',
-                            'gps': 'real', 'imu': 'sim', 'radar': 'true'}
+                            'gps': 'real', 'imu': 'sim', 'radar': 'true',
+                            'share': 'LOCALHOST'}
 
 
 def test_a_change_keeps_what_else_was_given():
@@ -24,6 +27,108 @@ def test_a_change_keeps_what_else_was_given():
     # And back: nothing but the world is left.
     assert g.arguments(args, {'cameras': 'true', 'gps': 'real'}) == [
         'stack:=best', 'real_camera:=1', 'world:=road']
+
+
+def test_a_car_is_shared_with_the_network_only_when_picked():
+    args = g.arguments([], {'share': 'SUBNET'})
+    assert args == ['world:=campus', 'world_range:=SUBNET']
+    assert v.first_command(args).count('world_range:=SUBNET') == 1
+    assert 'world_range:=LOCALHOST' not in v.first_command(args)
+    assert g.arguments(args, {'share': 'LOCALHOST'}) == ['world:=campus']
+
+
+def test_what_is_shared_is_said_to_the_shared_world_only():
+    for what in ('pad', 'camera', 'lidar', 'look'):
+        assert '--local' in g.command(what, 'here')
+        assert '--local' not in g.command(what, 'network')
+    assert g.computer_name().isidentifier()
+    assert f'__ns:=/world/controllers/{g.computer_name()}' in g.command('pad', 'here')
+    assert f'computer:={g.computer_name()}' in g.command('camera', 'here')
+
+
+def test_a_sensor_another_computer_shares():
+    found = [('camera', 'lab_mac'), ('lidar', g.computer_name())]
+    with pytest.raises(ValueError, match='not one of'):
+        g.arguments([], {'cameras': 'from/lab_mac'})            # not there
+    with pytest.raises(ValueError, match='not one of'):
+        g.arguments([], {'lidar': 'from/lab_mac'}, found)       # there, but a camera
+    with pytest.raises(ValueError, match='another computer'):
+        g.arguments([], {'cameras': 'from/lab_mac'}, found)     # it would never arrive
+    assert g.arguments([], {'cameras': 'from/lab_mac', 'share': 'SUBNET'}, found) == [
+        'world:=campus', 'cameras:=from/lab_mac', 'world_range:=SUBNET']
+    # This computer's own needs no network.
+    mine = f'from/{g.computer_name()}'
+    assert f'lidar:={mine}' in g.arguments([], {'lidar': mine}, found)
+
+
+def test_only_a_sensors_own_topic_is_one():
+    assert shared_sensors.shared([
+        '/world/sensors/lab_mac/lidar/points', '/world/sensors/den/camera/image_raw/compressed',
+        '/world/sensors/den/camera/image_raw', '/world/sensors/den/lidar/packets',
+        '/world/bodies']) == [('camera', 'den'), ('lidar', 'lab_mac')]
+
+
+def test_what_is_found_is_a_choice(tmp_path):
+    garage = g.Garage(tmp_path)
+    garage.shared['look'] = g.Shared('look', lambda what, how: [
+        sys.executable, '-c', 'import time; print("[[\\"camera\\", \\"lab_mac\\"]]", '
+        'flush=True); time.sleep(60)'])
+
+    def cameras():
+        return [v for c in garage.choices() if c['key'] == 'cameras' for v, _ in c['options']]
+    assert 'from/lab_mac' not in cameras()
+    garage.share('look', 'here')
+    until(lambda: 'from/lab_mac' in cameras())
+    garage.share('look', 'off')
+    assert 'from/lab_mac' not in cameras()
+    with pytest.raises(ValueError, match='no such thing'):
+        garage.share('gps', 'here')
+
+
+def test_one_program_at_a_time_and_none_after(tmp_path):
+    seen = tmp_path / 'seen'
+
+    def stand_in(what, how):
+        return [sys.executable, '-c', 'import os, sys, time; '
+                'open(sys.argv[1], "a").write(os.environ["ROS_DOMAIN_ID"] + "\\n"); '
+                'time.sleep(60)',
+                str(seen)]
+    pad = g.Shared('pad', stand_in)
+    assert pad.state()['how'] == 'off'
+    pad.share('here')
+    until(lambda: seen.exists() and seen.read_text() == '101\n')
+    first = pad.process
+    pad.share('network')
+    assert first.poll() is not None and pad.state()['how'] == 'network'
+    second = pad.process
+    pad.share('off')
+    assert second.poll() is not None and pad.state() == {'how': 'off', 'why': ''}
+    with pytest.raises(ValueError, match='off, here or network'):
+        pad.share('everywhere')
+    # What it started goes too, even when it ignores the first asking: a camera is off.
+    child = tmp_path / 'child'
+    pad = g.Shared('camera', lambda what, how: [
+        sys.executable, '-c', 'import signal, subprocess, sys; '
+        'signal.signal(signal.SIGINT, signal.SIG_IGN); p = subprocess.Popen([sys.executable, '
+        '"-c", "import time; time.sleep(60)"]); open(sys.argv[1], "w").write(str(p.pid)); '
+        'signal.signal(signal.SIGINT, signal.SIG_DFL); p.wait()', str(child)])
+    pad.share('here')
+    until(lambda: child.exists() and child.read_text())
+    time.sleep(0.3)
+    pad.share('off')
+
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+    until(lambda: not alive(int(child.read_text())))
+    # One that ends by itself says so.
+    pad = g.Shared('pad', lambda what, how: [sys.executable, '-c', ''])
+    pad.share('here')
+    until(lambda: pad.state()['why'] != '')
+    assert pad.state()['how'] == 'off'
 
 
 def test_only_the_dropdowns_own_choices_are_taken():
@@ -154,6 +259,8 @@ def test_the_page_over_http(cars):
         assert ask('POST', '/api/stop', '{"car": 1}', JSON)[0] == 200     # none: nothing to do
         assert ask('POST', '/api/change', '{"car": 3, "picks": {}}', JSON)[0] == 409
         assert ask('POST', '/api/change', '{', JSON)[0] == 409
+        assert json.loads(ask('GET', '/api/cars')[1])['shared']['camera']['how'] == 'off'
+        assert ask('POST', '/api/share', '{"what": "pad", "how": "loud"}', JSON)[0] == 409
     finally:
         server.shutdown()
         server.server_close()

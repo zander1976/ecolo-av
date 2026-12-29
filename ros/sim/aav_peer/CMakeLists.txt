@@ -11,7 +11,7 @@ endif()
 # Build in colcon's build folder, not in src/. cargo itself decides what's out of date.
 # make's jobserver flags are dropped: cargo can't reach the jobserver from here.
 set(CARGO_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/target)
-set(PEER_BINS world_link sim_bodies crowd virtual_things)
+set(PEER_BINS world_link sim_bodies pad_link sensor_link crowd virtual_things)
 set(BIN_ARGS)
 set(BIN_FILES)
 foreach(bin ${PEER_BINS})
@@ -39,5 +39,9 @@ if(BUILD_TESTING)
   # Two world links on one computer see each other; a stopped one goes.
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(world_link test/test_world_link.py TIMEOUT 120)
+  # A controller on another domain drives only the car that picked it.
+  ament_add_pytest_test(pad_link test/test_pad_link.py TIMEOUT 120)
+  # A camera and a lidar on another domain reach the car that names their computer.
+  ament_add_pytest_test(sensor_link test/test_sensor_link.py TIMEOUT 120)
 endif()
 ament_package()

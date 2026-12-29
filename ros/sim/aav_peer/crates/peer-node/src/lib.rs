@@ -235,6 +235,23 @@ pub fn list(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Refuse to start on the real car's domain. Called before any ROS: a program for virtual
+/// cars never joins that domain, not even to say no.
+///
+/// # Errors
+///
+/// `ROS_DOMAIN_ID` is the real car's; `because` ends the sentence.
+pub fn refuse_the_real_cars_domain(because: &str) -> Result<()> {
+    let own = std::env::var("ROS_DOMAIN_ID")
+        .ok()
+        .and_then(|d| d.trim().parse().ok())
+        .unwrap_or(0);
+    if world_core::cars::Kind::of_domain(own) == Some(world_core::cars::Kind::Real) {
+        return Err(anyhow!("domain {own} is the real car's: {because}"));
+    }
+    Ok(())
+}
+
 /// The world domain's plan on `domain` (101, or a test's), checked by the guard.
 ///
 /// # Errors

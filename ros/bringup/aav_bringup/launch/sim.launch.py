@@ -135,6 +135,9 @@ bench's argument names:
   lidar:=real         a real Velodyne on this computer: what stands in a box in front of it
                       stands in front of the virtual car (real_lidar_ip, _port, _height,
                       real_from, real_to, real_width; part_real_sensors.launch.py)
+  lidar:=from/<computer>, cameras:=from/<computer>
+                      the same, but plugged into that computer, which shares it in its
+                      Garage (aav_peer sensor_link; share_sensor.launch.py)
   cameras:=real       a real camera as the front left one (real_camera:=0, a number or a
                       picture or video file; real_camera_view, rad); names the things
   watch_screens:=dev_window,hw_panel  commands flow only while those screens beat (they
@@ -394,6 +397,8 @@ bench's argument names:
                       with nothing in the world: pixi run ghost ahead 10, pixi run ghost off.
                       Its own costmap layer and stop zone source: it only adds
                       (docs/ghost-obstacles.md)
+  pads:=true         with world_peer: a controller on any computer, picked on the web
+                      page's Drive tab, drives this car (aav_peer pad_link)
   world_peer:=true   the peer-to-peer world (aav_peer; docs/designs/2026-12-14_p2p-world.md):
                       world_link sends this car's body to the world domain 101 and brings the
                       others' in; sim_bodies places them in this Ravensim. world_range:=SUBNET
@@ -684,7 +689,8 @@ PART_FALLBACK = {'gps_part': 'real', 'imu_part': 'sim',
 # each means).
 REAL_SENSORS = {'real_lidar_ip': '192.168.1.201', 'real_lidar_port': '2368',
                 'real_lidar_height': '1.0', 'real_from': '0.8', 'real_to': '6.0',
-                'real_width': '3.0', 'real_camera': '0', 'real_camera_view': '1.2'}
+                'real_width': '3.0', 'real_camera': '0', 'real_camera_view': '1.2',
+                'real_lidar_from': '', 'real_camera_from': ''}
 # Every switch a car file may set (car_file.check_switches).
 CAR_FILE_SWITCHES = (*STACK_FALLBACK, *setups.FALLBACK, *PART_FALLBACK)
 
@@ -752,6 +758,12 @@ def launch_setup(context):
     def arg(name):
         return picked[name] if name in picked else raw(name)
 
+    # lidar:=from/<computer>: the real one that computer shares (the Garage, step 6).
+    for slot, switch in (('lidar', 'real_lidar_from'), ('cameras', 'real_camera_from')):
+        if arg(slot).startswith('from/'):
+            picked[switch] = arg(slot).removeprefix('from/')
+            picked[slot] = 'real'
+
     # The Lab page's folder: lab:=, or with places:=true maps/scenes/lab in this repository,
     # so every Places page is on in the simulator (14 Dec).
     root = os.environ.get('PIXI_PROJECT_ROOT', os.getcwd())
@@ -790,10 +802,13 @@ def launch_setup(context):
                       'map', 'reversing', 'watchdog', 'faults',
                       'ghost', 'plan_around', 'watch_hud', 'geofence', 'voxels',
                       'screen_cubes', 'behaviour', 'things', 'kerbs', 'lidar_group',
-                      'world_peer', 'virtual_things', 'nav_group', 'level_body', 'deskew')}
+                      'world_peer', 'virtual_things', 'pads', 'nav_group', 'level_body', 'deskew')}
     if flag['virtual_things'] and not flag['world_peer']:
         raise ValueError('virtual_things:=true needs world_peer:=true: the world link '
                          'brings the virtual things in')
+    if flag['pads'] and (flag['teleop'] or not flag['world_peer']):
+        raise ValueError('pads:=true needs world_peer:=true (the pads are on the world '
+                         "domain) and not teleop:=true (that is this computer's own pad)")
     lane = arg('lane').lower()
     if lane not in ('false', 'true'):
         raise ValueError(f'lane:={lane}: use true (the lane finder) or false')
@@ -1080,6 +1095,8 @@ def launch_setup(context):
     if real_lidar or real_camera:
         actions.append(include(context, 'aav_sim_models', 'part_real_sensors.launch.py',
                                real_lidar_on=real_lidar, real_camera_on=real_camera,
+                               world_range=arg('world_range'),
+                               world_domain=arg('world_domain'),
                                **{name: arg(name) for name in REAL_SENSORS}))
     if car_file:
         actions.append(Node(package='aav_parts', executable='car_announcer',
@@ -1318,8 +1335,10 @@ def launch_setup(context):
                       else keeper).lower(),
             esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
                    if arg('esp32').lower() == 'true' else '')))
-    if flag['teleop']:
+    if flag['teleop'] or flag['pads']:
+        # With pads, pad_link says the stick (the controller picked on the page).
         actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true',
+                               joy_device=str(flag['teleop']).lower(),
                                joy_teleop=vehicle.check_joy_teleop(arg('joy_teleop'))))
     if flag['perception']:
         detector_impl = vehicle.check_detector_impl(arg('detector_impl'))
@@ -1374,7 +1393,8 @@ def launch_setup(context):
             # virtual_things:=true: the others go into perception instead of this
             # Ravensim, so the real car's path runs on a laptop.
             sim_bodies=str(not flag['virtual_things']).lower(),
-            virtual_things=str(flag['virtual_things']).lower(), use_sim_time='true'))
+            virtual_things=str(flag['virtual_things']).lower(),
+            pads=str(flag['pads']).lower(), use_sim_time='true'))
     if stands_twin:
         # The stands model on this car's wheels, on the simulated clock, from where this
         # car stands; its far points from this world.
@@ -1592,6 +1612,10 @@ def generate_launch_description():
                                           '(aav_peer virtual_things) into perception, not '
                                           "this Ravensim: the real car's path on a laptop. "
                                           'They only add caution'),
+        DeclareLaunchArgument('pads', default_value='false',
+                              description='world_peer only: a controller on any computer may '
+                                          'drive this car once picked on its page (aav_peer '
+                                          'pad_link)'),
         DeclareLaunchArgument('world_range', default_value='SUBNET',
                               description="world_peer only: the world domain's discovery, "
                                           'SUBNET or LOCALHOST (a test on one computer)'),

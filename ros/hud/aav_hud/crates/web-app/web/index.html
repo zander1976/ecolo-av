@@ -275,6 +275,8 @@ details.why code{white-space:pre-wrap}
       <label id="wh-test-row" hidden>Test <select id="wh-test" aria-label="Test"></select></label><span id="wh-fields" class="switches"></span></div>
     <p class="note" id="wh-by"></p>
     <div class="row"><button id="wh-go" class="go" disabled>START</button><button id="wh-stop" class="stop" disabled>STOP</button></div>
+    <div class="switches" id="wh-pad-row" hidden><label>Controller <select id="wh-pad" aria-label="Controller"></select></label>
+      <span class="note">A PlayStation or Xbox pad on any computer that shares it (its Garage). <b>Hold ✕</b> (PlayStation) or <b>A</b> (Xbox) and push the left stick; let go and it stops.</span></div>
     <p class="say" id="wh-say"></p>
     <pre id="wh-lines" style="max-height:160px;overflow:auto;font-size:12px;white-space:pre-wrap" hidden></pre>
     <p class="note">A virtual car only, for now. A person always beats it: touch the joystick or a keyboard driver and it lets go (the buttons below don't outrank a pattern or a test: press STOP). When it ends, nobody drives: the car stands.</p></div>
@@ -1870,6 +1872,13 @@ function whoNow() {
   $("wh-st").className = "st " + (who.running ? "ok" : "");
   const last = who.last ? `${who.last.passed ? "✅" : "✗"} ${who.last.words}: ${who.last.how}` : "";
   $("wh-say").textContent = whoSaid || (who.running ? "" : [last, picked && who.not_now ? "Not now: " + who.not_now : ""].filter(Boolean).join(" · "));
+  $("wh-pad-row").hidden = !who.pads;
+  if (who.pads && document.activeElement !== $("wh-pad")) {
+    const names = who.pads.there.includes(who.pads.picked) || !who.pads.picked ? who.pads.there : [...who.pads.there, who.pads.picked];
+    $("wh-pad").innerHTML = `<option value="">${names.length ? "nobody's" : "none found: share one from a Garage"}</option>` +
+      names.map(n => `<option value="${esc(n)}">${esc(n)}'s${who.pads.there.includes(n) ? "" : " (away)"}</option>`).join("");
+    $("wh-pad").value = who.pads.picked;
+  }
   $("wh-lines").hidden = !who.lines.length; $("wh-lines").textContent = who.lines.slice(-12).join("\n");
 }
 async function whoAsk() {
@@ -1894,6 +1903,7 @@ $("wh-pick").onchange = () => { whoSaid = ""; whoFields(); };
 $("wh-go").onclick = () => whoPress("do=start&driver=" + $("wh-pick").value + ($("wh-test-row").hidden ? "" : "&test=" + $("wh-test").value)
   + [...document.querySelectorAll("[data-wh]")].map(i => `&${i.dataset.wh}=${encodeURIComponent(i.value)}`).join(""));
 $("wh-stop").onclick = () => whoPress("do=stop");
+$("wh-pad").onchange = e => { const name = e.target.value; e.target.blur(); whoPress("do=pad&name=" + encodeURIComponent(name)); };
 setInterval(whoAsk, 1000);
 // Tests, Jobs: docs/jobs.yaml, asked for once.
 let jobs = null;

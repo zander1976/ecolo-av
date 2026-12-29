@@ -757,6 +757,41 @@ def test_the_real_sensors_arguments_are_the_same_in_both_files():
     assert SIM.REAL_SENSORS == {k: v for k, (v, _) in part.ARGUMENTS.items()}
 
 
+def test_a_sensor_shared_by_another_computer_is_a_real_one_from_there():
+    # The Garage, step 6: the same path as a sensor plugged in here, but no driver here.
+    sent = included(started(SIM, world='road', world_range='LOCALHOST',
+                            lidar='from/lab_mac', cameras='from/den_pc'))
+    assert (sent['ravensim.launch.py']['lidar'],
+            sent['ravensim.launch.py']['cameras']) == ('real', 'real')
+    asked = sent['part_real_sensors.launch.py']
+    assert (asked['real_lidar_from'], asked['real_camera_from']) == ('lab_mac', 'den_pc')
+    assert asked['world_range'] == 'LOCALHOST'
+    part = load('aav_sim_models', 'part_real_sensors.launch.py')
+    context = LaunchContext()
+    context.launch_configurations.update(asked)
+    actions = part.parts(context)
+    assert names(actions) == {'real_lidar', 'real_camera_driver', 'real_camera', 'sensor_link'}
+    assert parameters(node(actions, 'sensor_link'))['lidar_from'] == 'lab_mac'
+    assert node(actions, 'real_camera_driver').node_executable == 'republish'
+    # Plugged in here: the stock drivers, and no link.
+    here = included(started(SIM, world='road', lidar='real', cameras='real'))
+    context = LaunchContext()
+    context.launch_configurations.update(here['part_real_sensors.launch.py'])
+    assert 'sensor_link' not in names(part.parts(context))
+
+
+def test_a_shared_sensor_is_said_under_its_computers_name():
+    share = load('aav_sim_models', 'share_sensor.launch.py')
+    context = LaunchContext()
+    context.launch_configurations.update(computer='lab_mac', sensor='lidar', camera='0',
+                                         lidar_ip='192.168.1.201', lidar_port='2368')
+    drivers = share.setup(context)
+    assert names(drivers) == {'lidar_driver', 'lidar_cloud'}
+    context.launch_configurations['sensor'] = 'gps'
+    with pytest.raises(ValueError, match='camera or lidar'):
+        share.setup(context)
+
+
 def test_ravensim_obstacle_and_start_pose():
     actions = started(RAVENSIM, world='road', obstacle='true', start_y='0.3', start_yaw='0.1')
     sim = parameters(node(actions, 'simulator'))

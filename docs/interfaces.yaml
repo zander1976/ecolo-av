@@ -36,9 +36,48 @@
 
 topics:
   # --- drivers -> mux -> ego (the command path) ---
+  /world/controllers/<computer>/joy:
+    type: sensor_msgs/msg/Joy
+    domain: world
+    pub: [joy_node]
+    sub: [pad_link]
+    live: []  # domain 101 only, while the Garage shares a pad
+    note: "A controller plugged into <computer> (letters, digits, _), said to the shared world (the Garage, step 6; tools/garage.py starts joy's joy_node there). Only a virtual car whose page picked it listens (pad_link), best effort, depth 1. The real car never does: pad_link refuses its domain."
+  /world/sensors/<computer>/camera/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    domain: world
+    pub: [camera_driver]
+    sub: [sensor_link]
+    live: []  # domain 101 only, while the Garage shares a camera
+    note: "A real camera on <computer>, as JPEG, for virtual cars anywhere (the Garage, step 6; share_sensor.launch.py, image_publisher). A car takes it with cameras:=from/<computer>. Not locked: whoever is on that network can see it. The real car never takes it: sensor_link refuses its domain."
+  /world/sensors/<computer>/lidar/points:
+    type: sensor_msgs/msg/PointCloud2
+    domain: world
+    pub: [lidar_cloud]
+    sub: [sensor_link]
+    live: []
+    note: "A real lidar on <computer>, the same way: lidar:=from/<computer>."
+  /vehicle/sim/real/camera/front_left/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [sensor_link]
+    sub: [real_camera_driver]
+    live: []
+    note: "With cameras:=from/<computer> only: that computer's JPEGs as they come; image_transport's republish makes them /vehicle/sim/real/camera/front_left/image_raw."
+  /drivers/joy/pick:
+    type: std_msgs/msg/String
+    pub: [web_pads]
+    sub: [pad_link]
+    live: []  # only with pads:=true
+    note: "Which controller drives this virtual car - a computer's name from /drivers/joy/pads, or empty for nobody. The web page's Drive tab."
+  /drivers/joy/pads:
+    type: diagnostic_msgs/msg/DiagnosticStatus
+    pub: [pad_link]
+    sub: [web_pads]
+    live: []  # only with pads:=true
+    note: "The controllers on the world domain now, 2 Hz - the message is the picked one (empty - nobody), a value for each one there; WARN while the picked one is away."
   /drivers/joy/joy:
     type: sensor_msgs/msg/Joy
-    pub: [joy_node]
+    pub: [joy_node, pad_link]
     sub: [joy_alive, joy_teleop, estop_keeper]
     note: Joystick axes and buttons, 20 Hz while the USB receiver is in - joy_node repeats the last state (autorepeat_rate), so a pad turned off with its receiver still in may repeat a held trigger and stick (TODO 74a). joy_node, joy_alive, teleop_twist_joy_node and joy_teleop run in the namespace /drivers/joy (aav_teleop teleop.launch.py), so their relative topics land here. bench_check.py publishes it itself to play a live, frozen and silent pad (teleop.launch.py joy_device:=false).
   /drivers/rc_pad/joy:

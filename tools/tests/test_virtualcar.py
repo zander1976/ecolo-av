@@ -11,7 +11,8 @@ def test_the_first_car_is_as_it_was_and_shares_where_it_is():
     cmd = v.first_command(['world:=road'])
     assert cmd[:5] == ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'setup:=car']
     assert cmd[-1] == 'world:=road'
-    assert {'world_peer:=true', 'world_range:=LOCALHOST', 'clock_hz:=200'} <= set(cmd)
+    assert {'world_peer:=true', 'world_range:=LOCALHOST', 'clock_hz:=200',
+            'pads:=true'} <= set(cmd)
     assert not any(a.startswith(('car_file', 'web_port', 'start_x')) for a in cmd)
     # What is given by hand is never overruled.
     cmd = v.first_command(['world_peer:=false', 'world_range:=SUBNET'])
@@ -60,6 +61,10 @@ def test_a_next_car_has_its_own_name_room_page_and_place(tmp_path):
     assert cmd[:4] == ['ros2', 'launch', 'aav_bringup', 'sim.launch.py']
     assert {'web_port:=8782', 'world:=campus', 'world_peer:=true',
             'world_range:=LOCALHOST', 'cameras:=false'} <= set(cmd)
+    # Its page has what the first car's has (the Places tab, the controllers), each said once.
+    assert set(v.HERE) <= set(v.given(cmd))
+    names = [a.split(':=')[0] for a in cmd if ':=' in a]
+    assert len(names) == len(set(names))
 
 
 def test_what_is_given_by_hand_wins_on_a_next_car(tmp_path):

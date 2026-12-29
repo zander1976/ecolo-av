@@ -78,6 +78,9 @@ mod monitor;
 #[cfg(feature = "ros")]
 mod monitor_ros;
 mod nodes;
+mod pads;
+#[cfg(feature = "ros")]
+mod pads_ros;
 mod parts;
 #[cfg(feature = "ros")]
 mod parts_ros;
@@ -403,6 +406,13 @@ fn main() -> Result<()> {
     let own_eyes = eyes::Eyes::shared();
     #[cfg(feature = "ros")]
     let _eyes = eyes_ros::start_own(Arc::clone(&own_eyes), &stop, own)?;
+    // The controller pick (the Drive tab): its own node, never on the real car's domain.
+    let own_pads = pads::Shared::default();
+    #[cfg(feature = "ros")]
+    let _pads = opts
+        .drive
+        .then(|| pads_ros::start_own(Arc::clone(&own_pads), &stop, own))
+        .transpose()?;
     let addr: SocketAddr = format!("{}:{}", opts.bind, opts.port)
         .parse()
         .context("--bind and --port")?;
@@ -482,6 +492,7 @@ fn main() -> Result<()> {
             drivers: Arc::new(Mutex::new(drivers::Drivers::new(
                 opts.places.clone().filter(|_| opts.drive),
                 which_car,
+                own_pads,
             ))),
         },
         latest,

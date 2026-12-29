@@ -53,7 +53,9 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 4b | A to B with a **turn**, by counting wheels only. Straight works; `point_driver` needs a switch from `/localization/odom/global` to `odom/local` ([where](ros/inputs/aav_drive_to_point/README.md)) | **anyone**, Rust | ⬜ |
 | 5 | The Tests page (Tests, **Jobs**): built, all 75 jobs, with I'LL TAKE IT and TRY IT. **Take one** | **everybody** | ⬜ |
 | 5b | **Read ten jobs in [`docs/jobs.yaml`](docs/jobs.yaml)**: would *it counts when* convince you? What is left (`left:`)? Say it better | **anyone**, no code | ⬜ |
-| 6 | Controllers, then sensors, from another computer | Ben | ⬜ after two laptops are tried |
+| 6a | A controller on any computer drives any virtual car: share it in the Garage, pick it on the car's Drive tab. Built, tried only with a pretend controller. **Plug in a real PlayStation or Xbox pad**: is ✕ (or A) and the left stick right? Pull its cable: does the car stop? | **anyone** with a gamepad | ⬜ |
+| 6b | The same from a **second laptop**: both say *everyone on this network* | **two people**, two laptops | ⬜ |
+| 6c | A camera or a lidar on another computer: share it in that computer's Garage, *look for other sensors* in yours, pick it under Cameras or Lidar. Built, tried on one computer with a video file and a pretend lidar. **Two laptops**: does the picture keep up over WiFi (it is sent as JPEG, 10 a second)? | **two people**, two laptops, a camera | ⬜ |
 | 7 | The real car's sensors on a virtual car; the real car on stands in a virtual world | Ben, the hardware lead | ⬜ waits for the parts below |
 
 ## Before car day

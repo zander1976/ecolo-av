@@ -17,6 +17,8 @@ Design: [`docs/designs/2026-12-14_p2p-world.md`](../../../docs/designs/2026-12-1
 | `peer-core` | Rust crate, no ROS | bodies; the table (accept, refuse, move to now, hold, drop); the clock check; the map check; walkers and still bodies; virtual things | - |
 | `world_link` | node | sends the car's own body to 101; pulls the others' into `/world/virtual/bodies`. `car_kind`: real, virtual, or (RavenBody) drone and robot, whose body goes as `<peer>/drone` (kind DRONE, its height in z) or `<peer>/robot` | `world_peer:=true`; `aav_sim_models` `vehicle.launch.py world_peer:=true` |
 | `sim_bodies` | node | places those bodies in a virtual car's Ravensim (a drone as `model://drone`, at its height) | `world_peer:=true` (sim only) |
+| `pad_link` | node | a controller on any computer (`/world/controllers/<computer>/joy` on 101) drives this **virtual** car, once its page picked it. Refuses the real car's domain, 42 | `pads:=true` (sim only) |
+| `sensor_link` | node | a real camera or lidar that another computer shares (`/world/sensors/<computer>/...`) feeds this **virtual** car, as one plugged in here. Refuses domain 42 | `cameras:=from/<computer>`, `lidar:=from/<computer>` |
 | `crowd` | node | walks people and stands cones from a course file's `people:` | `pixi run crowd <course>` |
 | `virtual_things` | node | turns bodies into a scan, a list and markers that **only add caution** | `virtual_things:=true` |
 
@@ -51,6 +53,7 @@ ros2 launch aav_bringup sim.launch.py world_peer:=true world_range:=LOCALHOST
 | `world_peer` | `false` | start `world_link` (and `sim_bodies` on a virtual car) |
 | `world_range` | `SUBNET` | the world domain's discovery; `LOCALHOST` keeps it on this computer |
 | `world_domain` | `101` | the world domain; a test may move it |
+| `pads` | `false` | start `pad_link`; `sim.launch.py` then starts the joystick's own nodes with no local pad. `pixi run virtualcar` sets it |
 | `virtual_things` | `false` | start `virtual_things` and join its outputs: the stop zone's `virtual` source, the costmap's `virtual_layer`, behaviour's own tracker (only final stops and holds OR'd), at most 8 MPC circles. Needs `world_peer:=true`; then `sim_bodies` stays off (the bodies are virtual, not in Ravensim) |
 
 ## Virtual things: only more caution
@@ -77,6 +80,10 @@ on the real car only, `accept` (who may add virtual things; empty is nobody).
 | What | How | Result |
 |---|---|---|
 | Two links see each other; a stopped one goes in under 2.5 s | `test/test_world_link.py` | passes |
+| A controller comes through only once picked, and never on domain 42 | `test/test_pad_link.py` | passes |
+| Two virtual cars, one pretend controller: held before the pick, no move; picked and held, only that car drives; quiet, it stops in about 1 s, and moves again only once ✕ was let go; the same values for 2 s are a dead pad (`joy_alive`) | `pixi run virtualcar world:=road cameras:=false` and one more from the Garage | as said (29 Dec). A real gamepad, a second computer: **untested** |
+| Only the named computer's camera and lidar come through; quiet, so is the car's; never on domain 42 | `test/test_sensor_link.py` | passes |
+| A video file and a pretend lidar, shared on one computer | the Garage, `world:=road` | both 10 Hz on the car's topics; no longer shared at 1 m/s, the car stood about 2 s later (29 Dec) |
 | Two virtual cars place each other in their own Ravensim, no `aav_world` | `pixi run virtualcars mpc mpc --no-cameras --world test_lot` | each Ravensim had the other's `peer_..._car` (15 Dec) |
 | On the campus, 160 m apart at the start | `pixi run virtualcars mpc mpc --loop`, 11 min | both drove (6 and 9 goals); each Ravensim held the other (15 Dec) |
 | A crowd's walker on the world domain | `pixi run crowd s-course-walker`, `ros2 topic echo /world/bodies` | `walker-1` there after its 5 s (15 Dec) |

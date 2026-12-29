@@ -135,6 +135,14 @@ others by itself. A ROS number is a **room**: only programs in the same room hea
 | Each source listed in room 101, beside each car | so any car can attach to it |
 | Try it on two laptops | **never done.** Some WiFi blocks the way cars find each other; then the others' addresses go in the car file (built) |
 
+### Who can see a shared camera
+
+| | |
+|---|---|
+| Anyone on that network who asks | nothing on the shared world is locked |
+| So it starts as | **not shared**. Then "cars on this computer" first |
+| *Any virtual car on this network* | the page asks "are you sure?" and says the camera is ON until you stop sharing |
+
 ## 2. Which website do I open?
 
 | You are | You open |
@@ -282,7 +290,7 @@ Each step works by itself, and today's commands work until it does.
 | 3 | ✅ **Its eyes in the browser** (the **Eyes** tab), and downloading a recording (Places, ⑤ Process) | the bench needs these first |
 | 4 | ✅ **Who drives**: the dropdown (the page's **Drive** tab), and the characteristics tests as one of its drivers. Virtual cars only. Left: a recipe that sets the sensors too | the hall's tests with a button |
 | 5 | ✅ **The Tests page** from one file (Tests, **Jobs**; `docs/jobs.yaml`). TRY IT rehearses a job on a virtual car | everyone sees what is left |
-| 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |
+| 6 | **Sources from other computers**: ✅ controllers (`pad_link`), cameras and lidars (`sensor_link`); virtual cars only. Built 29 Dec, tried on one computer with pretend ones. Left: a real gamepad, and two computers | plug in and play |
 | 7 | **The real car**: its sensors feed a virtual car; then, on stands, a virtual world feeds it; then controllers | with the hardware lead |
 
 ## Proof it works

@@ -1,6 +1,6 @@
 [package]
 name = "peer-node"
-description = "The peer-to-peer world's ROS 2 nodes: world_link, sim_bodies, crowd, virtual_things"
+description = "The peer-to-peer world's ROS 2 nodes: world_link, sim_bodies, pad_link, sensor_link, crowd, virtual_things"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,14 @@ path = "src/bin/world_link.rs"
 [[bin]]
 name = "sim_bodies"
 path = "src/bin/sim_bodies.rs"
+
+[[bin]]
+name = "pad_link"
+path = "src/bin/pad_link.rs"
+
+[[bin]]
+name = "sensor_link"
+path = "src/bin/sensor_link.rs"
 
 [[bin]]
 name = "crowd"

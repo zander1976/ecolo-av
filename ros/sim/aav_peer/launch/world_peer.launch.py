@@ -11,6 +11,8 @@ is the whole map. Otherwise only those within 150 m of the car.
 sim.launch.py and car.launch.py include this with world_peer:=true (off by default).
 
   world_link   the car's own body -> /world/bodies (domain 101); others' -> /world/virtual/bodies
+  pad_link     the picked controller, /world/controllers/<computer>/joy -> /drivers/joy/joy
+               (pads:=true, a virtual car only)
   sim_bodies   /world/virtual/bodies -> this car's Ravensim (a virtual car only)
   virtual_things  /world/virtual/bodies -> /safety/virtual/scan, /world/virtual/things,
                /world/virtual/markers, /system/virtual_things (virtual_things:=true)
@@ -44,6 +46,8 @@ ARGS = {
     'sim_bodies': ('true', 'place the others in this Ravensim (a virtual car only)'),
     'virtual_things': ('false', 'the others as virtual things into the stack (they only add '
                        'caution): virtual_things, the scan, the list, the markers'),
+    'pads': ('false', 'a controller on any computer may drive this virtual car, once '
+             'picked: pad_link, into /drivers/joy/joy'),
     'use_sim_time': ('true', 'sim_bodies on the simulated clock'),
 }
 
@@ -107,6 +111,14 @@ def setup(context):
                           parameters=[{**shape, 'braking': braking, 'start_on': True,
                                        'use_sim_time': not real
                                        and arg('use_sim_time') == 'true'}]))
+    if arg('pads').lower() == 'true':
+        if real:
+            raise ValueError('pads:=true: no controller from the network drives the real car')
+        nodes.append(Node(package='aav_peer', executable='pad_link', name='pad_link',
+                          output='screen',
+                          parameters=[{'world_domain': int(arg('world_domain')),
+                                       'world_range': arg('world_range'),
+                                       'world_peers': arg('world_peers')}]))
     return nodes
 
 

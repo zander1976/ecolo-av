@@ -49,6 +49,23 @@ the hardware lead before taking the lidar off the car.** The adapter's address:
 One real sensor alone works too: `pixi run virtualcar world:=road lidar:=real`. In a car
 file: `part: real` in the `lidar` or `cameras` slot.
 
+## On another computer
+
+The lidar is on the bench's laptop and the virtual car on yours. No commands:
+
+| # | On | Do, in its Garage (`pixi run virtualcar` opens it) |
+|---|---|---|
+| 1 | the bench's laptop | **What this computer shares**: Camera or Lidar, *any virtual car on this network* |
+| 2 | yours | **Look for other sensors**: *on this network* |
+| 3 | yours | the car: *everyone on this network*, and under Lidar or Cameras **REAL, on** that laptop. Apply |
+
+| | |
+|---|---|
+| Who can see the camera | **everyone on that network**, until you stop sharing |
+| It stops sharing, or the WiFi drops | the car stops, as for an unplugged one |
+| The real car | never takes one: the program refuses its domain |
+| Tried | on one computer, with a video file and a pretend lidar (29 Dec). **Two computers: not yet** (TODO, the Garage, 6b and 6c) |
+
 ## Good to know
 
 | What | Why |

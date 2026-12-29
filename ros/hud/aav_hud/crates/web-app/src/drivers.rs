@@ -24,6 +24,7 @@
 //! | `GET /api/drivers` | the list, what runs, its lines, how the last one ended |
 //! | `POST /api/drivers?do=start&driver=..&<numbers>` | start one |
 //! | `POST /api/drivers?do=stop` | stop it |
+//! | `POST /api/drivers?do=pad&name=<computer>` | whose controller drives this car (empty: nobody's; [`pads`]) |
 
 use std::{
     collections::VecDeque,
@@ -43,6 +44,8 @@ use axum::{
 use ladder_core::process::{Running, Signal};
 use panel_core::rules::Kind;
 use serde::Serialize;
+
+use crate::pads;
 
 /// Which car this is, as the feed last heard it.
 pub type Which = Arc<Mutex<Kind>>;
@@ -337,6 +340,7 @@ pub struct Drivers {
     /// The repository: its tools. `None`: the page may not drive.
     repo: Option<PathBuf>,
     which: Which,
+    pads: pads::Shared,
     now: Option<Driving>,
     last: Option<Ended>,
     lines: VecDeque<String>,
@@ -353,15 +357,18 @@ struct View {
     stopping: bool,
     last: Option<Ended>,
     lines: Vec<String>,
+    /// The controllers this car may pick; null: it takes none from the network.
+    pads: Option<pads::View>,
 }
 
 impl Drivers {
     /// `repo`: where the tools are, with `--drive` and `--places`.
     #[must_use]
-    pub fn new(repo: Option<PathBuf>, which: Which) -> Self {
+    pub fn new(repo: Option<PathBuf>, which: Which, pads: pads::Shared) -> Self {
         Self {
             repo,
             which,
+            pads,
             now: None,
             last: None,
             lines: VecDeque::new(),
@@ -454,6 +461,11 @@ impl Drivers {
             stopping: self.now.as_ref().is_some_and(|d| d.stopped.is_some()),
             last: self.last.clone(),
             lines: self.lines.iter().cloned().collect(),
+            pads: self
+                .pads
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .view(Instant::now()),
         }
     }
 
@@ -521,7 +533,13 @@ fn press(drivers: &mut Drivers, query: &str) -> Result<(), (StatusCode, String)>
             let recipe = Recipe::from_query(query).map_err(|w| (StatusCode::BAD_REQUEST, w))?;
             drivers.start(recipe).map_err(|w| (StatusCode::CONFLICT, w))
         }
-        _ => Err((StatusCode::BAD_REQUEST, "do=start or do=stop".into())),
+        Some("pad") if drivers.is_virtual() => {
+            let mut pads = drivers.pads.lock().unwrap_or_else(|p| p.into_inner());
+            pads.pick(value(query, "name").unwrap_or(""), Instant::now())
+                .map_err(|w| (StatusCode::CONFLICT, w))
+        }
+        Some("pad") => Err((StatusCode::CONFLICT, "only a virtual car".into())),
+        _ => Err((StatusCode::BAD_REQUEST, "do=start, stop or pad".into())),
     }
 }
 
@@ -608,11 +626,19 @@ mod tests {
             Kind::Replay,
             Kind::Bench,
         ] {
-            let mut d = Drivers::new(here.clone(), which(kind));
+            let mut d = Drivers::new(here.clone(), which(kind), pads::Shared::default());
             assert!(d.start(Recipe::Test("brake")).is_err(), "{kind:?}");
         }
-        assert!(Drivers::new(None, which(Kind::Sim)).may_start().is_err());
-        assert!(Drivers::new(here, which(Kind::Sim)).may_start().is_ok());
+        assert!(
+            Drivers::new(None, which(Kind::Sim), pads::Shared::default())
+                .may_start()
+                .is_err()
+        );
+        assert!(
+            Drivers::new(here, which(Kind::Sim), pads::Shared::default())
+                .may_start()
+                .is_ok()
+        );
     }
 
     /// A driver that is really `sh -c words`.
@@ -639,7 +665,7 @@ mod tests {
 
     #[test]
     fn done_is_what_its_tool_says() {
-        let mut d = Drivers::new(Some(".".into()), which(Kind::Sim));
+        let mut d = Drivers::new(Some(".".into()), which(Kind::Sim), pads::Shared::default());
         pretend(&mut d, Recipe::Test("brake"), "echo PASS");
         assert!(end(&mut d).passed);
         assert_eq!(d.lines, ["PASS"]);
@@ -648,9 +674,24 @@ mod tests {
     }
 
     #[test]
+    fn a_controller_is_picked_on_a_virtual_car_only() {
+        let car = which(Kind::Sim);
+        let pads = pads::Shared::default();
+        let mut d = Drivers::new(Some(".".into()), Arc::clone(&car), Arc::clone(&pads));
+        assert!(press(&mut d, "do=pad&name=lab").is_err(), "no pad_link");
+        let there = vec!["lab".to_owned()];
+        pads.lock()
+            .expect("the pads")
+            .hear(String::new(), there, Instant::now());
+        assert_eq!(press(&mut d, "do=pad&name=lab"), Ok(()));
+        *car.lock().expect("the car") = Kind::Real;
+        assert!(press(&mut d, "do=pad&name=lab").is_err());
+    }
+
+    #[test]
     fn it_lets_go_when_told_and_when_the_car_is_not_virtual_any_more() {
         let car = which(Kind::Sim);
-        let mut d = Drivers::new(Some(".".into()), Arc::clone(&car));
+        let mut d = Drivers::new(Some(".".into()), Arc::clone(&car), pads::Shared::default());
         let slow = "trap 'echo letting go; exit 1' INT; while :; do sleep 0.05; done";
         pretend(&mut d, Recipe::Test("brake"), slow);
         std::thread::sleep(Duration::from_millis(200));

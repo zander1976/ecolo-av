@@ -12,16 +12,20 @@ computer only, and:
 | starts | another car, as `pixi run virtualcar` does |
 | changes | a car's world and sensors: it stops the car and starts it again with them |
 | stops | a car, by its own launch, never by name |
+| shares | this computer's controller, camera or lidar, for virtual cars to pick (step 6) |
+| finds | the cameras and lidars other computers share |
 
 It is not part of any car: closing it stops none, and a car that it restarts keeps its
 number, name and page. It quits by itself after 10 minutes with no car and nobody looking.
 Virtual cars only: every car starts through tools/ros.sh --local. It has no ROS in it.
 """
 
+import atexit
 import http.server
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -51,7 +55,16 @@ CHOICES = {
         ('off', 'off'))),
     'imu': ('IMU', 'imu_part', (('sim', 'virtual'), ('off', 'off'))),
     'radar': ('Radar', 'radar', (('true', 'virtual'), ('false', 'off'))),
+    'share': ('Who may see it, and join its world', 'world_range', (
+        ('LOCALHOST', 'this computer only'), ('SUBNET', 'everyone on this network'))),
 }
+
+# How far something of this computer's is said on the shared world (domain 101), as
+# tools/ros.sh's arguments: off, to this computer's cars, or to the whole network.
+HOW = {'off': None, 'here': ['--local'], 'network': []}
+# The dropdowns that may take a sensor another computer shares, as `from/<computer>`.
+SHARED = {'cameras': 'camera', 'lidar': 'lidar'}
+WORLD_DOMAIN = '101'
 
 
 def chosen(args):
@@ -61,11 +74,12 @@ def chosen(args):
             for key, (_, switch, options) in CHOICES.items()}
 
 
-def arguments(args, picks):
+def arguments(args, picks, found=()):
     """
     Return `args` with the dropdowns' `picks` in: the rest of what was given stays.
 
     A default is left out, so a car with nothing changed starts exactly as it always did.
+    `found`: the shared sensors there are, as (sensor, computer).
     """
     switches = {switch for _, switch, _ in CHOICES.values()}
     out = [a for a in args if a.split(':=')[0] not in switches]
@@ -75,14 +89,103 @@ def arguments(args, picks):
             raise ValueError(f'{key}: no such dropdown')
         _, switch, options = CHOICES[key]
         # A value given by hand that is no choice here (a map's own file) may stay as it is.
-        if value not in [v for v, _ in options] and value != now[key]:
+        known = [v for v, _ in options] + [
+            f'from/{computer}' for sensor, computer in found if sensor == SHARED.get(key)]
+        if value not in known and value != now[key]:
             raise ValueError(f'{key}: {value} is not one of its choices')
         now[key] = value
+    for key in SHARED:
+        away = now[key].startswith('from/') and now[key] != f'from/{computer_name()}'
+        if away and now['share'] != 'SUBNET':
+            raise ValueError(f'{now[key][5:]} is another computer: first let everyone on this '
+                             'network see this car, or its sensor cannot reach it')
     for key, (_, switch, options) in CHOICES.items():
         # The world is always said: a next car else takes the first one's.
         if now[key] != options[0][0] or key == 'world':
             out.append(f'{switch}:={now[key]}')
     return out
+
+
+def computer_name():
+    """Return this computer's name as a part of a ROS name: letters, digits and _."""
+    name = re.sub(r'\W', '_', socket.gethostname().split('.')[0], flags=re.ASCII)
+    return name if name[:1].isalpha() else f'pc_{name}'
+
+
+def command(what, how):
+    """Return the program that says this computer's `what` to the shared world."""
+    ros = [str(ROOT / 'tools/ros.sh'), *HOW[how]]
+    if what == 'pad':
+        return [*ros, 'ros2', 'run', 'joy', 'joy_node', '--ros-args',
+                '-r', f'__ns:=/world/controllers/{computer_name()}',
+                '--params-file', str(ROOT / 'ros/inputs/aav_teleop/config/joy.yaml')]
+    if what == 'look':
+        return [*ros, 'python3', str(ROOT / 'tools/shared_sensors.py')]
+    return [*ros, 'ros2', 'launch', 'aav_sim_models', 'share_sensor.launch.py',
+            f'computer:={computer_name()}', f'sensor:={what}']
+
+
+class Shared:
+    """One thing of this computer's on the shared world: how far, and its one program."""
+
+    def __init__(self, what, command=command):
+        self.what, self.how, self.process, self.command = what, 'off', None, command
+        self.found = []     # `look` only: the last line it said
+        self.lock = threading.Lock()
+        atexit.register(self.share, 'off')
+
+    def share(self, how):
+        """Share it as `how` says (HOW), instead of how it was."""
+        if how not in HOW:
+            raise ValueError(f'{how}: off, here or network')
+        with self.lock:
+            if self.process and self.process.poll() is None:
+                self._end()
+            self.how, self.process, self.found = 'off', None, []
+            if how == 'off':
+                return
+            looks = self.what == 'look'
+            self.process = subprocess.Popen(
+                self.command(self.what, how), cwd=ROOT, start_new_session=True,
+                env={**os.environ, 'ROS_DOMAIN_ID': WORLD_DOMAIN}, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE if looks else subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, text=True)
+            self.how = how
+            if looks:
+                threading.Thread(target=self._read, args=(self.process,), daemon=True).start()
+
+    def _end(self):
+        """
+        Stop the program and all it started, a camera's driver too: SIGINT, then a kill.
+
+        Its launch may end before what it started, so the kill goes to the whole group.
+        """
+        os.killpg(self.process.pid, signal.SIGINT)
+        try:
+            self.process.wait(8.0)
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):   # all gone (a Mac says the second)
+            pass
+        self.process.wait()
+
+    def _read(self, process):
+        for line in process.stdout:
+            try:
+                found = [(str(sensor), str(computer)) for sensor, computer in json.loads(line)]
+            except ValueError:
+                continue
+            if process is self.process:
+                self.found = found
+
+    def state(self):
+        """Return how it is shared now, and why not if its program ended by itself."""
+        ended = self.process is not None and self.process.poll() is not None
+        return {'how': 'off' if ended else self.how,
+                'why': 'its program ended. Is it plugged in, and the workspace built?'
+                if ended else ''}
 
 
 def allowed(headers, port):
@@ -108,6 +211,7 @@ class Garage:
 
     def __init__(self, folder):
         self.folder = folder
+        self.shared = {what: Shared(what) for what in ('pad', 'camera', 'lidar', 'look')}
         self.busy = {}      # number: 'stopping', 'starting'
         self.said = {}      # number: why a car did not start
         self.lock = threading.Lock()
@@ -205,12 +309,26 @@ class Garage:
                 raise RuntimeError('it did not stop: press Ctrl-C in its terminal')
         self._do(number, 'stopping', work)
 
+    def share(self, what, how):
+        """Share this computer's `what` (pad, camera, lidar), or look for others' (look)."""
+        if what not in self.shared:
+            raise ValueError(f'{what}: no such thing to share')
+        self.shared[what].share(how)
+
+    def choices(self):
+        """Return the page's dropdowns, the shared sensors found among them."""
+        found = self.shared['look'].found
+        return [{'key': key, 'label': label, 'options': [*options, *(
+                    (f'from/{computer}', f'REAL, on {computer}')
+                    for sensor, computer in found if sensor == SHARED.get(key))]}
+                for key, (label, _, options) in CHOICES.items()]
+
     def change(self, number, picks):
         """Start car `number` again with `picks`; it keeps everything else it was given."""
         state = vcar.state_of(self.folder, number)
         if state is None:
             raise ValueError('that car is not running')
-        args = arguments(state['args'], picks)
+        args = arguments(state['args'], picks, self.shared['look'].found)
 
         def work():
             if not self._stop(number):
@@ -245,9 +363,9 @@ def handler(garage, port):
                 self.send(200, page(), 'text/html; charset=utf-8')
             elif self.path == '/api/cars':
                 self.send(200, json.dumps({
-                    'most': vcar.vc.MOST, 'cars': garage.cars(),
-                    'choices': [{'key': key, 'label': label, 'options': options}
-                                for key, (label, _, options) in CHOICES.items()]}))
+                    'most': vcar.vc.MOST, 'cars': garage.cars(), 'name': computer_name(),
+                    'shared': {what: one.state() for what, one in garage.shared.items()},
+                    'choices': garage.choices()}))
             else:
                 self.send(404, '{}')
 
@@ -265,6 +383,8 @@ def handler(garage, port):
                     garage.add()
                 elif self.path == '/api/stop':
                     garage.stop(int(asked['car']))
+                elif self.path == '/api/share':
+                    garage.share(str(asked['what']), str(asked['how']))
                 elif self.path == '/api/change':
                     garage.change(int(asked['car']), dict(asked['picks']))
                 else:
@@ -298,6 +418,8 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def main():
+    # Told to end, it ends in order: the controller it shares stops with it.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     folder = vcar.cars_folder()
     try:
         garage = Garage(folder)
@@ -308,7 +430,8 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     while True:
         time.sleep(5.0)
-        if garage.cars() and any(c['state'] != 'stopped' for c in garage.cars()):
+        cars = [c for c in garage.cars() if c['state'] != 'stopped']
+        if cars or any(one.state()['how'] != 'off' for one in garage.shared.values()):
             server.seen = max(server.seen, time.monotonic() - QUIT_AFTER / 2)
         elif time.monotonic() - server.seen > QUIT_AFTER:
             return 0
