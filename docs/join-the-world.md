@@ -139,7 +139,8 @@ with no twist for 0.2 s it hovers.
 
 ### The drone's eyes, and landing on a marker
 
-Built 29 Dec. **It passes in its tests; nobody has flown it in the live simulator yet.**
+Built and flown in Ravensim, 29 Dec: **0.00 m** off the middle in still air, **0.15 to 0.20 m** in a
+gusting 4 m/s wind (it passes within 0.2 and 0.4 m).
 
 ![What the drone's camera sees from 3 m, tilted: the printed marker on the road](img/drone-sees-marker.png)
 
@@ -148,7 +149,7 @@ Built 29 Dec. **It passes in its tests; nobody has flown it in the live simulato
 | Do | How |
 |---|---|
 | Land on the marker | `pixi run drone --land`, or **The drone** in the Garage |
-| ... in wind | add `--wind 4,0,0 --gusts 1` (m/s: east, north, up) |
+| ... in wind | add `--wind 4,0,0 --gusts 1` (m/s: east, north, up; a minus first: `--wind=-4,0,0`) |
 | See it fly | add `--watch` |
 | Print the marker | [landing-marker.png](img/landing-marker.png): the black square 0.8 m across |
 
@@ -158,7 +159,8 @@ Built 29 Dec. **It passes in its tests; nobody has flown it in the live simulato
 | 2. Over it | moves above the middle, and turns the marker's way |
 | 3. Down | only while it sees the marker |
 | Lost it? | climbs and looks again; after three climbs it hovers, and a person decides |
-| 4. The last metre | straight down, and stands |
+| 4. The last 1.8 m | straight down: this low, leaning into a wind, it may not see the whole marker |
+| 5. Down | pushes on the ground, so a gust can't skid it |
 
 The tilt is taken out: each pixel becomes a place on the ground, from the drone's height and
 its tilt when the picture was taken, with how unsure that is. It is told where it is by the

@@ -29,7 +29,8 @@ pub struct Settings {
     pub seek_height: f64,
     /// m: the highest it climbs to find the marker (a 0.8 m one reads from 12 m).
     pub ceiling: f64,
-    /// m: under this it is over the marker, or not at all.
+    /// m: under this it is over the marker, or not at all. High enough that leaning 10
+    /// degrees into a wind, the marker still fits in the picture.
     pub touch: f64,
     /// m: near enough to the middle to go down, at the ground; more is allowed higher up.
     pub near: f64,
@@ -46,7 +47,7 @@ impl Default for Settings {
         Self {
             seek_height: 8.0,
             ceiling: 12.0,
-            touch: 1.3,
+            touch: 1.8,
             near: 0.12,
             lost: 0.5,
             tries: 3,
@@ -90,7 +91,7 @@ pub enum Stage {
     Descend,
     /// Lost: up, to see more.
     Climb,
-    /// The last metre.
+    /// Straight down, the last of the way: too low to need the marker.
     Touch,
     /// Down.
     Landed,
@@ -107,7 +108,7 @@ impl Stage {
             Stage::Centre => "moving over the marker",
             Stage::Descend => "coming down on the marker",
             Stage::Climb => "lost the marker: climbing to look again",
-            Stage::Touch => "the last metre",
+            Stage::Touch => "straight down, the last of the way",
             Stage::Landed => "landed",
             Stage::GaveUp => "no marker: hovering, a person decides",
         }
@@ -122,14 +123,18 @@ impl Stage {
 
 /// 1/s: an offset into a velocity.
 const TOWARD: f64 = 1.2;
-/// 1/s²: a lasting offset (wind) into more of it.
-const LASTING: f64 = 0.25;
-/// m/s: the most the lasting part may add.
-const MOST_LASTING: f64 = 1.5;
+/// 1/s: how soon the autopilot closes a velocity error in still air.
+const AUTOPILOT: f64 = 2.5;
+/// 1/s: a velocity that isn't the one asked (the wind's push) into a trim against it.
+const TRIM: f64 = 0.5;
+/// m/s: the most the trim may be.
+const MOST_TRIM: f64 = 1.5;
+/// m/s: down, once it stands. A hover carries its whole weight, and a gust then skids it.
+const HOLD_DOWN: f64 = 0.5;
 /// m/s: the fastest it goes level, once it sees the marker; and before.
 const OVER_SPEED: f64 = 1.5;
 const SEEK_SPEED: f64 = 3.0;
-/// m/s: its climb, and its last metre down.
+/// m/s: its climb, and the last of its way down.
 const CLIMB: f64 = 1.0;
 const TOUCH_SPEED: f64 = 0.4;
 /// m/s: over the marker and slower than this, it may touch down.
@@ -163,13 +168,29 @@ pub struct Landing {
     near: Option<Vec3>,
     stage: Stage,
     target: Option<Target>,
-    lasting: Vec3,
+    /// m/s, level: what it adds to go where it wants in this wind. Kept when the marker is
+    /// lost: the wind hasn't gone.
+    trim: Vec3,
+    /// m/s, level: how fast it would go by now in still air.
+    still_air: Vec3,
+    /// m/s, level: what it wanted last, without the trim.
+    wanted: Vec3,
     /// s: when it last did what this stage waits for.
     since: f64,
     climbs: u32,
     /// m: where a climb ends.
     climb_to: f64,
     now: f64,
+}
+
+/// `v`, no longer than `most`.
+fn at_most(v: Vec3, most: f64) -> Vec3 {
+    let n = v.length();
+    if n > most {
+        v * (most / n)
+    } else {
+        v
+    }
 }
 
 impl Landing {
@@ -181,7 +202,9 @@ impl Landing {
             near,
             stage: Stage::Seek,
             target: None,
-            lasting: Vec3::ZERO,
+            trim: Vec3::ZERO,
+            still_air: Vec3::ZERO,
+            wanted: Vec3::ZERO,
             since: 0.0,
             climbs: 0,
             climb_to: 0.0,
@@ -234,9 +257,26 @@ impl Landing {
         self.since = self.now;
     }
 
+    /// Learns the wind's push: the drone against one told the same in still air.
+    fn feel_the_wind(&mut self, own: &Own, dt: f64) {
+        if own.landed {
+            // The ground holds it: that says nothing of the wind.
+            self.still_air = Vec3::ZERO;
+            return;
+        }
+        let follow = (AUTOPILOT * dt).min(1.0);
+        self.still_air = self.still_air + (self.wanted - self.still_air) * follow;
+        let pushed = own.velocity - self.still_air;
+        self.trim = at_most(
+            self.trim - Vec3::new(pushed.x, pushed.y, 0.0) * (TRIM * dt),
+            MOST_TRIM,
+        );
+    }
+
     /// The velocity to fly now, `dt` s after the last time it was asked.
     pub fn fly(&mut self, own: &Own, dt: f64) -> Fly {
         self.now += dt;
+        self.feel_the_wind(own, dt);
         let s = self.settings;
         let height = own.position.z;
         let seen = self
@@ -262,7 +302,6 @@ impl Landing {
             }
             Stage::Centre | Stage::Descend if seen.is_none() => {
                 self.climbs += 1;
-                self.lasting = Vec3::ZERO;
                 self.climb_to = (height + 3.0).min(s.ceiling);
                 self.go(if self.climbs > s.tries {
                     Stage::GaveUp
@@ -294,35 +333,22 @@ impl Landing {
             _ => {}
         }
 
-        let level = |to: Vec3, most: f64, lasting: Vec3| {
-            let v = Vec3::new(to.x, to.y, 0.0) * TOWARD + lasting;
-            let n = v.length();
-            if n > most {
-                v * (most / n)
-            } else {
-                v
-            }
-        };
+        let level = |to: Vec3, most: f64| at_most(Vec3::new(to.x, to.y, 0.0) * TOWARD, most);
         let to_height = |h: f64| (h - height).clamp(-CLIMB, CLIMB);
-        if matches!(self.stage, Stage::Centre | Stage::Descend | Stage::Touch) && aside < 1.0 {
-            let v = self.lasting + Vec3::new(offset.x, offset.y, 0.0) * (LASTING * dt);
-            let n = v.length();
-            self.lasting = if n > MOST_LASTING {
-                v * (MOST_LASTING / n)
-            } else {
-                v
-            };
-        }
-        let mut velocity = match self.stage {
+        self.wanted = match self.stage {
             Stage::Seek => {
                 let to = self.near.map_or(Vec3::ZERO, |n| n - own.position);
-                level(to, SEEK_SPEED, Vec3::ZERO)
+                level(to, SEEK_SPEED)
             }
-            Stage::Climb => level(offset, OVER_SPEED, Vec3::ZERO),
-            Stage::Centre | Stage::Descend | Stage::Touch => {
-                level(offset, OVER_SPEED, self.lasting)
+            Stage::Climb | Stage::Centre | Stage::Descend | Stage::Touch => {
+                level(offset, OVER_SPEED)
             }
             Stage::Landed | Stage::GaveUp => Vec3::ZERO,
+        };
+        let mut velocity = if self.stage == Stage::Landed {
+            Vec3::ZERO
+        } else {
+            self.wanted + self.trim
         };
         velocity.z = match self.stage {
             Stage::Seek => to_height(s.seek_height),
@@ -330,6 +356,7 @@ impl Landing {
             // Out to the side, it stops sinking until it is over the marker again.
             Stage::Descend if over => -(0.3 * height).clamp(0.3, 1.0),
             Stage::Touch => -TOUCH_SPEED,
+            Stage::Landed => -HOLD_DOWN,
             _ => 0.0,
         };
         if self.stage == Stage::Descend && height < 0.8 * s.touch {
@@ -398,6 +425,43 @@ mod tests {
         }
         assert_eq!(l.stage(), Stage::Climb);
         assert!(last > 0.5, "{last}");
+    }
+
+    #[test]
+    fn down_it_presses_on_the_ground() {
+        let mut l = Landing::new(Settings::default(), None);
+        l.stage = Stage::Touch;
+        let down = Own {
+            landed: true,
+            ..own(0.0)
+        };
+        let f = l.fly(&down, 0.02);
+        assert_eq!(l.stage(), Stage::Landed);
+        assert!(f.velocity.z < 0.0 && f.velocity.x == 0.0, "{f:?}");
+    }
+
+    #[test]
+    fn it_learns_the_winds_push_and_keeps_it_when_the_marker_goes() {
+        let mut l = Landing::new(Settings::default(), None);
+        // Blown 0.5 m/s along x whatever it asks, over a marker it sees.
+        let mut v = 0.0;
+        for _ in 0..500 {
+            l.see(&below(5.0));
+            let asked = l.fly(
+                &Own {
+                    velocity: Vec3::new(v, 0.0, 0.0),
+                    ..own(5.0)
+                },
+                0.02,
+            );
+            v += (asked.velocity.x + 0.5 - v) * AUTOPILOT * 0.02;
+        }
+        assert!((l.trim.x + 0.5).abs() < 0.03, "{:?}", l.trim);
+        for _ in 0..40 {
+            l.fly(&own(5.0), 0.02);
+        }
+        assert_eq!(l.stage(), Stage::Climb);
+        assert!(l.trim.x < -0.3, "{:?}", l.trim);
     }
 
     #[test]

@@ -2,8 +2,8 @@
 
 ## Overview
 
-**The virtual drone's eyes, and its landing on a printed marker.** Built 29 Dec. Not flown
-in the live simulator yet. How to run it: [Join the world](../../../docs/join-the-world.md#the-drones-eyes-and-landing-on-a-marker).
+**The virtual drone's eyes, and its landing on a printed marker.** Built and flown in
+Ravensim 29 Dec. How to run it: [Join the world](../../../docs/join-the-world.md#the-drones-eyes-and-landing-on-a-marker).
 
 ```text
 sim_cameras ─ picture ─▶ drone_eyes ─ where the marker is ─▶ drone_land ─ velocity ─▶ Ravensim's drone
@@ -32,7 +32,9 @@ Every name is under the drone's own (`/drone_1/...`), but the command.
 ## Invariants
 
 - **Virtual only.** Both nodes refuse the real car's domain, and neither has a topic that can move a car.
-- It comes down only while it sees the marker. Lost above the last metre: up, and look again. Not found after three climbs: it hovers.
+- It comes down only while it sees the marker. Lost above 1.8 m: up, and look again. Not found after three climbs: it hovers. Under 1.8 m it goes straight down on the place it knows: leaning into a wind, it may not see the whole marker.
+- It learns the wind's push from its own speed, marker or not, and keeps it when the marker is lost.
+- Down, it asks for down. Told to hover on the ground its thrust carries its weight, and a gust skids it (0.54 m, 29 Dec).
 - The drone knows where it is from the simulator (`truth`). A real drone would need its own estimate.
 - A flat ground: a person on a slope or a step is put in the wrong place.
 
@@ -43,6 +45,6 @@ Every name is under the drone's own (`/drone_1/...`), but the command.
 ## Verification
 
 ```sh
-cd ros/sim/aav_drone && cargo test --locked -p drone-core   # 20 landings, then ten in wind, a lost marker
+cd ros/sim/aav_drone && cargo test --locked -p drone-core   # 20 landings, then twenty in wind, a lost marker
 pixi run drone --land                                       # the live check
 ```
