@@ -1046,7 +1046,24 @@ holds them; the joystick and the RC still drive.
 | 5 | Profile | hold SPEED UP, HOLD, SLOW DOWN (about 10 s) | **PASS**: NDT within 0.1 m/s of 0.5 over the hold's last 2 s | FAIL: write down the numbers; the throttle's open mode is a guess |
 | 6 | Monitor | people walk | orange pills | — |
 
-**Restart with the hall's maps** (the scene is `~/aav/maps/scenes/hall`):
+**Pick the place: the hall's maps with a button** (29 Dec, **never on the car yet**). The
+hall's folder copied to the Orin's `~/aav/maps/scenes/hall`, then the page: **Places, Hall, USE
+THIS PLACE'S MAPS**.
+
+| | |
+|---|---|
+| It works only when | the car stands 10 s, is not armed, nobody drives, no goal, no recording |
+| It does | writes the pick, then starts all the car's programs again (about a minute) |
+| Then look | every row of **The car's maps** green: what each program *really* loaded. **Red: do not drive** |
+| Then wait for | NDT TRACKING. Not armed until a person arms it |
+| Where the car stands | the map's first mark, or type x, y and facing first |
+| Started by hand, not at boot? | the pick is kept: stop it and start it again the same way |
+| Switched off and on | the pick is forgotten: nobody has said where it is |
+
+It changes only the maps. The held moves still need the start below: `hall:=true` says the
+spotters are out, and `gps:=false geofence:=false` are a person's decision, not a button's.
+
+**Or typed: restart with the hall's maps** (the scene is `~/aav/maps/scenes/hall`):
 
 ```bash
 ~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.5 \

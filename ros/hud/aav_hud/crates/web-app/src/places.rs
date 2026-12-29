@@ -1227,6 +1227,16 @@ impl Places {
         }
     }
 
+    /// A job runs: a recording, a bake, a fit, a course. The car's programs may not be
+    /// started again under it.
+    #[must_use]
+    pub fn working(&self) -> bool {
+        self.running.is_some()
+            || self.baking.busy()
+            || self.strip.recording()
+            || self.process.busy()
+    }
+
     /// Is the car parked, as the last [`Self::step`] judged it, or why not.
     ///
     /// # Errors

@@ -230,6 +230,12 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         (map, lanemap)
     };
     log_info!(node.logger(), "lane_pose: {} from {from}", map.describe());
+    keep.push(Box::new(map_loaded::say(
+        node,
+        map_loaded::Kind::Lanes,
+        &from,
+        &map.describe(),
+    )?));
     let me = Arc::new(Mutex::new(LanePoseNode {
         gates: LanePose::new(map, settings),
         tf: Buffer::new(),

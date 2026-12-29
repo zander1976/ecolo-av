@@ -2,6 +2,8 @@
 The real car. One launch file for every machine; a machine file picks the parts.
 
   ros2 launch aav_bringup car.launch.py machine:=orin
+      [place:=page]       (whose maps: the place picked on the web page's Places tab; none,
+                           or a place by its name: aav_description place.py)
       [gps:=true] [gps_driver:=ublox] [map:=<map yaml>] [start_x:=0] [start_y:=0]
       [start_yaw:=0] [start_yaw_sigma:=] [max_speed:=0.3]
       [reversing:=true]   (on since 1 Nov: the car may back up, at 0.5 m/s at most, where
@@ -320,7 +322,8 @@ import re
 import shutil
 import sys
 
-from aav_description import car_file as car_files, cars, one_stack, stacks, vehicle, watching
+from aav_description import (car_file as car_files, cars, one_stack, place as places, stacks,
+                             vehicle, watching)
 from aav_description.lane_map import DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE, lane_layer
 from aav_spine_py import bridges
 from ament_index_python.packages import (get_package_prefix, get_package_share_directory,
@@ -865,6 +868,17 @@ def launch_setup(context):
         return LaunchConfiguration(name).perform(context)
 
     SKIPPED.clear()
+    # place:= (TODO T4): the place a person picked on the web page gives every map of it, and
+    # none of another's. First, so every check below judges what will really run.
+    maps_folder = arg('web_maps').strip() or places.MAPS
+    place, changes, by_hand = places.chosen(arg('place'), context.launch_configurations,
+                                            maps_folder)
+    context.launch_configurations.update(changes)
+    if place:
+        get_logger('car.launch.py').info(
+            f'place: {place}: ' + ' '.join(f'{k}:={v}' for k, v in changes.items()))
+        for typed in by_hand:
+            get_logger('car.launch.py').warning(f'place {place}: {typed}, typed by hand, wins')
     # watch:=, trace:= (aav_watch): checked first; off sets nothing.
     watched = watching.from_configurations(context.launch_configurations)
 
@@ -994,6 +1008,9 @@ def launch_setup(context):
     if things and on('navigation') and not on('lidar'):
         get_logger('car.launch.py').info('things: off here (no lidar where navigation runs)')
         things = False
+    # The empty room the things are compared with: the Lab page's, or the picked lab's.
+    things_scene = lab_scene(arg('lab')) or (
+        places.layers(maps_folder, 'lab').get('scene', '') if place == 'lab' else '')
     # The lane pose reads the lane finder's lines: where this machine streams the front
     # left camera and runs localization, the lane part runs for it.
     lane_pose = lanes['lane_pose'] and on('localization')
@@ -1178,6 +1195,20 @@ def launch_setup(context):
                                      arg('web_tls'), arg('web_host'), arg('web_maps'))
             for why in off:
                 get_logger('car.launch.py').info(f'web: {why}')
+            # What this start gives the nodes, for the page to hold against what each says
+            # it loaded (/system/maps_loaded).
+            scene = things_scene if things and on('navigation') else ''
+            asked = {'ndt': (ndt_chunks or ndt_map) if on('ndt') else '',
+                     'occupancy': (arg('map') or os.path.join(
+                         get_package_share_directory('aav_navigation'), 'maps', 'empty.yaml'))
+                     if on('navigation') else '',
+                     'amcl': arg('amcl_map') if (flag('amcl') and on('lidar')
+                                                 and on('navigation')) else '',
+                     'lanes': (lanemap or lanes['lane_map'])
+                     if flag('behaviour') and on('navigation')
+                     else (lanemap or lane_file) if lane_pose else '',
+                     'scene': scene if scene and os.path.isfile(scene) else ''}
+            how = 'none' if not place else 'page' if arg('place') == 'page' else 'hand'
             actions.append(include('aav_hud', 'web.launch.py', bind=arg('web_bind'),
                                    port='8780', profile='car', esp32='', domains='42',
                                    use_sim_time='false', lab=lab_dir(arg('lab')),
@@ -1187,7 +1218,10 @@ def launch_setup(context):
                                    hall_scene=arg('hall_scene'),
                                    # The record strip's last minute before REC: on the car,
                                    # where the sensors are (Places as the home, step 2).
-                                   preroll=str(flag('places')).lower(), **extra))
+                                   preroll=str(flag('places')).lower(),
+                                   place=places.for_the_page(
+                                       place, how, asked, by_hand, 'systemd', maps_folder),
+                                   **extra))
         else:
             actions += skipped('web', 'aav_hud is not built here '
                                       '(car_install.sh builds its web page)')
@@ -1322,7 +1356,7 @@ def launch_setup(context):
                                # passes into the other lane: the pass trusts 30 m of sight
                                # and has no abort (Ben, 23 Dec; the audit's section 9).
                                go_round='false',
-                               things_scene=lab_scene(arg('lab')),
+                               things_scene=things_scene,
                                # AMCL beside NDT, a check only (the Hall page, 14 Dec).
                                amcl=str(flag('amcl') and on('lidar')).lower(),
                                amcl_map=(os.path.abspath(os.path.expanduser(arg('amcl_map')))
@@ -1485,6 +1519,12 @@ def generate_launch_description():
                               description='ublox (u-blox, Pixi too), nmea (any NMEA receiver) '
                                           'or ublox_dgnss (u-blox F9P, apt only). Tentative '
                                           'until the receiver is known: Q18'),
+        DeclareLaunchArgument('place', default_value='page',
+                              description='whose maps (docs/car-day.md, "Pick the place"): '
+                                          "page (the one picked on the web page's Places tab; "
+                                          "nobody picked: every map argument's own default), "
+                                          'none, or lab, hall, lot, campus or an area of '
+                                          'web_maps. A map typed by hand wins, and is said'),
         DeclareLaunchArgument('map', default_value='',
                               description='Map YAML for navigation (default: the empty map)'),
         # The roof's Velodyne VLP-16 (the 16 Oct audit), where the machine file has the

@@ -258,6 +258,8 @@ def main(argv=None):
         extra = extra[2:]
     have = given(extra)
     port = int(have.get('web_port', vc.WEB_PORT))
+    # Only a car with a number can be started again by the Garage (its page's maps, T4).
+    os.environ.pop('AAV_GARAGE_CAR', None)
     if 'car_file' in have or any(a.startswith('-') for a in extra):
         run(['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'setup:=car', *extra],
             None)
@@ -269,6 +271,7 @@ def main(argv=None):
                         else pick(folder, world is not None))
         if held is None:
             raise RuntimeError(f'car {number} runs already')
+        os.environ['AAV_GARAGE_CAR'] = f'garage:{GARAGE}:{number}'
         if number == 1 and world is not None:
             raise RuntimeError('a car started some other way holds this room: stop it first')
         if number == 1:

@@ -101,6 +101,8 @@ def web_node(context):
             arguments.append('--hall')
         if arg('preroll').lower() == 'true':
             arguments.append('--preroll')
+        if arg('place'):
+            arguments += ['--place', arg('place')]
     if arg('ladder'):
         # Read only, always: --ladder-run is for a laptop (pixi run tests-page).
         arguments += ['--ladder', os.path.expanduser(arg('ladder'))]
@@ -168,6 +170,10 @@ def generate_launch_description():
                                           "Hall's held moves may send on the real car)"),
         DeclareLaunchArgument('hall_scene', default_value='hall',
                               description="The hall's scene: maps/scenes/<this>"),
+        DeclareLaunchArgument('place', default_value='',
+                              description='with places:=: the place this start gave the nodes '
+                                          'the maps of, and which maps (JSON: aav_description '
+                                          'place.py for_the_page)'),
         DeclareLaunchArgument('preroll', default_value='false',
                               description='true (with places:=): the record strip keeps the '
                                           'last minute before REC (two snapshot recorders, '

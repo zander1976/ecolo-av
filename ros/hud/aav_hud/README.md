@@ -255,6 +255,12 @@ map, else 16 m; 16 m puts the car at the bottom, wider in the middle). At most 4
 squares, nearest first. `POST /api/lab?do=` (403 without `--lab`, or from another site's
 page), `GET /api/lab/scene`. Every press and result goes to `DIR/session.log`.
 
+**The Places tab's car's maps** (29 Dec; `web-app/src/maps_pick.rs`, heard by the node
+`web_place`): with `--places REPO --place JSON` (`car.launch.py` writes it): whose maps this
+start gave the nodes, against what each says it loaded (`/system/maps_loaded`). USE THIS
+PLACE'S MAPS writes the pick and runs `systemctl --user restart aav-car`; on a virtual car it
+asks the Garage for that world. Refused while moving, driven, armed, with a goal or a job.
+
 **The Places tab's Hall, Lot and Campus** (14 Dec; `web-app/src/places.rs`;
 [run notes](../../../docs/car-day.md#hall-the-hall-page-on-the-ground)): with `--places REPO`
 (`web.launch.py places:= hall:= hall_scene:=`, `car.launch.py places:=true hall:=`,

@@ -91,7 +91,7 @@ pub fn start_own(hand: Shared, stop: &Arc<AtomicBool>) -> Result<JoinHandle<()>>
             let sent = match ask {
                 Ask::GiveBack => give_back
                     .call_then(&Trigger_Request::default(), move |r: Trigger_Response| {
-                        tell(&h, |h| h.answered(answer(r.success, r.message.to_string())));
+                        tell(&h, |h| h.answered(answer(r.success, r.message)));
                     })
                     .map(drop),
                 Ask::OnlyTalks | Ask::MayDrive => only_talks
@@ -100,7 +100,7 @@ pub fn start_own(hand: Shared, stop: &Arc<AtomicBool>) -> Result<JoinHandle<()>>
                             data: ask == Ask::OnlyTalks,
                         },
                         move |r: SetBool_Response| {
-                            tell(&h, |h| h.answered(answer(r.success, r.message.to_string())));
+                            tell(&h, |h| h.answered(answer(r.success, r.message)));
                         },
                     )
                     .map(drop),

@@ -484,6 +484,12 @@ topics:
     sub: [map, web_parts, web_cars]
     live: [sim]
     note: Which algorithms this run uses, as the launch chose them (aav_run_info run_info; sim.launch.py always, car.launch.py where navigation runs). Latched (reliable, transient local, depth 1), again every 2 s. name algorithms, level OK, message one short line (lattice, mpc, voxels, NDT scored...), hardware_id the run (sim world:=road, car); values one row each - run, planner, path follower (the MPC), obstacles (lidar scan or voxels, radar), local EKF and global EKF (their inputs), NDT, KISS-ICP, AMCL (off, scored only, or into an EKF). What the launch asked for, not what is alive - a live tracker swap shows on /drivers/nav/track/status. The cockpit layout's Algorithms table shows it.
+  /system/maps_loaded:
+    type: diagnostic_msgs/msg/DiagnosticStatus
+    pub: [ndt, map_server, amcl_map_server, lane_pose, behaviour, things]
+    sub: [web_place]
+    live: []
+    note: Which map each node really loaded, said by the node once it has it (the map-loaded crate in aav_watch; TODO T4, 29 Dec). Latched (reliable, transient local, depth 1 a node), again only when it loads again. name the kind (ndt, occupancy, amcl, lanes, scene), hardware_id the node, message what was in it (54321 points), value path the file or the tiles folder; level OK, or ERROR when the file it was given couldn't be used. Not what the launch asked for - the web page's Places tab holds the two side by side, and a map nobody asked for, or one that is missing after 60 s, is said in red.
   /system/localization_health/health:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [localization_health]
@@ -1509,7 +1515,7 @@ topics:
   /drivers/nav/navigator/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [navigator]
-    sub: [sensor_watchdog]
+    sub: [sensor_watchdog, web_place]
     note: The navigator (aav_navigator; docs/own-navigator.md) - 2 Hz and at each goal's end. name navigator; level OK, or WARN while recovering; message the step (idle, planning, following, recovering - clearing costmaps or backing up). values step, succeeded, failed (goals since start), last_end (the last goal's number and how it ended), and with a goal running goal, distance_remaining_m (along the path), recoveries, waypoint (passed, or driven to), poses_remaining.
   /drivers/nav/planner/status:
     type: diagnostic_msgs/msg/DiagnosticStatus

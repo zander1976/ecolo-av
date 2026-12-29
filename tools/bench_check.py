@@ -392,8 +392,8 @@ def check_joystick(probe):
     # Whoever took the joystick keeps the car until a person gives it back (29 Dec).
     kept = probe.command_mux.get('locks', '')
     given = probe.give_back()
-    result('joystick: the car stays the person\'s until given back',
-           'hand_kept' in kept and given, f'the mux\'s locks "{kept}", given back: {given}')
+    result("joystick: the car stays the person's until given back",
+           'hand_kept' in kept and given, f'locks "{kept}", given back: {given}')
 
 
 def check_stop_sign(probe):

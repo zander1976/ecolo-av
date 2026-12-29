@@ -371,6 +371,14 @@ details.why code{white-space:pre-wrap}
     <label>Last <select id="alw-min" aria-label="How many minutes"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label></div>
     <p class="note" id="alw-say"></p>
     <p class="note">Something interesting just happened? Press KEEP: it saves what came before, and the rest of this minute. Older minutes are deleted by themselves, at most 4 GB: with the lidar that is about 7 minutes.</p></div>
+  <div class="card" id="pl-maps" hidden><h2>The car's maps <span class="st" id="mp-st">-</span></h2>
+    <p id="mp-now"></p>
+    <table id="mp-rows"></table>
+    <p class="say" id="mp-has"></p>
+    <div class="row" id="mp-start" hidden>It stands at <label>x <input id="mp-x" type="number" step="0.1" value="0" style="width:6em"> m</label> <label>y <input id="mp-y" type="number" step="0.1" value="0" style="width:6em"> m</label> <label>facing <input id="mp-yaw" type="number" step="1" value="0" style="width:5em"> °</label></div>
+    <div class="row"><button id="mp-go" class="go">USE THIS PLACE'S MAPS</button> <label id="mp-other" hidden>another area <select id="mp-pick"></select></label></div>
+    <p class="say" id="mp-say"></p>
+    <p class="note">The car's programs <b>all start again</b>, so none can keep the old map. That takes about a minute, and this page goes quiet meanwhile. After it the car is <b>not armed</b>, has no goal, and must find itself on the new map (NDT TRACKING) before a program drives. x, y and facing: where it stands on that map, 0 0 0 = where the map's first drive began.</p></div>
   <div class="card" id="pl-maplive" hidden><h2>① Map, live <span class="st" id="map-st">-</span></h2>
     <div class="row"><button id="map-start" class="go">START PASS</button><button id="map-end" class="stop">END PASS</button><button id="map-again">START AGAIN</button></div>
     <canvas id="map-view" style="width:100%;height:420px"></canvas>
@@ -1783,7 +1791,60 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("button[data-bake]");
   if (b && !b.disabled) plAct("campus_bake", "&area=" + encodeURIComponent(b.dataset.bake));
 });
-document.querySelectorAll("[data-place]").forEach(b => b.onclick = () => { place = b.dataset.place; if (tab !== "places") show("places"); marks(); if (last) placesTab(last); });
+document.querySelectorAll("[data-place]").forEach(b => b.onclick = () => { place = b.dataset.place; if (tab !== "places") show("places"); marks(); if (last) placesTab(last); $("mp-pick").value = ""; mapsSaid = ""; mapsAsk(); });
+// The car's maps (TODO T4): the picked place's, and what each node says it loaded.
+let mapsNow = null, mapsSaid = "";
+const MAPS_WORD = {ok: ["OK", "ok"], waiting: ["loading…", "wait"], missing: ["MISSING", "stop"], wrong: ["WRONG MAP", "stop"], not_asked: ["NOBODY ASKED FOR IT", "stop"]};
+const mapsPlace = () => { const other = $("mp-pick").value; return other || place; };
+async function mapsAsk() {
+  const own = !!(last && last.car && last.car.own);
+  $("pl-maps").hidden = !own || !(last && last.places);
+  if (tab !== "places" || document.hidden || $("pl-maps").hidden) return;
+  try {
+    const r = await fetch("/api/places/maps", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    mapsNow = await r.json(); mapsShow();
+  } catch (e) { $("mp-st").textContent = "no answer from the car"; $("mp-st").className = "st stop"; $("mp-go").disabled = true; }
+}
+function mapsShow() {
+  const m = mapsNow; if (!m) return;
+  const known = ["lab", "hall", "lot", "campus"], others = m.places.filter(p => !known.includes(p.id));
+  const names = others.map(p => p.id).join();
+  if ($("mp-pick").dataset.names !== names) {
+    $("mp-pick").dataset.names = names;
+    $("mp-pick").replaceChildren(new Option("no: the place above", ""), ...others.map(p => new Option(p.words, p.id)));
+  }
+  $("mp-other").hidden = !others.length;
+  const want = mapsPlace(), p = m.places.find(q => q.id === want), here = m.id === want;
+  const word = m.restarting ? ["STARTING AGAIN", "wait"] : m.wrong ? ["WRONG: do not drive", "stop"] : m.rows.some(r => r.verdict === "waiting") ? ["loading…", "wait"] : m.id ? [m.id.toUpperCase(), "ok"] : ["no place picked", "wait"];
+  $("mp-st").textContent = word[0]; $("mp-st").className = "st " + word[1];
+  const by = {page: "picked on this page", hand: "typed at the start", world: "the virtual world it is in"}[m.how] || "";
+  $("mp-now").innerHTML = (m.id ? `The car runs on the maps of <b>${esc(m.id)}</b> (${by}).` : "<b>Nobody has said where this car is.</b> It runs on the maps it was started with.")
+    + (m.id && !here ? ` You are looking at <b>${esc(want)}</b>.` : "")
+    + (m.by_hand.length ? ` <span class="st stop">Typed by hand, so it wins over the place's: ${esc(m.by_hand.join(", "))}</span>` : "");
+  const short = f => esc(f.split("/").slice(-3).join("/"));
+  $("mp-rows").innerHTML = "<tr><th>The map</th><th>Asked for</th><th>What each program really has</th><th></th></tr>" + m.rows.map(r => {
+    const w = MAPS_WORD[r.verdict];
+    return `<tr><td>${esc(r.words)}</td><td>${r.asked ? short(r.asked) : "none"}</td><td>${r.loaded.map(l => `${esc(l.node)}: ${short(l.path)} (${esc(l.what)})`).join("<br>") || "nothing said"}</td><td><span class="st ${w[1]}">${w[0]}</span></td></tr>`; }).join("");
+  $("mp-has").innerHTML = !p ? "" : (p.has.length ? `<b>${esc(p.words)}</b> has: ${esc(p.has.join(", "))}.` : `<b>${esc(p.words)}</b> has no map yet.`)
+    + p.missing.map(x => `<br>Missing: ${esc(x.what)}. ${esc(x.how)} (<b>job ${esc(x.job)}</b>, on Tests, Jobs)`).join("");
+  const world = m.how === "world", goes = world ? ["lot", "campus"].includes(want) : !!(p && p.can);
+  $("mp-start").hidden = world;
+  $("mp-go").textContent = here ? "LOAD THEM AGAIN" : world ? "GO TO THIS WORLD" : "USE THIS PLACE'S MAPS";
+  $("mp-go").disabled = !m.can || !goes;
+  $("mp-say").textContent = mapsSaid || (m.restarting || !m.said ? "" : m.said) || (m.can ? (goes ? "" : world ? "A virtual car can be on the campus or the test track." : "Make its map first.") : "Not now: " + m.why);
+}
+$("mp-pick").onchange = () => { mapsSaid = ""; mapsShow(); };
+$("mp-go").onclick = async () => {
+  const want = mapsPlace();
+  if (!confirm(`Is the car REALLY at: ${want}?\n\nAll its programs start again (about a minute). It brakes meanwhile and is not armed after. On the wrong place's map it does not know where it is.`)) return;
+  const at = mapsNow && mapsNow.how === "world" ? "" : `&x=${+$("mp-x").value}&y=${+$("mp-y").value}&yaw=${(+$("mp-yaw").value * Math.PI / 180).toFixed(4)}`;
+  mapsSaid = "asking…"; mapsShow();
+  try { const r = await fetch("/api/places/maps?do=pick&place=" + encodeURIComponent(want) + at + ownQuery(), {method: "POST"}); mapsSaid = r.ok ? "" : "Not done: " + await r.text(); }
+  catch (e) { mapsSaid = "no answer from the car"; }
+  mapsAsk();
+};
+setInterval(mapsAsk, 2000);
 $("rec-go").onclick = () => plAct("rec", "&place=" + stripPlace() + "&step=" + plStep);
 $("rec-mark").onclick = () => { plAct("mark", "&text=" + encodeURIComponent($("rec-words").value)); $("rec-words").value = ""; };
 $("rec-stop").onclick = () => plAct("rec_stop");

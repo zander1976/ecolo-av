@@ -384,6 +384,7 @@ dependencies = [
  "ctrlc",
  "lanelet-map",
  "map-chunks",
+ "map-loaded",
  "rclrs",
  "ros-env",
  "serde_json",
@@ -844,6 +845,14 @@ dependencies = [
  "rayon",
  "serde",
  "serde-saphyr",
+]
+
+[[package]]
+name = "map-loaded"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+ "ros-env",
 ]
 
 [[package]]

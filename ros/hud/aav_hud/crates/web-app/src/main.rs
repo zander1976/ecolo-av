@@ -43,6 +43,7 @@
 //! | serves | `GET /api/jobs`: every job from the bench to the road, from `docs/jobs.yaml` ([`jobs`]) |
 //! | serves | `GET /api/hand`, `POST /api/hand?do=give_back|only_talks|may_drive`: whose car it is ([`hand`]); the node `web_hand` listens and calls `/safety/hand/give_back` and `/safety/hand/set_only_talks`, on the real car too |
 //! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
+//! | serves | with `--places REPO`: `GET /api/places/maps`, `POST /api/places/maps?do=pick&place=<id>`: which place's maps the car runs on, and what each node loaded ([`maps_pick`]; heard by the node `web_place`) |
 //! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
 //! | serves | with `--lab DIR`, the Lab's checklist (`do=tick&step=..&done=..`, `do=new_session`), its ticks in `DIR/checklists/`; with `--places REPO`, `GET /api/places/fit?bag=<name>` (a recording's Allan picture, `fit/allan/allan.svg`, a plain name only) |
 //! | checks | every request's `Host`: `localhost`, this computer's name (or `<name>.local`), an IP address or a `--host NAME`, else 421 (no DNS rebinding) |
@@ -82,6 +83,9 @@ mod lab_runs;
 mod ladder;
 mod map_live;
 mod maps;
+mod maps_pick;
+#[cfg(feature = "ros")]
+mod maps_pick_ros;
 mod monitor;
 #[cfg(feature = "ros")]
 mod monitor_ros;
@@ -201,6 +205,9 @@ struct Options {
     /// `--preroll`: with `--places`, the record strip keeps the last minute before REC (two
     /// snapshot recorders; the car's page, `car.launch.py places:=true`).
     preroll: bool,
+    /// `--place JSON`: with `--places`, whose maps this start gave the nodes
+    /// (`maps_pick::Given`).
+    place: Option<maps_pick::Given>,
 }
 
 impl Options {
@@ -231,6 +238,7 @@ impl Options {
             hall: false,
             hall_scene: "hall".into(),
             preroll: false,
+            place: None,
         };
         let (mut cert, mut key) = (None, None);
         let mut it = args.iter().skip(1);
@@ -271,6 +279,9 @@ impl Options {
                 }
                 "--hall" => o.hall = true,
                 "--preroll" => o.preroll = true,
+                "--place" => {
+                    o.place = Some(maps_pick::Given::parse(value()?).context("--place")?);
+                }
                 "--hall-scene" => {
                     let name = value()?;
                     o.hall_scene = places::plain(name)
@@ -389,6 +400,7 @@ fn main() -> Result<()> {
     let estop: EstopNow = Arc::default();
     let may_copy = download::gate();
     let which_car: drivers::Which = Arc::new(Mutex::new(panel_core::rules::Kind::Unknown));
+    let place_gate = maps_pick::gate();
     let links = FeedLinks {
         latest: Arc::clone(&latest),
         stop: Arc::clone(&stop),
@@ -400,6 +412,7 @@ fn main() -> Result<()> {
         estop: Arc::clone(&estop),
         may_copy: Arc::clone(&may_copy),
         which_car: Arc::clone(&which_car),
+        place_gate: Arc::clone(&place_gate),
     };
     let feed = feed::start(args, &opts, contract, links)?;
     // The Monitor (the Car tab): its own node, subscribing only while a browser has it open.
@@ -418,6 +431,21 @@ fn main() -> Result<()> {
     let own_hand = hand::Shared::default();
     #[cfg(feature = "ros")]
     let _hand = hand_ros::start_own(Arc::clone(&own_hand), &stop)?;
+    // Whose maps the car runs on (the Places tab): its own node, which only listens.
+    let picker = opts.places.clone().map(|repo| {
+        Arc::new(Mutex::new(maps_pick::Picker::new(
+            opts.place.clone(),
+            repo,
+            std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
+            place_gate,
+            Instant::now(),
+        )))
+    });
+    #[cfg(feature = "ros")]
+    let _place = picker
+        .as_ref()
+        .map(|p| maps_pick_ros::start_own(p, &stop))
+        .transpose()?;
     // The controller pick (the Drive tab): its own node, never on the real car's domain.
     let own_pads = pads::Shared::default();
     #[cfg(feature = "ros")]
@@ -504,6 +532,7 @@ fn main() -> Result<()> {
             own_hand,
             estop,
             may_copy,
+            picker,
             drivers: Arc::new(Mutex::new(
                 drivers::Drivers::new(
                     opts.places.clone().filter(|_| opts.drive),
@@ -589,6 +618,8 @@ struct FeedLinks {
     may_copy: download::Gate,
     /// Which car this is, from `/system/source`, each loop ([`drivers`]).
     which_car: drivers::Which,
+    /// May the car be started again on another place's maps: judged by the feed.
+    place_gate: maps_pick::Gate,
 }
 
 /// A press of the e-stop from any thread: the feed's node sends it on its own timer, not
@@ -1363,6 +1394,25 @@ fn same_origin(host: Option<&str>, origin: Option<&str>) -> bool {
     }
 }
 
+/// Does a write come from this page, and for this page's own car (domain `own`)?
+fn from_this_page(
+    query: Option<&str>,
+    headers: &axum::http::HeaderMap,
+    own: u8,
+    what: &str,
+) -> Result<(), String> {
+    use axum::http::header;
+    if let Some(why) = other_car_write(query, own) {
+        return Err(why);
+    }
+    let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
+    if same_origin(h(header::HOST), h(header::ORIGIN)) {
+        Ok(())
+    } else {
+        Err(format!("{what} works only from its own page"))
+    }
+}
+
 /// `POST /api/drive?do=<name>`: one Drive input, or why not.
 fn drive_reply(
     drive: Option<&Mutex<DriveInputs>>,
@@ -1683,6 +1733,8 @@ struct Served {
     estop: EstopNow,
     /// May a recording be copied now ([`download`]).
     may_copy: download::Gate,
+    /// Whose maps the car runs on; `None` without `--places`.
+    picker: Option<maps_pick::Shared>,
     /// Who drives, on a virtual car.
     drivers: drivers::Shared,
     /// `car-test` from the Tests tab.
@@ -1710,6 +1762,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         own_hand,
         estop,
         may_copy,
+        picker,
         drivers,
         car_test,
     } = served;
@@ -2200,6 +2253,11 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
                 places_dirs.as_ref().map(|(r, _)| r.clone()),
                 ours,
             ))
+            .merge(picker.map_or_else(Router::new, |p| {
+                maps_pick::routes(p, move |query, headers| {
+                    from_this_page(query, headers, own, "the maps' pick")
+                })
+            }))
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)
@@ -2436,6 +2494,7 @@ mod feed {
             estop,
             may_copy,
             which_car,
+            place_gate,
         } = links;
         let own = cars.lock().unwrap_or_else(|p| p.into_inner()).own();
         // The Parts tab: its own node and thread; swaps go there only once checked here.
@@ -2498,6 +2557,7 @@ mod feed {
             opts.lab.clone().unwrap_or_default(),
             config.calibration(),
         );
+        let mut still = crate::maps_pick::Still::default();
         let mut places = places::Places::new(
             opts.places.is_some(),
             opts.hall,
@@ -2706,6 +2766,26 @@ mod feed {
                     }
                     hall_out = places.step(now, &places_seen, &news, &stamp);
                     *may_copy.lock().unwrap_or_else(|p| p.into_inner()) = places.parked();
+                    let armed = monitor
+                        .lock()
+                        .unwrap_or_else(|p| p.into_inner())
+                        .armed
+                        .filter(|(_, at)| now.saturating_duration_since(*at) <= lab::ARMED_FRESH)
+                        .map(|(armed, _)| armed);
+                    let moment = crate::maps_pick::Moment {
+                        kind: state.kind(),
+                        speed: state.seen_speed(now),
+                        driving: places_seen.drive_sending
+                            || places_seen.lab_sending
+                            || hall_out.is_some()
+                            || places_seen
+                                .mux
+                                .is_some_and(|c| c.speed != 0.0 || c.yaw_rate != 0.0),
+                        armed,
+                        working: places.working(),
+                    };
+                    *place_gate.lock().unwrap_or_else(|p| p.into_inner()) =
+                        still.update(moment, now);
                     if places.take_estop() {
                         ros.press_estop();
                     }
@@ -2908,10 +2988,11 @@ mod tests {
         // /api/places, the ESP32's echoes into the Lab's record (/api/lab/esp32), and the
         // E-STOP's retries (pressEstop: only those three routes' do=estop).
         // And the held buttons' beats (`beat`, holds.rs): the same three routes.
-        assert_eq!(page.matches("method: \"POST\"").count(), 12);
+        assert_eq!(page.matches("method: \"POST\"").count(), 13);
         assert!(page.contains("\"/api/hand?do=\" + what"));
         assert!(page.contains("\"/api/always?\" + query"));
         assert!(page.contains("\"/api/cartest?\" + query"));
+        assert!(page.contains("\"/api/places/maps?do=pick"));
         assert!(page.contains("\"/api/drivers?\" + query"));
         assert_eq!(page.matches("beat(\"/api/").count(), 3);
         for url in ["/api/drive?do=go", "/api/lab?do=", "/api/places?do="] {
@@ -3809,6 +3890,20 @@ mod tests {
         }
         assert_eq!(node.matches("create_subscription(").count(), 1);
         assert!(!node.contains(".reliable()"));
+    }
+
+    #[test]
+    fn the_maps_node_only_listens() {
+        let node = include_str!("maps_pick_ros.rs");
+        for writes in [
+            "create_publisher",
+            "create_client",
+            "create_service",
+            "publish(",
+        ] {
+            assert!(!node.contains(writes), "maps_pick_ros.rs has {writes}");
+        }
+        assert_eq!(node.matches("create_subscription(").count(), 2);
     }
 
     #[test]

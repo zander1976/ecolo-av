@@ -1366,7 +1366,8 @@ jobs:
     how: 'tape marks; push the car to each'
     steps:
       - '5 tape marks, their places measured from the start'
-      - 'Start with the hall''s map ([the command](car-day.md#hall-the-hall-page-on-the-ground)). The page says NDT TRACKING'
+      - 'The car on the map''s first mark. Page: **Places, Hall, USE THIS PLACE''S MAPS**. It starts again: a minute'
+      - 'Every row of **The car''s maps** green, then NDT TRACKING. A red row: stop, it is on another map'
       - 'Push the car to each mark. Write the tape''s number and the page''s number'
       - 'The furthest apart is your answer. Not the average'
     pass: 'within 0.5 m, with no GPS'
@@ -1447,7 +1448,7 @@ jobs:
     time: '45 min'
     how: 'tell it "you are at mark 1" while it stands at mark 3'
     steps:
-      - 'The car on mark 3. Start it as if on mark 1'
+      - 'The car on mark 3. Page: **USE THIS PLACE''S MAPS**, with mark 1''s x and y typed in'
       - 'Try to drive: the page must refuse'
       - '1 m wrong, 3 m, 10 m, and facing backwards'
     pass: 'it says LOST, or finds the right place. It must not move'
@@ -1682,6 +1683,7 @@ jobs:
     time: '1 h'
     how: 'drive a lap'
     steps:
+      - 'Page: **Places, Test track, USE THIS PLACE''S MAPS**. Every row green'
       - 'Drive one lap by hand, recording. The page shows both places'
       - 'Stop at 6 marks. Write both at each'
       - 'Always apart by the same amount, the same way? The **map** is shifted, not the car'
