@@ -35,7 +35,7 @@ RUST = rust_packages()
 def may_be_rust(source):
     """Return True if package= may name a Rust package (literal, or a *_IMPLS switch)."""
     text = source.strip('\'"')
-    return text in RUST or 'IMPLS' in source or 'bridges.package' in source
+    return text in RUST or 'IMPLS' in source
 
 
 def rust_nodes():

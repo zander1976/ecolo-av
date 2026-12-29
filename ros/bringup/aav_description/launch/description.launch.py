@@ -5,7 +5,7 @@ Publish the car's frames: robot_state_publisher from the URDF.
       [joint_state_publisher:=true]
 
 joint_state_publisher fills in the joints nobody measures (wheel spin) and merges
-the measured steering angles that aav_spine_py publishes on /vehicle/joint_states.
+the measured steering angles that spine_bridge publishes on /vehicle/joint_states.
 In Ravensim, the simulator publishes /joint_states itself, so turn it off there.
 sim, lidar and chase_camera (Gazebo's plugins and sensors in the URDF) went on 20 Nov
 (TODO 241): Gazebo went on 16 Nov, and Ravensim reads vehicle.yaml itself.

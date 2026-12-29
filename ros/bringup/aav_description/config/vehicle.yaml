@@ -3,7 +3,7 @@
 # Read by:
 #   urdf/aav.urdf.xacro          -> TF frames for every sensor (robot_state_publisher)
 #   aav_bringup launch files     -> ego (wheelbase, steering limit, reverse speed, and its body:
-#                                   mass, track, centre of mass, tyre grip, actuators), aav_spine_py
+#                                   mass, track, centre of mass, tyre grip, actuators), aav_spine
 #                                   (wheelbase, track), aav_legacy encoder (wheel diameter),
 #                                   Nav2 (footprint, minimum turning radius, reverse speed)
 #   firmware/spine (spine-core)  -> keeps copies of the steering limit and the reverse speed;

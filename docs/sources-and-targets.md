@@ -131,8 +131,7 @@ gate is shut (Ben, 24 Oct), and says why.
 | `sim` (the simulator, `spine:=true`) | `sim` | `OPEN - sim: ...` |
 
 - Disarming always works.
-- Both bridges, Rust and Python, say the same words (`spine-bridge`'s `gate.rs`,
-  `aav_spine_py/output_gate.py`). Their clock for "quiet" is a steady one, not the simulator's.
+- The words are `spine-bridge`'s `gate.rs`. Its clock for "quiet" is a steady one, not the simulator's.
 - `role:=sensors` has no `/spine/arm`, so nothing to refuse.
 - `legacy_uart_bridge` (today's car, through the Motor Pi) has no arm step: the output
   mux's silence makes it brake after 0.3 s.
@@ -224,7 +223,7 @@ own. The frame: [the heartbeat](rust-firmware.md#the-heartbeat-version-2-of-the-
 |---|---|
 | `aav_io_mux/test/test_provenance.py` | the rules, no ROS: 34 cases, with the graph and the announcement in either order |
 | `aav_io_mux/test/test_real_backend_guard.py` | the real nodes with `spine_bridge` (source real), Rust and Python: all REAL, its DRIVE_CMD frames flow; Gazebo announcing SIM, **none**, and `/spine/arm` refused with the STOP's reason; Gazebo gone and the stop cleared, `OPEN`, and it arms (armed frames follow); Gazebo starting late, the frames stop within 1 s; a node on `/system/source` not heard yet, `WAIT` and no frames, then `STOP` once it says SIM; and `spine_bridge` never listens to `/ego/actuator_cmd`. With `role:=sensors` (today's wiring: the Orin's CAN bus has only sensors), the mux still opens, not one frame reaches `/can/tx`, and it announces only the wheels |
-| `spine-bridge`'s `tests/gate.rs`, `aav_spine_py/test/test_output_gate.py` | the arming rule, no ROS: not heard, WAIT, STOP, quiet, another target, OPEN; the same cases in both languages |
+| `spine-bridge`'s `tests/gate.rs`, `aav_spine/test/test_output_gate.py` | the arming rule, no ROS: not heard, WAIT, STOP, quiet, another target, OPEN; the same cases for the Python yardstick |
 | `aav_bringup/test/test_stack_launch.py` | `target:=` picks the profile; a wrong `source:=` is refused; every profile runs the two muxes with its own target |
 | `pixi run sim-check`, `pixi run bench-check` | the whole graph with both muxes: contract, drive, e-stops. Passed 23 Oct |
 | the turtle (`pixi run turtle`) | OPEN; a scripted drive moved the turtle at 0.86 m/s |

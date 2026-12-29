@@ -3,7 +3,7 @@
 <package format="3">
   <name>aav_spine</name>
   <version>0.1.0</version>
-  <description>spine_bridge in Rust (rclrs): the same node as aav_spine_py's Python one, topic for topic. It turns ego's commands (/control/&lt;target&gt;/actuator_cmd, from the output mux, by its source parameter) and /safety/estop into CAN frames (firmware/can/aav.dbc, packed by the firmware's own spine-core) on /can/tx, and the spine's and the front wheel nodes' frames from /can/rx into /vehicle/odom, /vehicle/wheels, /vehicle/status and the rest. Its parameters are aav_spine_py's config/spine.yaml.</description>
+  <description>spine_bridge in Rust (rclrs), the only one since 29 Dec (the Python package, aav_spine_py, folded in: its launch file, config/spine.yaml and modules came here). It turns ego's commands (/control/&lt;target&gt;/actuator_cmd, from the output mux, by its source parameter) and /safety/estop into CAN frames (firmware/can/aav.dbc, packed by the firmware's own spine-core) on /can/tx, and the spine's and the front wheel nodes' frames from /can/rx into /vehicle/odom, /vehicle/wheels, /vehicle/status and the rest. spine.launch.py starts it with config/spine.yaml, and ros2_socketcan. The Python modules (aav_spine/) are its yardstick, never installed.</description>
   <maintainer email="aav-team@todo.invalid">AAV 2026-27 team</maintainer>
   <license>TODO</license>
 
@@ -21,6 +21,16 @@
   <depend>ackermann_msgs</depend>
   <depend>can_msgs</depend>
   <depend>aav_interfaces</depend>
+
+  <!-- spine.launch.py: vehicle.yaml's numbers, and the CAN bus (Linux). -->
+  <exec_depend>aav_description</exec_depend>
+  <exec_depend>ros2_socketcan</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_cmake_test</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>python3-pytest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

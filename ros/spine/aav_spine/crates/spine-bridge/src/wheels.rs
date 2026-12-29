@@ -217,7 +217,7 @@ impl FrontWheels {
 
 #[cfg(test)]
 mod tests {
-    //! The cases of aav_spine_py's test_wheel_speed.py.
+    //! The cases of test/test_wheel_speed.py.
     use super::*;
 
     #[test]

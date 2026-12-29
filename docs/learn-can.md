@@ -193,7 +193,7 @@ ego goes quiet ──0.1 s──► spine_bridge stops sending DRIVE_CMD
 
 | Layer | Timeout | File |
 |---|---|---|
-| `spine_bridge` | 0.1 s without a command (`/control/car/actuator_cmd`) | `ros/spine/aav_spine_py/config/spine.yaml` |
+| `spine_bridge` | 0.1 s without a command (`/control/car/actuator_cmd`) | `ros/spine/aav_spine/config/spine.yaml` |
 | The spine's watchdog | **100 ms** (the KEFC PDF's number) | `spine-core/src/spine.rs` (`cmd_timeout_ms`) |
 
 So the car brakes at most 0.2 s after ego goes quiet.
@@ -212,7 +212,7 @@ the bus ─► can0 ─► socket_can_receiver ─► /can/rx ─► spine_bridg
 |---|---|
 | **SocketCAN** | Linux's own CAN support: a CAN adapter shows up as a network device, `can0` |
 | **`ros2_socketcan`** | the stock ROS package: CAN frames ⇄ `can_msgs/Frame` on `/can/tx` and `/can/rx` |
-| **`spine_bridge`** | ours: packs and unpacks frames. The default is Rust (`aav_spine`, with `spine-core`'s codec); `bridge:=python` runs `aav_spine_py`'s, with `can_codec.py` |
+| **`spine_bridge`** | ours: packs and unpacks frames. Rust (`aav_spine`), with `spine-core`'s codec |
 | **On the bench** | no real bus: `aav_spine_sim` reads `/can/tx` and answers on `/can/rx` |
 
 SocketCAN is **Linux only**: on a Mac, use the bench, or a Linux machine.
@@ -239,7 +239,7 @@ They are not in Pixi.
 **Anywhere (Mac or Linux), no ROS:** decode the test vector with our codec.
 
 ```bash
-PYTHONPATH=ros/spine/aav_spine_py python3 -c "from aav_spine_py.can_codec import unpack; print(unpack(0x100, bytes.fromhex('dc05c409141971ed')))"
+PYTHONPATH=ros/spine/aav_spine python3 -c "from aav_spine.can_codec import unpack; print(unpack(0x100, bytes.fromhex('dc05c409141971ed')))"
 ```
 
 It prints:
@@ -284,9 +284,9 @@ ip -details -statistics link show can0    # error state, error counts
 |---|---|
 | The frame dictionary | `firmware/can/aav.dbc` |
 | The test frames both sides must match | `firmware/can/test_vectors.json`, from `gen_test_vectors.py` |
-| Python codec | `ros/spine/aav_spine_py/aav_spine_py/can_codec.py` |
-| ROS bridge | `ros/spine/aav_spine` (Rust, the default); `ros/spine/aav_spine_py/aav_spine_py/spine_bridge.py` (Python); `config/spine.yaml` |
-| Launch with `ros2_socketcan` | `ros/spine/aav_spine_py/launch/spine.launch.py` (`interface:=can0`) |
+| Python codec, to check the Rust | `ros/spine/aav_spine/aav_spine/can_codec.py` |
+| ROS bridge | `ros/spine/aav_spine` (Rust); `config/spine.yaml` |
+| Launch with `ros2_socketcan` | `ros/spine/aav_spine/launch/spine.launch.py` (`interface:=can0`) |
 | Rust codec, watchdog, counter check | `firmware/spine/crates/spine-core/src/protocol.rs`, `watchdog.rs`, `spine.rs` |
 | The bench's pretend spine | `ros/sim/aav_spine_sim` |
 | The KEFC plan vs our DBC | [CAN plan](can-plan.md) |

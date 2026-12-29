@@ -29,7 +29,6 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [esp32:=false] [esp32_loop:=pi] [esp32_impl:=rust] [esp32_status_port:=8766]
       [esp32_arm:=itself]
       [legacy_impl:=rust]
-      [bridge:=rust|python]
       [ghost:=false]
       [simulator:=ravensim] [camera_lockstep:=auto] [graphics:=auto]
       [season:=auto] [sun_time:=]
@@ -482,7 +481,6 @@ from aav_description.lane_map import (check_lane_graph, check_lane_source,
                                       DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE,
                                       lanemap_folder)
 from aav_sim_models import sources, worlds
-from aav_spine_py import bridges
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, LogInfo,
@@ -1014,7 +1012,7 @@ def launch_setup(context):
                 free_wheel_mass=arg('free_wheel_mass'),
                 noise_seed=arg('noise_seed'),
                 faults=flag['faults'],
-                spine=arg('spine'), arm=arg('arm'), bridge=arg('bridge'),
+                spine=arg('spine'), arm=arg('arm'),
                 rc_pad=arg('rc_pad'), rc_pad_mode=arg('rc_pad_mode'),
                 arm_when_open_impl=vehicle.check_arm_when_open_impl(
                     arg('arm_when_open_impl')),
@@ -1715,9 +1713,6 @@ def generate_launch_description():
         DeclareLaunchArgument('esp32_loop', default_value='pi',
                               description="with esp32:=true: the bridge's speed_loop.mode, "
                                           'pi or open'),
-        DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
-                              description='with spine:=true: spine_bridge in rust '
-                                          '(aav_spine) or python (aav_spine_py)'),
         DeclareLaunchArgument('watchdog', default_value='true',
                               description='the sensor watchdog: stops navigation and the AI slot '
                                           'when a sensor they need fails (aav_safety)'),

@@ -1,6 +1,6 @@
 //! /spine/arm and the safety gate (Ben, 24 Oct): the bridge refuses to arm unless the
 //! output mux says OPEN for its own target, and was heard recently. The same cases as
-//! aav_spine_py's test_output_gate.py.
+//! test/test_output_gate.py.
 
 use std::time::{Duration, Instant};
 
@@ -161,7 +161,7 @@ fn targets_by_name() {
 
 #[test]
 fn arm_when_open_retries_only_the_gate() {
-    // The cases of aav_spine_py's test_output_gate.py.
+    // The cases of test/test_output_gate.py.
     let shut = OutputGate::new(Target::Car, secs(1.5))
         .check(Instant::now())
         .unwrap_err()

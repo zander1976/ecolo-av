@@ -2,10 +2,8 @@
 A simulated source can't drive the real car's backend (docs/plan.md S-4).
 
 The real nodes, on a private ROS domain on this computer: sensor_mux (source real),
-output_mux (target car) and spine_bridge (source real: the real car's CAN backend), in
-each of its two languages. The muxes are aav_io_mux's (Rust, the only ones since
-22 Nov), each its own program. The Python bridge runs in this process; the Rust one
-(aav_spine, the default) as its own program. Ego's commands go in on
+output_mux (target car) and spine_bridge (source real: the real car's CAN backend). Each
+is a Rust program of its own: aav_io_mux's muxes and aav_spine's bridge. Ego's commands go in on
 /ego/actuator_cmd; what reaches the car is spine_bridge's DRIVE_CMD frames on /can/tx.
 
   all REAL                      -> DRIVE_CMD frames flow
@@ -30,8 +28,6 @@ import pytest
 try:
     from aav_interfaces.msg import DataSource, SensorSource
     from aav_io_mux.domains import free_domain
-    from aav_spine_py import can_codec as cc
-    from aav_spine_py.spine_bridge import SpineBridge
     from ackermann_msgs.msg import AckermannDriveStamped
     from ament_index_python.packages import get_package_prefix
     from can_msgs.msg import Frame
@@ -49,8 +45,9 @@ pytestmark = pytest.mark.skipif(not HAVE_ROS, reason='needs ROS 2 and the built 
 LATCHED = None if not HAVE_ROS else QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 ARGS = ['--ros-args', '-p', 'sensor_mux:startup:=0.0', '-p', 'sensor_mux:source:=real',
-        '-p', 'output_mux:target:=car', '-p', 'output_mux:settle:=0.5',
-        '-p', 'spine_bridge:source:=real']
+        '-p', 'output_mux:target:=car', '-p', 'output_mux:settle:=0.5']
+# firmware/can/aav.dbc: DRIVE_CMD's id, and the byte whose bit 0 is Armed.
+DRIVE_CMD_ID, ARMED_BYTE = 0x100, 6
 # How long the Rust programs may take to start and be seen.
 START = 20.0
 # Our own nodes. Any other on the domain is another run's (cross-talk): its frames on
@@ -87,10 +84,9 @@ def stop(process):
 class Run:
     """The muxes (Rust programs), a spine_bridge and a test node, spun together."""
 
-    def __init__(self, gazebo=False, bridge='python', role='spine', gazebo_after=0.0,
-                 target='car'):
+    def __init__(self, gazebo=False, role='spine', gazebo_after=0.0, target='car'):
         domain = int(os.environ.get('AAV_TEST_DOMAIN') or free_domain())
-        rclpy.init(args=ARGS + ['-p', f'spine_bridge:role:={role}'], domain_id=domain)
+        rclpy.init(domain_id=domain)
         self.executor = SingleThreadedExecutor()
         args = ARGS + (STANDS_ARGS if target == 'stands' else [])
         self.muxes = [program('aav_io_mux', 'sensor_mux', args, domain),
@@ -98,13 +94,9 @@ class Run:
         self.interlock = None     # (publisher, value): the stands interlock, when it beats
         self.beat_at = 0.0
         self.nodes = []
-        self.process = None
-        if bridge == 'python':
-            self.nodes.append(SpineBridge())
-        else:
-            self.process = program(
-                'aav_spine', 'spine_bridge',
-                ['--ros-args', '-p', 'source:=real', '-p', f'role:={role}'], domain)
+        self.process = program(
+            'aav_spine', 'spine_bridge',
+            ['--ros-args', '-p', 'source:=real', '-p', f'role:={role}'], domain)
         self.test = rclpy.create_node('guard_test')
         self.nodes.append(self.test)
         self.drive_frames = 0
@@ -127,8 +119,7 @@ class Run:
             self.executor.add_node(n)
         if gazebo and not gazebo_after:
             self.start_gazebo()
-        if self.process:
-            self.wait_for_bridge()
+        self.wait_for_bridge()
         self.wait_for_muxes()
         if gazebo and gazebo_after:
             self.drive(gazebo_after)
@@ -177,10 +168,10 @@ class Run:
             return set()
 
     def wait_for_bridge(self):
-        """Spin until the Rust bridge is up and listening to the output mux."""
+        """Spin until the bridge is up and listening to the output mux."""
         end = time.monotonic() + START
         while time.monotonic() < end and '/control/car/actuator_cmd' not in self.bridge_topics():
-            assert self.process.poll() is None, 'the Rust spine_bridge stopped'
+            assert self.process.poll() is None, 'spine_bridge stopped'
             self.executor.spin_once(timeout_sec=0.1)
 
     def wait_for_muxes(self):
@@ -203,10 +194,10 @@ class Run:
 
     def on_frame(self, f):
         self.can_frames += 1
-        if f.id == cc.DRIVE_CMD_ID:
+        if f.id == DRIVE_CMD_ID:
             self.drive_frames += 1
             self.last_drive_frame = time.monotonic()
-            self.armed_frames += bool(cc.unpack(f.id, bytes(f.data[:f.dlc]))['armed'])
+            self.armed_frames += bool(f.data[ARMED_BYTE] & 1)
 
     def on_state(self, msg):
         self.state = msg.data
@@ -248,15 +239,11 @@ class Run:
 
     def close(self):
         for process in [self.process, *self.muxes]:
-            if process:
-                stop(process)
+            stop(process)
         for n in self.nodes:
             n.destroy_node()
         self.executor.shutdown()
         rclpy.shutdown()
-
-
-BRIDGES = ['python', 'rust']
 
 
 @pytest.fixture
@@ -270,15 +257,14 @@ def run(request):
         r.close()
 
 
-@pytest.mark.parametrize('run', [{'bridge': b} for b in BRIDGES], indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{}], indirect=True)
 def test_all_real_reaches_the_cars_backend(run):
     run.drive(4.0)
     assert run.state == 'OPEN - car: every source REAL'
     assert run.drive_frames > 20 and run.armed_frames == 0
 
 
-@pytest.mark.parametrize('run', [{'gazebo': True, 'bridge': b} for b in BRIDGES],
-                         indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{'gazebo': True}], indirect=True)
 def test_a_simulated_source_cant_drive_the_real_backend(run):
     run.drive(4.0)
     assert run.state.startswith('STOP - target car needs REAL'), run.state
@@ -306,8 +292,7 @@ def test_a_simulated_source_cant_drive_the_real_backend(run):
     assert run.armed_frames > 5
 
 
-@pytest.mark.parametrize('run', [{'gazebo': True, 'gazebo_after': 3.0, 'bridge': b}
-                                 for b in BRIDGES], indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{'gazebo': True, 'gazebo_after': 3.0}], indirect=True)
 def test_a_simulator_starting_late_stops_the_real_backend_at_once(run):
     # The start-up race, from the other side (24 Oct): Gazebo starts once the car's gate
     # is OPEN and its commands flow, as a person starting it on the car's network would.
@@ -322,7 +307,7 @@ def test_a_simulator_starting_late_stops_the_real_backend_at_once(run):
         run.drive_frames - before, run.states, sorted(run.foreign))
 
 
-@pytest.mark.parametrize('run', [{'bridge': 'python'}], indirect=True, ids=['python'])
+@pytest.mark.parametrize('run', [{}], indirect=True)
 def test_an_announcer_seen_before_its_announcement_holds_the_gate(run):
     # Across processes the graph can show a node on /system/source up to 30 ms before
     # its announcement arrives (24 Oct). Until it does, the gate waits: it may say SIM.
@@ -345,7 +330,7 @@ def test_an_announcer_seen_before_its_announcement_holds_the_gate(run):
     assert run.state.startswith('STOP - target car needs REAL - imu is SIM'), run.states
 
 
-@pytest.mark.parametrize('run', [{'bridge': b} for b in BRIDGES], indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{}], indirect=True)
 def test_the_real_backend_never_hears_ego_directly(run):
     run.drive(1.0)
     topics = run.bridge_topics()
@@ -353,8 +338,7 @@ def test_the_real_backend_never_hears_ego_directly(run):
     assert '/control/car/actuator_cmd' in topics
 
 
-@pytest.mark.parametrize('run', [{'bridge': b, 'role': 'sensors'} for b in BRIDGES],
-                         indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{'role': 'sensors'}], indirect=True)
 def test_the_can_sensors_path_never_drives(run):
     # Today's wiring: legacy_uart_bridge drives through the Motor Pi, and the Orin's CAN
     # bus has only sensors on it, so its spine_bridge only listens, and no actuator.
@@ -366,7 +350,7 @@ def test_the_can_sensors_path_never_drives(run):
     assert run.announced.get('spine_bridge') == {'odometry', 'wheels'}
 
 
-@pytest.mark.parametrize('run', [{'bridge': 'python'}], indirect=True, ids=['python'])
+@pytest.mark.parametrize('run', [{}], indirect=True)
 def test_stands_data_cant_drive_the_real_car_on_target_car(run):
     # STANDS is never REAL: target car (the default) stops on it, whatever beats.
     run.drive(3.0)
@@ -380,8 +364,7 @@ def test_stands_data_cant_drive_the_real_car_on_target_car(run):
     assert run.drive_frames == held
 
 
-@pytest.mark.parametrize('run', [{'bridge': b, 'target': 'stands'} for b in BRIDGES],
-                         indirect=True, ids=BRIDGES)
+@pytest.mark.parametrize('run', [{'target': 'stands'}], indirect=True)
 def test_the_car_on_its_stands_drives_only_while_its_interlock_beats(run):
     # target:=stands (the digital twin, step 6): WAIT before the interlock is heard.
     run.announce_stands()

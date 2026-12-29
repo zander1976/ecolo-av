@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Every refusal starts with this: `arm_when_open` (aav_spine_py) retries only these.
+/// Every refusal starts with this: `arm_when_open` retries only these.
 pub const GATE_SHUT: &str = "the safety gate is shut";
 
 /// Who plays the car: the output mux's `target:=` this bridge reads commands from.

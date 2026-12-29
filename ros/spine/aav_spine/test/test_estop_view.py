@@ -1,4 +1,4 @@
-from aav_spine_py.estop_view import EstopView
+from aav_spine.estop_view import EstopView
 
 
 def test_without_the_keeper_it_is_the_raw_topic_as_before():

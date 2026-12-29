@@ -172,7 +172,7 @@ files hand them to every part that needs them.
 | URDF (`robot_state_publisher`) | where each sensor sits |
 | Navigation (costmaps, planner, mpc, stop zone) | the footprint, and the tightest turn: wheelbase ÷ tan(max steer) = 2.86 m |
 | `turtlesim_adapter`, `sim_adapter` | the wheelbase, so the turtle and the simulated car turn like the car |
-| `aav_spine_py`, `aav_legacy` | the wheelbase, track and wheel size |
+| `aav_spine`, `aav_legacy` | the wheelbase, track and wheel size |
 | The car model (`car_model.py`, and its Rust twin) | the actuators' lags and dead times, the mass: shared by ego, the simulators and the lag-aware followers |
 
 The wheelbase and track are measured (1 Nov); most other numbers are still guesses: see [Car numbers](car_measurements.md).

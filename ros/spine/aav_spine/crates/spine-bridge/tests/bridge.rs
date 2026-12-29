@@ -1,4 +1,4 @@
-//! The cases of aav_spine_py's test_spine_bridge.py: the DRIVE_CMD stream (the arming edge,
+//! The DRIVE_CMD stream (the arming edge,
 //! going quiet with ego, the e-stop) and the odometry from the wheel nodes.
 
 use std::time::{Duration, Instant};

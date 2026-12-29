@@ -152,7 +152,7 @@ see the car.
 | Which program runs on which computer | `ros/bringup/aav_bringup/config/machines/` (`orin`, `motor_pi`, `laptop`, `all`) |
 | Where each sensor sits on the car | `ros/bringup/aav_description/config/vehicle.yaml` |
 | Today's car | `ros/spine/aav_legacy`, `firmware/legacy/` |
-| The CAN car | `ros/spine/aav_spine_py`, `firmware/can/aav.dbc`, `firmware/spine/` |
+| The CAN car | `ros/spine/aav_spine`, `firmware/can/aav.dbc`, `firmware/spine/` |
 | The sensor drivers | `ros/sensors/` |
 
 Next: [A command's journey](learn-journey.md) follows one joystick push through these

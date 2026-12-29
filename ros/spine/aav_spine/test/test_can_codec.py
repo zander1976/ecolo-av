@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from aav_spine_py import can_codec as cc
+from aav_spine import can_codec as cc
 import pytest
 
 ROOT = Path(__file__).resolve().parents[4]

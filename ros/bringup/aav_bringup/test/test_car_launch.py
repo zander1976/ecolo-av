@@ -582,12 +582,9 @@ def test_each_machine_files_detector_settings_are_known(machine, monkeypatch, tm
         CAR.detector(context_for(CAR, machine=machine), machine, {'modle': 'x.onnx'}, 'rust')
 
 
-def test_the_spine_bridge_is_the_rust_one_unless_asked():
-    # aav_spine (Rust) took over from aav_spine_py's Python node; bridge:=python went 15 Dec.
-    spine = load('aav_spine_py', 'spine.launch.py')
+def test_the_spine_bridge_is_the_rust_one():
+    spine = load('aav_spine', 'spine.launch.py')
     assert nodes(spine.bridge(context_for(spine))) == {('aav_spine', 'spine_bridge')}
-    with pytest.raises(ValueError, match='bridge:=python'):
-        spine.bridge(context_for(spine, bridge='python'))
     bench = load('aav_bringup', 'bench.launch.py')
     assert ('aav_spine', 'spine_bridge') in nodes(started(bench))
 
@@ -597,15 +594,6 @@ def socketcan(monkeypatch):
     """ros2_socketcan as if installed (it's Linux only), so the spine part starts."""
     real = CAR.installed
     monkeypatch.setattr(CAR, 'installed', lambda p: p == 'ros2_socketcan' or real(p))
-
-
-def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
-    monkeypatch.setattr(CAR, 'load_machine', lambda machine: {'parts': {'spine': True}})
-    assert included(started(CAR, machine='orin'))['spine.launch.py']['bridge'] == 'rust'
-    with pytest.raises(ValueError, match='bridge:=python'):
-        started(CAR, machine='orin', bridge='python')
-    with pytest.raises(ValueError, match='bridge:=cpp'):
-        started(CAR, machine='orin', bridge='cpp')
 
 
 # The car's wiring, as Ben described it on 23 Oct (the hardware lead confirms): the
@@ -679,7 +667,7 @@ def test_no_socketcan_skips_the_can_bus(monkeypatch):
 
 
 def test_the_sensors_role_starts_no_can_sender():
-    spine = load('aav_spine_py', 'spine.launch.py')
+    spine = load('aav_spine', 'spine.launch.py')
 
     def socketcan_parts(**args):
         # The path as written: ros2_socketcan is Linux only, so it may not resolve here.

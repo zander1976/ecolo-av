@@ -1,7 +1,7 @@
 """
 The real car's CAN bus: ros2_socketcan + spine_bridge.
 
-  ros2 launch aav_spine_py spine.launch.py [interface:=can0] [bridge:=rust|python]
+  ros2 launch aav_spine spine.launch.py [interface:=can0]
       [role:=spine|sensors] [require_ready:=false]
 
 role:=spine (the default): the CAN spine drives the car.
@@ -22,16 +22,14 @@ require_ready (false): /spine/arm also waits for the boot self-test's READY
 (/safety/self_test/status, aav_self_test; TODO 255). car.launch.py sets it true; the
 bench and Ravensim's spine leave it false (arm_when_open arms them once the gate opens).
 
-bridge picks spine_bridge's language: rust (aav_spine, the default) or python (this
-package's). The same node either way, with this package's config/spine.yaml.
+spine_bridge is this package's Rust node, with its config/spine.yaml.
 
 Bring the interface up first (once per boot, on the Orin):
   sudo ip link set can0 up type can bitrate 500000
 The frame layouts are firmware/can/aav.dbc.
 """
 
-from aav_description import vehicle
-from aav_spine_py import bridges
+from aav_description import spine_roles, vehicle
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -40,15 +38,15 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def bridge(context):
-    """spine_bridge, in the language bridge:= picks, in the role role:= picks."""
+    """spine_bridge, in the role role:= picks."""
     v = vehicle.load()['vehicle']
-    role = bridges.check_role(LaunchConfiguration('role').perform(context))
+    role = spine_roles.check_role(LaunchConfiguration('role').perform(context))
     return [Node(
-        package=bridges.package(LaunchConfiguration('bridge').perform(context)),
-        executable=bridges.EXECUTABLE,
+        package='aav_spine',
+        executable='spine_bridge',
         name='spine_bridge', namespace='/',
         parameters=[
-            PathJoinSubstitution([FindPackageShare('aav_spine_py'), 'config', 'spine.yaml']),
+            PathJoinSubstitution([FindPackageShare('aav_spine'), 'config', 'spine.yaml']),
             vehicle.spine_params(v),
             {'use_sim_time': LaunchConfiguration('use_sim_time'), 'role': role,
              'require_ready': LaunchConfiguration('require_ready').perform(context)
@@ -70,7 +68,7 @@ def bus(context):
     actions = [IncludeLaunchDescription(
         PathJoinSubstitution([socketcan, 'launch', 'socket_can_receiver.launch.py']),
         launch_arguments={'interface': interface, 'from_can_bus_topic': '/can/rx'}.items())]
-    if bridges.check_role(LaunchConfiguration('role').perform(context)) == 'spine':
+    if spine_roles.check_role(LaunchConfiguration('role').perform(context)) == 'spine':
         actions.append(IncludeLaunchDescription(
             PathJoinSubstitution([socketcan, 'launch', 'socket_can_sender.launch.py']),
             launch_arguments={'interface': interface, 'to_can_bus_topic': '/can/tx'}.items()))
@@ -81,9 +79,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('interface', default_value='can0'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
-        DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
-                              description='spine_bridge in rust or python'),
-        DeclareLaunchArgument('role', default_value=bridges.ROLES[0],
+        DeclareLaunchArgument('role', default_value=spine_roles.ROLES[0],
                               description='spine: the CAN spine drives the car; sensors: '
                                           'read the wheel nodes only, send nothing'),
         DeclareLaunchArgument('require_ready', default_value='false',

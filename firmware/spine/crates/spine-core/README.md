@@ -194,7 +194,7 @@ Change one only with the team.
   the open loop's effort at `max_reverse_speed` (622 on the ESP32 since 2 Dec, from its own start, 525); with one, cut while at or over the limit.
 - `MAX_STEERING_ANGLE` (0.5 rad) and `MAX_REVERSE_SPEED` copy `vehicle.yaml`;
   `ros/bringup/aav_description/test/test_vehicle.py` checks the copies.
-- `protocol` and `ros/spine/aav_spine_py/aav_spine_py/can_codec.py` put the same bytes
+- `protocol` and `ros/spine/aav_spine/aav_spine/can_codec.py` put the same bytes
   on the bus: `tests/vectors.rs` is generated from the Python codec. After any change
   to `aav.dbc`, follow the steps in the root `CLAUDE.md`.
 - `speed_loop` and the simulator's Python port (`aav_sim_models`) agree on `../../speed_loop_vectors.txt`.

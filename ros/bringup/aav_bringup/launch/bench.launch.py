@@ -5,7 +5,7 @@ Bench mode: the real car's software on one computer, with stand-ins for the hard
       [perception:=false] [lane:=false|true] [hud:=false] [arm:=true]
       [start_y:=0.0] [start_yaw:=0.0] [bend_radius:=] [obstacle:=false]
       [camera_obstacles:=false] [reversing:=true] [lidar:=false] [plan_around:=true]
-      [bridge:=rust|python] [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
+      [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
       [geofence_radius:=100.0]
       [stop_sign_impl:=rust]
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
@@ -59,7 +59,6 @@ bench-check --geofence uses 12 m.
 import os
 
 from aav_description import vehicle
-from aav_spine_py import bridges
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction,
                             TimerAction)
@@ -120,9 +119,8 @@ def launch_setup(context):
                          ('imu/data', '/sensors/imu/data'),
                          ('imu/mag', '/sensors/imu/mag')]),
         include('aav_localization', 'localization.launch.py', gps='true'),
-        Node(package=bridges.package(LaunchConfiguration('bridge').perform(context)),
-             executable=bridges.EXECUTABLE, name='spine_bridge', namespace='/',
-             parameters=[os.path.join(share('aav_spine_py'), 'config', 'spine.yaml'),
+        Node(package='aav_spine', executable='spine_bridge', name='spine_bridge', namespace='/',
+             parameters=[os.path.join(share('aav_spine'), 'config', 'spine.yaml'),
                          vehicle.spine_params(v),
                          # /system/source: the spine is spine_sim, not the real board.
                          {'source': 'bench'}]),
@@ -298,9 +296,6 @@ def generate_launch_description():
                               description='true: the planner plans round what the radar '
                                           'and lidar see; false: the map only, so the car '
                                           'stops for it (bench-check --obstacle)'),
-        DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
-                              description='spine_bridge in rust (aav_spine) or python '
-                                          '(aav_spine_py)'),
         DeclareLaunchArgument('speed_loop', default_value='default',
                               description="spine_sim's speed loop profile: default (today's "
                                           'gains), smooth (TODO 27), lqi (TODO 3) or '

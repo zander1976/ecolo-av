@@ -178,7 +178,7 @@ with `docs/interfaces.yaml`.
 | twist_mux priorities | `ros/safety/aav_command_mux/config/twist_mux.yaml` |
 | ego | `ros/control/aav_ego/` (the maths: `ackermann.py`; the limits: `config/`) |
 | Today's backend | `ros/spine/aav_legacy/` (Rust: `legacy_uart_bridge`, `encoder_udp`) |
-| The CAN backend | `ros/spine/aav_spine_py/` (`spine_bridge.py`, `can_codec.py`) |
+| The CAN backend | `ros/spine/aav_spine/` (`crates/spine-bridge`) |
 | The CAN frames | `firmware/can/aav.dbc` |
 | The board's logic | `firmware/spine/crates/spine-core` |
 | Navigation | `ros/plan/aav_navigation/` |

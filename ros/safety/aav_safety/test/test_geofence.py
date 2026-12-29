@@ -156,7 +156,7 @@ def test_the_measured_stop_limits_the_braking():
 def test_motion_from_the_real_configs():
     ego = load('control', 'aav_ego', 'config', 'ego.yaml')['ego']['ros__parameters']
     car = load('bringup', 'aav_description', 'config', 'vehicle.yaml')
-    spine = load('spine', 'aav_spine_py', 'config', 'spine.yaml')['spine_bridge'][
+    spine = load('spine', 'aav_spine', 'config', 'spine.yaml')['spine_bridge'][
         'ros__parameters']
     legacy = load('spine', 'aav_legacy', 'config', 'legacy.yaml')['legacy_uart_bridge'][
         'ros__parameters']
@@ -188,7 +188,7 @@ def test_the_lock_counts_on_more_room_than_the_car_model_needs():
     from aav_description.stop_law import stop_point
     ego = load('control', 'aav_ego', 'config', 'ego.yaml')['ego']['ros__parameters']
     car = load('bringup', 'aav_description', 'config', 'vehicle.yaml')
-    spine = load('spine', 'aav_spine_py', 'config', 'spine.yaml')['spine_bridge'][
+    spine = load('spine', 'aav_spine', 'config', 'spine.yaml')['spine_bridge'][
         'ros__parameters']
     legacy = load('spine', 'aav_legacy', 'config', 'legacy.yaml')['legacy_uart_bridge'][
         'ros__parameters']

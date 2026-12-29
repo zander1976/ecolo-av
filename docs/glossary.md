@@ -162,7 +162,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | slot | one job with one part at a time: `gps`, `imu`, `lidar`, `follower`... | a car file |
 | SocketCAN | Linux's way to use a CAN bus like a network | `can0`, `ros2_socketcan` |
 | source kind | where a sensor's data comes from: `REAL`, `SIM`, `BENCH`, `REPLAY` (and `STANDS`, planned) | `/system/source` |
-| spine | the board that turns CAN commands into steering, brake and throttle | `firmware/spine`, `aav_spine_py` |
+| spine | the board that turns CAN commands into steering, brake and throttle | `firmware/spine`, `aav_spine` |
 | stamped | a message with a time stamp and frame | `TwistStamped` |
 | stands model | `stands_twin` (planned): a pose on the campus moved by the real car's wheels while it's on stands. Not `stands:=true`, which turns the geofence off | the [digital twin](designs/2026-12-03_digital-twin.md) |
 | switch | joins many Ethernet cables into one network | TP-Link TL-SG116E |

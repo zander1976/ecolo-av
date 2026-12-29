@@ -1,6 +1,6 @@
 """The safety gate for /spine/arm (Ben, 24 Oct): the cases of spine-bridge's tests/gate.rs."""
 
-from aav_spine_py.output_gate import GATE_SHUT, OutputGate, TARGETS, try_again
+from aav_spine.output_gate import GATE_SHUT, OutputGate, TARGETS, try_again
 import pytest
 
 OPEN = 'OPEN - car: every source REAL'
@@ -69,7 +69,7 @@ def test_targets_by_source():
 
 # The boot self-test (TODO 255): the same cases as spine-bridge's tests/ready.rs.
 def test_the_ready_gate_refuses_until_the_self_test_says_ready():
-    from aav_spine_py.output_gate import NOT_READY, ReadyGate
+    from aav_spine.output_gate import NOT_READY, ReadyGate
     gate = ReadyGate(timeout=1.0)
     why = gate.refusal(0.0)
     assert why.startswith(NOT_READY) and '/safety/self_test/status' in why
@@ -98,7 +98,7 @@ def test_the_car_bridge_takes_the_car_on_its_stands():
 
 def test_a_second_sender_of_the_commands_shuts_the_gate():
     # The audit of 23 Dec, 1.9: a bag played beside the car. The Rust twin's words.
-    from aav_spine_py.output_gate import stranger
+    from aav_spine.output_gate import stranger
     assert stranger('/c', []) is None and stranger('/c', ['output_mux']) is None
     gate = OutputGate('car')
     gate.heard('OPEN - car: every source REAL', 0.0)

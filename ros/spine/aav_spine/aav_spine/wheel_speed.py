@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import math
 from typing import Dict, Optional
 
-from aav_spine_py import can_codec as cc
+from aav_spine import can_codec as cc
 
 SIDES = {cc.WHEEL_SPEED_L_ID: 'left', cc.WHEEL_SPEED_R_ID: 'right'}
 

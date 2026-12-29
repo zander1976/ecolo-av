@@ -255,7 +255,7 @@ work and nothing else is fooled into moving.
 | What | Where |
 |---|---|
 | Wheel frames | `firmware/can/aav.dbc` (0x200, 0x201) |
-| Wheel frames → `/vehicle/odom` | `ros/spine/aav_spine_py` `spine_bridge.py`, `aav_spine` (Rust) |
+| Wheel frames → `/vehicle/odom` | `ros/spine/aav_spine` (`crates/spine-bridge`) |
 | Wheel size, the guesses | `ros/bringup/aav_description/config/vehicle.yaml` |
 | The EKFs | `ros/pose/aav_localization/config/ekf_local.yaml`, `ekf_global.yaml` |
 | GPS driver settings | `ros/sensors/aav_sensors/config/ublox_gps.yaml` |

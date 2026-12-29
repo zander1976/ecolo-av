@@ -38,7 +38,7 @@
 //! Parameters  wheelbase, track (m), cmd_timeout, wheel_timeout, gate_timeout (s),
 //!             require_ready (false; the car: true), ready_timeout (2.0 s),
 //!             drive_rate_hz, estop_rate_hz, speed_variance, yaw_rate_variance,
-//!             steering_joints, source, role; aav_spine_py's config/spine.yaml
+//!             steering_joints, source, role; config/spine.yaml
 //!
 //! role:=spine (the default) is all of the above. role:=sensors is for a car driven
 //! another way (today's: the ESP32, through the Motor Pi's UART, docs/can-plan.md): the
@@ -52,7 +52,7 @@
 //! It still reads control/<target>/actuator_cmd, only to sign a wheel that sends a
 //! magnitude (one Hall sensor can't tell which way it turns).
 //!
-//! The same node as aav_spine_py's spine_bridge.py, topic for topic. The frames are
+//! The frames are
 //! firmware/can/aav.dbc, packed by the firmware's own code (spine-core), and the logic is
 //! the `spine-bridge` crate, with no ROS. /vehicle/odom's speed is the front wheel nodes'
 //! mean while both are fresh, otherwise the spine's measured speed. DRIVE_CMD goes out at
@@ -357,7 +357,7 @@ impl DriveSide {
     }
 }
 
-/// The node's parameters: aav_spine_py's config/spine.yaml, and the car's wheelbase and track
+/// The node's parameters: config/spine.yaml, and the car's wheelbase and track
 /// from vehicle.yaml (the launch files pass them).
 ///
 /// Keep this alive as long as the node: rclrs undeclares a parameter when its handle is

@@ -163,8 +163,6 @@ The real car. One launch file for every machine; a machine file picks the parts.
       [watch_hud:=true]   (the safety drivers rely on the HUD: the sensor watchdog stops
                            navigation and the AI slot while its /hud/heartbeat is missing. false:
                            a session with no HUD screen, said in the test card)
-      [bridge:=rust]      (spine_bridge's language, where the machine runs the spine: rust,
-                           aav_spine; or python, aav_spine_py's)
       [ndt:=false] [ndt_map:=] [ndt_chunks:=] [ndt_cubes:=pcd] [ndt_ekf:=auto]
       [pose_source:=gps]
                           (ndt:=true: NDT on the lot's saved lidar map (aav_ndt, Rust), where
@@ -320,9 +318,9 @@ import re
 import shutil
 import sys
 
-from aav_description import car_file as car_files, cars, one_stack, stacks, vehicle, watching
+from aav_description import (car_file as car_files, cars, one_stack, spine_roles, stacks,
+                             vehicle, watching)
 from aav_description.lane_map import DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE, lane_layer
-from aav_spine_py import bridges
 from ament_index_python.packages import (get_package_prefix, get_package_share_directory,
                                          PackageNotFoundError)
 from launch import Action, LaunchDescription
@@ -899,7 +897,7 @@ def launch_setup(context):
     parts = config['parts']
     # Who drives the car (docs/can-plan.md): uart, today's wiring, leaves the CAN bus to
     # the sensors (spine_bridge role sensors); can, the KEFC spine (role spine).
-    role = bridges.role_for(arg('actuators'))
+    role = spine_roles.role_for(arg('actuators'))
     if flag('adaptive_brake') and role == 'spine':
         raise ValueError('adaptive_brake:=true: with actuators:=can the spine runs the speed '
                          'loop in its firmware, which has no adaptive brake yet. Use '
@@ -1379,10 +1377,9 @@ def launch_setup(context):
     # Exactly one backend: legacy_uart_bridge with actuators:=uart, the CAN spine with can.
     uart, encoder = on('legacy_uart'), on('legacy_encoder')
     if on('spine'):
-        bridges.package(arg('bridge'))   # rust or python: refuse anything else now
         if installed('ros2_socketcan'):
-            actions.append(include('aav_spine_py', 'spine.launch.py', bridge=arg('bridge'),
-                                   role=role, require_ready=ready))
+            actions.append(include('aav_spine', 'spine.launch.py', role=role,
+                                   require_ready=ready))
         else:
             actions += skipped('spine', 'ros2_socketcan is not installed here (SocketCAN is '
                                         'Linux only)')
@@ -1786,9 +1783,6 @@ def generate_launch_description():
                               description=', '.join(vehicle.CAR_PLANNERS) + ': the '
                                           'planner on the car; empty: own (ours, the only '
                                           'one since Nav2 went)'),
-        DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
-                              description='spine_bridge in rust (aav_spine) or python '
-                                          '(aav_spine_py), where the machine runs the spine'),
         # One Motor Pi's own wiring and its ESP32's firmware, from its car.env (empty:
         # legacy.yaml's). legacy.launch.py checks them.
         DeclareLaunchArgument('legacy_port', default_value='',
@@ -1810,7 +1804,7 @@ def generate_launch_description():
                                           'speed_loop.mode pi); never above the brake safe max'),
         # The car's wiring, as Ben described it on 23 Oct (the hardware lead confirms):
         # the ESP32 through the Motor Pi's UART, the Orin's CAN bus for sensors.
-        DeclareLaunchArgument('actuators', default_value=bridges.DEFAULT_ACTUATORS,
+        DeclareLaunchArgument('actuators', default_value=spine_roles.DEFAULT_ACTUATORS,
                               description='uart: legacy_uart_bridge drives (the Motor Pi), '
                                           'the CAN bus is read for sensors only; can: the '
                                           'CAN spine drives. The same on every machine'),

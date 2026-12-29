@@ -76,7 +76,7 @@ def node_parameters(context):
     motion, coasting = motion_from(
         params('aav_ego', 'ego.yaml', 'ego'), vehicle.load(), backend, float(own['rate_hz']),
         float(own['pose_lag']),
-        spine=params('aav_spine_py', 'spine.yaml', 'spine_bridge'),
+        spine=params('aav_spine', 'spine.yaml', 'spine_bridge'),
         legacy=params('aav_legacy', 'legacy.yaml', 'legacy_uart_bridge'),
         max_speed=float(max_speed) if max_speed else None)
     datum = params('aav_localization', 'navsat.yaml', 'navsat_transform')['datum']

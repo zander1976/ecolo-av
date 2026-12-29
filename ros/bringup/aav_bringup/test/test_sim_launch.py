@@ -933,17 +933,9 @@ def test_cameras_chase_starts_the_chase_camera_alone():
     assert '--camera-rate' not in measured
 
 
-def test_the_spine_in_the_loop_runs_the_rust_bridge_unless_asked():
-    def bridge(**args):
-        actions = started(RAVENSIM, world='empty', spine='true', **args)
-        a = node(actions, 'spine_bridge')
-        return a.node_package, a.node_executable
-
-    assert bridge() == ('aav_spine', 'spine_bridge')
-    with pytest.raises(ValueError, match='bridge:=python'):     # went 15 Dec
-        bridge(bridge='python')
-    with pytest.raises(ValueError, match='bridge:=cpp'):
-        bridge(bridge='cpp')
+def test_the_spine_in_the_loop_runs_the_rust_bridge():
+    a = node(started(RAVENSIM, world='empty', spine='true'), 'spine_bridge')
+    assert (a.node_package, a.node_executable) == ('aav_spine', 'spine_bridge')
 
 
 def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path, monkeypatch):

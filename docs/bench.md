@@ -21,9 +21,8 @@ pixi run bench-check                    # start it and test it: about 2 minutes
 pixi run -e ml bench perception:=true   # add the detector (RF-DETR Nano) and the stop sign
 ```
 
-`spine_bridge` is the Rust one (`aav_spine`) since 23 Oct; `bridge:=python` runs
-`aav_spine_py`'s Python one. On 23 Oct both passed `bench-check`: scripted drive 5.02 m (Rust)
-and 5.03 m (Python), both e-stops from 1.11 m/s to a stop.
+`spine_bridge` is the Rust one (`aav_spine`), the only one since 29 Dec. On 23 Oct it passed
+`bench-check`: scripted drive 5.02 m, both e-stops from 1.11 m/s to a stop.
 
 While it runs, in more terminals: `pixi run graph` (rqt_graph), `pixi run dev-window --live`,
 `pixi run keyboard --local` (you drive, at the keyboard priority), or `pixi run check bench`.
@@ -181,7 +180,7 @@ Start the real part, and stop the stand-in: same topic, same type, same frame.
 
 | Stand-in | The real part | Started by |
 |---|---|---|
-| `spine_sim` | the spine board, on CAN | `aav_spine_py spine.launch.py` (ros2_socketcan, Linux) |
+| `spine_sim` | the spine board, on CAN | `aav_spine spine.launch.py` (ros2_socketcan, Linux) |
 | `mock_imu`, `mock_gps`, `mock_battery`, `mock_radar` | the drivers | `aav_sensors sensors.launch.py` |
 | `mock_camera` | the front cameras' streams | `aav_camera_stream camera_stream.launch.py` (the `camera_stream` part) |
 
