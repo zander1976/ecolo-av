@@ -21,6 +21,8 @@ const DT: f64 = 0.001;
 const PICTURE: u32 = 100;
 const LATE: u32 = 40;
 const BEAT: u32 = 20;
+/// ms: how long it is watched once it is down (`pixi run drone --land`: 1 to 1.5 s).
+const STAYS: u32 = 1500;
 
 struct Try {
     seed: u64,
@@ -30,6 +32,9 @@ struct Try {
     /// rad: how wrong the drone is about its own roll and pitch.
     tilt_error: f64,
     seconds: f64,
+    /// As `pixi run drone --land` flies it: from the ground at the start, 10 m from the
+    /// marker, told 1.4 m wrong; it may see the marker on the way there, low.
+    live: bool,
 }
 
 impl Default for Try {
@@ -40,6 +45,7 @@ impl Default for Try {
             hidden: None,
             tilt_error: 0.004,
             seconds: 90.0,
+            live: false,
         }
     }
 }
@@ -75,15 +81,31 @@ fn land(t: &Try) -> Ended {
     let pad = Pad {
         id: 0,
         side: 0.8,
-        middle: Vec3::new(4.0 + noise.normal(), -3.0 + noise.normal(), 0.0),
-        yaw: noise.even() * 6.0 - 3.0,
+        middle: if t.live {
+            Vec3::new(10.0, 2.0, 0.0)
+        } else {
+            Vec3::new(4.0 + noise.normal(), -3.0 + noise.normal(), 0.0)
+        },
+        yaw: if t.live {
+            0.7
+        } else {
+            noise.even() * 6.0 - 3.0
+        },
     };
     // It is told about where: 1 m or so wrong.
-    let near = pad.middle + Vec3::new(noise.normal(), noise.normal(), 0.0);
-    let settings = Settings {
-        seek_height: 10.0,
-        ceiling: 12.0,
-        ..Settings::default()
+    let near = if t.live {
+        Vec3::new(11.0, 1.0, 0.0)
+    } else {
+        pad.middle + Vec3::new(noise.normal(), noise.normal(), 0.0)
+    };
+    let settings = if t.live {
+        Settings::default()
+    } else {
+        Settings {
+            seek_height: 10.0,
+            ceiling: 12.0,
+            ..Settings::default()
+        }
     };
     let mut landing = Landing::new(settings, Some(near));
     // Its own sense of place wanders: a few cm a second.
@@ -92,7 +114,7 @@ fn land(t: &Try) -> Ended {
     let mut taken: Option<(u32, Pose, Vec3, Vec<u8>)> = None;
     let (mut top_after, mut fastest) = (0.0f64, 0.0);
     // Up to 10 m first, where it is: every landing starts from there.
-    while drone.drone_state().position.z < 10.0 {
+    while !t.live && drone.drone_state().position.z < 10.0 {
         drone.fly(
             Fly {
                 velocity: Vec3::new(0.0, 0.0, 1.5),
@@ -102,7 +124,13 @@ fn land(t: &Try) -> Ended {
         );
     }
     let mut ms = 0;
-    while f64::from(ms) * DT < t.seconds && !landing.stage().is_over() {
+    let mut stage = landing.stage();
+    // A little longer than the landing: down is only down if it stays there.
+    let mut after = 0;
+    while f64::from(ms) * DT < t.seconds && after < STAYS {
+        if landing.stage().is_over() {
+            after += 1;
+        }
         let s = *drone.drone_state();
         let own = Own {
             position: s.position + drift,
@@ -139,6 +167,17 @@ fn land(t: &Try) -> Ended {
         if ms % BEAT == 0 {
             drift = drift + Vec3::new(noise.normal(), noise.normal(), 0.0) * 0.003;
             want = landing.fly(&own, f64::from(BEAT) * DT);
+            if landing.stage() != stage {
+                stage = landing.stage();
+                println!(
+                    "  seed {} {now:5.1} s {stage:?} at {:.1} m, {:.2} m aside, tilt {:.2} {:.2}",
+                    t.seed,
+                    s.position.z,
+                    (s.position.x - pad.middle.x).hypot(s.position.y - pad.middle.y),
+                    s.roll,
+                    s.pitch
+                );
+            }
         }
         if !matches!(landing.stage(), Stage::Seek) {
             top_after = top_after.max(s.position.z);
@@ -179,6 +218,8 @@ fn all_within(tries: Vec<Try>, most: f64) {
             "seed {seed:2}: {:?} {:.3} m off, {:.2} m/s down, turned {:.2}, {:.0} s",
             e.stage, e.off, e.hit, e.turned, e.took
         );
+    }
+    for (seed, e) in &ended {
         assert_eq!(e.stage, Stage::Landed, "seed {seed}");
         assert!(e.off < most, "seed {seed}: {:.3} m off", e.off);
         assert!(e.hit < 0.7, "seed {seed}: it hit at {:.2} m/s", e.hit);
@@ -218,6 +259,23 @@ fn ten_landings_in_a_4_m_s_wind_with_gusts() {
     );
 }
 
+/// The flight that failed live (29 Dec: 0.51 m off, the marker lost again and again low
+/// down): the same start, wind, camera and marker.
+#[test]
+fn ten_landings_as_flown_live_in_the_wind() {
+    all_within(
+        (1..=10)
+            .map(|seed| Try {
+                seed,
+                wind: Some(Wind::new(Vec3::new(4.0, 0.0, 0.0), 1.0, seed)),
+                live: true,
+                ..Try::default()
+            })
+            .collect(),
+        0.4,
+    );
+}
+
 #[test]
 fn it_stands_as_the_marker_does() {
     let e = land(&Try {
@@ -232,7 +290,8 @@ fn it_stands_as_the_marker_does() {
 fn the_marker_lost_on_the_way_down_it_climbs_and_lands_when_it_is_back() {
     let clear = land(&Try::default());
     let e = land(&Try {
-        hidden: Some((clear.took - 6.0, clear.took + 3.0)),
+        // Two seconds before the straight way down (4.5 s, then the watch).
+        hidden: Some((clear.took - 8.0, clear.took + 3.0)),
         ..Try::default()
     });
     assert_eq!(e.stage, Stage::Landed);
