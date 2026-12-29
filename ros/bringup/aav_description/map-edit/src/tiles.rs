@@ -108,6 +108,8 @@ impl MapFolder {
             grid_yaml: yaml,
             path: Vec::new(),
             labels: Vec::new(),
+            // A tiles folder's lanes are the lane editor's (`lanes.rs`).
+            roads: crate::roads::Roads::default(),
         })
     }
 }

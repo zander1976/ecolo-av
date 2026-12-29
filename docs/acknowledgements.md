@@ -278,7 +278,8 @@ Used by `aav_mpc_data` only, which was removed on 13 Dec (Ben); its code is in t
 | **criterion** (Brook Heisler, Jorge Aparicio) | MIT / Apache-2.0 | benchmarks only | the planner's legs, the costmap's updates, an NDT match, a voxel-map cloud and an MPC tick timed with statistics (`benches/`, `pixi run benchmark`; MPPI's tick until 15 Dec) |
 | **samply** (Markus Stange) | MIT / Apache-2.0 | a tool, not in the code | the sampling profiler behind `pixi run benchmark --flame`; its profiles open in the Firefox Profiler |
 | **tracing**, **tracing-subscriber** (tokio-rs) | MIT | runs, only when built in | the MPPI tick's stages as spans, timed on stderr (`aav_mppi` feature `trace`, TODO 196; went with MPPI, 15 Dec) |
-| **axum**, **tokio** (tokio-rs) | MIT | runs | the Orin's web page: its HTTP server (`aav_web`, aav_hud's `web-app`) |
+| **axum**, **tokio** (tokio-rs) | MIT | runs | the Orin's web page: its HTTP server (`aav_web`, aav_hud's `web-app`); the map editor's page (`map-edit-web`) |
+| **png** (the image-rs developers, 0.18, from crates.io) | MIT OR Apache-2.0 | runs | the map editor's page: a map's two pictures |
 | **tar** (the tar-rs project, 0.4) and **tokio-stream** (tokio-rs) | tar: MIT OR Apache-2.0; tokio-stream: MIT | runs | a recording copied with the browser: the `.tar`, sent as it is read (`web-app` `download.rs`) |
 | **axum-server** (programatik29, [github.com/programatik29/axum-server](https://github.com/programatik29/axum-server), 0.9, from crates.io) | MIT | runs | `aav_web --tls-cert`: HTTPS (and HTTP/2) beside the plain page, where browsers give the views WebGPU (screens in the browser, step 1) |
 | **rustls** (0.23) and **ring** (0.17, Brian Smith), through axum-server's `tls-rustls-ring` | rustls: Apache-2.0 OR ISC OR MIT; ring: Apache-2.0 AND ISC | runs | the TLS under `aav_web`'s HTTPS; ring, not aws-lc-rs, because it builds with no cmake on the Orin |

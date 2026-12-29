@@ -418,6 +418,11 @@ details.why code{white-space:pre-wrap}
     <p class="note">car-fit on a recording, one job at a time, at low priority: the IMU's noise (a still stretch of 30 s or more), the springs (hard stops),
     the steering's lag (steering steps). On the car only while parked (standing 10 s, nobody driving); anyone driving stops the job, and no one drives while it runs.
     Each fit goes in the recording's <code>fit/</code> folder. The car's numbers are taken only by RUN ALL's checks, never by hand.</p></div>
+  <div class="card" id="pl-edit" hidden><h2>Tidy the map, draw the road</h2>
+    <p class="note">Take the parked cars out of a map, draw lanes and stop lines, then a second person checks it. It works on the maps of the computer it runs on:
+    make the map first (<code>pixi run map-drive bags/NAME</code>).</p>
+    <div class="row"><a class="btn" id="pl-edit-go" target="_blank" rel="noopener">EDIT A MAP</a></div>
+    <p class="say" id="pl-edit-say"></p></div>
   <div class="card" id="pl-copy" hidden><h2>Copy a recording to this computer <span class="st" id="cp-st">-</span></h2>
     <table class="jobs"><thead><tr><th>Recording</th><th>Size</th><th>Files</th><th></th></tr></thead><tbody id="cp-rows"></tbody></table>
     <div class="row"><button id="cp-again">LOOK AGAIN</button></div>
@@ -2223,7 +2228,14 @@ async function copyList() {
   } catch (e) { st.textContent = "no answer from the car"; st.className = "st bad"; }
 }
 $("cp-again").onclick = copyList;
+// The map editor is the Garage's (port 8770), on the computer with the maps: never the car's.
+const onThisComputer = ["localhost", "127.0.0.1"].includes(location.hostname);
+$("pl-edit-go").hidden = !onThisComputer;
+$("pl-edit-go").href = `${location.protocol}//${location.hostname}:8770/#maps`;
+$("pl-edit-say").textContent = onThisComputer ? "It opens the Garage: press Edit a map there."
+  : "On the laptop with the maps: pixi run virtualcar, then Edit a map in the Garage.";
 function copyNow(p, own) {
+  $("pl-edit").hidden = plStep !== "process";
   const show = plStep === "process" && !!p && !!own;
   $("pl-copy").hidden = !show;
   if (show && !copyShown) copyList();

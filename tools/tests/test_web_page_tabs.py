@@ -615,4 +615,15 @@ def test_keep_saves_the_last_minutes_from_any_place(browser):
     said.update(doing=None, said='paused: the disk is nearly full. Copy the bags off')
     page.wait_for_function('document.getElementById("alw-st").textContent === "PAUSED"')
     assert errors == []
+def test_the_map_editor_is_the_garages_on_this_computer_only(browser):
+    # The car has no maps to edit: its page, opened from a laptop, says where; no dead link.
+    page, errors = open_page(browser)
+    page.evaluate('plStep = "process"; copyShown = true; copyNow(null, false)')
+    assert page.evaluate('!document.getElementById("pl-edit").hidden')
+    assert page.evaluate('document.getElementById("pl-edit-go").hidden')
+    assert 'pixi run virtualcar' in page.evaluate(
+        'document.getElementById("pl-edit-say").textContent')
+    page.evaluate('plStep = "map"; copyNow(null, false)')
+    assert page.evaluate('document.getElementById("pl-edit").hidden')
+    assert not errors
     page.close()

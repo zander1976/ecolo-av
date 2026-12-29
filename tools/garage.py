@@ -14,6 +14,7 @@ computer only, and:
 | stops | a car, by its own launch, never by name |
 | shares | this computer's controller, camera or lidar, for virtual cars to pick (step 6) |
 | finds | the cameras and lidars other computers share |
+| opens | the map editor's page (map-edit-web, on port 8771), on this computer's own maps |
 
 It is not part of any car: closing it stops none, and a car that it restarts keeps its
 number, name and page. It quits by itself after 10 minutes with no car and nobody looking.
@@ -36,6 +37,7 @@ import time
 import virtualcar as vcar
 
 PORT = 8770
+EDITOR = 8771         # the map editor's page (map-edit-web's PORT)
 ROOT = Path(__file__).resolve().parents[1]
 LOOK = ROOT / 'firmware/spine/boards/esp32-umod/web'    # the AAV pages' one look
 QUIT_AFTER = 600.0   # s with no car and no page open
@@ -188,6 +190,52 @@ class Shared:
                 if ended else ''}
 
 
+def editor_command():
+    """Return the program that serves the map editor; cargo builds it the first time."""
+    return ['cargo', 'run', '--release', '-q', '--locked', '--manifest-path',
+            str(ROOT / 'ros/bringup/aav_description/map-edit-web/Cargo.toml'), '--',
+            '--repo', str(ROOT), '--port', str(EDITOR)]
+
+
+class MapEditor:
+    """
+    The map editor's own program: started once, then left alone.
+
+    It outlives the Garage, as somebody's unsaved edits are in it, and goes home by itself
+    after two hours with nobody looking and nothing unsaved.
+    """
+
+    def __init__(self, log, command=editor_command, port=EDITOR):
+        self.log, self.command, self.port, self.process = log, command, port, None
+        self.lock = threading.Lock()
+
+    def start(self):
+        """Start it, unless it is there or on its way."""
+        with self.lock:
+            if self.state()['state'] in ('on', 'starting'):
+                return
+            with self.log.open('w') as out:
+                self.process = subprocess.Popen(
+                    self.command(), cwd=ROOT, start_new_session=True,
+                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+
+    def state(self):
+        """Return whether it is off, starting or on, its port, and why it did not start."""
+        why = ''
+        if not vcar.port_free(self.port):
+            state = 'on'
+        elif self.process is None:
+            state = 'off'
+        elif self.process.poll() is None:
+            state = 'starting'
+        else:
+            state = 'off'
+            lines = [x for x in self.log.read_text(errors='replace').splitlines() if x.strip()]
+            if self.process.returncode and lines:
+                why = lines[-1][:300]
+        return {'state': state, 'why': why, 'port': self.port}
+
+
 def allowed(headers, port):
     """
     Return why a request that changes something is refused, or '' when it is our own page's.
@@ -212,6 +260,7 @@ class Garage:
     def __init__(self, folder):
         self.folder = folder
         self.shared = {what: Shared(what) for what in ('pad', 'camera', 'lidar', 'look')}
+        self.editor = MapEditor(folder / 'map-editor.log')
         self.busy = {}      # number: 'stopping', 'starting'
         self.said = {}      # number: why a car did not start
         self.lock = threading.Lock()
@@ -365,7 +414,7 @@ def handler(garage, port):
                 self.send(200, json.dumps({
                     'most': vcar.vc.MOST, 'cars': garage.cars(), 'name': computer_name(),
                     'shared': {what: one.state() for what, one in garage.shared.items()},
-                    'choices': garage.choices()}))
+                    'choices': garage.choices(), 'editor': garage.editor.state()}))
             else:
                 self.send(404, '{}')
 
@@ -385,6 +434,8 @@ def handler(garage, port):
                     garage.stop(int(asked['car']))
                 elif self.path == '/api/share':
                     garage.share(str(asked['what']), str(asked['how']))
+                elif self.path == '/api/editor':
+                    garage.editor.start()
                 elif self.path == '/api/change':
                     garage.change(int(asked['car']), dict(asked['picks']))
                 else:

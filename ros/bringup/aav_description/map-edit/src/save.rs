@@ -20,6 +20,9 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use map_chunks::{Grid, WholeMap};
+use map_tiles::link::{self, Approval};
+use map_tiles::write::{write_layers, Sources};
+use map_tiles::Layer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -27,6 +30,7 @@ use crate::editor::{Edit, Editor, Effect};
 use crate::folder::{Grid2d, Point3};
 use crate::geom::{Align, Point};
 use crate::labels::LabelsFile;
+use crate::roads::MARKS;
 use crate::tiles::{lane_map_in, write_tile_layers};
 
 /// The chunks' side (m), as map-drive cuts them.
@@ -106,6 +110,9 @@ pub struct EditLog {
     pub points_after: usize,
     /// Every edit, in order.
     pub edits: Vec<Record>,
+    /// Who made them, if they said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edited_by: Option<String>,
 }
 
 /// The first `<source>-edit-<n>` beside the source that isn't there yet.
@@ -119,6 +126,29 @@ pub fn next_free(source: &Path) -> PathBuf {
         .map(|n| parent.join(format!("{name}-edit-{n}")))
         .find(|p| !p.exists() && !partial(p).exists())
         .unwrap_or_else(|| parent.join(format!("{name}-edit")))
+}
+
+/// Who edited a saved map, if its log says.
+#[must_use]
+pub fn edited_by(folder: &Path) -> Option<String> {
+    let text = fs::read_to_string(folder.join("edits.yaml")).ok()?;
+    let log: EditLog = serde_saphyr::from_str(&text).ok()?;
+    log.edited_by
+}
+
+/// The second pair of eyes: `approval.yaml` in a **saved** map, by somebody who didn't edit it.
+///
+/// # Errors
+///
+/// Why not, in words: no log, no editor's name, the same person, or checked already.
+pub fn check_by(folder: &Path, name: &str, now_unix_s: u64) -> Result<Approval, String> {
+    let editor =
+        edited_by(folder).ok_or("only a map saved here, with its editor's name, can be checked")?;
+    if editor.trim().to_lowercase() == name.trim().to_lowercase() {
+        return Err(format!("{editor} edited it: somebody else checks it"));
+    }
+    link::write_approval(folder, name, &map_tiles::join::utc_stamp(now_unix_s))
+        .map_err(|e| e.to_string())
 }
 
 fn partial(out: &Path) -> PathBuf {
@@ -223,6 +253,7 @@ impl Editor {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
             align,
+            edited_by: self.edited_by().map(str::to_owned),
             points_before: source.points.len(),
             points_after: points.len(),
             edits: self
@@ -245,13 +276,33 @@ impl Editor {
         )?;
 
         let chunks = write_chunks(dir, &grid, &points)?;
-        let (objects, lanes) = write_tile_layers(
+        // The lane map is copied and imported while nobody changed the road here. Once they
+        // have, the lane layer is the map: the old lanes.osm would say something else.
+        let lane_map = lane_map_in(&source.dir).filter(|_| !self.road_changed());
+        let (objects, mut lanes) = write_tile_layers(
             dir,
             &self.output_labels(),
-            lane_map_in(&source.dir).as_deref(),
+            lane_map.as_deref(),
             source.datum(),
         )
         .map_err(SaveError::Chunks)?;
+        let roads = self.roads();
+        if lane_map.is_none() && !roads.layer.lanes.is_empty() {
+            let manifest = write_layers(
+                &dir.join("chunks"),
+                &Sources {
+                    stops: Some(&roads.stops()),
+                    lanemap: Some(&roads.layer),
+                    datum: source.datum(),
+                    ..Sources::default()
+                },
+            )
+            .map_err(|e| SaveError::Chunks(e.to_string()))?;
+            lanes = manifest.layers.get(&Layer::Lanemap).copied().unwrap_or(0);
+        }
+        if let Some(text) = roads.marks_yaml().map_err(SaveError::Yaml)? {
+            write_file(&dir.join(MARKS), text.as_bytes())?;
+        }
         Ok(Saved {
             dir: dir.to_path_buf(),
             points: points.len(),

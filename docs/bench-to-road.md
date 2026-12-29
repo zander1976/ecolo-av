@@ -376,7 +376,7 @@ car believes in**, so the first crash is with nobody.
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | [P1](steps-4-lot.md#p1) | **Map the lot**, by hand, 3 laps or more | `pixi run record-drive --name lot`; other days, other parked cars | "good for" the map | ____ |
-| [P2](steps-4-lot.md#p2) | **Take out what moved** | `pixi run map-area lot bags/<1> bags/<2> bags/<3>`, then `pixi run map-edit` | no parked cars left in the map | ____ |
+| [P2](steps-4-lot.md#p2) | **Take out what moved** | `pixi run map-area lot bags/<1> bags/<2> bags/<3>`, then the Garage: [Edit a map](map-editor.md#in-the-browser) | no parked cars left in the map | ____ |
 | [P3](steps-4-lot.md#p3) | **Where am I?** GPS against the lidar | drive a lap | within 0.2 m of each other | ____ |
 | [P13](steps-4-lot.md#p13) | **Every way of knowing, one loop, measured** | 6 tape marks round the lot; read every way at each | the table filled: the worst error of each way, and when it happened | ____ |
 | [P15](steps-4-lot.md#p15) | **Where GPS goes bad** | P13's loop beside a tall building, under trees, and through a gate | a map of the lot with the bad spots coloured in | ____ |
@@ -413,7 +413,7 @@ car believes in**, so the first crash is with nobody.
 |---|---|---|---|---|
 | [R1](steps-5-roads.md#r1) | Drive a stretch by hand, 3 times or more | `pixi run record-drive --name <stretch>`; different days and light | no gaps | ____ |
 | [R2](steps-5-roads.md#r2) | Make its map | `pixi run map-area` | kerbs, walls and poles sharp | ____ |
-| [R3](steps-5-roads.md#r3) | **Add the detail**: lanes, stop lines, signs, crossings | [Labelling](labelling.md), then the map editor | a second person has checked it | ____ |
+| [R3](steps-5-roads.md#r3) | **Add the detail**: lanes, stop lines, signs, crossings | [Labelling](labelling.md), then [Edit a map](map-editor.md#in-the-browser) in the Garage | a second person has checked it | ____ |
 | [R4](steps-5-roads.md#r4) | The camera's lanes against the map's | the recording, on a laptop | where they agree, and where the paint is gone | ____ |
 | [R8](steps-5-roads.md#r8) | **Watch real traffic, parked** | the car beside the road, brake on, recording; count what it saw | for 100 real cars, people and bicycles: how many seen, named right, and with the right speed | ____ |
 | [R9](steps-5-roads.md#r9) | **A person drives, the computer says what it would do** | the page's **ONLY TALKS**; a person drives, `pixi run measure would` lists the differences | every place where the two differ, looked at by two people | ____ |
@@ -511,7 +511,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | T2 | ✅ **SEE & HEAR, the camera box and the capsules, in the browser** | built 29 Dec, the **Eyes** tab; **try it with a real camera and a person** | nothing | ____ |
 | T3 | **The one cube map for everything**: where am I, and finding things | one map, less work for the Orin | B7 first | ____ |
 | T4 | **Pick the place on the page, and its maps load** | today it is typed at the start | nothing | ____ |
-| T5 | **The map editor in the browser** | anyone can label, on any laptop | nothing | ____ |
+| T5 | ✅ **The map editor in the browser** | built 29 Dec: parked cars out, lanes and stop lines in, a friend checks. **Try it on a real drive** ([how](map-editor.md#in-the-browser)) | nothing | ____ |
 | T6 | ✅ **`car-test` from the page** | built 29 Dec: Tests, Bench and Hall. **Try it on the car**, on stands first: does every question make sense on a phone? | nothing | ____ |
 | T7 | **The lidar's place in the hall's speed tests** | a third check of distance | nothing | ____ |
 | T9 | ✅ **How far off is each way of knowing?** From one recording and the tape marks, the table for [P13](steps-4-lot.md#p13) | built 29 Dec: `pixi run measure where`; **try it on a real recording** | H14 or P13's recording | ____ |

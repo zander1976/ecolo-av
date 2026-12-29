@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::geom::{Align, Point};
 use crate::labels::{Label, LabelsFile};
+use crate::roads::Roads;
 
 /// One of NDT's points (x, y, z m).
 pub use ndt_core::Point as Point3;
@@ -264,6 +265,8 @@ pub struct MapFolder {
     pub path: Vec<TumPose>,
     /// Labels from an earlier edit (`labels.yaml`).
     pub labels: Vec<Label>,
+    /// The road: the lane layer or `lanes.osm`, and `marks.yaml`.
+    pub roads: Roads,
 }
 
 impl MapFolder {
@@ -308,7 +311,7 @@ impl MapFolder {
             Err(e) => return Err(LoadError::Io(labels_path, e)),
         };
 
-        Ok(Self {
+        let mut map = Self {
             dir: dir.to_path_buf(),
             points,
             ndt_yaml,
@@ -316,7 +319,10 @@ impl MapFolder {
             grid_yaml,
             path,
             labels,
-        })
+            roads: Roads::default(),
+        };
+        map.roads = Roads::load(dir, map.datum())?;
+        Ok(map)
     }
 
     /// The datum (latitude, longitude, degrees) the map frame starts at, if it was placed
