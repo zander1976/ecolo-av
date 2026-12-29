@@ -567,7 +567,8 @@ def main():
     while True:
         time.sleep(5.0)
         cars = [c for c in garage.cars() if c['state'] != 'stopped']
-        if cars or garage.drone.flying() or any(one.state()['how'] != 'off' for one in garage.shared.values()):
+        shares = any(one.state()['how'] != 'off' for one in garage.shared.values())
+        if cars or shares or garage.drone.flying():
             server.seen = max(server.seen, time.monotonic() - QUIT_AFTER / 2)
         elif time.monotonic() - server.seen > QUIT_AFTER:
             return 0
