@@ -63,6 +63,49 @@ see the real world."
 | **The real car, on the ground, takes only its own real sensors** | never a virtual one, never one from another computer |
 | GPS, IMU and wheels must come from the **same** moving body | a GPS from the desk and wheels from the simulator disagree, and the car stops. The page offers them as one choice: **"how I move"** |
 
+### Nothing to set up: the defaults
+
+**A car starts attached to its own parts**: the real car to its real sensors, a virtual car to
+its virtual ones. You only touch what you want to change, and **PUT BACK** returns it all.
+
+### The two mixes that matter most
+
+| | Its sensors | It moves | It proves |
+|---|---|---|---|
+| **The real car in a virtual world** | GPS, IMU, lidar and cameras from a laptop's world | its real wheels, **in the air** | the real computers, wiring and motors drive the whole route, going nowhere |
+| **A virtual car in the real world** | the real car's lidar and cameras | only on the screen | it stops for you, and for the stop sign in your hand |
+
+| The first one waits for | Who |
+|---|---|
+| a switch that **proves** the wheels are off the ground. Without it, one wrong click on the ground is a car driving blind | the hardware lead's choice |
+| a speed sensor on the driven wheels | the hardware lead's choice |
+| virtual camera pictures sent from a laptop: the Orin draws nothing. The GPS, IMU and lidar half is built (`aav_stands`) | step 7 |
+
+The second needs neither: the real car can sit parked, not armed.
+
+### A test is a recipe
+
+Ben, 28 Dec: "if we do a characteristic test then the test just attaches the characteristic
+driver and goes nuts."
+
+```text
+ press RUN ─▶ attach what it needs ─▶ check it is safe ─▶ drive ─▶ score ─▶ PUT BACK
+              (driver, sensors, place)  (a person says go)          (and record it all)
+```
+
+| Recipe | Driver it attaches | Place |
+|---|---|---|
+| How it speeds up, coasts, brakes | the characteristics driver (`aav_actuator_tests`, built) | hall, lot |
+| Steering, side to side | the same | stands, hall |
+| A pattern: 5 s up, 10 s hold, 5 s down | the pattern driver | hall, lot |
+| A to B by counting wheels | the dead reckoning driver | hall |
+| Round the cones | the map planner | lot |
+| Does it stop for me? | the map planner, with the real lidar and camera | bench |
+
+One recipe, any car: the virtual one first, then the real one. **On the real car a person still
+arms it, holds the e-stop, and can take over**: no recipe can skip that. If the page closes or a
+test fails, the driver lets go and the car stops.
+
 **Built already, one at a time:** a real lidar and camera on a virtual car (`lidar:=real`); the
 car file's slots; the shared world that would carry the list. **New:** the list of sources, and
 attaching across rooms and computers.
@@ -99,7 +142,8 @@ others by itself. A ROS number is a **room**: only programs in the same room hea
 | at the real car | the Orin's: <http://192.168.1.140:8780> |
 
 Each computer serves its own page. **Every page lists every car** in the shared world.
-Click one and you go to the page of the computer it runs on.
+Click one and you go to the page of the computer it runs on. So the Orin's page shows them all
+too, and what each is attached to, but **no car needs the Orin**: it can be off.
 
 **Watch anybody's car. Change only your own**, unless its owner ticks SHARE.
 
@@ -222,10 +266,10 @@ Each step works by itself, and today's commands work until it does.
 | 1 | ✅ **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
 | 2 | **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
 | 3 | **Its eyes in the browser**, and downloading a recording | the bench needs these first |
-| 4 | **Who drives**: the dropdown, and patterns | the hall's tests with a button |
+| 4 | **Who drives**: the dropdown, and tests as recipes | the hall's tests with a button |
 | 5 | **The Tests page** from one file | everyone sees what is left |
 | 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |
-| 7 | **The real car**: watching, then parts while parked, then controllers | with the hardware lead |
+| 7 | **The real car**: its sensors feed a virtual car; then, on stands, a virtual world feeds it; then controllers | with the hardware lead |
 
 ## Proof it works
 
