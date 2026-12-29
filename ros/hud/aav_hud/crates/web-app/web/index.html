@@ -168,6 +168,7 @@ details.why code{white-space:pre-wrap}
 <div id="show-bar" hidden></div>
 <header class="bar"><a class="brand" href="/"><!--AAV_RAVEN-->AAV <small id="h-where">the car</small></a><label class="pick" title="The car every tab follows"><i id="pick-colour"></i><select id="pick" aria-label="Car"><option>this page's car</option></select></label><span class="st" id="h-car">CAR ?</span><span class="st" id="h-estop">E-STOP ?</span><span class="st" id="h-link">ESP32 ?</span><span class="st" id="h-ros">ROS ?</span><span class="st bad" id="h-rec" title="Recording: STOP is on the Places tab" hidden></span><button class="st" id="h-sun" title="High contrast, for sunlight">SUN</button></header>
 <div id="virtual-bar" hidden style="background:#7b2cbf;color:#fff;font-weight:700;text-align:center;padding:6px;letter-spacing:.05em"></div>
+<div id="hand-bar" hidden style="background:#e69500;color:#111;font-weight:700;text-align:center;padding:6px"><span id="hand-say"></span> <button id="hand-give">GIVE IT BACK</button> <span id="hand-no" role="status"></span></div>
 <div id="watching"></div>
 <div class="layout">
 <nav class="side">
@@ -280,6 +281,7 @@ details.why code{white-space:pre-wrap}
       <span class="note">A PlayStation or Xbox pad on any computer that shares it (its Garage). <b>Hold ✕</b> (PlayStation) or <b>A</b> (Xbox) and push the left stick; let go and it stops.</span></div>
     <p class="say" id="wh-say"></p>
     <pre id="wh-lines" style="max-height:160px;overflow:auto;font-size:12px;white-space:pre-wrap" hidden></pre>
+    <div class="row"><button id="hand-talks" disabled>ONLY TALKS</button><span class="note"><b>Only talks:</b> you drive, the computer plans and says what it would do. It can't move the car until you say so. Record it, then <b>pixi run measure would</b> lists where you two differed.</span></div>
     <p class="note">A virtual car only, for now. A person always beats it: touch the joystick or a keyboard driver and it lets go (the buttons below don't outrank a pattern or a test: press STOP). When it ends, nobody drives: the car stands.</p></div>
   <div class="card"><h2>Drive <span class="st" id="d-gate">OFF</span></h2>
   <p id="d-why"></p>
@@ -1894,6 +1896,36 @@ async function whoAsk() {
     whoNow();
   } catch (e) { $("wh-st").textContent = "no answer from the car"; $("wh-st").className = "st bad"; }
 }
+// Whose car it is, on every tab: a person who took the joystick keeps it until they give it back.
+let hand = null;
+async function handAsk() {
+  if (document.hidden) return;
+  try { const r = await fetch("/api/hand", {cache: "no-store"}); hand = r.ok ? await r.json() : null; } catch (e) { hand = null; }
+  handShow();
+}
+function handShow() {
+  const mine = !!(last && last.car && last.car.own), h = mine && hand || {};
+  $("hand-bar").hidden = !(h.kept || h.only_talks);
+  let say = "A PERSON HAS THE CAR. The computer waits.";
+  if (h.only_talks) {
+    const w = h.would;
+    say = "IT ONLY TALKS: you drive. " + (!w ? "It has nothing to say: give it a goal." : Math.abs(w[0]) < 0.03 ? "It would stand still."
+      : `It would drive ${w[0].toFixed(1)} m/s` + (Math.abs(w[1]) < 0.05 ? ", straight." : w[1] > 0 ? ", turning left." : ", turning right."));
+  }
+  $("hand-say").textContent = say;
+  $("hand-give").hidden = !!h.only_talks;
+  $("hand-talks").disabled = h.only_talks == null;
+  $("hand-talks").textContent = h.only_talks ? "ONLY TALKS: ON. Press to end it" : "ONLY TALKS";
+}
+async function handPress(what) {
+  $("hand-no").textContent = "";
+  try { const r = await fetch("/api/hand?do=" + what + ownQuery(), {method: "POST"}); if (!r.ok) $("hand-no").textContent = await r.text(); }
+  catch (e) { $("hand-no").textContent = "no answer from the car"; }
+  handAsk();
+}
+$("hand-give").onclick = () => { if (confirm("The computer may drive the car again, now. Is the way clear?")) handPress("give_back"); };
+$("hand-talks").onclick = () => handPress(hand && hand.only_talks ? "may_drive" : "only_talks");
+setInterval(handAsk, 500);
 async function whoPress(query) {
   whoSaid = "";
   try { const r = await fetch("/api/drivers?" + query + ownQuery(), {method: "POST"}); if (!r.ok) whoSaid = await r.text(); }

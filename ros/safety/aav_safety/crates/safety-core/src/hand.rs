@@ -13,6 +13,10 @@
 //! | the person lets go, the pad heard all along | drive on |
 //! | the pad comes back released, after a gap | held: hold it and let go once |
 //! | a person clears it (with the e-stop's clear) | drive on |
+//!
+//! [`Kept`] is the other half (29 Dec): letting go of the joystick no longer hands the car
+//! back. Whoever took it keeps it until a person gives it back, as the RC's right stick has
+//! always done at the motor board. Before, the program drove on half a second later.
 
 /// One person's control: the joystick or the RC transmitter.
 #[derive(Debug, Clone, PartialEq)]
@@ -88,9 +92,121 @@ impl Hand {
     }
 }
 
+/// Whose car it is after a person let go of the joystick: theirs, until given back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Kept {
+    holding: bool,
+    kept: bool,
+    only_talks: bool,
+}
+
+/// Why the car can't be given back now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StillHeld {
+    /// The deadman is held this moment.
+    Holding,
+    /// The computer only talks: a person drives, for as long as that switch is on.
+    OnlyTalks,
+}
+
+impl std::fmt::Display for StillHeld {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Holding => "a person is holding the joystick: let go of it first",
+            Self::OnlyTalks => "the computer only talks: switch that off first",
+        })
+    }
+}
+
+impl Kept {
+    /// The joystick says whether a person holds it. Taking it is enough to keep it.
+    pub fn says(&mut self, held: bool) {
+        self.holding = held;
+        self.kept |= held;
+    }
+
+    /// Whether every program must wait.
+    #[must_use]
+    pub fn kept(self) -> bool {
+        self.kept || self.only_talks
+    }
+
+    /// A person gives the car back to the computer.
+    ///
+    /// # Errors
+    ///
+    /// Somebody holds it this moment, or the computer only talks.
+    pub fn give_back(&mut self) -> Result<(), StillHeld> {
+        if self.holding {
+            return Err(StillHeld::Holding);
+        }
+        if self.only_talks {
+            return Err(StillHeld::OnlyTalks);
+        }
+        self.kept = false;
+        Ok(())
+    }
+
+    /// The computer only talks (`on`): it plans and says what it would do, and never drives.
+    /// Off again, the car is still the person's until they give it back.
+    pub fn set_only_talks(&mut self, on: bool) {
+        self.only_talks = on;
+        self.kept = true;
+    }
+
+    /// Whether the computer only talks.
+    #[must_use]
+    pub fn only_talks(self) -> bool {
+        self.only_talks
+    }
+
+    /// The joystick is gone, and a person said so: nobody holds it. The car stays theirs.
+    pub fn gone(&mut self) {
+        self.holding = false;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whoever_took_the_car_keeps_it_until_it_is_given_back() {
+        let mut k = Kept::default();
+        k.says(false);
+        assert!(!k.kept(), "a pad lying there takes nothing");
+        k.says(true);
+        assert!(k.kept());
+        assert_eq!(k.give_back(), Err(StillHeld::Holding));
+        assert!(k.kept(), "refused: still theirs");
+        k.says(false);
+        assert!(k.kept(), "let go is not given back");
+        assert_eq!(k.give_back(), Ok(()));
+        assert!(!k.kept());
+        k.says(false);
+        assert!(!k.kept());
+    }
+
+    #[test]
+    fn a_computer_that_only_talks_never_drives_and_switching_it_off_is_not_giving_it_the_car() {
+        let mut k = Kept::default();
+        k.set_only_talks(true);
+        assert!(k.kept() && k.only_talks());
+        assert_eq!(k.give_back(), Err(StillHeld::OnlyTalks));
+        k.set_only_talks(false);
+        assert!(k.kept() && !k.only_talks());
+        assert_eq!(k.give_back(), Ok(()));
+        assert!(!k.kept());
+    }
+
+    #[test]
+    fn a_pad_pulled_out_while_held_can_still_be_given_back() {
+        let mut k = Kept::default();
+        k.says(true);
+        k.gone();
+        assert!(k.kept());
+        assert_eq!(k.give_back(), Ok(()));
+    }
 
     /// Held from 0 to 1 s, a word and a command every 50 ms.
     fn holding() -> Hand {

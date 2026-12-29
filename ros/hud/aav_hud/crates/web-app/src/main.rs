@@ -39,6 +39,7 @@
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
 //! | serves | with `--drive` and `--places REPO`, on a virtual car only: `GET /api/drivers`, `POST /api/drivers?do=start&driver=..` and `do=stop`: WHO DRIVES ([`drivers`]) |
 //! | serves | `GET /api/jobs`: every job from the bench to the road, from `docs/jobs.yaml` ([`jobs`]) |
+//! | serves | `GET /api/hand`, `POST /api/hand?do=give_back|only_talks|may_drive`: whose car it is ([`hand`]); the node `web_hand` listens and calls `/safety/hand/give_back` and `/safety/hand/set_only_talks`, on the real car too |
 //! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
 //! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
 //! | serves | with `--lab DIR`, the Lab's checklist (`do=tick&step=..&done=..`, `do=new_session`), its ticks in `DIR/checklists/`; with `--places REPO`, `GET /api/places/fit?bag=<name>` (a recording's Allan picture, `fit/allan/allan.svg`, a plain name only) |
@@ -61,6 +62,9 @@ mod drivers;
 mod eyes;
 #[cfg(feature = "ros")]
 mod eyes_ros;
+mod hand;
+#[cfg(feature = "ros")]
+mod hand_ros;
 mod health;
 #[cfg(feature = "ros")]
 mod health_ros;
@@ -406,6 +410,10 @@ fn main() -> Result<()> {
     let own_eyes = eyes::Eyes::shared();
     #[cfg(feature = "ros")]
     let _eyes = eyes_ros::start_own(Arc::clone(&own_eyes), &stop, own)?;
+    // Whose car it is, on every tab: its own node, on the real car too.
+    let own_hand = hand::Shared::default();
+    #[cfg(feature = "ros")]
+    let _hand = hand_ros::start_own(Arc::clone(&own_hand), &stop)?;
     // The controller pick (the Drive tab): its own node, never on the real car's domain.
     let own_pads = pads::Shared::default();
     #[cfg(feature = "ros")]
@@ -487,6 +495,7 @@ fn main() -> Result<()> {
             own_monitor,
             own_health,
             own_eyes,
+            own_hand,
             estop,
             may_copy,
             drivers: Arc::new(Mutex::new(drivers::Drivers::new(
@@ -1648,6 +1657,8 @@ struct Served {
     own_health: health::Shared,
     /// The Eyes tab: this car's front camera and what it has picked up.
     own_eyes: eyes::Shared,
+    /// Whose car it is.
+    own_hand: hand::Shared,
     /// The E-STOP, pressed straight from the handlers.
     estop: EstopNow,
     /// May a recording be copied now ([`download`]).
@@ -1674,6 +1685,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         own_monitor,
         own_health,
         own_eyes,
+        own_hand,
         estop,
         may_copy,
         drivers,
@@ -1698,6 +1710,18 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         Arc::clone(&others),
     );
     let own = cars.lock().unwrap_or_else(|p| p.into_inner()).own();
+    // A write from this page itself, for this page's own car.
+    let own_page = move |query: Option<&str>, headers: &HeaderMap| {
+        if let Some(why) = other_car_write(query, own) {
+            return Err(why);
+        }
+        let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
+        if same_origin(h(header::HOST), h(header::ORIGIN)) {
+            Ok(())
+        } else {
+            Err("this works only from the car's own page".to_owned())
+        }
+    };
     let who = Arc::clone(&drivers);
     let done = runtime.block_on(async move {
         tokio::spawn(drivers::watch(Arc::clone(&drivers)));
@@ -2144,20 +2168,8 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             .merge(downloads)
             .merge(eyes::routes(own_eyes))
             .merge(jobs::routes())
-            .merge(drivers::routes(
-                Arc::clone(&drivers),
-                move |query, headers| {
-                    if let Some(why) = other_car_write(query, own) {
-                        return Err(why);
-                    }
-                    let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
-                    if same_origin(h(header::HOST), h(header::ORIGIN)) {
-                        Ok(())
-                    } else {
-                        Err("WHO DRIVES works only from its own page".into())
-                    }
-                },
-            ))
+            .merge(hand::routes(own_hand, own_page))
+            .merge(drivers::routes(Arc::clone(&drivers), own_page))
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)
@@ -2865,7 +2877,8 @@ mod tests {
         // /api/places, the ESP32's echoes into the Lab's record (/api/lab/esp32), and the
         // E-STOP's retries (pressEstop: only those three routes' do=estop).
         // And the held buttons' beats (`beat`, holds.rs): the same three routes.
-        assert_eq!(page.matches("method: \"POST\"").count(), 9);
+        assert_eq!(page.matches("method: \"POST\"").count(), 10);
+        assert!(page.contains("\"/api/hand?do=\" + what"));
         assert!(page.contains("\"/api/drivers?\" + query"));
         assert_eq!(page.matches("beat(\"/api/").count(), 3);
         for url in ["/api/drive?do=go", "/api/lab?do=", "/api/places?do="] {

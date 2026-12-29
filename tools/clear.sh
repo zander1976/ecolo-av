@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # A person clears a latch: the e-stop, or a safety node's latched stop.
 #
-# usage: tools/clear.sh <estop|gate|geofence|watchdog> [--sim]   (pixi run clear <...>)
+# usage: tools/clear.sh <estop|hand|gate|geofence|watchdog> [--sim]   (pixi run clear <...>)
 #
 #   estop     clear the e-stop (pixi run estop sets it)
+#   hand      give the car back to the computer, after a person took the joystick
 #   gate      reopen the output mux after it latched STOP (docs/sources-and-targets.md)
 #   geofence  the car is back inside the geofence: clear its latched OUTSIDE, JUMP or MOVED
 #   watchdog  all is right again: clear the sensor watchdog's latched faults
@@ -17,8 +18,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
-  echo "usage: pixi run clear <estop|gate|geofence|watchdog> [--sim]" >&2
+  echo "usage: pixi run clear <estop|hand|gate|geofence|watchdog> [--sim]" >&2
   echo "  estop     clear the e-stop" >&2
+  echo "  hand      give the car back to the computer, after a person took the joystick" >&2
   echo "  gate      reopen the output mux after it latched STOP" >&2
   echo "  geofence  clear the geofence's latched OUTSIDE, JUMP or MOVED (car back inside)" >&2
   echo "  watchdog  clear the sensor watchdog's latched faults" >&2
@@ -33,6 +35,8 @@ ros="tools/ros.sh"
 case "$1" in
   estop)
     exec $ros ros2 service call /safety/estop/clear std_srvs/srv/Trigger ;;
+  hand)
+    exec $ros ros2 service call /safety/hand/give_back std_srvs/srv/Trigger ;;
   gate)
     exec $ros ros2 service call /safety/output_mux/clear std_srvs/srv/Trigger ;;
   geofence)

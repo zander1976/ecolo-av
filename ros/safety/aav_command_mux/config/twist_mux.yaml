@@ -13,8 +13,10 @@
 # - The output topic is `cmd_vel_out`; aav_command_mux/launch/mux.launch.py remaps it to /control/cmd_vel.
 #
 # Holding the joystick deadman (with the stick centred) outranks everything: it stops
-# the car. Releasing it hands control back to the next input after 0.5 s. To stop for
-# good, press the e-stop button (or publish /safety/estop true).
+# the car. Releasing it does NOT hand control back (29 Dec): the car stays the person's,
+# every program held (hand_kept), until a person gives it back (the page's GIVE IT BACK,
+# pixi run clear hand). To stop for good, press the e-stop button (or publish
+# /safety/estop true).
 twist_mux:
   ros__parameters:
     use_stamped: true
@@ -98,6 +100,11 @@ twist_mux:
         priority: 61            # drove 0.5 s later. Holds every program, never a person, until
                                 # they hold it and let go, or clear the e-stop. Its silence is
                                 # the keeper's, which already locks everyone (estop, above).
+      hand_kept:                # aav_safety's estop_keeper (29 Dec): true from a person taking the
+        topic: /safety/hand/kept  # joystick until a person gives the car back, as the RC's right
+        timeout: 0.0            # stick does at the motor board. Before, letting go set the program
+        priority: 61            # off again 0.5 s later. Holds every program, never a person. Its
+                                # silence is the keeper's, which already locks everyone (estop).
       stop_sign:                # aav_stop_sign's stop_sign_watcher: true while the car stops for a
         topic: /perception/stop_sign # sign. Priority 30 holds Nav2 (20) and the AI slot (10), never a
         timeout: 0.0            # person (100, 90), a test (60, 50, 40) or the buttons (45). Never expires on silence:

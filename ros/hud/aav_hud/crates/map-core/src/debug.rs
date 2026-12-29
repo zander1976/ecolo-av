@@ -182,6 +182,7 @@ pub(crate) fn lock_words(lock: &str) -> String {
         "no_timeout" => "OLD FIRMWARE",
         "programs_zone" => "OBSTACLE",
         "hand_lost" => "JOYSTICK OR RC LOST",
+        "hand_kept" => "A PERSON HAS THE CAR",
         other => return other.to_uppercase(),
     };
     if silent {

@@ -74,6 +74,7 @@ from aav_interfaces.action import ScriptedDrive  # noqa: E402
 from aav_interfaces.msg import VehicleStatus  # noqa: E402
 from aav_lane_geometry.msg import LaneGeometry  # noqa: E402
 from aav_safety import geofence  # noqa: E402
+from diagnostic_msgs.msg import DiagnosticStatus  # noqa: E402
 from geometry_msgs.msg import TwistStamped  # noqa: E402
 from nav2_msgs.action import NavigateToPose  # noqa: E402
 from nav2_msgs.msg import CollisionMonitorState  # noqa: E402
@@ -167,6 +168,10 @@ class Probe(Node):
         # line, and teleop_twist_joy's commands as (time, speed).
         self.joy = self.create_publisher(Joy, '/drivers/joy/joy', 10)
         self.joy_alive, self.joy_commands = '', []
+        self.command_mux = {}
+        self.create_subscription(
+            DiagnosticStatus, '/control/command_mux/state',
+            lambda m: setattr(self, 'command_mux', {kv.key: kv.value for kv in m.values}), 10)
         self.create_subscription(String, '/drivers/joy/alive',
                                  lambda m: setattr(self, 'joy_alive', m.data), 10)
         self.create_subscription(TwistStamped, '/drivers/joy/cmd_vel',
@@ -260,6 +265,15 @@ class Probe(Node):
         future = client.call_async(SetParameters.Request(parameters=params))
         self.spin_for(10.0, lambda: future.done())
         return future.done() and all(r.successful for r in future.result().results)
+
+    def give_back(self):
+        """Give the car back to the computer, as a person does (/safety/hand/give_back)."""
+        client = self.create_client(Trigger, '/safety/hand/give_back')
+        if not client.wait_for_service(timeout_sec=5.0):
+            return False
+        answer = client.call_async(Trigger.Request())
+        self.spin_for(5.0, answer.done)
+        return answer.done() and answer.result() is not None and answer.result().success
 
     def clear_estop(self, seconds=10.0):
         """Clear the e-stop as a person does (estop_keeper's service); True if cleared."""
@@ -375,6 +389,11 @@ def check_joystick(probe):
            f'stopped and SILENT after {time.monotonic() - t0:.1f} s, {speed():.2f} m/s, '
            f'"{probe.joy_alive}"')
     play_pad(probe, 1.0, 0.0, False)                # leave it released, as found
+    # Whoever took the joystick keeps the car until a person gives it back (29 Dec).
+    kept = probe.command_mux.get('locks', '')
+    given = probe.give_back()
+    result('joystick: the car stays the person\'s until given back',
+           'hand_kept' in kept and given, f'the mux\'s locks "{kept}", given back: {given}')
 
 
 def check_stop_sign(probe):

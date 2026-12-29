@@ -555,15 +555,16 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 1. The computer drives the wheels. The remote's **right stick down**: full brake. Let go: still braked. 10 times
 2. Give the car back: the right stick **up** for half a second
-3. Now the joystick: hold ✕, the person has it. **Let go: half a second later the computer drives on.** See it happen, so nobody is surprised later
-4. To stop it for good: any e-stop button. Try that too
+3. Now the joystick: hold ✕, the person has it. Let go: the wheels stay still, and the page says **A PERSON HAS THE CAR**. 10 times
+4. Press **GIVE IT BACK**: it drives on. Everybody sees it once
+5. To stop it for good: any e-stop button. Try that too
 
 | | |
 |---|---|
-| **It counts when** | the person wins, 10 of 10, with each; everybody has seen what letting go does |
+| **It counts when** | the person wins, 10 of 10, with each, and it never starts again by itself |
 | **It proves** | Nobody has to fight the car |
 | **It does not prove** | That a person reacts in time. A person needs about a second |
-| **What can fool us** | **The two are not the same.** After the remote the car waits for a person. After the joystick it goes on to its goal |
+| **What can fool us** | An older version drove on half a second after the joystick was let go. If you see that, the wrong software is on the car: stop |
 | **📷 Take this photo** | a hand on the remote while the computer drives the wheels |
 | **More** | [card 19](team-tasks.md#19-the-rc-takes-over-from-the-computer) |
 | **Name** | ________ |

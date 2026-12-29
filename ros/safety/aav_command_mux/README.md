@@ -51,6 +51,7 @@ Locks (`std_msgs/Bool`; a lock holds every input below its priority):
 | geofence | `/safety/geofence/lock` | 51 | 1.0 s | `aav_safety`'s `geofence`: holds every program (the buttons too) near the fence's edge or with no trusted pose; silence locks too |
 | no_timeout | `/safety/legacy_uart_bridge/lock` | 60 | 0 | `aav_legacy`: true with `frame_version: 1` (firmware with no command timeout); holds every program (the buttons too), not people or the actuator tests |
 | hand_lost | `/safety/hand/lock` | 61 | 0 (the keeper's silence is estop's) | `aav_safety`'s `estop_keeper` (27 Dec): a person who held the car lost, not let go (the joystick unplugged, its nodes or the RC's dead). Holds every program until they hold it and let go, or `pixi run clear estop` |
+| hand_kept | `/safety/hand/kept` | 61 | 0 (the same) | `aav_safety`'s `estop_keeper` (29 Dec): true from a person taking the joystick until a person gives the car back (the page's GIVE IT BACK, `pixi run clear hand`), or while ONLY TALKS is on. Before, letting go set the program off again 0.5 s later |
 | stop_sign | `/perception/stop_sign` | 30 | 0 | `aav_stop_sign`; holds point, navigation and AI |
 | sensors | `/safety/sensor_watchdog/lock` | 30 | 1.0 s | `aav_safety`; silence locks too |
 | stop_zone | `/safety/stop_hold/lock` | 21 | 0 | `aav_safety`'s `stop_hold`: holds the stop zone's stops until the zone stays clear 1 s; holds navigation and AI only |

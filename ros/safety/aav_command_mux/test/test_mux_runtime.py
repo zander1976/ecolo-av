@@ -17,7 +17,7 @@ try:
     import rclpy
     from sensor_msgs.msg import Joy, LaserScan
     from std_msgs.msg import Bool
-    from std_srvs.srv import Trigger
+    from std_srvs.srv import SetBool, Trigger
     from rclpy.executors import SingleThreadedExecutor
     HAVE_ROS = True
 except ImportError:
@@ -105,6 +105,8 @@ class Run:
         self.stop_sign = self.test.create_publisher(Bool, '/perception/stop_sign', 10)
         self.estop = self.test.create_publisher(Bool, '/safety/estop', 10)
         self.clear = self.test.create_client(Trigger, '/safety/estop/clear')
+        self.back = self.test.create_client(Trigger, '/safety/hand/give_back')
+        self.talks = self.test.create_client(SetBool, '/safety/hand/set_only_talks')
         self.keeper = None
         self.guard = []
         self.scan = self.test.create_publisher(LaserScan, '/test/guard/scan', 10)
@@ -218,12 +220,20 @@ class Run:
 
     def call_clear(self, seconds=5.0):
         """Call /safety/estop/clear as a person would; return its answer."""
-        assert self.clear.wait_for_service(timeout_sec=seconds), 'no /safety/estop/clear'
-        future = self.clear.call_async(Trigger.Request())
+        return self.call(self.clear, Trigger.Request(), seconds)
+
+    def call(self, client, request, seconds=5.0):
+        """Call a service of the keeper's as a person would; return its answer."""
+        assert client.wait_for_service(timeout_sec=seconds), f'no {client.srv_name}'
+        future = client.call_async(request)
         end = time.monotonic() + seconds
         while not future.done() and time.monotonic() < end:
             self.executor.spin_once(timeout_sec=0.05)
         return future.result()
+
+    def give_back(self):
+        """Give the car back to the computer, as a person does; return the answer."""
+        return self.call(self.back, Trigger.Request())
 
     def last_said(self):
         """Return what command_mux_state said last ({} if nothing yet)."""
@@ -390,9 +400,10 @@ def test_a_joystick_lost_while_held_never_hands_the_car_to_a_program(run):
     assert SPEED['scripted'] in run.hold_pad(1.0, False, 'scripted'), 'nobody holds: it drives'
     run.hold_pad(0.5, True, *both)
     assert run.hold_pad(0.5, True, *both) == {SPEED['joy']}, 'the person outranks it'
-    # Let go, and heard: the script drives on, as before.
-    run.hold_pad(0.7, False, 'scripted')
-    assert SPEED['scripted'] in run.hold_pad(0.5, False, 'scripted'), 'let go: it drives'
+    # Let go, and heard: still the person's (29 Dec), until they give it back.
+    assert SPEED['scripted'] not in run.hold_pad(1.5, False, 'scripted'), 'let go: it waits'
+    assert run.give_back().success
+    assert SPEED['scripted'] in run.hold_pad(0.7, False, 'scripted'), 'given back: it drives'
     # Unplugged while held: nothing from the pad, nothing for its slot.
     run.hold_pad(1.0, True, *both)
     lost = run.spin(2.0, 'scripted')
@@ -400,17 +411,51 @@ def test_a_joystick_lost_while_held_never_hands_the_car_to_a_program(run):
     # Plugged in again, nobody holding: still held. A person at the keyboard drives.
     assert SPEED['scripted'] not in run.hold_pad(1.0, False, 'scripted')
     assert SPEED['keyboard'] in run.hold_pad(0.6, False, 'keyboard')
-    # Held, driving, and let go: the script may drive.
+    # Held, driving, let go and given back: the script may drive.
     run.hold_pad(0.6, True, *both)
     run.hold_pad(0.7, False, 'scripted')
-    assert SPEED['scripted'] in run.hold_pad(0.5, False, 'scripted'), 'back, and let go'
-    # The nodes behind a live pad dead: held; the e-stop's clear lets go for a dead pad.
+    assert run.give_back().success
+    assert SPEED['scripted'] in run.hold_pad(0.7, False, 'scripted'), 'back, and given back'
+    # The nodes behind a live pad dead: held. The e-stop's clear forgets the dead pad, but
+    # doesn't give the car away: a person does.
     run.hold_pad(1.0, True, *both)
     assert SPEED['scripted'] not in run.hold_pad(1.5, True, 'scripted')
     run.spin(0.5, 'scripted')
     assert run.call_clear().success
+    assert SPEED['scripted'] not in run.spin(1.0, 'scripted'), 'cleared is not given back'
+    assert run.give_back().success
     run.spin(0.3, 'scripted')
-    assert SPEED['scripted'] in run.spin(0.5, 'scripted'), 'a person cleared it'
+    assert SPEED['scripted'] in run.spin(0.5, 'scripted'), 'a person gave it back'
+
+
+def test_the_car_stays_a_persons_until_it_is_given_back(run):
+    # 29 Dec: a person took the joystick and let go; navigation drove on 0.5 s later. The
+    # RC's right stick has always kept the car.
+    assert SPEED['nav'] in run.hold_pad(1.0, False, 'nav'), 'a pad lying there takes nothing'
+    run.hold_pad(0.5, True, 'joy', 'nav')
+    refused = run.give_back()
+    assert not refused.success and 'let go' in refused.message, 'not while they hold it'
+    assert run.hold_pad(2.0, False, 'nav') <= {SPEED['joy']}, 'let go: navigation waits'
+    assert run.last_said().get('locks') == 'hand_kept 61', run.state_says()
+    assert SPEED['keyboard'] in run.hold_pad(0.6, False, 'keyboard'), 'a person still drives'
+    assert run.give_back().success
+    assert SPEED['nav'] in run.hold_pad(0.7, False, 'nav'), 'given back: it drives'
+
+
+def test_a_computer_that_only_talks_never_drives(run):
+    # 29 Dec: a person drives in traffic, the computer plans beside them.
+    assert run.call(run.talks, SetBool.Request(data=True)).success
+    run.spin(0.7, 'nav')
+    for driver in ('nav', 'point', 'scripted', 'tests'):
+        assert run.spin(0.6, driver) == set(), f'{driver} drove, though it only talks'
+    run.hold_pad(0.6, True, 'joy', 'nav')
+    run.hold_pad(0.7, False, 'nav')
+    assert run.spin(1.0, 'nav') == set(), 'let go of the joystick: it still only talks'
+    assert not run.give_back().success, 'not while it only talks'
+    assert run.call(run.talks, SetBool.Request(data=False)).success
+    assert run.spin(1.0, 'nav') == set(), 'the switch off is not the car given back'
+    assert run.give_back().success
+    assert SPEED['nav'] in run.spin(1.0, 'nav')
 
 
 def guard_up(run):

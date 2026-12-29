@@ -331,6 +331,18 @@ topics:
     sub: [twist_mux, command_mux_state, language_drive]
     live: [turtle, sim, car, bench]
     note: true once a person who held the car is lost, not let go (27 Dec) - the joystick unplugged or its battery flat, or the nodes behind it or the RC dead, while the deadman was held or the switch was on RC via ROS. 10 Hz. twist_mux's hand_lost lock at priority 61 - every program held, never a person - until the person holds it and lets go, puts the RC's switch on computer, or clears the e-stop. Timeout 0 - the keeper's silence already locks everyone (/safety/estop/state).
+  /safety/hand/kept:
+    type: std_msgs/msg/Bool
+    pub: [estop_keeper]
+    sub: [twist_mux, command_mux_state, web_hand]
+    live: [turtle, sim, car, bench]
+    note: true from a person taking the joystick (its deadman) until a person gives the car back (/safety/hand/give_back) (29 Dec). 10 Hz, and on each change. twist_mux's hand_kept lock at priority 61 - every program held, never a person. Before, letting go of the joystick set the program off again 0.5 s later, while the RC's right stick has always kept the car. estop_keeper keep_hand (true).
+  /safety/hand/only_talks:
+    type: std_msgs/msg/Bool
+    pub: [estop_keeper]
+    sub: [mpc, web_hand]
+    live: [turtle, sim, car, bench]
+    note: true while the computer only talks (29 Dec, the web page's ONLY TALKS; /safety/hand/set_only_talks) - a person drives, every program is held (/safety/hand/kept is true with it), and the navigation plans on as if it drove, so a recording holds what it would have done (/drivers/nav/cmd_vel beside /control/cmd_vel; pixi run measure would). 10 Hz. mpc then never gives a goal up for standing still.
   /safety/estop/state:
     type: std_msgs/msg/Bool
     pub: [estop_keeper]
@@ -1765,6 +1777,14 @@ services:
     type: std_srvs/srv/Trigger
     server: estop_keeper
     note: A person clears the e-stop - pixi run clear estop (tools/clear.sh). Refused within 1 s of a press (someone still pressing). Only people call it - and the simulator's and the bench's checks, standing in for the person after their own press.
+  /safety/hand/give_back:
+    type: std_srvs/srv/Trigger
+    server: estop_keeper
+    note: A person gives the car back to the computer after somebody took the joystick (29 Dec) - the web page's GIVE IT BACK (web_hand), pixi run clear hand. Refused while somebody holds the joystick. Only people call it - and the bench's and the simulator's checks, standing in for the person after their own joystick.
+  /safety/hand/set_only_talks:
+    type: std_srvs/srv/SetBool
+    server: estop_keeper
+    note: The computer only talks (true), or may drive again (false) once a person also gives it the car (/safety/hand/give_back) (29 Dec). The web page's ONLY TALKS (web_hand). Only people call it.
   /safety/geofence/clear:
     type: std_srvs/srv/Trigger
     server: geofence

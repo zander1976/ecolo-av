@@ -108,13 +108,14 @@ Each step uses the **cheapest thing to hit**. Never skip one.
 
 **Steps 2 and 3 are the only ones with a person in front, because there the car can't move.**
 
-### Taking over: the two controls are not the same
+### Taking over
 
 | You use | The car | You let go |
 |---|---|---|
 | **The remote**, right stick down | full brake, it is yours | **it stays stopped**, until you drive or give it back |
-| **The joystick**, ✕ held | it is yours | **half a second later the computer drives on**, if it still has a goal |
+| **The joystick**, ✕ held | it is yours | **it stays stopped**, until somebody presses **GIVE IT BACK** on the page (`pixi run clear hand`) |
 | **Any e-stop** | full brake | it stays stopped, until a person clears it and arms it |
+| **ONLY TALKS**, on the Drive tab | it is yours all the time: the computer plans, and can't drive | nothing changes, until you switch it off **and** give the car back |
 
 **Not sure? Press the e-stop.** Everybody sees all three on stands first ([B26](steps-2-bench.md#b26)).
 

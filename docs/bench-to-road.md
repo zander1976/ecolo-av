@@ -279,7 +279,7 @@ Nothing moves. Each needs only that one sensor.
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | [B25](steps-2-bench.md#b25) | The remote, the joystick, the keyboard | each alone, on stands | the wheels do what the hands say, the right way round | ____ |
-| [B26](steps-2-bench.md#b26) | A person beats the computer | [card 19](team-tasks.md#19-the-rc-takes-over-from-the-computer) | the person wins, 10 of 10, with each; everybody has seen what letting go does | ____ |
+| [B26](steps-2-bench.md#b26) | A person beats the computer | [card 19](team-tasks.md#19-the-rc-takes-over-from-the-computer) | the person wins, 10 of 10, with each, and it never starts again by itself | ____ |
 | [B27](steps-2-bench.md#b27) | Nothing moves until a person says so | `pixi run arm` | still before; still again after any stop | ____ |
 
 <!-- /jobs -->
@@ -416,7 +416,7 @@ car believes in**, so the first crash is with nobody.
 | [R3](steps-5-roads.md#r3) | **Add the detail**: lanes, stop lines, signs, crossings | [Labelling](labelling.md), then the map editor | a second person has checked it | ____ |
 | [R4](steps-5-roads.md#r4) | The camera's lanes against the map's | the recording, on a laptop | where they agree, and where the paint is gone | ____ |
 | [R8](steps-5-roads.md#r8) | **Watch real traffic, parked** | the car beside the road, brake on, recording; count what it saw | for 100 real cars, people and bicycles: how many seen, named right, and with the right speed | ____ |
-| [R9](steps-5-roads.md#r9) | **A person drives, the computer says what it would do** | the remote drives, on manual; the computer has the same goal, and is recorded but never obeyed | every place where the two differ, looked at by two people | ____ |
+| [R9](steps-5-roads.md#r9) | **A person drives, the computer says what it would do** | the page's **ONLY TALKS**; a person drives, `pixi run measure would` lists the differences | every place where the two differ, looked at by two people | ____ |
 | [R5](steps-5-roads.md#r5) | Drive it on the virtual car, on that map | [the twin](labelling.md#the-twin-todo-253) | 5 of 5, with people crossing | ____ |
 | [R6](steps-5-roads.md#r6) | Drive it for real, a safety driver in the seat | the map: click where to go | it stops for people and signs; nobody has to grab the stick | ____ |
 | [R10](steps-5-roads.md#r10) | **With real traffic**, a step at a time | R6 at busier hours; one new thing each time | 5 runs at each step with no hand on the stick | ____ |

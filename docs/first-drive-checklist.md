@@ -64,7 +64,7 @@ Drive the wheels slowly from the keyboard or joystick, then press each stop in t
 | 2.4 | The joystick outranks every program | a program drives (`pixi run actuator-test preflight --stands`); move the joystick | the joystick wins (twist_mux 100 against 60 and below); `/control/command_mux/state` names the joystick | | |
 | 2.5 | The joystick unplugged | while driving with it, pull its USB | `joy_alive` SILENT in 0.5 s; the wheels slow to 0 in about 1 s | | |
 | 2.6 | The joystick frozen | hold the stick still at a speed | FROZEN after 2 s; the wheels slow to 0 | | |
-| 2.7 | The joystick dies while a **program** drives | navigation drives on stands; pull the joystick's USB | the program stops within about 2 s; `/safety/sensor_watchdog/state` says `joy`; plugged back in and the trigger released, it may drive again | | |
+| 2.7 | The joystick dies while a **program** drives | navigation drives on stands; pull the joystick's USB | the program stops within about 2 s; `/safety/sensor_watchdog/state` says `joy`; plugged back in and the trigger released, it still waits: a person gives the car back (the page's GIVE IT BACK) | | |
 
 ## 3. The speed cap
 

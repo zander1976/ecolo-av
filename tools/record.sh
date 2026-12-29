@@ -88,6 +88,7 @@ fi
   /perception/detections /perception/stop_sign /perception/stop_sign/distance /perception/camera_obstacles \
   /perception/lane/geometry /perception/radar/clusters /perception/voxels/cubes /perception/voxels/status \
   /safety/sensor_watchdog/lock /safety/sensor_watchdog/state /safety/stop_zone/state \
+  /safety/hand/lock /safety/hand/kept /safety/hand/only_talks \
   /safety/stop_hold/lock /safety/geofence/lock /safety/geofence/state /safety/output_mux/state \
   /world/road_ahead /world/trajectory /drivers/nav/behaviour/state /drivers/nav/local_plan \
   /drivers/point/plan /drivers/nav/track/status /drivers/nav/navigator/status /drivers/nav/planner/status \

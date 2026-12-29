@@ -152,6 +152,7 @@ pub fn run(executor: &mut Executor) -> Result<()> {
         unsolved: 0,
         trajectory: None,
         moving_hold: None,
+        only_talks: None,
         behaviour_hold: None,
         tracking: false,
         accel: 0.0,
@@ -216,6 +217,13 @@ pub fn run(executor: &mut Executor) -> Result<()> {
             ),
         )?)
     };
+    // The computer only talks: standing is the person's business, not a lack of progress.
+    let _only_talks = worker.create_subscription(
+        "/safety/hand/only_talks",
+        watch.worker_sub("/safety/hand/only_talks", |s: &mut Core, msg: Bool| {
+            s.on_only_talks(msg.data)
+        }),
+    )?;
     // The behaviour's holds (navigation.launch.py names the topic with behaviour:=true).
     let _road_ahead = if config.road_ahead_topic.is_empty() {
         None
@@ -354,6 +362,8 @@ struct Core {
     /// When the road ahead last said the behaviour holds the car for something moving
     /// (state WAIT, reason moving): the progress check waits meanwhile.
     moving_hold: Option<f64>,
+    /// When the computer was last heard to only talk (/safety/hand/only_talks true).
+    only_talks: Option<f64>,
     /// When the road ahead last said the behaviour holds the car (WAIT, STOPPED, ASK):
     /// ego holds it at the floor whatever this sends, so the estimate starts afresh.
     behaviour_hold: Option<f64>,
@@ -442,6 +452,11 @@ impl Core {
                 radius: width / 2.0,
             },
         });
+    }
+
+    /// The computer only talks: a person drives.
+    fn on_only_talks(&mut self, on: bool) {
+        self.only_talks = on.then(|| self.now());
     }
 
     /// The road ahead: only whether the behaviour holds the car for something moving.
@@ -852,6 +867,15 @@ impl Core {
             .is_some_and(|heard| now - heard <= self.config.road_ahead_timeout)
         {
             self.progress.reset();
+        }
+        // The computer only talks (29 Dec): a person drives, and stands as long as they like.
+        // The estimate starts from the car as measured: what was sent went nowhere.
+        if self
+            .only_talks
+            .is_some_and(|heard| now - heard <= self.config.road_ahead_timeout)
+        {
+            self.progress.reset();
+            self.mpc.forget();
         }
         // Held by the behaviour: ego floors the speed whatever this sends, so the
         // estimate built from what was sent (the speed loop's integral, the throttle)

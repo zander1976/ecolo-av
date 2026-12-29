@@ -139,10 +139,10 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** 2 h a stretch, a person driving
 
-1. The remote on **manual** (CH6 high): the motor board then ignores the computer. **Not the joystick**: let go of that, and the computer drives
-2. Prove it first, wheels in the air: the computer has a goal, and the wheels do only what the remote says
-3. On the road: give it the goal, and drive there yourself with the remote
-4. Record. At home, find each moment it wanted to go and you stopped, or the other way round
+1. Drive tab: **ONLY TALKS**. The page now says what it would do, and it can't move the car. The remote on manual (CH6 high) as well: then two things have to fail
+2. Prove it first, wheels in the air: the computer has a goal, and the wheels do only what the person says
+3. On the road: give it the goal, press REC, and drive there yourself
+4. At home: `pixi run measure would bags/<it>`. Each time you two differed: where, how long, how fast
 5. Sort them: it was right, you were right, or both fine
 
 | | |
@@ -151,8 +151,8 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 | **It proves** | Its judgement, in real traffic, with a person in charge |
 | **It does not prove** | What happens when people react to **it** |
 | **What can fool us** | Its plans look worse than they are: the car never follows them, so each starts in the wrong place |
-| **Nobody has yet** | Nothing here has been tried. The computer may give up its goal when the car doesn't follow: find that out on the bench. |
-| **More** | the remote drives, on manual; the computer has the same goal, and is recorded but never obeyed |
+| **Nobody has yet** | Tried only in the simulator. |
+| **More** | the page's **ONLY TALKS**; a person drives, `pixi run measure would` lists the differences |
 | **Name** | ________ |
 
 ### R5 · Drive it on the virtual car, on that map {#r5}
