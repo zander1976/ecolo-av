@@ -62,6 +62,9 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(joy_teleop):
     os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
     config = os.path.join(get_package_share_directory('aav_command_mux'), 'config')
     mux = os.path.join(get_package_prefix('twist_mux'), 'lib', 'twist_mux', 'twist_mux')
+    # Found before anything starts: a missing package must not leave the others running, on
+    # a domain the next test then gets (29 Dec: a stray twist_mux beside another test's).
+    keeper = os.path.join(get_package_prefix('aav_safety'), 'lib', 'aav_safety', 'estop_keeper')
     procs = [
         start(env, ['ros2', 'launch', 'aav_teleop', 'teleop.launch.py', 'joy_device:=false',
                     'estop_button:=false',
@@ -73,8 +76,7 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(joy_teleop):
                     '--params-file', os.path.join(config, 'no_programs_lock.yaml'),
                     '-r', 'cmd_vel_out:=/control/cmd_vel']),
         # The e-stop's owner, as beside every twist_mux: its silence locks everyone.
-        start(env, [os.path.join(get_package_prefix('aav_safety'), 'lib', 'aav_safety',
-                                 'estop_keeper')]),
+        start(env, [keeper]),
         start(env, ['ros2', 'launch', 'aav_ego', 'ego.launch.py', 'look_ahead:=false',
                     f'car_command:={str(joy_teleop == "ackermann").lower()}']),
     ]
