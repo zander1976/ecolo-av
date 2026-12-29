@@ -123,7 +123,7 @@ until ros2-rust releases it.
 | Our trigger | Cyclone DDS waits until a wall-clock (`CLOCK_REALTIME`) deadline; rclrs 0.8's timers count on the steady clock. When the wall clock runs a hair ahead, the wait ends just before the timer is due: "timeout" |
 | How often | Under load, about once a minute or two per node with a 1 ms timer (table below) |
 | The fix | `WaitSet::wait` waits again for the time that is left; a timeout comes back only once the asked-for time has passed, never with none asked |
-| Where | a `[patch.crates-io] rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = ... }` block at the end of each workspace's `Cargo.toml` that builds rclrs (59 of them): branch `aav/0.8-fixes` since 22 Dec, rev `a3aedca` since 23 Dec (v0.8.0 + the fix, and the upstream fixes we need: [rclrs issues](rclrs-upstream.md)); before it `rclrs-0.8.0-wait-retry` (v0.8.0 + the fix). The same fix on upstream's main, for Ben's pull request: branch `fix/wait-timeout-retry` |
+| Where | a `[patch.crates-io] rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = ... }` block at the end of each workspace's `Cargo.toml` that builds rclrs (59 of them): branch `aav/0.8-fixes` since 22 Dec, rev `a3aedca` from 23 Dec; **`aav/next-2026-12-29`, rev `c09e469`, since 29 Dec** (upstream's latest `main` + the fixes we need: [rclrs issues](rclrs-upstream.md)); before it `rclrs-0.8.0-wait-retry` (v0.8.0 + the fix). The same fix on upstream's main, for Ben's pull request: branch `fix/wait-timeout-retry` |
 
 **What it means for us:**
 

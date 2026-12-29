@@ -6,7 +6,7 @@
 //! let watch = Watch::new(&node)?;                       // watch:=false, trace:=false
 //! worker.create_subscription("vehicle/odom".keep_last(50),
 //!     watch.worker_sub("vehicle/odom", |s: &mut State, m: Odometry| { ... }))?;
-//! node.create_timer_repeating(period, watch.timer("tick", period, move || { ... }))?;
+//! node.create_timer_repeating(period.steady_time(), watch.timer("tick", period, move || { ... }))?;
 //! publisher.publish(msg)?;
 //! watch.published("system/algorithms");
 //! ```

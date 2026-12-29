@@ -4,7 +4,20 @@ Every open issue (74) and pull request (36) in ros2-rust (rclrs), checked on 22 
 against the rclrs we built then: 0.8.0 plus our wait fix (rev `97588cf`, see
 [Languages](languages.md#rclrs-from-bens-fork)).
 
-**Since 23 Dec we build rev `a3aedca`**: fork branch `aav/0.8-fixes`, 0.8.0 with our
+**Since 29 Dec we build rev `c09e469`**: fork branch `aav/next-2026-12-29`.
+
+| In it | |
+|---|---|
+| their latest `main` (`be285c8`) | #716, #728, #643 (services for logging), #735 and the rest since 0.8.0 |
+| our open pull requests | #753, #755, #756, #757 |
+| ours, not posted | forget a request nobody waits for |
+| carried from before | #719, #751, #638, #726, #652 |
+| **left out** | our `fix/dropped-worker-thread`: with #652's fix, one dropped worker would stop the whole spin |
+
+**#735 changes a default:** a timer that names no clock now runs on the node's clock, not the
+steady one. All our timers name theirs; `tools/tests/test_timers_name_their_clock.py` keeps it so.
+
+**23 to 28 Dec we built rev `a3aedca`**: fork branch `aav/0.8-fixes`, 0.8.0 with our
 wait fix and #753, #719, #751, #638, #726, #728, #716 and #652 (22 Dec: `15d1e8f`,
 without #652). #660 is not in it (below).
 

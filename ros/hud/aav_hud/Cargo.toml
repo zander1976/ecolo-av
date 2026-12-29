@@ -65,7 +65,7 @@ unused_self = "warn"
 # ends early waits again (issue 741; docs/languages.md, "rclrs from Ben's fork"). Every
 # workspace that builds rclrs has this block, the same rev: tools/tests/test_rclrs_patch.py.
 [patch.crates-io]
-rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = "a3aedca26f26486b571657f0537dbc8712952c11" }
+rclrs = { git = "https://github.com/zander1976/ros2_rust", rev = "c09e469ce047397e22086ce5a478ee7c9a6f83a1" }
 
 # A panic ends the program at once, loudly (its message on stderr): the watchdogs see it
 # gone and stop the car (navigation's nodes respawn). Never a node living on with a dead
