@@ -750,7 +750,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** 45 min
 
-1. `pixi run car-test --stands`. Follow what it says
+1. The car's page, **Tests, Bench**, *The whole test, on stands*: **START**. Read each question, then press
 2. Read the report: every line PASS
 3. **After any change** to the car or its software: do it again
 

@@ -3,8 +3,8 @@
 //! Neither blocks the window: threads read, the window polls.
 
 use std::{
-    io::{self, BufRead, BufReader, Read},
-    process::{Child, Command, ExitStatus, Stdio},
+    io::{self, BufRead, BufReader, Read, Write},
+    process::{Child, ChildStdin, Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::{Duration, Instant},
@@ -63,6 +63,8 @@ pub enum Signal {
 pub struct Running {
     child: Child,
     lines: Receiver<String>,
+    /// Where its answers go, of a run that asks.
+    answers: Option<ChildStdin>,
 }
 
 impl Running {
@@ -71,9 +73,21 @@ impl Running {
     ///
     /// # Errors
     /// When the program cannot be started.
-    pub fn start(mut process: Command) -> io::Result<Self> {
+    pub fn start(process: Command) -> io::Result<Self> {
+        Self::start_with(process, Stdio::null())
+    }
+
+    /// Start one that asks questions: [`Self::answer`] writes to its standard input.
+    ///
+    /// # Errors
+    /// When the program cannot be started.
+    pub fn start_asking(process: Command) -> io::Result<Self> {
+        Self::start_with(process, Stdio::piped())
+    }
+
+    fn start_with(mut process: Command, stdin: Stdio) -> io::Result<Self> {
         process
-            .stdin(Stdio::null())
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         #[cfg(unix)]
@@ -86,7 +100,25 @@ impl Running {
         if let Some(err) = child.stderr.take() {
             read_lines(err, tx);
         }
-        Ok(Self { child, lines })
+        let answers = child.stdin.take();
+        Ok(Self {
+            child,
+            lines,
+            answers,
+        })
+    }
+
+    /// One line to its standard input.
+    ///
+    /// # Errors
+    /// It takes no answers ([`Self::start`]), or it has gone.
+    pub fn answer(&mut self, line: &str) -> io::Result<()> {
+        let to = self
+            .answers
+            .as_mut()
+            .ok_or_else(|| io::Error::other("this run asks nothing"))?;
+        writeln!(to, "{line}")?;
+        to.flush()
     }
 
     /// The lines printed since the last call, both streams.
@@ -240,6 +272,17 @@ mod tests {
             status.is_some()
         }));
         assert!(status.is_some_and(|s| s.success()));
+    }
+
+    #[test]
+    fn one_that_asks_gets_its_answer() {
+        let mut run =
+            Running::start_asking(sh("echo ask; read a; echo got $a")).expect("sh starts");
+        assert!(wait_for(|| run.new_lines().any(|l| l == "ask")));
+        run.answer("7 yes").expect("it listens");
+        assert!(wait_for(|| run.new_lines().any(|l| l == "got 7 yes")));
+        let mut quiet = Running::start(sh("sleep 1")).expect("sh starts");
+        assert!(quiet.answer("x").is_err());
     }
 
     #[test]

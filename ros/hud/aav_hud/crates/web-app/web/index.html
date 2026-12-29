@@ -545,6 +545,16 @@ details.why code{white-space:pre-wrap}
       <p class="note">I'LL TAKE IT opens a GitHub issue, filled in: you read it and send it. Done counts only on the real thing: a pass in the simulator is not one.
       The list is <code>docs/jobs.yaml</code>; it came with this program, so a name added since shows after an update.</p></div>
   </div>
+  <div class="card" id="ct" hidden><h2><span id="ct-title">The whole test</span> <span class="st" id="ct-st">ready</span></h2>
+    <p class="note" id="ct-what"></p>
+    <div class="switches"><label id="ct-only-row">Which part <select id="ct-only" aria-label="Which part"><option value="all">all of it</option><option value="preflight">the preflight: every sensor, then a little of each motor</option><option value="steering">the steering: how far, how fast, the centre</option><option value="wheel-steps">the throttle, on free wheels</option><option value="faults">the faults: each cable, then the e-stop</option></select></label>
+      <label id="ct-repeats-row">Each pass <select id="ct-repeats" aria-label="Times"><option value="1">once</option><option value="2">twice</option><option value="3" selected>3 times</option><option value="5">5 times</option></select></label></div>
+    <div class="row"><button id="ct-go" class="go" disabled>START</button><button id="ct-stop" class="stop" disabled>STOP</button></div>
+    <p class="say" id="ct-say"></p>
+    <pre id="ct-lines" style="max-height:300px;overflow:auto;font-size:12px;white-space:pre-wrap" hidden></pre>
+    <div id="ct-ask" hidden style="border:3px solid #e69500;border-radius:8px;padding:10px;margin:8px 0">
+      <p id="ct-q" style="font-size:18px;font-weight:700"></p><div class="row" id="ct-answers"></div></div>
+    <details id="ct-report" hidden><summary>The report</summary><p class="note" id="ct-folder"></p><pre id="ct-report-text" style="overflow:auto;font-size:12px;white-space:pre-wrap"></pre></details></div>
   <div id="tg-bench">
   <p id="tg-bench-why" class="warn"></p>
   <div id="lab-bench">
@@ -1906,6 +1916,75 @@ $("wh-go").onclick = () => whoPress("do=start&driver=" + $("wh-pick").value + ($
 $("wh-stop").onclick = () => whoPress("do=stop");
 $("wh-pad").onchange = e => { const name = e.target.value; e.target.blur(); whoPress("do=pad&name=" + encodeURIComponent(name)); };
 setInterval(whoAsk, 1000);
+// car-test (Tests, Bench and Hall): the terminal's own program; its questions are buttons.
+// This page's name, new each time it loads: only the page that started it answers.
+const ctMe = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+let ct = null, ctSaid = "", ctShown = "";
+const ctTest = () => tgroup === "hall" ? "hallway" : "stands";
+const ctMine = () => !!(ct && ct.running && !ct.stopping && ct.by === ctMe);
+async function ctPress(query) {
+  try {
+    const r = await fetch("/api/cartest?" + query + "&by=" + ctMe + ownQuery(), {method: "POST"});
+    return r.ok ? "" : await r.text();
+  } catch (e) { return "no answer from the car"; }
+}
+function ctNow() {
+  const hall = ctTest() === "hallway", why = ct && (hall ? ct.hallway_not_now : ct.stands_not_now);
+  $("ct-title").textContent = hall ? "The hall's speed tests" : "The whole test, on stands";
+  $("ct-what").textContent = (hall ? "Speeding up, coasting, braking, steering: up to 1 m/s, as far as the hall allows. It asks how long the hall is, and again before every pass."
+      : "Every sensor, the steering, the throttle, then what happens when a cable comes out. Wheels off the ground. It asks before each part.")
+    + " Keep this page open: closed, or its WiFi gone for 2 seconds, and the test stops the car.";
+  $("ct-only-row").hidden = hall; $("ct-repeats-row").hidden = !hall;
+  if (!ct) return;
+  $("ct-go").disabled = !!why; $("ct-stop").disabled = !ct.running || ct.stopping;
+  $("ct-st").textContent = ct.running ? `${ct.running}: ${ct.stopping ? "stopping the car" : Math.round(ct.seconds) + " s"}` : ct.real ? "THE REAL CAR" : "a virtual car";
+  $("ct-st").className = "st " + (ct.running ? "ok" : ct.real ? "bad" : "");
+  const end = ct.last ? `${ct.last.passed ? "✅" : "✗"} ${ct.last.words}: ${ct.last.how}` : "";
+  $("ct-say").textContent = ctSaid || (ct.running ? (ctMine() || ct.stopping ? "" : "Another page started it and answers it. STOP works here too.") : [end, why ? "Not now: " + why : ""].filter(Boolean).join(" · "));
+  const pre = $("ct-lines"), low = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20, text = ct.lines.join("\n");
+  pre.hidden = !text;
+  if (pre.textContent !== text) { pre.textContent = text; if (low) pre.scrollTop = pre.scrollHeight; }
+  const q = ct.question;
+  $("ct-ask").hidden = !q;
+  // Drawn once a question: a number half typed stays.
+  if (q && ctShown !== q.id) {
+    ctShown = q.id;
+    $("ct-q").textContent = q.ask;
+    $("ct-answers").innerHTML = (q.number ? `<input id="ct-number" type="number" step="any" min="${Number(q.number[0])}" max="${Number(q.number[1])}" aria-label="The number" style="width:120px"><button data-ct-number>THAT IS IT</button>` : "")
+      + q.buttons.map(b => `<button data-ct-say="${esc(b.say)}"${b.does === "go" ? ' class="go"' : b.does === "stop" ? ' class="stop"' : ""}>${esc(b.words)}</button>`).join("");
+    $("ct-answers").querySelectorAll("button").forEach(b => b.onclick = () => ctAnswer(q.id, "ctNumber" in b.dataset ? $("ct-number").value : b.dataset.ctSay));
+  }
+  // A moment to read it: a second tap must not start the next pass (the car refuses it too).
+  $("ct-answers").querySelectorAll("button").forEach(b => b.disabled = !ctMine());
+  const last = ct.last;
+  $("ct-report").hidden = !(last && last.report);
+  if (last && last.report) { $("ct-folder").textContent = "On the car: " + last.folder; $("ct-report-text").textContent = last.report; }
+}
+async function ctAnswer(id, say) {
+  ctSaid = await ctPress(`do=answer&id=${encodeURIComponent(id)}&say=${encodeURIComponent(say)}`);
+  ctAsk();
+}
+async function ctAsk() {
+  const own = !!(last && last.car && last.car.own), open = tab === "tests" && (tgroup === "bench" || tgroup === "hall");
+  $("ct").hidden = !own || !open;
+  // While it is this page's, it is followed on every tab.
+  if ((!open || !own || document.hidden) && !ctMine()) return;
+  try {
+    const r = await fetch("/api/cartest", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    ct = await r.json();
+    ctNow();
+  } catch (e) { $("ct-st").textContent = "no answer from the car"; $("ct-st").className = "st bad"; }
+}
+$("ct-go").onclick = async () => {
+  ctSaid = await ctPress(`do=start&test=${ctTest()}` + (ctTest() === "hallway" ? "&repeats=" + $("ct-repeats").value : "&only=" + $("ct-only").value));
+  if (!ctSaid) { ct = {...ct, running: "starting", by: ctMe, stopping: false}; }
+  ctAsk();
+};
+$("ct-stop").onclick = async () => { ctSaid = await ctPress("do=stop"); ctAsk(); };
+setInterval(ctAsk, 500);
+// "I am still here": without it for 2 s the test stops the car.
+setInterval(() => { if (ctMine()) ctPress("do=beat"); }, 400);
 // Tests, Jobs: docs/jobs.yaml, asked for once.
 let jobs = null;
 // The file's **bold**, `code` and [links](page.md), after esc: nothing in it is HTML.

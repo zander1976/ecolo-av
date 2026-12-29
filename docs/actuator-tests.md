@@ -579,6 +579,23 @@ safety lock, the runner:
   wheels must stay braked (the ESP32's latch), and `/vehicle/status` say disarmed or
   `CMD_TIMEOUT`.
 
+## From the page
+
+The same program, with buttons (29 Dec). The car's page, **Tests**: **Bench** has the whole
+stands test, **Hall** the speed tests.
+
+| | |
+|---|---|
+| Each question | its own buttons, or a box for a number. **Nothing moves until a person presses** |
+| Two quick taps | the second is refused: a question takes no answer in its first second |
+| **Keep the page open** | closed, or no WiFi for 2 s: the car stops. The two programs on the car watch for this themselves, so it works with the web page's program dead too |
+| STOP | any page. The car stops, then the report is written |
+| Who answers | the page that pressed START. The others watch |
+| The real car | on stands: `car.launch.py lab:=<folder> stands:=true places:=true`. In the hall: `places:=true hall:=true` |
+| A virtual car | `drive:=true` (`virtualcar` has it): it tests the car on the page. A few steps need a real cable and are skipped |
+
+The e-stop in a hand and the joystick still come first. Not tried on the real car yet.
+
 ## car-test --hallway: the transfer functions
 
 Phase B of [the testing plan](testing-plan.md#phase-b-the-transfer-functions-in-the-hallway)

@@ -341,7 +341,7 @@ Two maps, then: **how does this car move?** The simulator uses guesses today. No
 | [H18](steps-3-hall.md#h18) | **Start it in the wrong place** | tell it "you are at mark 1" while it stands at mark 3 | it says LOST, or finds the right place. It must not move | ____ |
 | [H19](steps-3-hall.md#h19) | **GPS indoors**: prove we can't use it | the GPS on, in the hall; watch what it says | it says "no fix", and the car doesn't believe it | ____ |
 | [H5](steps-3-hall.md#h5) | First metres, by joystick | [Car day A10](car-day.md#a10-the-ground-at-walking-pace) | goes, turns and stops as asked | ____ |
-| [H6](steps-3-hall.md#h6) | **Speeding up** | `pixi run car-test --hallway`: up to 1 m/s | how hard, how late | ____ |
+| [H6](steps-3-hall.md#h6) | **Speeding up** | the car's page, **Tests, Hall**: up to 1 m/s | how hard, how late | ____ |
 | [H7](steps-3-hall.md#h7) | **Coasting** | the same run | how fast it slows by itself | ____ |
 | [H8](steps-3-hall.md#h8) | **Braking** | the same run | **the stopping distance** | ____ |
 | [H9](steps-3-hall.md#h9) | **Steering** on the ground | the same run | how late the wheels turn | ____ |
@@ -512,7 +512,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | T3 | **The one cube map for everything**: where am I, and finding things | one map, less work for the Orin | B7 first | ____ |
 | T4 | **Pick the place on the page, and its maps load** | today it is typed at the start | nothing | ____ |
 | T5 | **The map editor in the browser** | anyone can label, on any laptop | nothing | ____ |
-| T6 | **`car-test` from the page** | the hall's tests with a button | nothing | ____ |
+| T6 | ✅ **`car-test` from the page** | built 29 Dec: Tests, Bench and Hall. **Try it on the car**, on stands first: does every question make sense on a phone? | nothing | ____ |
 | T7 | **The lidar's place in the hall's speed tests** | a third check of distance | nothing | ____ |
 | T9 | **How far off is each way of knowing?** From one recording and the tape marks, the table for [P13](steps-4-lot.md#p13) | today it is sums by hand | nothing | ____ |
 | T8 | **A loose brake**, as the steering has | to feel its travel by hand | the hardware lead decides | ____ |

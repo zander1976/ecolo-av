@@ -269,9 +269,11 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** with H7 to H9: 1 h, a spotter at each end
 
-1. Tape the free length. `pixi run car-test --hallway --length <metres>`
-2. It asks before each pass. Down and back count as two
-3. Read `report.md`: only the lines marked **trusted**
+1. Tape the free length of the hall
+2. The car's page, **Tests, Hall**, *The hall's speed tests*: **START**. Type the length you taped
+3. It asks before each pass, and nothing moves until you press. Down and back count as two
+4. Keep that page open: closed, or its WiFi gone for 2 seconds, and the car stops
+5. Read *The report* under it: only the lines marked **trusted**
 
 | | |
 |---|---|
@@ -279,7 +281,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 | **It proves** | Two numbers: the pull, and the delay before it |
 | **It does not prove** | Uphill, or a low battery |
 | **What can fool us** | Down the hall and back differ? The floor slopes |
-| **More** | `pixi run car-test --hallway`: up to 1 m/s |
+| **More** | the car's page, **Tests, Hall**: up to 1 m/s |
 | **Name** | ________ |
 
 ### H7 · **Coasting** {#h7}

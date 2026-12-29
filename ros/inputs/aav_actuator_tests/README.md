@@ -64,6 +64,11 @@ Executable `actuator_test` (`ros2 run aav_actuator_tests actuator_test`, wrapped
 `--analyse RUN_FOLDER`; for `actuator-test preflight --stands` only, `--skip SENSOR...`, `--no-drive` and, with `--sim`, `--on-jacks` (Ravensim's car is on stands: the stands lines check the real thing);
 for the `hall-*` tests, `--hallway LENGTH` (required), `--margin` (3 m) and `--direction there|back`.
 
+The questions go through `person.py`: at the keyboard, or as buttons on the web page
+(`AAV_PAGE_BEAT` set by `aav_web`'s `cartest.rs`): one `@ask {json}` line out, one
+`<id> <answer>` line in, and Ctrl-C when the page goes quiet for 2 s. No bare `input()` or
+`isatty()` elsewhere (`test_person.py`).
+
 Executable `car_test` (wrapped by `tools/car_test.sh`):
 `--stands`, `--hallway` or `--lot --sim` (one of them; `--lot --sim --rung speed|straight`: only
 that rung of the ladder's tests, `GROUND_RUNGS`, into `<time>-<rung>-sim`; the lot's Ravensim

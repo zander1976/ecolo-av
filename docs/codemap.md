@@ -98,7 +98,7 @@ current): after adding, moving or removing a package, run
 
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
-| [aav_actuator_tests](../ros/inputs/aav_actuator_tests/README.md) | Python | The actuator tests (docs/tests.md stages 3 and 4) | `aav_actuator_tests/(10 modules)` | `aav_actuator_tests/actuator_test.py`, `aav_actuator_tests/car_test_node.py`, `aav_actuator_tests/hallway.py` | `test/` | - |
+| [aav_actuator_tests](../ros/inputs/aav_actuator_tests/README.md) | Python | The actuator tests (docs/tests.md stages 3 and 4) | `aav_actuator_tests/(11 modules)` | `aav_actuator_tests/actuator_test.py`, `aav_actuator_tests/car_test_node.py`, `aav_actuator_tests/hallway.py` | `test/` | - |
 | [aav_drive_to_point](../ros/inputs/aav_drive_to_point/README.md) | Rust | point_driver and drive_to_point in Rust (rclrs) | `crates/point-core`, `aav_drive_to_point/(5 modules)` | `crates/point-node` | `test/` | `config/`, `launch/` |
 | [aav_joy_teleop](../ros/inputs/aav_joy_teleop/README.md) | Rust | The joystick as an Ackermann driver in Rust (rclrs), a challenger to stock teleop_twist_joy | `crates/joy-teleop-core` | `crates/joy-teleop-node` | - | - |
 | [aav_language](../ros/inputs/aav_language/README.md) | Python | Plain-English driving | `aav_language/(9 modules)` | `aav_language/agent.py`, `aav_language/drive_server.py`, `aav_language/run_eval.py` | `test/` | - |
