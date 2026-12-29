@@ -93,9 +93,10 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 **Time, people, things:** 1 h, two people, tape
 
 1. 5 tape marks, their places measured from the start
-2. Start with the hall's map ([the command](car-day.md#hall-the-hall-page-on-the-ground)). The page says NDT TRACKING
-3. Push the car to each mark. Write the tape's number and the page's number
-4. The furthest apart is your answer. Not the average
+2. The car on the map's first mark. Page: **Places, Hall, USE THIS PLACE'S MAPS**. It starts again: a minute
+3. Every row of **The car's maps** green, then NDT TRACKING. A red row: stop, it is on another map
+4. Push the car to each mark. Write the tape's number and the page's number
+5. The furthest apart is your answer. Not the average
 
 | | |
 |---|---|
@@ -202,7 +203,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** 45 min
 
-1. The car on mark 3. Start it as if on mark 1
+1. The car on mark 3. Page: **USE THIS PLACE'S MAPS**, with mark 1's x and y typed in
 2. Try to drive: the page must refuse
 3. 1 m wrong, 3 m, 10 m, and facing backwards
 

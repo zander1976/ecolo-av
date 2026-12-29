@@ -71,9 +71,10 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 **Time, people, things:** 1 h
 
-1. Drive one lap by hand, recording. The page shows both places
-2. Stop at 6 marks. Write both at each
-3. Always apart by the same amount, the same way? The **map** is shifted, not the car
+1. Page: **Places, Test track, USE THIS PLACE'S MAPS**. Every row green
+2. Drive one lap by hand, recording. The page shows both places
+3. Stop at 6 marks. Write both at each
+4. Always apart by the same amount, the same way? The **map** is shifted, not the car
 
 | | |
 |---|---|

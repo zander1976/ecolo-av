@@ -324,7 +324,8 @@ def open_with(browser, answers):
             route.fulfill(status=200, content_type='application/json',
                           body=json.dumps({**snapshot(), 'car': {'own': True}, 'drive': {
                               'enabled': True, 'on': True, 'why': '', 'sending': None,
-                              'asked_speed': 0.0, 'asked_steer': 0.0}}))
+                              'asked_speed': 0.0, 'asked_steer': 0.0},
+                              **answers.get('snapshot', {})}))
         elif path in answers:
             route.fulfill(status=200, content_type='application/json',
                           body=json.dumps(answers[path]))
@@ -381,6 +382,59 @@ def test_a_job_can_be_found_and_taken(browser):
     page.click('.side > button[data-top="tests"]')
     assert page.is_checked('[data-four="watch"]')
     assert errors == []
+    page.close()
+
+
+
+def test_a_place_is_picked_and_a_wrong_map_is_red(browser):
+    # TODO T4. The Places tab needs only that there is one: its cards are other tests'.
+    row = {'kind': 'ndt', 'words': 'Where am I', 'asked': '/m/campus/ndt.pcd',
+           'loaded': [{'node': 'ndt', 'path': '/m/campus/ndt.pcd', 'what': '9 points',
+                       'ok': True}], 'verdict': 'ok'}
+    view = {'id': 'campus', 'how': 'page', 'by_hand': [], 'rows': [row], 'wrong': False,
+            'can': True, 'why': '', 'restarting': False, 'said': '',
+            'places': [{'id': 'lab', 'words': 'the lab', 'has': [], 'can': False, 'missing': [
+                           {'what': 'the empty room', 'job': 'B6', 'how': 'BAKE it'}]},
+                       {'id': 'hall', 'words': 'the hall', 'has': ['the map'], 'can': True,
+                        'missing': []},
+                       {'id': 'mackenzie', 'words': 'mackenzie', 'has': ['the map'],
+                        'can': True, 'missing': []}]}
+    page, _, asked = open_with(browser, {'/api/places/maps': view,
+                                         'snapshot': {'places': {'passes': []}}})
+    asking = []
+
+    def answer(dialog):
+        asking.append(dialog.message)
+        dialog.dismiss() if len(asking) == 1 else dialog.accept()
+    page.on('dialog', answer)
+    page.click('.side > button[data-top="places"]')
+    page.wait_for_function('document.getElementById("mp-st").textContent === "CAMPUS"')
+    # The lab has no map: it says which job makes it, and can't be picked.
+    page.click('.places button[data-place="lab"]')
+    page.wait_for_function('document.getElementById("mp-has").textContent.includes("B6")')
+    assert page.is_disabled('#mp-go')
+    # The hall: asked first, and a no sends nothing.
+    page.click('.places button[data-place="hall"]')
+    page.wait_for_function('!document.getElementById("mp-go").disabled')
+    page.fill('#mp-x', '1.5')
+    page.fill('#mp-yaw', '90')
+    page.click('#mp-go')
+    page.click('#mp-go')
+    page.wait_for_timeout(200)
+    assert 'REALLY at: hall' in asking[0]
+    posts = [urlparse(u).query for m, u in asked if m == 'POST' and 'places/maps' in u]
+    assert posts == ['do=pick&place=hall&x=1.5&y=0&yaw=1.5708']
+    # An area of our own.
+    page.select_option('#mp-pick', 'mackenzie')
+    assert not page.is_disabled('#mp-go')
+    # A node on another map: red, with both names.
+    row['loaded'][0]['path'] = '/m/old/ndt.pcd'
+    row['verdict'], view['wrong'], view['can'], view['why'] = 'wrong', True, False, 'moving'
+    page.wait_for_function(
+        'document.getElementById("mp-st").textContent.startsWith("WRONG")')
+    text = page.locator('#mp-rows').inner_text()
+    assert 'WRONG MAP' in text and 'old/ndt.pcd' in text and 'campus/ndt.pcd' in text
+    assert page.is_disabled('#mp-go') and 'moving' in page.locator('#mp-say').inner_text()
     page.close()
 
 

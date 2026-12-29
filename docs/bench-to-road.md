@@ -64,7 +64,7 @@ The questions people ask most, answered from the code (28 Dec).
 |---|---|
 | Does one cube map do it all: finding things, knowing where we are, planning? | **Not all of it yet.** In the simulator, planning reads the new map: small cubes near the car, big ones far away. **On the car it is off until job B7.** Knowing where we are still uses its own cubes (4, 2 and 1 m), and finding things uses another set. The safety stop reads the raw lidar **on purpose**: it must not depend on a map |
 | Are lanes and objects one thing? | **No: two finders.** They are meant to meet in the planner's map: a person is "never", the wrong lane is "costly". The camera's lanes are off there by default |
-| Does the car know if it is in the lab, the hall or a lot? | **Not by itself.** A person picks the place's map at the start. See T4 |
+| Does the car know if it is in the lab, the hall or a lot? | **Not by itself.** A person picks it on the page (**Places**, USE THIS PLACE'S MAPS), and the car starts again on that place's maps only. See T4 |
 | Can I put the real lidar on my virtual car? | **Yes**, and a camera. The GPS, IMU, radar and wheels: not yet, see [below](#a-virtual-car-with-real-sensors) |
 | Can I watch from my laptop? | **Yes, in a browser**, the real car or a virtual one. Never tried on the real car |
 | Is every tool on the Orin? | The code and the recorder are in its install kit; **the kit has not been put on the Orin**. Map making and Rerun run on a laptop only |
@@ -510,7 +510,7 @@ What this plan wants and we don't have. Good first projects, and none touches th
 | T1 | ✅ **Download a recording from the Orin's page** | built 29 Dec; **try it on the Orin**: how long does 1 GB take over the WiFi? | nothing | ____ |
 | T2 | ✅ **SEE & HEAR, the camera box and the capsules, in the browser** | built 29 Dec, the **Eyes** tab; **try it with a real camera and a person** | nothing | ____ |
 | T3 | **The one cube map for everything**: where am I, and finding things | one map, less work for the Orin | B7 first | ____ |
-| T4 | **Pick the place on the page, and its maps load** | today it is typed at the start | nothing | ____ |
+| T4 | ✅ **Pick the place on the page, and its maps load** | built 29 Dec, **Places**; **try it on the Orin**: does every row go green after the restart? | nothing | ____ |
 | T5 | **The map editor in the browser** | anyone can label, on any laptop | nothing | ____ |
 | T6 | **`car-test` from the page** | the hall's tests with a button | nothing | ____ |
 | T7 | **The lidar's place in the hall's speed tests** | a third check of distance | nothing | ____ |
