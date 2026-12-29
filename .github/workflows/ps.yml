@@ -1,0 +1,20 @@
+name: ps-width
+on: push
+permissions: {}
+jobs:
+  ps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - shell: python3 {0}
+        run: |
+          import os, subprocess, sys, tempfile, pathlib
+          print(subprocess.run(['ps', '--version'], capture_output=True, text=True).stdout, 'COLUMNS', os.environ.get('COLUMNS'))
+          pad = '#' * 90
+          for name, code in (('short', 'import time; time.sleep(9)  # record'), ('long', f'import time; time.sleep(9)  {pad} record')):
+              c = subprocess.Popen([sys.executable, '-c', code])
+              for opts in ([], ['-ww']):
+                  s = subprocess.run(['ps', *opts, '-o', 'command=', '-p', str(c.pid)], capture_output=True, text=True)
+                  print(name, opts, len(s.stdout), 'record' in s.stdout, repr(s.stdout), s.stderr)
+              print(name, 'proc', 'record' in pathlib.Path(f'/proc/{c.pid}/cmdline').read_text())
+              c.kill()
