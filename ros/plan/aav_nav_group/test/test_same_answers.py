@@ -65,6 +65,7 @@ STEP = 0.05
 GOAL = (15.0, 2.0)
 # Clock steps after the goal is sent: 6 s of the car's time.
 STEPS = 120
+LATEST = 200         # ticks the first plan may take: 10 s
 
 
 def stamp_of(t):
@@ -237,7 +238,14 @@ def play(rig, nav_group):
         goal.pose.pose.orientation.w = 1.0
         sent = rig.goals.send_goal_async(goal)
         assert rig.spin(20.0, sent.done) and sent.result().accepted, 'goal refused'
-        for _ in range(STEPS):
+        # STEPS ticks from the follower's first answer, not from the goal: on a slow runner
+        # the plan came 5.8 s after the goal, and 4 answers were left to compare (CI x86,
+        # 29 Dec).
+        answered = 0
+        for _ in range(LATEST + STEPS):
+            if answered >= STEPS:
+                break
+            answered += bool(rig.cmds['follower'])
             rig.tick()
             stamp = rig.since()
             # The follower's answer to this tick (once it follows a plan), then the
@@ -293,7 +301,7 @@ def between(stamp, a, g):
     return inside(g[stamp], a) and inside(a[stamp], g)
 
 
-def aligned(a, g, most=40):
+def aligned(a, g, most=LATEST):
     """
     Return g re-keyed onto a's ticks by the whole-tick offset that matches most.
 
