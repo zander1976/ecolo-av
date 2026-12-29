@@ -60,6 +60,9 @@ struct Job {
     /// A date and a link to the proof; empty: not done.
     #[serde(default)]
     done: String,
+    /// A driver of the Drive tab, or `test:` and its name, to rehearse it on a virtual car.
+    #[serde(default, rename = "try")]
+    rehearse: String,
 }
 
 /// The file, read.
@@ -115,6 +118,12 @@ mod tests {
         for job in &all.jobs {
             assert!(all.parts.iter().any(|p| p.id == job.part), "{}", job.id);
             assert!(!job.pass.is_empty(), "{}: when does it count?", job.id);
+            assert!(
+                job.rehearse.is_empty() || crate::drivers::offers(&job.rehearse),
+                "{}: no driver {}",
+                job.id,
+                job.rehearse
+            );
         }
         for stage in [
             Stage::Laptop,

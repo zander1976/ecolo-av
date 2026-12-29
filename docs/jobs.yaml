@@ -5,6 +5,7 @@
 #
 # Taking a job: put your name in `who`. Done: `done`, a date and a link to the proof (the
 # issue, a recording). A pass in the simulator is not `done`: these are the real thing.
+# `try`: a driver of the page's Drive tab (and its test) that rehearses it on a virtual car.
 # The words may use **bold**, `code` and [links](page.md), as the document does.
 
 parts:
@@ -315,16 +316,19 @@ jobs:
     job: '**Speeding up**'
     how: '`pixi run car-test --hallway`: up to 1 m/s'
     pass: 'how hard, how late'
+    try: 'test:speed-up'
   - id: H7
     part: 'H'
     job: '**Coasting**'
     how: 'the same run'
     pass: 'how fast it slows by itself'
+    try: 'test:coast'
   - id: H8
     part: 'H'
     job: '**Braking**'
     how: 'the same run'
     pass: '**the stopping distance**'
+    try: 'test:brake'
   - id: H9
     part: 'H'
     job: '**Steering** on the ground'
@@ -340,6 +344,7 @@ jobs:
     job: '**It drives the hall itself**, 0.3 m/s'
     how: 'the page''s STRAIGHT, held'
     pass: '5 of 5, nobody touches the joystick'
+    try: 'metres'
   - id: H12
     part: 'H'
     job: 'A person steps in front'
@@ -370,6 +375,7 @@ jobs:
     job: 'The car''s numbers, faster'
     how: '`pixi run actuator-test speed-up`, `coast`, `brake`, `circles`'
     pass: 'the virtual car still matches'
+    try: 'test:speed-up'
   - id: P5
     part: 'P'
     job: 'Hard stops, sharp turns'
@@ -407,6 +413,7 @@ jobs:
     job: 'Point A to B'
     how: 'click the map'
     pass: 'there, with no help'
+    try: 'point'
   - id: P12
     part: 'P'
     job: 'The failures again, rolling slowly'
@@ -442,6 +449,7 @@ jobs:
     job: 'Drive it for real, a safety driver in the seat'
     how: 'the map: click where to go'
     pass: 'it stops for people and signs; nobody has to grab the stick'
+    try: 'map'
   - id: R7
     part: 'R'
     job: 'Join two stretches'

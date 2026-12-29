@@ -37,6 +37,7 @@
 //! | serves | with `--tls-cert FILE --tls-key FILE`: the same over HTTPS on `--bind`:`--tls-port` (8781; HTTP/2 by ALPN), beside the plain HTTP: browsers give WebGPU only to a secure page (`docs/designs/2026-12-05_screens-in-the-browser.md`, section 2) |
 //! | serves | with `--places REPO`: the record strip (Places as the home, step 2; [`record`]): `POST /api/places?do=rec&place=&step=`, `do=mark&text=`, `do=rec_stop`; REC starts `tools/record.sh` in its own process group, STOP is Ctrl-C to it; with `--preroll` two snapshot recorders (`tools/record.sh --preroll`) keep the last minute, asked for it on REC (`ros2 service call /web_preroll_<kind>/snapshot`); MARK publishes `/system/record/mark` (node `web_lab`) |
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
+//! | serves | with `--drive` and `--places REPO`, on a virtual car only: `GET /api/drivers`, `POST /api/drivers?do=start&driver=..` and `do=stop`: WHO DRIVES ([`drivers`]) |
 //! | serves | `GET /api/jobs`: every job from the bench to the road, from `docs/jobs.yaml` ([`jobs`]) |
 //! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
 //! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
@@ -56,6 +57,7 @@ mod cars_ros;
 mod contract;
 mod download;
 mod drive;
+mod drivers;
 mod eyes;
 #[cfg(feature = "ros")]
 mod eyes_ros;
@@ -375,6 +377,7 @@ fn main() -> Result<()> {
     let (places_tx, places_inputs) = mpsc::channel();
     let estop: EstopNow = Arc::default();
     let may_copy = download::gate();
+    let which_car: drivers::Which = Arc::new(Mutex::new(panel_core::rules::Kind::Unknown));
     let links = FeedLinks {
         latest: Arc::clone(&latest),
         stop: Arc::clone(&stop),
@@ -385,6 +388,7 @@ fn main() -> Result<()> {
         cars: Arc::clone(&cars),
         estop: Arc::clone(&estop),
         may_copy: Arc::clone(&may_copy),
+        which_car: Arc::clone(&which_car),
     };
     let feed = feed::start(args, &opts, contract, links)?;
     // The Monitor (the Car tab): its own node, subscribing only while a browser has it open.
@@ -475,6 +479,10 @@ fn main() -> Result<()> {
             own_eyes,
             estop,
             may_copy,
+            drivers: Arc::new(Mutex::new(drivers::Drivers::new(
+                opts.places.clone().filter(|_| opts.drive),
+                which_car,
+            ))),
         },
         latest,
         Arc::clone(&stop),
@@ -539,6 +547,8 @@ struct FeedLinks {
     estop: EstopNow,
     /// May a recording be copied now: judged here each loop.
     may_copy: download::Gate,
+    /// Which car this is, from `/system/source`, each loop ([`drivers`]).
+    which_car: drivers::Which,
 }
 
 /// A press of the e-stop from any thread: the feed's node sends it on its own timer, not
@@ -1631,6 +1641,8 @@ struct Served {
     estop: EstopNow,
     /// May a recording be copied now ([`download`]).
     may_copy: download::Gate,
+    /// Who drives, on a virtual car.
+    drivers: drivers::Shared,
 }
 
 /// The web server, until `stop`: plain HTTP, and with [`Tls`] HTTPS beside it.
@@ -1653,6 +1665,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         own_eyes,
         estop,
         may_copy,
+        drivers,
     } = served;
     use axum::{
         http::{header, HeaderMap, StatusCode, Uri},
@@ -1674,7 +1687,9 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
         Arc::clone(&others),
     );
     let own = cars.lock().unwrap_or_else(|p| p.into_inner()).own();
-    runtime.block_on(async move {
+    let who = Arc::clone(&drivers);
+    let done = runtime.block_on(async move {
+        tokio::spawn(drivers::watch(Arc::clone(&drivers)));
         let html: Arc<str> = page().into();
         let (estop_drive, estop_lab, estop_places) =
             (Arc::clone(&estop), Arc::clone(&estop), estop);
@@ -2118,6 +2133,20 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             .merge(downloads)
             .merge(eyes::routes(own_eyes))
             .merge(jobs::routes())
+            .merge(drivers::routes(
+                Arc::clone(&drivers),
+                move |query, headers| {
+                    if let Some(why) = other_car_write(query, own) {
+                        return Err(why);
+                    }
+                    let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
+                    if same_origin(h(header::HOST), h(header::ORIGIN)) {
+                        Ok(())
+                    } else {
+                        Err("WHO DRIVES works only from its own page".into())
+                    }
+                },
+            ))
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)
@@ -2149,7 +2178,10 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             secure.await.context("the HTTPS server")??;
         }
         plain
-    })
+    });
+    // A driver this page started ends with it.
+    who.lock().unwrap_or_else(|p| p.into_inner()).close();
+    done
 }
 
 /// HTTPS on `tls.addr` with the team certificate (rustls, ring), until `stop`; HTTP/2 or
@@ -2349,6 +2381,7 @@ mod feed {
             cars,
             estop,
             may_copy,
+            which_car,
         } = links;
         let own = cars.lock().unwrap_or_else(|p| p.into_inner()).own();
         // The Parts tab: its own node and thread; swaps go there only once checked here.
@@ -2600,6 +2633,7 @@ mod feed {
                         write_session(path, &lines);
                     }
                 }
+                *which_car.lock().unwrap_or_else(|p| p.into_inner()) = lab_seen.kind;
                 let places_seen = places::Seen {
                     kind: lab_seen.kind,
                     estop: lab_seen.estop,
@@ -2820,7 +2854,8 @@ mod tests {
         // /api/places, the ESP32's echoes into the Lab's record (/api/lab/esp32), and the
         // E-STOP's retries (pressEstop: only those three routes' do=estop).
         // And the held buttons' beats (`beat`, holds.rs): the same three routes.
-        assert_eq!(page.matches("method: \"POST\"").count(), 8);
+        assert_eq!(page.matches("method: \"POST\"").count(), 9);
+        assert!(page.contains("\"/api/drivers?\" + query"));
         assert_eq!(page.matches("beat(\"/api/").count(), 3);
         for url in ["/api/drive?do=go", "/api/lab?do=", "/api/places?do="] {
             assert!(page.contains(&format!("beat(\"{url}\"")), "{url}");

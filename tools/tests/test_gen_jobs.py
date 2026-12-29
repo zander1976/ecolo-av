@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-import gen_jobs  # noqa: E402
+import gen_jobs  # noqa: E402, I100
 
 SPEC = yaml.safe_load(gen_jobs.JOBS.read_text(encoding='utf-8'))
 

@@ -49,9 +49,9 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
 | 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
 | 3b | The **Eyes** tab: the camera's boxes, the wireframes and SEE & HEAR: built. **Stand in front of a real camera with it open**: is the capsule where you are? | **anyone** with a laptop camera | ⬜ |
-| 4 | Who drives, as a dropdown; a test attaches its own driver and puts it back | Ben | ⬜ |
-| 4b | A to B by counting wheels only (dead reckoning) | **anyone**, Rust | ⬜ |
-| 5 | The Tests page (Tests, **Jobs**): built, all 75 jobs with I'LL TAKE IT. Its RUN buttons come with step 4 | Ben | 🟡 |
+| 4 | **Who drives**, as a dropdown on the Drive tab: built, five drivers. **Try each one, and try to break it**: STOP at a bad moment, close the page, touch the joystick | **anyone** | ⬜ |
+| 4b | A to B with a **turn**, by counting wheels only. Straight works; `point_driver` needs a switch from `/localization/odom/global` to `odom/local` ([where](ros/inputs/aav_drive_to_point/README.md)) | **anyone**, Rust | ⬜ |
+| 5 | The Tests page (Tests, **Jobs**): built, all 75 jobs, with I'LL TAKE IT and TRY IT. **Take one** | **everybody** | ⬜ |
 | 5b | **Read ten jobs in [`docs/jobs.yaml`](docs/jobs.yaml)**: would *it counts when* convince you? What is left (`left:`)? Say it better | **anyone**, no code | ⬜ |
 | 6 | Controllers, then sensors, from another computer | Ben | ⬜ after two laptops are tried |
 | 7 | The real car's sensors on a virtual car; the real car on stands in a virtual world | Ben, the hardware lead | ⬜ waits for the parts below |

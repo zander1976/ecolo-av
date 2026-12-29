@@ -322,7 +322,9 @@ def open_with(browser, answers):
             route.fulfill(status=200, content_type='text/html', body=html)
         elif path == '/api/snapshot':
             route.fulfill(status=200, content_type='application/json',
-                          body=json.dumps({**snapshot(), 'car': {'own': True}}))
+                          body=json.dumps({**snapshot(), 'car': {'own': True}, 'drive': {
+                              'enabled': True, 'on': True, 'why': '', 'sending': None,
+                              'asked_speed': 0.0, 'asked_steer': 0.0}}))
         elif path in answers:
             route.fulfill(status=200, content_type='application/json',
                           body=json.dumps(answers[path]))
@@ -367,6 +369,55 @@ def test_a_job_can_be_found_and_taken(browser):
     page.reload()
     page.click('.side > button[data-top="tests"]')
     assert page.is_checked('[data-four="watch"]')
+    assert errors == []
+    page.close()
+
+
+def test_who_drives_is_picked_started_and_stopped(browser):
+    speed = {'name': 'speed', 'words': 'speed, m/s', 'least': 0.2, 'most': 3.0, 'usual': 1.0}
+    view = {'offers': [{'driver': 'pattern', 'words': 'A pattern', 'by': 'nothing',
+                        'fields': [speed], 'tests': []},
+                       {'driver': 'test', 'words': 'A test', 'by': 'nothing', 'fields': [],
+                        'tests': [['brake', 'how far it takes to stop']]}],
+            'not_now': None, 'running': None, 'seconds': 0, 'stopping': False, 'last': None,
+            'lines': []}
+    page, errors, asked = open_with(browser, {'/api/drivers': view})
+    page.click('.side > button[data-top="drive"]')
+    page.wait_for_selector('#wh-pick option[value="pattern"]', state='attached')
+    assert page.is_disabled('#wh-go')   # a person drives until one is picked
+    page.select_option('#wh-pick', 'pattern')
+    page.fill('[data-wh="speed"]', '1.5')
+    page.click('#wh-go')
+    page.select_option('#wh-pick', 'test')
+    page.click('#wh-go')
+    view['running'] = 'the brake test'
+    page.wait_for_function('!document.getElementById("wh-stop").disabled')
+    page.click('#wh-stop')
+    page.wait_for_timeout(200)
+    # Typing a number never drives the car; stopping always gets through.
+    page.select_option('#wh-pick', 'pattern')
+    page.press('[data-wh="speed"]', 'ArrowUp')
+    page.press('[data-wh="speed"]', '-')
+    page.press('[data-wh="speed"]', 's')
+    page.wait_for_timeout(200)
+    drives = [urlparse(u).query for m, u in asked if m == 'POST' and '/api/drive?' in u]
+    assert [q.split('&')[0] for q in drives] == ['do=stop']
+    posts = [urlparse(u).query for m, u in asked if m == 'POST' and '/api/drivers?' in u]
+    assert posts == ['do=start&driver=pattern&speed=1.5', 'do=start&driver=test&test=brake',
+                     'do=stop']
+    # A job's TRY IT brings its driver here, picked.
+    page.evaluate("""() => { document.getElementById("jb-list").innerHTML =
+      '<button data-try="test:brake">TRY</button>';
+      show("tests"); document.querySelector("[data-try]").click(); }""")
+    page.wait_for_function('document.getElementById("wh-pick").value === "test"')
+    assert page.input_value('#wh-test') == 'brake' and page.is_visible('#who')
+    # A refusal is said.
+    page.evaluate("""() => { const real = window.fetch; window.fetch = (u, o) =>
+      o && o.method === "POST" ? Promise.resolve(new Response("only a virtual car", {status: 409}))
+                               : real(u, o); }""")
+    page.click('#wh-stop')
+    page.wait_for_function(
+        'document.getElementById("wh-say").textContent.includes("only a virtual car")')
     assert errors == []
     page.close()
 

@@ -40,7 +40,7 @@ def problems(spec):
         if j['part'] not in parts:
             found.append(f"{j['id']}: no part {j['part']}")
         found += [f"{j['id']}: no {k}" for k in COLUMNS if not str(j.get(k, '')).strip()]
-        if extra := set(j) - {'id', 'part', 'left', 'who', 'done', *COLUMNS}:
+        if extra := set(j) - {'id', 'part', 'left', 'who', 'done', 'try', *COLUMNS}:
             found.append(f"{j['id']}: {', '.join(sorted(extra))} means nothing here")
     return found
 

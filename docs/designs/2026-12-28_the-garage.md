@@ -218,6 +218,19 @@ take it away.
 | **Lanes** | the planner can follow the lane map. Following only the camera's lines went on 19 Nov: it did worse |
 | A round of the campus, again and again | built, in a terminal |
 
+![The Drive tab: a pattern driving a virtual car](../img/who-drives.png)
+
+*Picture: a pattern driving a virtual car, 29 Dec.*
+
+| Tried live on the road world, 29 Dec | |
+|---|---|
+| A pattern to 1 m/s | 6.8 m, done |
+| 8 m by the wheels only | 7.8 m |
+| 15 m to a point | stopped 0.05 m from it |
+| 25 m by the map | stopped 1.0 m from it |
+| The brake test | done, its numbers printed |
+| STOP after 0.3, 1.2, 2 and 5 s | it let go every time |
+
 The same list on every car, virtual or real. The Test track runs any of them on the virtual
 car first. **The real car unlocks a driver only after it passed there.**
 
@@ -267,8 +280,8 @@ Each step works by itself, and today's commands work until it does.
 | 1 | ✅ **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
 | 2 | ✅ **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
 | 3 | ✅ **Its eyes in the browser** (the **Eyes** tab), and downloading a recording (Places, ⑤ Process) | the bench needs these first |
-| 4 | **Who drives**: the dropdown, and tests as recipes | the hall's tests with a button |
-| 5 | ✅ **The Tests page** from one file (Tests, **Jobs**; `docs/jobs.yaml`). Its RUN buttons come with step 4 | everyone sees what is left |
+| 4 | ✅ **Who drives**: the dropdown (the page's **Drive** tab), and the characteristics tests as one of its drivers. Virtual cars only. Left: a recipe that sets the sensors too | the hall's tests with a button |
+| 5 | ✅ **The Tests page** from one file (Tests, **Jobs**; `docs/jobs.yaml`). TRY IT rehearses a job on a virtual car | everyone sees what is left |
 | 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |
 | 7 | **The real car**: its sensors feed a virtual car; then, on stands, a virtual world feeds it; then controllers | with the hardware lead |
 

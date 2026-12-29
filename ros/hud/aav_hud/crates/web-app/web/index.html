@@ -270,6 +270,14 @@ details.why code{white-space:pre-wrap}
   <tbody id="rosrows"></tbody></table></div>
 </section>
 <section id="drive">
+  <div class="card" id="who"><h2>Who drives <span class="st" id="wh-st">a person</span></h2>
+    <div class="switches"><label>Driver <select id="wh-pick" aria-label="Driver"><option value="">A person: the buttons below, a joystick, a keyboard</option></select></label>
+      <label id="wh-test-row" hidden>Test <select id="wh-test" aria-label="Test"></select></label><span id="wh-fields" class="switches"></span></div>
+    <p class="note" id="wh-by"></p>
+    <div class="row"><button id="wh-go" class="go" disabled>START</button><button id="wh-stop" class="stop" disabled>STOP</button></div>
+    <p class="say" id="wh-say"></p>
+    <pre id="wh-lines" style="max-height:160px;overflow:auto;font-size:12px;white-space:pre-wrap" hidden></pre>
+    <p class="note">A virtual car only, for now. A person always beats it: touch the joystick or a keyboard driver and it lets go (the buttons below don't outrank a pattern or a test: press STOP). When it ends, nobody drives: the car stands.</p></div>
   <div class="card"><h2>Drive <span class="st" id="d-gate">OFF</span></h2>
   <p id="d-why"></p>
   <div class="big">
@@ -1124,6 +1132,8 @@ const keys = {ArrowUp: "speed_up", "+": "speed_up", "=": "speed_up", ArrowDown: 
 document.addEventListener("keydown", e => {
   if (tab !== "drive") return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  // In a box or a list the keys are its own; stopping always gets through.
+  if (e.target.closest?.("input,select") && k !== "s" && k !== "e") return;
   if (k === " ") { e.preventDefault(); if (!e.repeat) startGo(); return; }
   if (keys[k] && !e.repeat) { e.preventDefault(); act(keys[k]); }
 });
@@ -1138,7 +1148,7 @@ function driveTab(s) {
   $("d-steer").textContent = d.asked_steer.toFixed(2);
   $("d-sent").textContent = d.sending ? `${d.sending[0].toFixed(2)} m/s, ${d.sending[1].toFixed(3)} rad/s` : "nothing";
   $("d-zero").textContent = (d.zeroed ? "Zeroed by " + d.zeroed : "") + (d.needs_release ? ": let go of GO and press it again" : "");
-  document.querySelectorAll("#drive button").forEach(b => b.disabled = !d.enabled || !(s.car && s.car.own));
+  document.querySelectorAll("#drive button:not(#who button)").forEach(b => b.disabled = !d.enabled || !(s.car && s.car.own));
 }
 
 // The Parts tab: /system/parts, and with --parts on a virtual car a swap per allowed part.
@@ -1842,6 +1852,49 @@ function processNow(p, own) {
   }).join("") || `<tr><td colspan="6" class="note">No recording here yet: press ● REC on any step.</td></tr>`;
   $("pr-lines").textContent = (pr.running ? `${JOB_WORDS[pr.running[1]]} on ${pr.running[0]}, ${Math.round(pr.running[2])} s\n` : "") + pr.lines.join("\n");
 }
+// Who drives: the list comes from the car's side; asked for once a second while Drive is open.
+let who = null, whoSaid = "";
+function whoFields() {
+  const o = who && who.offers.find(o => o.driver === $("wh-pick").value);
+  $("wh-fields").innerHTML = o ? o.fields.map(f => `<label>${esc(f.words)} <input type="number" step="any" data-wh="${esc(f.name)}" min="${f.least}" max="${f.most}" value="${f.usual}" style="width:84px;height:auto"></label>`).join("") : "";
+  $("wh-test-row").hidden = !(o && o.tests.length);
+  $("wh-test").innerHTML = o ? o.tests.map(t => `<option value="${esc(t[0])}">${esc(t[1])}</option>`).join("") : "";
+  $("wh-by").textContent = o ? "It knows where it is by: " + o.by + "." : "";
+  whoNow();
+}
+function whoNow() {
+  if (!who) return;
+  const picked = $("wh-pick").value;
+  $("wh-go").disabled = !picked || !!who.not_now; $("wh-stop").disabled = !who.running || who.stopping;
+  $("wh-st").textContent = who.running ? `${who.running}: ${who.stopping ? "letting go" : Math.round(who.seconds) + " s"}` : "a person";
+  $("wh-st").className = "st " + (who.running ? "ok" : "");
+  const last = who.last ? `${who.last.passed ? "✅" : "✗"} ${who.last.words}: ${who.last.how}` : "";
+  $("wh-say").textContent = whoSaid || (who.running ? "" : [last, picked && who.not_now ? "Not now: " + who.not_now : ""].filter(Boolean).join(" · "));
+  $("wh-lines").hidden = !who.lines.length; $("wh-lines").textContent = who.lines.slice(-12).join("\n");
+}
+async function whoAsk() {
+  const own = !!(last && last.car && last.car.own);
+  $("who").hidden = !own;
+  if (tab !== "drive" || document.hidden || !own) return;
+  try {
+    const r = await fetch("/api/drivers", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const first = !who; who = await r.json();
+    if (first) { for (const o of who.offers) $("wh-pick").add(new Option(o.words, o.driver)); whoFields(); }
+    whoNow();
+  } catch (e) { $("wh-st").textContent = "no answer from the car"; $("wh-st").className = "st bad"; }
+}
+async function whoPress(query) {
+  whoSaid = "";
+  try { const r = await fetch("/api/drivers?" + query + ownQuery(), {method: "POST"}); if (!r.ok) whoSaid = await r.text(); }
+  catch (e) { whoSaid = "no answer from the car"; }
+  whoNow(); whoAsk();
+}
+$("wh-pick").onchange = () => { whoSaid = ""; whoFields(); };
+$("wh-go").onclick = () => whoPress("do=start&driver=" + $("wh-pick").value + ($("wh-test-row").hidden ? "" : "&test=" + $("wh-test").value)
+  + [...document.querySelectorAll("[data-wh]")].map(i => `&${i.dataset.wh}=${encodeURIComponent(i.value)}`).join(""));
+$("wh-stop").onclick = () => whoPress("do=stop");
+setInterval(whoAsk, 1000);
 // Tests, Jobs: docs/jobs.yaml, asked for once.
 let jobs = null;
 // The file's **bold**, `code` and [links](page.md), after esc: nothing in it is HTML.
@@ -1866,7 +1919,8 @@ function jobsNow() {
   $("jb-list").innerHTML = parts.map(p => `<h3>${esc(p.title)}</h3><p class="note">It takes: ${esc(p.needs)} · the code: ` +
     p.code.map(c => `<a href="${jobs.code}tree/main/${esc(c)}" target="_blank" rel="noopener">${esc(c)}</a>`).join(", ") + "</p>" +
     mine(p).map(j => `<div class="job"><b>${esc(j.id)}</b><div><p><b>${jobWords(j.job.replace(/\*\*/g, ""))}</b></p><p>How: ${jobWords(j.how)}</p><p>It counts when: ${jobWords(j.pass)}</p>` +
-      (j.left ? `<p class="left">Left: ${jobWords(j.left)}</p>` : "") + "</div>" +
+      (j.left ? `<p class="left">Left: ${jobWords(j.left)}</p>` : "") +
+      (j.try ? `<p><button data-try="${esc(j.try)}">TRY IT ON A VIRTUAL CAR</button></p>` : "") + "</div>" +
       (j.done ? `<span class="st ok">✅ ${esc(j.who)} ${jobWords(j.done)}</span>` : j.who ? `<span class="st">${esc(j.who)}</span>`
         : `<a class="take" href="${esc(jobIssue(j, p))}" target="_blank" rel="noopener">I'LL TAKE IT</a>`) + "</div>").join("")).join("") || `<p class="note">None left here.</p>`;
 }
@@ -1876,6 +1930,16 @@ async function jobsAsk() {
   catch (e) { $("jb-count").textContent = "no list: " + e.message; $("jb-count").className = "st bad"; }
 }
 setInterval(jobsAsk, 1000);
+// Rehearse a job: the Drive tab, its driver picked; the person sets the numbers and starts it.
+$("jb-list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-try]");
+  if (!b) return;
+  const [driver, test] = b.dataset.try.split(":");
+  show("drive"); await whoAsk();
+  $("wh-pick").value = driver; whoSaid = ""; whoFields();
+  if (test) $("wh-test").value = test;
+  $("who").scrollIntoView({block: "start"});
+});
 $("jb-stage").onchange = jobsNow; $("jb-free").onchange = jobsNow;
 document.querySelectorAll("[data-four]").forEach(b => {
   const key = "aav-four-" + b.dataset.four;
