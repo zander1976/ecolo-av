@@ -95,38 +95,21 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            copies the campus's; none: no lane map. As NDT's map: with the
                            file they run, without it each falls back to its champion's
                            way, said in one line; the car always starts)
-      [lane_pose_impl:=rust] (the Python went 15 Dec)
       [joy_teleop:=stock]  (ackermann: a challenger, 1 Dec, untested on the car: our
                            joystick driver, aav_joy_teleop, the stick the wheels' angle,
                            and its car command; teleop.launch.py)
       [lidar:=true]       (false: no lidar anywhere, whatever the machine file says)
       [voxels:=false]     (true: the costmap reads the lidar as 0.25 m cubes, aav_voxels, trial
                            not yet tried on the car: docs/designs/2026-10-30_voxels.md)
-      [voxels_impl:=rust] (the Python went 15 Dec)
       [lidar_group:=true] (false: lidar_scan, voxels, things and radar_clusters each its
       own program, as before 13 Dec; true: one program, aav_lidar_group)
       [nav_group:=true]   (costmap, planner, navigator, smoother and follower in one
       program, aav_nav_group, the default since 15 Dec; false: each its own)
-      [ego_impl:=rust] [behaviour_impl:=rust] [watchdog_impl:=rust]
-      [localization_health_impl:=rust] [lidar_impl:=rust] [things_impl:=rust]
-      [io_mux_impl:=rust] [legacy_impl:=rust] [rc_impl:=rust] [lane_finder_impl:=rust]
-      [joy_alive_impl:=rust] [stop_sign_impl:=rust] [drive_to_point_impl:=rust]
+      [lane_finder_impl:=rust|learned] [drive_to_point_impl:=rust]
+                          (the lane finder: ours, or the learned challenger. Every
+                           node of ours is Rust; docs/car-day.md)
       [drive_by_wheels:=true]   (with the drive_to_point part: also /drive_by_wheels, to a
                            point by counting the wheels alone, at most 0.5 m/s; off)
-      [camera_stream_impl:=rust] [detector_impl:=rust]
-      [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
-                          (Rust on the car since Ben, 16 Nov: aav_ego, aav_behaviour,
-                           aav_watchdog, aav_localization_health; since 17 Nov
-                           aav_lidar, aav_things, aav_io_mux (both muxes),
-                           aav_legacy (legacy_uart_bridge), aav_rc (rc_driver),
-                           aav_joy_alive (joy_alive) and aav_stop_sign
-                           (stop_sign_watcher); since 18 Nov aav_lane_finder
-                           (lane_finder, the lane part), aav_drive_to_point
-                           (point_driver) and aav_camera_stream (camera_stream); since
-                           17 Dec aav_detector (the detector part: the Python camera
-                           stream and detector removed, TODO 2a). rust is the only
-                           language each has now: the switches stay as hooks.
-                           docs/car-day.md)
       [ghost:=false]      (true: a pretend person only navigation sees, where it runs, for
                            stopping tests with nothing real to hit: pixi run ghost ahead 10)
       [geofence_radius:=30.0] [geofence_site:=] [stands:=false] [geofence:=true]
@@ -167,8 +150,6 @@ The real car. One launch file for every machine; a machine file picks the parts.
       [watch_hud:=true]   (the safety drivers rely on the HUD: the sensor watchdog stops
                            navigation and the AI slot while its /hud/heartbeat is missing. false:
                            a session with no HUD screen, said in the test card)
-      [bridge:=rust]      (spine_bridge's language, where the machine runs the spine: rust,
-                           aav_spine; or python, aav_spine_py's)
       [ndt:=false] [ndt_map:=] [ndt_chunks:=] [ndt_cubes:=pcd] [ndt_ekf:=auto]
       [pose_source:=gps]
                           (ndt:=true: NDT on the lot's saved lidar map (aav_ndt, Rust), where
@@ -324,10 +305,10 @@ import re
 import shutil
 import sys
 
-from aav_description import (car_file as car_files, cars, one_stack, place as places, stacks,
+from aav_description import (car_file as car_files, cars, one_stack, place as places,
+                             spine_roles, stacks,
                              vehicle, watching)
 from aav_description.lane_map import DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE, lane_layer
-from aav_spine_py import bridges
 from ament_index_python.packages import (get_package_prefix, get_package_share_directory,
                                          PackageNotFoundError)
 from launch import Action, LaunchDescription
@@ -568,7 +549,7 @@ def detector_model(machine, model):
     return next(m for m in models if os.path.exists(m)), None
 
 
-def detector(context, machine, settings, impl, images=(), labels='stop sign'):
+def detector(context, machine, settings, images=(), labels='stop sign'):
     """
     Return (the detector part, and the camera topics it reads); or skip it: ([], []).
 
@@ -582,7 +563,7 @@ def detector(context, machine, settings, impl, images=(), labels='stop sign'):
         raise RuntimeError(f'{machine}.yaml: give the detector settings, such as '
                            f'"detector: {{model: models/rf-detr-nano.onnx}}"')
     defaults = arguments(context, machine, 'aav_detector', 'detector.launch.py', settings,
-                         'the detector', fixed=('node_name', 'picture', 'detector_impl'))
+                         'the detector', fixed=('node_name', 'picture'))
     args = {**defaults, 'labels': labels, **settings}
     if str(args['detector']).strip().lower() != 'rfdetr':
         raise RuntimeError(f'{machine}.yaml: detector: {args["detector"]}: the detector runs '
@@ -596,7 +577,7 @@ def detector(context, machine, settings, impl, images=(), labels='stop sign'):
     model, why = detector_model(machine, str(args['model']))
     if why:
         return skipped('detector', why), []
-    args.update(model=model, picture='', detector_impl=impl,
+    args.update(model=model, picture='',
                 node_name='object_detector_' + re.sub(r'\W', '_', machine))
     return [include('aav_detector', 'detector.launch.py', **args)], detector_images(args)
 
@@ -638,13 +619,11 @@ def stream_labels(obstacles):
 
 
 # The car decides these: its sources are real, no stream check's time code, no sim clock,
-# the node's language from its own camera_stream_impl argument, and whether the streams
-# publish their pictures and their own (empty) detections.
-STREAM_FIXED = ('source', 'time_code', 'use_sim_time', 'camera_stream_impl',
-                'publish_detections')
+# and whether the streams publish their own (empty) detections.
+STREAM_FIXED = ('source', 'time_code', 'use_sim_time', 'publish_detections')
 
 
-def camera_streams(context, machine, settings, publish_image, publish_detections, impl):
+def camera_streams(context, machine, settings, publish_image, publish_detections):
     """
     Return the camera_stream part and the cameras it streams; or skip it, saying why.
 
@@ -667,7 +646,7 @@ def camera_streams(context, machine, settings, publish_image, publish_detections
                          settings, 'camera_stream', fixed=STREAM_FIXED)
     args = {**defaults, 'publish_image': publish_image, **settings,
             'source': 'real', 'time_code': False, 'use_sim_time': False,
-            'camera_stream_impl': impl, 'publish_detections': publish_detections}
+            'publish_detections': publish_detections}
     cameras = streamed(args)
     if not cameras:
         raise RuntimeError(f'{machine}.yaml: camera_stream streams no cameras')
@@ -740,7 +719,7 @@ def check_stands_twin(ndt, ndt_ekf, pose_source):
 LATCH_FILE = '~/.local/state/aav/output-mux-latch'
 
 
-def io_mux_arguments(target, car, stands_publisher, io_mux_impl):
+def io_mux_arguments(target, car, stands_publisher):
     """
     Return the arguments for io_mux.launch.py on the car.
 
@@ -748,8 +727,7 @@ def io_mux_arguments(target, car, stands_publisher, io_mux_impl):
     true slots' topics (none without a car file), and the interlock's one publisher.
     Either way a latched STOP is kept across a restart (the audit's 1.15).
     """
-    args = {'target': target, 'source': 'real', 'io_mux_impl': io_mux_impl,
-            'latch_file': LATCH_FILE}
+    args = {'target': target, 'source': 'real', 'latch_file': LATCH_FILE}
     if target == 'stands':
         args['stands_topics'] = ','.join(car_files.stands_topics(car)) if car else ''
         args['stands_publisher'] = stands_publisher.strip()
@@ -915,38 +893,19 @@ def launch_setup(context):
     parts = config['parts']
     # Who drives the car (docs/can-plan.md): uart, today's wiring, leaves the CAN bus to
     # the sensors (spine_bridge role sensors); can, the KEFC spine (role spine).
-    role = bridges.role_for(arg('actuators'))
+    role = spine_roles.role_for(arg('actuators'))
     if flag('adaptive_brake') and role == 'spine':
         raise ValueError('adaptive_brake:=true: with actuators:=can the spine runs the speed '
                          'loop in its firmware, which has no adaptive brake yet. Use '
                          'actuators:=uart (legacy_uart_bridge, speed_loop.mode pi), or '
                          'adaptive_brake:=false (TODO 258)')
-    # Which language each switchable node runs, in one line, so car day can see it
+    # Which lane finder and point driver run, in one line, so car day can see it
     # (docs/car-day.md, 4f). Checked here, so a typo stops the launch before anything runs.
-    impls = {'ego_impl': vehicle.check_ego_impl(arg('ego_impl')),
-             'behaviour_impl': vehicle.check_behaviour_impl(arg('behaviour_impl')),
-             'watchdog_impl': vehicle.check_watchdog_impl(arg('watchdog_impl')),
-             'localization_health_impl': vehicle.check_localization_health_impl(
-                 arg('localization_health_impl')),
-             'lidar_impl': vehicle.check_lidar_impl(arg('lidar_impl')),
-             'things_impl': vehicle.check_things_impl(arg('things_impl')),
-             'io_mux_impl': vehicle.check_io_mux_impl(arg('io_mux_impl')),
-             'legacy_impl': vehicle.check_legacy_impl(arg('legacy_impl')),
-             'rc_impl': vehicle.check_rc_impl(arg('rc_impl')),
-             'lane_finder_impl': vehicle.check_lane_finder_impl(arg('lane_finder_impl')),
-             'joy_alive_impl': vehicle.check_joy_alive_impl(arg('joy_alive_impl')),
-             'stop_sign_impl': vehicle.check_stop_sign_impl(arg('stop_sign_impl')),
+    impls = {'lane_finder_impl': vehicle.check_lane_finder_impl(arg('lane_finder_impl')),
              'drive_to_point_impl': vehicle.check_drive_to_point_impl(
-                 arg('drive_to_point_impl')),
-             'camera_stream_impl': vehicle.check_camera_stream_impl(arg('camera_stream_impl')),
-             'detector_impl': vehicle.check_detector_impl(arg('detector_impl')),
-             'geofence_impl': vehicle.check_geofence_impl(arg('geofence_impl')),
-             'stop_hold_impl': vehicle.check_stop_hold_impl(arg('stop_hold_impl')),
-             'goal_leash_impl': vehicle.check_goal_leash_impl(arg('goal_leash_impl')),
-             'lane_pose_impl': vehicle.check_lane_pose_impl(arg('lane_pose_impl'))}
+                 arg('drive_to_point_impl'))}
     get_logger('car.launch.py').info(
-        'languages: ' + ' '.join(f'{k}:={v}' for k, v in impls.items())
-        + ' (rust: the only language each has now)')
+        'every node of ours is Rust; ' + ' '.join(f'{k}:={v}' for k, v in impls.items()))
 
     # Who's who (the digital twin, step 1): with a car file, a real car only on domain 42.
     # Where ego runs (one announcer per car), also nobody else there, then car_announcer.
@@ -1031,7 +990,7 @@ def launch_setup(context):
     started, read = [], []
     if run_detector:
         started, read = detector(context, machine, config.get('detector') or {},
-                                 impls['detector_impl'], [image_topic(c) for c in intended],
+                                 [image_topic(c) for c in intended],
                                  stream_labels(on('camera_obstacles')))
     reads_streams = [c for c in intended if image_topic(c) in read]
     streams, streaming = [], []
@@ -1043,8 +1002,7 @@ def launch_setup(context):
             publish_image=bool(reads_streams) or (lane_part and 'front_left' in intended),
             # The detector's boxes only, once it reads every stream: a silent detector is
             # then seen by the watchdog (<camera>_stream), not hidden by the streams' own.
-            publish_detections=not (intended and len(reads_streams) == len(intended)),
-            impl=impls['camera_stream_impl'])
+            publish_detections=not (intended and len(reads_streams) == len(intended)))
 
     # watch:=true, trace:=true: every watched Rust node, the included files' too (aav_watch;
     # the safety locks aren't wired, so they ignore it). The detector and the camera
@@ -1102,7 +1060,6 @@ def launch_setup(context):
                                + (',status_level_body' if flag('level_body') else '')
                                + (',lidar' if on('lidar') else '')
                                + ''.join(f',{c}_stream' for c in streaming),
-                               watchdog_impl=impls['watchdog_impl'],
                                # On its stands (target:=stands) the wheels turn while the
                                # car stands still: the interlock's heartbeat pauses the
                                # wheels' cross check, for 0.3 s a beat (as the output mux).
@@ -1111,7 +1068,7 @@ def launch_setup(context):
         # The goal leash (TODO 116), next to the mux, always: the language driver runs on a
         # laptop and sends goals to drivers here; if its beats stop (the laptop dropped off),
         # its goals are cancelled and the car slows to a stop. Idle until a first beat.
-        actions.append(Node(package=vehicle.GOAL_LEASH_IMPLS[impls['goal_leash_impl']],
+        actions.append(Node(package='aav_safety',
                             executable='goal_leash', name='goal_leash'))
         # The geofence, next to the mux, always (F6, docs/geofence.md): twist_mux's geofence
         # lock holds every program near the fence's edge, while the global pose can't be
@@ -1129,8 +1086,7 @@ def launch_setup(context):
                                # The stands model's wheels are the campus's, not the car's.
                                roll_limit='0.0' if stands_twin else '1.0',
                                fix_topic=('/localization/pose_check/fix' if pose_ndt
-                                          else '/localization/gps/odom'),
-                               geofence_impl=impls['geofence_impl']))
+                                          else '/localization/gps/odom')))
     # The behaviour planner, only where navigation runs with the lidar it looks through. Its
     # road ahead holds navigation in ego: with no writer ego would hold it at 0 for ever.
     behaviour = flag('behaviour') and on('navigation') and on('lidar')
@@ -1140,22 +1096,19 @@ def launch_setup(context):
         actions.append(include('aav_ego', 'ego.launch.py',
                                road_ahead=behaviour,
                                car_command=str(vehicle.check_car_command(
-                                   arg('car_command'))).lower(),
-                               ego_impl=impls['ego_impl']))
+                                   arg('car_command'))).lower()))
         # Next to ego: the sensor mux and the output mux. The real backends (spine_bridge,
         # legacy_uart_bridge, on any machine) read only /control/car/actuator_cmd, which
         # carries ego's commands only while every source on the network is REAL.
         # target:=stands (the car on its stands) still sends to /control/car/actuator_cmd.
         actions.append(include('aav_io_mux', 'io_mux.launch.py', **io_mux_arguments(
-            mux_target, the_car, arg('stands_publisher'),
-            impls['io_mux_impl'])))
+            mux_target, the_car, arg('stands_publisher'))))
         if car_file:
             actions.append(Node(package='aav_parts', executable='car_announcer',
                                 name='car_announcer',
                                 parameters=[{'car_file': os.path.abspath(car_file)}]))
     if on('teleop'):
         actions.append(include('aav_teleop', 'teleop.launch.py',
-                               joy_alive_impl=impls['joy_alive_impl'],
                                joy_teleop=vehicle.check_joy_teleop(arg('joy_teleop'))))
     if on('scripted'):
         actions.append(include('aav_scripted', 'scripted.launch.py'))
@@ -1247,7 +1200,7 @@ def launch_setup(context):
     if said is not None:
         actions.append(camera_status(machine, *said))
     if on('stop_signs'):
-        actions.append(Node(package=vehicle.STOP_SIGN_IMPLS[impls['stop_sign_impl']],
+        actions.append(Node(package='aav_stop_sign',
                             executable='stop_sign_watcher', name='stop_sign_watcher'))
         # Its distance needs each camera's focal length, from the stream's CameraInfo.
         blind = uncalibrated(streaming) if streaming else []
@@ -1296,11 +1249,9 @@ def launch_setup(context):
                                gps_cov_scale=arg('gps_cov_scale'),
                                lane_pose=str(lane_pose).lower(), lane_map=lane_file,
                                lanemap=lanemap if lane_pose else '',
-                               lane_pose_impl=impls['lane_pose_impl'],
                                start_x=arg('start_x'),
                                start_y=arg('start_y'), start_yaw=arg('start_yaw'),
-                               start_yaw_sigma=arg('start_yaw_sigma'),
-                               localization_health_impl=impls['localization_health_impl']))
+                               start_yaw_sigma=arg('start_yaw_sigma')))
         if flag('level_body'):
             # The level body (TODO 5c): the IMU's tilt as two leaf frames; its numbers
             # (the IMU's noise, its lag, the springs) from vehicle.yaml and imu_yahboom.yaml.
@@ -1333,15 +1284,10 @@ def launch_setup(context):
                                lidar=on('lidar'), ghost=flag('ghost'),
                                virtual_things=flag('virtual_things'),
                                voxels=bool(flag('voxels') and on('lidar')),
-                               voxels_impl=vehicle.check_voxels_impl(arg('voxels_impl')),
                                lidar_group=str(lidar_group).lower(),
                                nav_group=str(flag('nav_group')).lower(),
                                radar_clusters=str(radar_in_nav).lower(),
                                radar_eps='0.8', radar_minimum_points='15',
-                               lidar_impl=impls['lidar_impl'],
-                               stop_hold_impl=impls['stop_hold_impl'],
-                               things_impl=impls['things_impl'],
-                               behaviour_impl=impls['behaviour_impl'],
                                stop_zone=stop_zone,
                                program_zone=guard,
                                camera_obstacles=on('camera_obstacles'),
@@ -1416,10 +1362,9 @@ def launch_setup(context):
     # Exactly one backend: legacy_uart_bridge with actuators:=uart, the CAN spine with can.
     uart, encoder = on('legacy_uart'), on('legacy_encoder')
     if on('spine'):
-        bridges.package(arg('bridge'))   # rust or python: refuse anything else now
         if installed('ros2_socketcan'):
-            actions.append(include('aav_spine_py', 'spine.launch.py', bridge=arg('bridge'),
-                                   role=role, require_ready=ready))
+            actions.append(include('aav_spine', 'spine.launch.py', role=role,
+                                   require_ready=ready))
         else:
             actions += skipped('spine', 'ros2_socketcan is not installed here (SocketCAN is '
                                         'Linux only)')
@@ -1435,7 +1380,6 @@ def launch_setup(context):
         # This car's port and frame (empty: legacy.yaml's), from the machine's own
         # car.env: a fact about one Motor Pi's wiring, or the firmware on its ESP32.
         actions.append(include('aav_legacy', 'legacy.launch.py', uart=uart, encoder=encoder,
-                               legacy_impl=impls['legacy_impl'], rc_impl=impls['rc_impl'],
                                adaptive_brake=flag('adaptive_brake'),
                                port=arg('legacy_port'), require_ready=ready,
                                frame_version=arg('frame_version'),
@@ -1542,9 +1486,6 @@ def generate_launch_description():
         DeclareLaunchArgument('voxels', default_value='false',
                               description='true (with the lidar): the costmap reads the lidar as '
                                           '0.25 m cubes (aav_voxels) instead of the flat scan'),
-        DeclareLaunchArgument('lidar_impl', default_value=vehicle.DEFAULT_LIDAR_IMPL,
-                              description='rust (aav_lidar; the Python removed 22 Nov): '
-                                          'which lidar_scan flattens the lidar'),
         DeclareLaunchArgument('drive_by_wheels', default_value='false',
                               description='true: also wheels_driver: to a point by counting '
                                           'the wheels alone, no GPS, no map; a person '
@@ -1559,20 +1500,6 @@ def generate_launch_description():
                               description='rust (aav_lane_finder; the Python removed '
                                           '22 Nov) or learned (a challenger): which '
                                           'lane_finder finds the lane lines'),
-        DeclareLaunchArgument('camera_stream_impl',
-                              default_value=vehicle.DEFAULT_CAMERA_STREAM_IMPL,
-                              description='rust (aav_camera_stream; the Python removed 17 '
-                                          'Dec): which camera_stream pulls each camera Pi '
-                                          'stream'),
-        DeclareLaunchArgument('detector_impl',
-                              default_value=vehicle.DEFAULT_DETECTOR_IMPL,
-                              description='rust (aav_detector: Core ML on a Mac; TensorRT, '
-                                          'CUDA, then the CPU on the Orin; the Python '
-                                          'removed 17 Dec; auto means rust): the detector '
-                                          'part'),
-        DeclareLaunchArgument('things_impl', default_value=vehicle.DEFAULT_THINGS_IMPL,
-                              description='rust (aav_things): which things node tracks '
-                                          'the cubes (the Python removed 20 Nov)'),
         DeclareLaunchArgument('lidar_group', default_value='true',
                               description='true: lidar_scan, voxels, things and '
                                           'radar_clusters in one program (aav_lidar_group); '
@@ -1582,49 +1509,6 @@ def generate_launch_description():
                                           'planner, navigator, smoother and follower in one '
                                           'program (aav_nav_group, TODO 23); false: each '
                                           'its own'),
-        DeclareLaunchArgument('voxels_impl', default_value=vehicle.DEFAULT_VOXELS_IMPL,
-                              description='rust (aav_voxels; the Python went 15 Dec): the '
-                                          'voxels node that cuts the cubes'),
-        # Rust on the car too (Ben, 16 Nov). The Python twins went on 20 and 22 Nov; the
-        # ESP32's bridge and rc_driver still fall back (legacy_impl, rc_impl).
-        DeclareLaunchArgument('ego_impl', default_value=vehicle.DEFAULT_EGO_IMPL,
-                              description='rust (aav_ego, ego and look_ahead in one '
-                                          'process; the Python removed 22 Nov)'),
-        DeclareLaunchArgument('behaviour_impl', default_value=vehicle.DEFAULT_BEHAVIOUR_IMPL,
-                              description='rust (aav_behaviour; the Python removed 20 Nov), '
-                                          'where navigation runs with behaviour:=true'),
-        DeclareLaunchArgument('watchdog_impl', default_value=vehicle.DEFAULT_WATCHDOG_IMPL,
-                              description='rust (aav_watchdog; the Python removed 20 Nov): '
-                                          'the sensor watchdog'),
-        DeclareLaunchArgument('io_mux_impl', default_value=vehicle.DEFAULT_IO_MUX_IMPL,
-                              description='rust (aav_io_mux; the Python removed 22 Nov): '
-                                          'the sensor mux and the output mux'),
-        # Ben, 17 Nov ("Rust tomorrow"): the ESP32's UART bridge and rc_driver too.
-        DeclareLaunchArgument('legacy_impl', default_value=vehicle.DEFAULT_LEGACY_IMPL,
-                              description='rust (aav_legacy; the Python went 17 Dec): '
-                                          'legacy_uart_bridge, actuators:=uart'),
-        DeclareLaunchArgument('rc_impl', default_value=vehicle.DEFAULT_RC_IMPL,
-                              description='rust (aav_rc; the Python went 15 Dec): rc_driver, '
-                                          'beside legacy_uart_bridge'),
-        DeclareLaunchArgument('geofence_impl', default_value=vehicle.DEFAULT_GEOFENCE_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'the geofence'),
-        DeclareLaunchArgument('stop_hold_impl', default_value=vehicle.DEFAULT_STOP_HOLD_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'stop_hold, with navigation'),
-        DeclareLaunchArgument('goal_leash_impl', default_value=vehicle.DEFAULT_GOAL_LEASH_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'the goal leash'),
-        DeclareLaunchArgument('joy_alive_impl', default_value=vehicle.DEFAULT_JOY_ALIVE_IMPL,
-                              description='rust (aav_joy_alive; the Python removed 20 Nov): '
-                                          'joy_alive, between joy_node and teleop_twist_joy'),
-        DeclareLaunchArgument('stop_sign_impl', default_value=vehicle.DEFAULT_STOP_SIGN_IMPL,
-                              description='rust (aav_stop_sign; the Python removed 22 Nov): '
-                                          'stop_sign_watcher, the stop_signs part'),
-        DeclareLaunchArgument('localization_health_impl',
-                              default_value=vehicle.DEFAULT_LOCALIZATION_HEALTH_IMPL,
-                              description='rust (aav_localization_health; the Python '
-                                          'removed 20 Nov)'),
         DeclareLaunchArgument('ghost', default_value='false',
                               description='true: a pretend person only navigation sees, placed '
                                           'with pixi run ghost ahead 10 (it only adds)'),
@@ -1777,8 +1661,6 @@ def generate_launch_description():
                                           f'{vehicle.CAR_LANE_MAP}, where pixi run campus '
                                           '--to-orin copies it; none: no lane map). Without '
                                           "it each lane part falls back to its champion's way"),
-        DeclareLaunchArgument('lane_pose_impl', default_value=vehicle.DEFAULT_LANE_POSE_IMPL,
-                              description='rust (aav_lane_pose; the Python went 15 Dec)'),
         *[DeclareLaunchArgument(name, default_value=stacks.CHOSEN, description=what)
           for name, what in (
               ('lane_pose', "the stack's choice (car: true, with the lane map): the lane "
@@ -1833,9 +1715,6 @@ def generate_launch_description():
                               description=', '.join(vehicle.CAR_PLANNERS) + ': the '
                                           'planner on the car; empty: own (ours, the only '
                                           'one since Nav2 went)'),
-        DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
-                              description='spine_bridge in rust (aav_spine) or python '
-                                          '(aav_spine_py), where the machine runs the spine'),
         # One Motor Pi's own wiring and its ESP32's firmware, from its car.env (empty:
         # legacy.yaml's). legacy.launch.py checks them.
         DeclareLaunchArgument('legacy_port', default_value='',
@@ -1857,7 +1736,7 @@ def generate_launch_description():
                                           'speed_loop.mode pi); never above the brake safe max'),
         # The car's wiring, as Ben described it on 23 Oct (the hardware lead confirms):
         # the ESP32 through the Motor Pi's UART, the Orin's CAN bus for sensors.
-        DeclareLaunchArgument('actuators', default_value=bridges.DEFAULT_ACTUATORS,
+        DeclareLaunchArgument('actuators', default_value=spine_roles.DEFAULT_ACTUATORS,
                               description='uart: legacy_uart_bridge drives (the Motor Pi), '
                                           'the CAN bus is read for sensors only; can: the '
                                           'CAN spine drives. The same on every machine'),

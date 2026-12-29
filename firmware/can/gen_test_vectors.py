@@ -3,7 +3,7 @@
 Regenerate the CAN test vectors from the Python codec.
 
 Writes:
-  firmware/can/test_vectors.json                       (read by aav_spine_py's tests)
+  firmware/can/test_vectors.json                       (read by aav_spine's tests)
   firmware/spine/crates/spine-core/tests/vectors.rs    (read by `cargo test`)
 
 Run it after any change to aav.dbc and can_codec.py:
@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-CODEC = ROOT / 'ros/spine/aav_spine_py/aav_spine_py/can_codec.py'
+CODEC = ROOT / 'ros/spine/aav_spine/aav_spine/can_codec.py'
 JSON_OUT = ROOT / 'firmware/can/test_vectors.json'
 RUST_OUT = ROOT / 'firmware/spine/crates/spine-core/tests/vectors.rs'
 DBC = ROOT / 'firmware/can/aav.dbc'

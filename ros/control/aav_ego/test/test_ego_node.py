@@ -2,7 +2,7 @@
 The Rust ego process itself: a command in, ego's and look_ahead's topics out.
 
 It starts the built binary on its own ROS domain, on this computer only, with both nodes'
-parameters in one file (as ego.launch.py ego_impl:=rust writes it), drives it with
+parameters in one file (as ego.launch.py writes it), drives it with
 /control/cmd_vel, and checks what the Python nodes would send: the Ackermann command
 speeding up toward the request and steering by the bicycle model, then braking at
 max_deceleration when the command stops; a 21-pose trace and a stop point in base_link;

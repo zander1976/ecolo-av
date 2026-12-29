@@ -27,7 +27,7 @@ still; every other check runs. The car passes it with `target:=stands`, Ravensim
 car is on its jacks (`sim_adapter` beats the heartbeat). On the ground the same spin still
 latches DISAGREE (`watchdog-core` `wheels.rs` tests).
 
-Pick it with `watchdog_impl:=rust` (`watchdog.launch.py`, `sim.launch.py`). What it
+`aav_safety`'s `watchdog.launch.py` starts it. What it
 checks, its states and which latch: `aav_safety`'s README.
 
 ## Interface
@@ -94,7 +94,7 @@ Our simulator's road world, headless (`pixi run sim-check`, through `tools/ros.s
 |---|---|---|
 | share of a core | **9.9 %** | **1.4 %** |
 
-| sim-check, `watchdog_impl:=` | Python | Rust |
+| sim-check | Python | Rust |
 |---|---|---|
 | the road world (start-up, contract, sensors, lidar, scripted drive, EKF, wheels vs IMU and GPS) | pass | pass |
 | `--actuator-faults`: brake weak or dead, throttle stuck, steering stuck | pass: OVERSPEED 4.6 s after the stuck throttle, steering STUCK 4.1 s after | pass: 4.7 s and 4.1 s |
@@ -129,4 +129,4 @@ pixi run build && colcon test --packages-select aav_watchdog && colcon test-resu
 | `tests/vectors.rs` | the Python's answers, tick by tick (above) |
 | `test/test_watchdog_node.py` | the process: a GPS input steady (OK), silent (STALE, locked), back (OK), a 111 m jump (JUMP, locked, still locked when steady), the clear service (OK), a clean Ctrl-C |
 
-In the simulator: `pixi run virtualcar watchdog_impl:=rust`. Not yet run on the car.
+In the simulator: `pixi run virtualcar`. Not yet run on the car.

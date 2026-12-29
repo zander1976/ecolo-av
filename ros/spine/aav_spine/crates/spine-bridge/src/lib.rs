@@ -4,7 +4,7 @@
 //! The frames are `firmware/can/aav.dbc`, packed by the firmware's own code
 //! (`spine-core`'s `protocol`), so the bridge and the spine share one implementation.
 //! The ROS node (`bridge-node`) only turns messages into calls here and [`Update`]s back
-//! into messages. A port of aav_spine_py's `spine_bridge.py` and `wheel_speed.py`; its tests
+//! into messages. A port of the Python bridge (gone 29 Dec); its tests
 //! carry their cases.
 //!
 //! - [`Bridge::drive`]: DRIVE_CMD at 50 Hz while ego's command is fresh, with the arming

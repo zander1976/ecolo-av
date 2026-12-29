@@ -1,8 +1,7 @@
 # AMCL as a trial (docs/trials.md): a particle filter on the 2D map and the flattened roof
-# lidar. Read by ours (aav_amcl, amcl_impl:=rust, the default since 18 Nov) and by stock
-# nav2_amcl (amcl_impl:=stock) alike: ours takes the same names, and refuses tf_broadcast
-# true and any other motion or laser model. navigation.launch.py amcl:=true starts it
-# (stock with its own lifecycle manager), only beside the lidar (lidar:=true);
+# lidar. Read by ours (aav_amcl), which
+# takes stock nav2_amcl's names, and refuses tf_broadcast
+# true and any other motion or laser model. navigation.launch.py amcl:=true starts it only beside the lidar (lidar:=true);
 # sim.launch.py only in the test lot (world:=test_lot nav:=true lidar:=true), the one
 # world with a real map.
 #

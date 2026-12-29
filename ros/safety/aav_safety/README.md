@@ -6,12 +6,12 @@ Three of `aav_safety`'s locks in Rust (rclrs): **the defaults since 19 Nov** (Be
 "lets remove python were possible. I trust rust more then python"). The same node names,
 topics, QoS, parameters and answers as the Python; each is one switch away.
 
-| Node | Lock | Switch |
-|---|---|---|
-| `geofence` | twist_mux's geofence lock (51): every program held before its stopping paths reach the fence | `geofence_impl:=rust` |
-| `stop_hold` | twist_mux's stop_zone lock (21): a stop zone's stop held until the way stays clear | `stop_hold_impl:=rust` |
-| `goal_leash` | a laptop driver's goals cancelled when its beats stop | `goal_leash_impl:=rust` |
-| `estop_keeper` (23 Dec, the audit's 1.3; Rust only) | twist_mux's estop lock (255): a press on `/safety/estop` held on `/safety/estop/state` (10 Hz) until a person calls `/safety/estop/clear` (`pixi run clear estop`; refused within `still_pressed`, 1 s, of a press); a `false` clears nothing; `state_file` keeps a press across a restart (the real car's). Also twist_mux's hand_lost lock (61, 27 Dec): a person who held the car by joystick or RC lost, not let go, holds every program (`safety-core` `hand.rs`). Started by `aav_command_mux`'s `mux.launch.py` | - |
+| Node | Lock |
+|---|---|
+| `geofence` | twist_mux's geofence lock (51): every program held before its stopping paths reach the fence |
+| `stop_hold` | twist_mux's stop_zone lock (21): a stop zone's stop held until the way stays clear |
+| `goal_leash` | a laptop driver's goals cancelled when its beats stop |
+| `estop_keeper` (23 Dec, the audit's 1.3; Rust only) | twist_mux's estop lock (255): a press on `/safety/estop` held on `/safety/estop/state` (10 Hz) until a person calls `/safety/estop/clear` (`pixi run clear estop`; refused within `still_pressed`, 1 s, of a press); a `false` clears nothing; `state_file` keeps a press across a restart (the real car's). Also twist_mux's hand_lost lock (61, 27 Dec): a person who held the car by joystick or RC lost, not let go, holds every program (`safety-core` `hand.rs`). Started by `aav_command_mux`'s `mux.launch.py` |
 | `estop_keeper`: whose car it is (29 Dec; `hand.rs` `Kept`) | a person who took the joystick keeps the car: `/safety/hand/kept` true (twist_mux's `hand_kept`, 61, holds every program) until `/safety/hand/give_back`, refused while they hold it. `/safety/hand/set_only_talks` true: the computer plans and never drives (`/safety/hand/only_talks`). `keep_hand:=false`: letting go hands the car back, as before |
 
 What each one does, its states and its rules: `aav_safety`'s README and
@@ -32,16 +32,15 @@ Topics, services and parameters: the Python's, name for name (`aav_safety`'s REA
 One more for the geofence: `vehicle_yaml` (`''`: `aav_description`'s, found on
 `AMENT_PREFIX_PATH`), for the car's corners (`vehicle.footprint_points`).
 
-### Which one runs
+### Who starts them
 
-| Switch | Where it is read | Default |
-|---|---|---|
-| `geofence_impl` | `aav_safety` `geofence.launch.py`; car, sim and bench pass it on | `rust` |
-| `stop_hold_impl` | `aav_navigation` `navigation.launch.py`; car, sim and bench pass it on | `rust` |
-| `goal_leash_impl` | `car.launch.py`, `sim.launch.py`, `bench.launch.py` | `rust` |
+| Node | Started by |
+|---|---|
+| `geofence` | `geofence.launch.py`, from car, sim and bench |
+| `stop_hold` | `aav_navigation` `navigation.launch.py` |
+| `goal_leash` | `car.launch.py`, `sim.launch.py`, `bench.launch.py` |
 
-`vehicle.SAFETY_IMPLS` (`GEOFENCE_IMPLS`, `STOP_HOLD_IMPLS`, `GOAL_LEASH_IMPLS`) and
-`DEFAULT_*_IMPL`. The geofence and stop_hold Nodes carry `namespace='/'`, so launch's
+The geofence and stop_hold Nodes carry `namespace='/'`, so launch's
 values beat the YAML in Rust too (`docs/languages.md`).
 
 ## Invariants
@@ -298,9 +297,8 @@ the wheels' speed may be late), `cross_speed_tolerance` (m/s),
 
 #### Launch and modules
 
-`launch/watchdog.launch.py inputs:=odom,imu,gps,local,global [use_sim_time:=false]
-[watchdog_impl:=rust]`: each profile passes the inputs it has (sim, bench, car).
-`watchdog_impl:=rust`, the default since Ben, 16 Nov ("watchdog in rust sure"), runs
+`launch/watchdog.launch.py inputs:=odom,imu,gps,local,global [use_sim_time:=false]`: each profile passes the inputs it has (sim, bench, car).
+It runs
 [`aav_watchdog`](../aav_watchdog/README.md): the same node in Rust, with this one's
 answers tick by tick; the only one since the Python node went (20 Nov).
 

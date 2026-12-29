@@ -1,5 +1,5 @@
 //! arm_when_open, in Rust: arm the spine once the safety gate opens; the bench's and the
-//! simulator's arm:=true. The same node as aav_spine_py's arm_when_open.py.
+//! simulator's arm:=true.
 //!
 //! Calls       spine/arm   std_srvs/SetBool (data: true), every `retry` s
 //! Parameters  retry (1.0 s), give_up (120.0 s)

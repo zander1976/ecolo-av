@@ -742,7 +742,7 @@ def geofence_motion():
     motion, _ = geofence.motion_from(
         params(('control', 'aav_ego'), 'ego.yaml', 'ego'), vehicle.load(), 'spine',
         float(own['rate_hz']), float(own['pose_lag']),
-        spine=params(('spine', 'aav_spine_py'), 'spine.yaml', 'spine_bridge'))
+        spine=params(('spine', 'aav_spine'), 'spine.yaml', 'spine_bridge'))
     return motion
 
 
@@ -874,17 +874,15 @@ def main():
     logs = [log]
     # With --obstacle the planner is blind to the box (it spans the lane, and the bench's map
     # is empty: it would plan off the road round it), so the stop zone must stop the car.
-    bridge = []    # --python-bridge went with bridge:=python, 15 Dec
     session([f'perception:={str(perception).lower()}', f'lidar:={str(lidar).lower()}',
              'teleop:=stand_in']
-            + (['plan_around:=false'] if {'--obstacle', '--zone-edge'} & set(args) else [])
-            + bridge,
+            + (['plan_around:=false'] if {'--obstacle', '--zone-edge'} & set(args) else []),
             checks, logs[0])
     if '--geofence' in args:
         # Its own run: a 12 m fence would hold the other checks' drives.
         stem, ext = os.path.splitext(log)
         logs.append(f'{stem}-geofence{ext}')
-        session([f'geofence_radius:={GEOFENCE_RADIUS:g}'] + bridge, [check_geofence],
+        session([f'geofence_radius:={GEOFENCE_RADIUS:g}'], [check_geofence],
                 logs[-1], 'geofence')
 
     print('\n| Check | Result | Detail |\n|---|---|---|')

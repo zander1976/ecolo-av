@@ -17,8 +17,7 @@ feedback comes back as `/vehicle/*`. Only one of these runs at a time.
 
 | Package | What it is |
 |---|---|
-| [aav_spine](./aav_spine/README.md) | the default `spine_bridge`, in Rust (rclrs); packs frames with the firmware's `spine-core`. Logic crate: [spine-bridge](./aav_spine/crates/spine-bridge/README.md) |
-| [aav_spine_py](./aav_spine_py/README.md) | the Python twin of `spine_bridge`, and `spine.launch.py` (`bridge:=rust|python`) |
+| [aav_spine](./aav_spine/README.md) | `spine_bridge` in Rust (rclrs), the only one since 29 Dec; packs frames with the firmware's `spine-core`; `spine.launch.py`, `spine.yaml`, and the Python modules the Rust is checked against (never installed). Logic crate: [spine-bridge](./aav_spine/crates/spine-bridge/README.md) |
 | [aav_legacy](./aav_legacy/README.md) | the 2025-26 hardware's backend in Rust (rclrs): `legacy_uart_bridge` (since 17 Nov; packs frames with the firmware's `legacy-link`) and `encoder_udp` (UDP wheel encoder, since 17 Dec); `legacy.launch.py`, `legacy.yaml`, and the Python modules the Rust is checked against (never installed; `aav_legacy_py` folded in, 17 Dec) |
 
 ## Invariants
@@ -40,8 +39,7 @@ feedback comes back as `/vehicle/*`. Only one of these runs at a time.
 - `legacy_uart_bridge` with `frame_version: 1` (no board watchdog) says true on
   `/safety/legacy_uart_bridge/lock`: twist_mux's no-timeout lock (60) holds every
   program; only people and the actuator tests drive.
-- The Python and Rust `spine_bridge` behave the same, topic for topic. `legacy_uart_bridge`
-  is Rust only (17 Dec); its Python modules stay as the yardstick, in `aav_legacy`.
+- Both bridges are Rust only; their Python modules stay as the yardstick, never installed.
 
 ## Side Effects
 

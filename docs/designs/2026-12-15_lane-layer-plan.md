@@ -295,7 +295,7 @@ editor closes or one-ways a lane, the road route can ask for a way no lane gives
 
 | Point | The plan said | Built |
 |---|---|---|
-| The switch | `stacks.yaml`'s `lane` pick and `DEFAULT_LANE_GRAPH` | both `lanemap`, and `lane_jerk`'s. `lane_lanemap` went (it is `lane` now); `lane_yaml` keeps `lanes.yaml`'s roads to compare until step 11 |
+| The switch | `stacks.yaml`'s `lane` pick and `DEFAULT_LANE_GRAPH` | both `lanemap`. `lane_lanemap` went (it is `lane` now); `lane_yaml` keeps `lanes.yaml`'s roads to compare until step 11 |
 | One resolver | | `lane_map.lane_layer(given, graph, lanes_yaml)`: the map, the folder, and why none. `lanemap:=` typed by hand without a layer: refused. The default with no layer in the tiles beside the lane map: `lanes.yaml`, the reason said in one line, **never refused**. No lane map at all (the lot): the lattice alone |
 | The sim | `lanemap:=world` | the default; the campus's is now **`maps/campus/chunks`** (the tiles every reader opens; `pixi run campus` writes the layer there since 20 Dec). `chunks-1` (18 Dec's copy) is read by nothing. A world with a lane map but no lane layer (`lane_map:=` on the lot), or neither (the proving ground): `lanes.yaml`, or the lattice alone, said |
 | The car | | `car.launch.py` resolves the layer once, in the tiles beside the car's lane map (`~/aav/maps/campus/chunks`, `pixi run campus --to-orin`), and gives it to navigation and lane pose. Tiles copied before the layer: `lanes.yaml`, said |

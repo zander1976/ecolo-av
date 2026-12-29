@@ -9,10 +9,9 @@ with car_command:=true, and the steering stick turns the wheels with the car sta
 
 It starts teleop.launch.py (joy_device:=false: this test plays the pad), the car's
 twist_mux (no watchdog or geofence here: their locks off) and ego, on their own ROS domain,
-on this computer only. For joy_alive_impl rust (the Python went on 20 Nov): a live hand
-drives ego forward
-(OK); the same values frozen stop it (FROZEN) and keep it stopped while the trigger stays
-held; released and pressed again it drives; then the pad goes silent: ego stops (SILENT).
+on this computer only. A live hand drives ego forward (OK); the same values frozen stop it
+(FROZEN) and keep it stopped while the trigger stays held; released and pressed again it
+drives; then the pad goes silent: ego stops (SILENT).
 Needs the workspace built and sourced: `colcon test` runs it.
 """
 
@@ -54,8 +53,8 @@ def start(env, cmd):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-@pytest.mark.parametrize('impl,joy_teleop', [('rust', 'stock'), ('rust', 'ackermann')])
-def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl, joy_teleop):
+@pytest.mark.parametrize('joy_teleop', ['stock', 'ackermann'])
+def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(joy_teleop):
     domain = int(os.environ.get('AAV_TEST_DOMAIN')
                  or 200 + (os.getpid() + (joy_teleop == 'ackermann')) % 20)
     env = dict(os.environ, ROS_DOMAIN_ID=str(domain), ROS_AUTOMATIC_DISCOVERY_RANGE='LOCALHOST')
@@ -65,7 +64,7 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl, joy_teleo
     mux = os.path.join(get_package_prefix('twist_mux'), 'lib', 'twist_mux', 'twist_mux')
     procs = [
         start(env, ['ros2', 'launch', 'aav_teleop', 'teleop.launch.py', 'joy_device:=false',
-                    'estop_button:=false', f'joy_alive_impl:={impl}',
+                    'estop_button:=false',
                     f'joy_teleop:={joy_teleop}']),
         start(env, [mux, '--ros-args',
                     '--params-file', os.path.join(config, 'twist_mux.yaml'),
@@ -122,7 +121,7 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl, joy_teleo
                 rclpy.spin_once(ros, timeout_sec=0.02)
                 if test():
                     return time.monotonic()
-            raise AssertionError(f'{impl}: {what}: ego {seen["speed"]:.2f} m/s, '
+            raise AssertionError(f'{joy_teleop}: {what}: ego {seen["speed"]:.2f} m/s, '
                                  f'joy_alive "{seen["alive"]}"')
 
         # Released once (WAITING lets go), then a live hand pushes forward: ego drives.

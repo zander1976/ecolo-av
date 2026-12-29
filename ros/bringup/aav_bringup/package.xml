@@ -24,7 +24,7 @@
   <exec_depend>aav_localization</exec_depend>
   <exec_depend>aav_navigation</exec_depend>
   <exec_depend>aav_ndt</exec_depend>
-  <exec_depend>aav_spine_py</exec_depend>
+  <exec_depend>aav_spine</exec_depend>
   <exec_depend>aav_legacy</exec_depend>
   <exec_depend>aav_turtlesim</exec_depend>
   <exec_depend>aav_sim_models</exec_depend>
@@ -39,7 +39,7 @@
   <exec_depend>aav_lane_geometry</exec_depend>
   <exec_depend>aav_lane_finder</exec_depend>
   <exec_depend>aav_safety</exec_depend>
-  <exec_depend>aav_watchdog</exec_depend>   <!-- sensor_watchdog, the default (watchdog_impl:=rust) -->
+  <exec_depend>aav_watchdog</exec_depend>   <!-- sensor_watchdog -->
   <exec_depend>aav_stands</exec_depend>   <!-- the stands model (car.launch.py stands_twin:=true) -->
   <exec_depend>aav_peer</exec_depend>   <!-- the peer-to-peer world (world_peer:=true, virtual_things:=true) -->
   <exec_depend>imu_filter_madgwick</exec_depend>

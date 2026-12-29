@@ -65,7 +65,7 @@ a person can still look at it in the developer window.
 | `aav_lane_finder` | ours | lane keeping's seeing half: finds the lane lines (below) | [[works]] on the bench |
 | `aav_lane_geometry` | 2025-26 `Lane_Detection_ROS2` | lane keeping's steering half, as a driver on `/drivers/ai/cmd_vel` | [[works]] on the bench |
 | `aav_lidar` (maths also in Python: `aav_lidar`) | ours | the roof lidar's points into a scan for the costmap and the stop zone ([below](#the-roof-lidar)) | [[works]] against a fake lidar |
-| `aav_voxels` | ours (Rust): a port of `aav_voxels_py`' Python node (which went on 15 Dec) | the lidar as 0.25 m cubes over the fitted road, the same as the Python's, 8 times faster (`voxels_impl:=rust`) | [[works]] against the Python's recorded clouds |
+| `aav_voxels` | ours (Rust): a port of `aav_voxels_py`' Python node (which went on 15 Dec) | the lidar as 0.25 m cubes over the fitted road, the same as the Python's, 8 times faster | [[works]] against the Python's recorded clouds |
 | `aav_sensors` `cameras.launch.py` | 2024-25 `cameras` (the calibrations) | `usb_cam` with `left.ini` and `right.ini`: for a USB camera only, not the front ribbon cameras | [[untested]] Linux only |
 
 ## Stop signs

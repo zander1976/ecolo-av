@@ -69,7 +69,6 @@ Ravensim, `things:=true`, `/clock` at 100 Hz, standing; 60 s of `ps` after 75 s
 
 - The same ranges as `scan.py`: `tests/vectors.rs` reads `vectors.json`, which
   `gen_vectors.py` writes from the Python. Change one, change both, write the vectors again.
-- `lidar_impl:=` takes `rust` only; it stays as a challenger's hook.
 - `lidar-scan` has no ROS; `cargo fmt` and `cargo clippy -D warnings` clean.
 
 ## Verification

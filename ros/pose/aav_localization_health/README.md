@@ -32,7 +32,7 @@ stopping; these are the checks it doesn't do.
 
 | Where | Default |
 |---|---|
-| our simulator, the car, the bench | **Rust**, since 16 Nov; the only one since 20 Nov (`localization_health_impl:=rust`, a hook for a challenger) |
+| our simulator, the car, the bench | **Rust**, since 16 Nov; the only one since 20 Nov |
 
 ## Interface
 
@@ -85,7 +85,7 @@ Our simulator's road world, headless, `/clock` at 100 Hz, Ben's MacBook (M4 Max)
 | `sim-check`'s road world (about 20 s, driving) | 9.9 % | 1.4 % (2.3 % with its exit) |
 | the health line at the end | `OK` | `OK` |
 
-| sim-check, `localization_health_impl:=` | Python | Rust |
+| sim-check | Python | Rust |
 |---|---|---|
 | the road world (start-up, the graph against the contract, sensors, lidar, scripted drive, EKF, wheels vs IMU and GPS) | 9 of 9 pass | 9 of 9 pass |
 | `--actuator-faults` | | 6 of 6 cases pass |

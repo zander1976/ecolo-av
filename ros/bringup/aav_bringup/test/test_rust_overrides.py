@@ -92,13 +92,8 @@ def params(node, target, names, timeout=30.0):
         node.destroy_client(client)
 
 
-# ego and the muxes: their Python nodes went on 22 Nov; the UART bridge's on 15 Dec.
-RUST = pytest.mark.parametrize('impl', ['rust'])
-
-
-@RUST
-def test_ego_max_speed_reaches_ego(ros, impl):
-    run = Launched('aav_ego', 'ego.launch.py', f'ego_impl:={impl}', 'look_ahead:=false',
+def test_ego_max_speed_reaches_ego(ros):
+    run = Launched('aav_ego', 'ego.launch.py', 'look_ahead:=false',
                    'max_speed:=0.3')
     try:
         got = params(ros, '/ego', ['max_speed', 'max_reverse_speed'])
@@ -107,14 +102,13 @@ def test_ego_max_speed_reaches_ego(ros, impl):
     assert got == {'max_speed': 0.3, 'max_reverse_speed': 0.3}
 
 
-@RUST
-def test_legacy_port_frame_and_steering_reach_the_bridge(ros, impl):
+def test_legacy_port_frame_and_steering_reach_the_bridge(ros):
     # A pretend ESP32 to connect to: the bridge opens its port at start-up.
     server = socket.socket()
     server.bind(('127.0.0.1', 0))
     server.listen(1)
     port = f'socket://127.0.0.1:{server.getsockname()[1]}'
-    run = Launched('aav_legacy', 'legacy.launch.py', f'legacy_impl:={impl}', 'encoder:=false',
+    run = Launched('aav_legacy', 'legacy.launch.py', 'encoder:=false',
                    'rc:=false', f'port:={port}', 'frame_version:=3')
     try:
         got = params(ros, '/legacy_uart_bridge',
@@ -126,9 +120,8 @@ def test_legacy_port_frame_and_steering_reach_the_bridge(ros, impl):
     assert got == {'port': port, 'frame_version': 3, 'max_steering_angle': steering}
 
 
-@RUST
-def test_output_mux_target_reaches_the_mux(ros, impl):
-    run = Launched('aav_io_mux', 'io_mux.launch.py', f'io_mux_impl:={impl}', 'target:=bench',
+def test_output_mux_target_reaches_the_mux(ros):
+    run = Launched('aav_io_mux', 'io_mux.launch.py', 'target:=bench',
                    'source:=bench')
     try:
         got = params(ros, '/output_mux', ['target'])

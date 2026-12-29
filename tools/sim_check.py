@@ -488,7 +488,7 @@ LAUNCH = {}             # the running launch: its process group and log (session
 # ego's last command (spine.yaml), and the spine's watchdog brakes fully 0.1 s after its
 # last DRIVE_CMD (spine-core cmd_timeout_ms). On the direct path sim_adapter's own
 # cmd_timeout (0.2 s) does both. TICKS allows for each one's tick and the frames' trip.
-with open(os.path.join(ROOT, 'ros', 'spine', 'aav_spine_py', 'config', 'spine.yaml')) as f:
+with open(os.path.join(ROOT, 'ros', 'spine', 'aav_spine', 'config', 'spine.yaml')) as f:
     BRIDGE_TIMEOUT = yaml.safe_load(f)['spine_bridge']['ros__parameters']['cmd_timeout']
 SPINE_WATCHDOG = 0.1    # s: spine-core's cmd_timeout_ms
 DIRECT_TIMEOUT = 0.2    # s: sim_adapter's cmd_timeout
@@ -4786,8 +4786,7 @@ def main():
         # Its own run: the spine in the loop (spine:=true). No lidar: a lighter run.
         stem, ext = os.path.splitext(log)
         logs.append(f'{stem}-spine{ext}')
-        bridge = []    # --python-bridge went with bridge:=python, 15 Dec
-        session(['spine:=true', 'lidar:=false'] + bridge,
+        session(['spine:=true', 'lidar:=false'],
                 [lambda probe: check_drive(probe, spine=True), armed_first(check_nav_goal),
                  check_wheels_vs_imu,
                  lambda probe: check_command_lost(probe, True),

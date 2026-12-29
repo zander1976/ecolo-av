@@ -14,8 +14,8 @@ LAUNCH = Path(__file__).resolve().parents[1] / 'launch' / 'navigation.launch.py'
 # navigation.launch.py includes.
 FOLLOWER = LAUNCH.with_name('part_follower.launch.py')
 # Ours, in Nav2's place, with a Node call of their own: the map server (aav_costmap), the
-# stop zone, the behaviour planner (its package by behaviour_impl:=), the navigation group.
-OURS = ('aav_costmap', 'aav_stop_zone', 'BEHAVIOUR_IMPLS', 'aav_nav_group')
+# stop zone, the behaviour planner, the navigation group.
+OURS = ('aav_costmap', 'aav_stop_zone', 'aav_behaviour', 'aav_nav_group')
 # The navigation nodes start through nav_part (each its own program, or a part of the
 # navigation group, aav_nav_group) and the follower through follower_spec: their Node calls
 # take the package as a name, so these are checked by what they pass.
@@ -26,14 +26,14 @@ FOLLOWERS = ('aav_mpc',)
 def node_calls(text):
     """Return each Node(...) call's text, by its package."""
     calls = {}
-    for match in re.finditer(r"Node\(\s*package=(?:'(\w+)'|vehicle\.(\w+)\[)", text):
+    for match in re.finditer(r"Node\(\s*package='(\w+)'", text):
         depth, i = 0, match.start() + len('Node')
         while True:
             depth += {'(': 1, ')': -1}.get(text[i], 0)
             i += 1
             if depth == 0:
                 break
-        calls.setdefault(match.group(1) or match.group(2), []).append(text[match.start():i])
+        calls.setdefault(match.group(1), []).append(text[match.start():i])
     return calls
 
 

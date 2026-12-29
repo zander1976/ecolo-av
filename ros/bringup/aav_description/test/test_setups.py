@@ -12,9 +12,9 @@ PIXI = os.path.join(HERE, '..', '..', '..', '..', 'pixi.toml')
 NOT_GIVEN = {name: setups.CHOSEN for name in setups.FALLBACK}
 
 
-OLD = {'world': 'empty', 'esp32': 'false', 'perception': 'false', 'detector_impl': 'rust',
+OLD = {'world': 'empty', 'esp32': 'false', 'perception': 'false',
        'web': 'false', 'spot': 'p4', 'faults': 'false'}
-CAR = {'world': 'campus', 'esp32': 'true', 'perception': 'true', 'detector_impl': 'rust',
+CAR = {'world': 'campus', 'esp32': 'true', 'perception': 'true',
        'web': 'true', 'spot': 'edc', 'faults': 'true'}
 
 
@@ -69,6 +69,6 @@ def test_pixi_run_virtualcar_is_the_virtual_car():
 def test_describe_says_what_the_setup_gave():
     values = setups.resolve('car', NOT_GIVEN)
     assert setups.describe('car', values) == ('setup:=car: world:=campus esp32:=true '
-                                              'perception:=true detector_impl:=rust web:=true '
+                                              'perception:=true web:=true '
                                               'spot:=edc faults:=true')
     assert setups.describe('', setups.resolve('', NOT_GIVEN)).startswith('no set-up')

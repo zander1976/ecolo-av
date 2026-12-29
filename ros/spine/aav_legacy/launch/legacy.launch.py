@@ -2,7 +2,7 @@
 Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
 
   ros2 launch aav_legacy legacy.launch.py [uart:=true] [encoder:=true] [rc:=true]
-      [legacy_impl:=rust] [rc_impl:=rust] [port:=] [frame_version:=]
+      [port:=] [frame_version:=]
       [full_throttle_speed:=] [require_ready:=false]
       [adaptive_brake:=false] [car_command:=false]
 
@@ -11,10 +11,6 @@ Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
       /vehicle/steering, /vehicle/brake, /vehicle/rc ──> rc_driver (aav_rc, with rc:=true)
       ──> /drivers/rc/cmd_vel, only while the RC's mode switch is on RC via ROS (TODO 48)
   Pico 2 wheel encoder ──UDP:10111──> encoder_udp (aav_legacy, Rust) ──> /vehicle/odom (speed only)
-
-legacy_impl (rust): legacy_uart_bridge in Rust (this package), the only one since Ben
-decided, 17 Nov: "Rust tomorrow" (the Python went on 17 Dec). rc_impl (rust): rc_driver in
-Rust (aav_rc), the only one. Both switches stay, hooks.
 
 car_command (false): true has rc_driver send its car command too, /drivers/rc/car_cmd
 (the stick's angle beside each twist, 1 Dec).
@@ -87,7 +83,7 @@ def on(context, name, default='true'):
 
 
 def nodes(context):
-    """Return the bridge and rc_driver, each in the language its *_impl picks."""
+    """Return the bridge and rc_driver."""
     config = PathJoinSubstitution([FindPackageShare('aav_legacy'), 'config', 'legacy.yaml'])
     car = vehicle.load()
     v = car['vehicle']
@@ -115,23 +111,19 @@ def nodes(context):
         if not value > 0.0:
             raise ValueError(f'full_throttle_speed:={full}: a speed in m/s above 0')
         overrides['full_throttle_speed'] = value
-    legacy = vehicle.check_legacy_impl(context.launch_configurations.get(
-        'legacy_impl', vehicle.DEFAULT_LEGACY_IMPL))
-    rc = vehicle.check_rc_impl(context.launch_configurations.get(
-        'rc_impl', vehicle.DEFAULT_RC_IMPL))
     actions = []
     if on(context, 'uart'):
         actions.append(Node(
-            package=vehicle.LEGACY_IMPLS[legacy],
+            package='aav_legacy',
             executable='legacy_uart_bridge',
             name='legacy_uart_bridge', namespace='/',
             parameters=[config, {'max_steering_angle': float(v['max_steering_angle'])},
                         model, adaptive_brake(context, car), use_sim_time, overrides]))
         if on(context, 'rc'):
-            rc_car = vehicle.rc_car_command_params(rc, context.launch_configurations.get(
+            rc_car = vehicle.rc_car_command_params(context.launch_configurations.get(
                 'car_command', 'false'))
             actions.append(Node(
-                package=vehicle.RC_IMPLS[rc],
+                package='aav_rc',
                 executable='rc_driver',
                 name='rc_driver', namespace='/',
                 parameters=[{'max_reverse_speed': float(v['max_reverse_speed']),
@@ -150,11 +142,6 @@ def generate_launch_description():
         DeclareLaunchArgument('rc', default_value='true',
                               description='rc_driver beside the bridge: it drives only on RC '
                                           'via ROS, with the uplink on'),
-        DeclareLaunchArgument('legacy_impl', default_value=vehicle.DEFAULT_LEGACY_IMPL,
-                              description='legacy_uart_bridge in rust (aav_legacy, the '
-                                          'only one)'),
-        DeclareLaunchArgument('rc_impl', default_value=vehicle.DEFAULT_RC_IMPL,
-                              description='rc_driver in rust (aav_rc, the only one)'),
         DeclareLaunchArgument('port', default_value='',
                               description="the bridge's serial port (empty: legacy.yaml's)"),
         DeclareLaunchArgument('frame_version', default_value='',

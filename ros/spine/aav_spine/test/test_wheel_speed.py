@@ -3,8 +3,8 @@
 import itertools
 import math
 
-from aav_spine_py import can_codec as cc
-from aav_spine_py import wheel_speed as ws
+from aav_spine import can_codec as cc
+from aav_spine import wheel_speed as ws
 import pytest
 
 L, R = cc.WHEEL_SPEED_L_ID, cc.WHEEL_SPEED_R_ID

@@ -4,7 +4,7 @@ Joystick driver: /drivers/joy/joy -> /drivers/joy/cmd_vel, and an e-stop button.
 The command is TwistStamped; the button publishes /safety/estop true.
 
   ros2 launch aav_teleop teleop.launch.py [estop_button:=true] [joy_device:=true]
-                                          [use_sim_time:=false] [joy_alive_impl:=rust]
+                                          [use_sim_time:=false]
                                           [joy_teleop:=stock]
 
 joy_device:=false leaves joy_node out, for a stand-in that publishes /drivers/joy/joy
@@ -13,8 +13,6 @@ itself (tools/bench_check.py's frozen pad).
 joy_alive (aav_joy_alive) sits between joy_node and teleop_twist_joy: it passes the stick on
 as /drivers/joy/joy_checked only while the joystick is really there and moving, and says
 why not on /drivers/joy/alive (TODO 74a). The e-stop button reads joy_node directly.
-joy_alive_impl: rust (aav_joy_alive, the default since 17 Nov; the Python went on
-20 Nov, tag save/python-safety-nodes).
 
 joy_teleop (stock): which node turns the stick into commands, both named
 teleop_twist_joy_node and both reading config/teleop_twist_joy.yaml. stock: teleop_twist_joy,
@@ -53,12 +51,10 @@ AGAIN = {'respawn': True, 'respawn_delay': 1.0}
 
 
 def joy_alive(context):
-    """Return joy_alive, in the language joy_alive_impl picks."""
-    impl = vehicle.check_joy_alive_impl(context.launch_configurations.get(
-        'joy_alive_impl', vehicle.DEFAULT_JOY_ALIVE_IMPL))
+    """Return aav_joy_alive's node."""
     config = PathJoinSubstitution([FindPackageShare('aav_teleop'), 'config'])
     return [Node(
-        package=vehicle.JOY_ALIVE_IMPLS[impl],
+        package='aav_joy_alive',
         executable='joy_alive',
         name='joy_alive',
         namespace='/drivers/joy',
@@ -101,9 +97,6 @@ def generate_launch_description():
         DeclareLaunchArgument('joy_device', default_value='true',
                               description='Start joy_node (false: a stand-in publishes joy)'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
-        DeclareLaunchArgument('joy_alive_impl', default_value=vehicle.DEFAULT_JOY_ALIVE_IMPL,
-                              description='joy_alive in rust (aav_joy_alive; the Python '
-                                          'removed 20 Nov)'),
         Node(
             package='joy',
             executable='joy_node',

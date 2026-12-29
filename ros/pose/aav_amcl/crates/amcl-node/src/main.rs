@@ -1,4 +1,4 @@
-//! amcl: AMCL in Rust, in stock nav2_amcl's place (`amcl_impl:=rust`). Its topics,
+//! amcl: AMCL in Rust, in stock nav2_amcl's place. Its topics,
 //! parameters and frames are the stock node's, so nothing downstream notices the swap.
 //! Never TF.
 //!

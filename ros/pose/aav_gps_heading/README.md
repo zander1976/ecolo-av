@@ -45,10 +45,9 @@ The antenna's place comes from `vehicle.yaml`'s `gps_link` (through `aav_descrip
 One more parameter: `vehicle_yaml` (`''`: `aav_description`'s, on `AMENT_PREFIX_PATH`), for the
 antenna's place (`sensors.gps_link.xyz`).
 
-### Which one runs
+### When it runs
 
-`localization.launch.py gps_heading_impl:=rust` (the one choice, a hook for a challenger) (`vehicle.GPS_HEADING_IMPLS`,
-default `rust`), with `gps:=true` and `gps_heading:=true`.
+`localization.launch.py`, with `gps:=true` and `gps_heading:=true`.
 
 ## Invariants
 

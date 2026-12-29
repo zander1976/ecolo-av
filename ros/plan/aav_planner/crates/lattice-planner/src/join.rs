@@ -23,9 +23,8 @@
 //! | can't | a car more than [`SmoothJoin::max_offset`] m off, or facing more than [`SmoothJoin::max_heading`] away from the line, or a line too short: `None`, and the caller joins with the lattice |
 //! | a short leg | no room for a head, some lane and a tail (the last 10-15 m to a goal): one quintic from the car's `d, d'` to the goal's, over the whole leg ([`SmoothJoin::whole`]; 6 Dec), not the lattice |
 //!
-//! Why not the jerk pass's QP ([`crate::jerk_pass`])? It solves for a path round obstacle
-//! stretches, with bounds; a join has one shift and no bounds, and this quintic is that
-//! QP's closed-form answer (the least jerk between the two ends).
+//! Why no QP? A join has one shift and no bounds, and this quintic is the least jerk
+//! between the two ends in closed form.
 
 use crate::curves::wrap;
 use crate::Pose;

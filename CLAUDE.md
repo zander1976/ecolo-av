@@ -76,8 +76,8 @@ These are the conventions decided so far. They apply to people and to Claude ses
     trust rust more then python"). Still Python: ML on the GPU (train in PyTorch;
     inference later via ONNX), launch files, tools and tests. The Rust twins of ego,
     behaviour, the sensor watchdog and localization_health are the only ones now: the
-    Python nodes went in December (`*_impl:=` takes only `rust`; `bridge:=python` is the
-    one fall-back left);
+    Python nodes went in December (the last one, the spine
+    bridge's, on 29 Dec: tag `save/spine-bridge-py-2026-12-29`);
   - Rust (`no_std`, Embassy) for all firmware and hardware drivers, not C or C++ (Ben,
     10 Oct): the spine first. The 2025-26 C++ boards keep running until each one's Rust
     version replaces it. Logic goes in crates like `spine-core` and `aav-inputs` (tested
@@ -155,7 +155,7 @@ EGM artifact directory: docs/designs
 - Keep `pixi run test` all green: it's the first thing a new laptop runs.
 - In a ROS package's tests, don't skip at module level (`pytest.importorskip`): ROS's
   launch_testing plugin then skips the whole folder. Guard the imports and use
-  `pytestmark = pytest.mark.skipif(...)` (see `aav_spine_py/test/test_spine_bridge.py`).
+  `pytestmark = pytest.mark.skipif(...)` (see `aav_io_mux/test/test_real_backend_guard.py`).
 - On a shared machine, give each test run its own `ROS_DOMAIN_ID` and
   `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, and stop it by its process group. Never
   `pkill` by node name: someone else's run may be live.

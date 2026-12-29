@@ -168,7 +168,7 @@ with boxes out), while Ravensim draws its cameras on the same GPU:
 | Detector | First saw the sign | Locked (score) | Stood still | ms a picture in the sim |
 |---|---|---|---|---|
 | Python, PyTorch on the GPU (today) | x = 5.8 m | 18.5 m (0.93) | 4.3 m before it | 24-29 |
-| Rust, `detector_impl:=rust`, Core ML | x = 6.1 m | 18.5 m (0.92) | 4.3 m before it | 18-19 |
+| Rust, Core ML | x = 6.1 m | 18.5 m (0.92) | 4.3 m before it | 18-19 |
 
 Its first start there took 34 s (Core ML compiling; a model at a new path compiles again).
 

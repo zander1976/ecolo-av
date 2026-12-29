@@ -2,7 +2,7 @@
 The sensor mux and the output mux: where the data comes from, and where the commands go.
 
   ros2 launch aav_io_mux io_mux.launch.py target:=car|sim|bench|turtle|stands
-      [source:=real|sim|bench|replay] [io_mux_impl:=rust]
+      [source:=real|sim|bench|replay]
       [stands_topics:=<topic>,<topic>] [stands_publisher:=<node>]
 
   target       who plays the car: the output mux sends ego's commands to
@@ -11,9 +11,6 @@ The sensor mux and the output mux: where the data comes from, and where the comm
   source       where the sensor data must come from; empty: the target's own (car: real;
                sim, turtle: sim; bench: bench). A source the target can't take is
                refused here: the real car only ever runs on real data
-  io_mux_impl  rust (aav_io_mux, the default since Ben, 17 Nov: "Rust tomorrow"). This
-               package's Python nodes went on 22 Nov (tag save/python-fallbacks-1); its
-               rules (provenance.py, muxes.py) and this file stay. Both muxes switch together
   stands_topics     target stands only (the real car on its stands, the digital twin,
                     step 6): where STANDS data may come, comma-separated; car.launch.py
                     takes them from the car file's stands: true slots. Empty: nowhere
@@ -24,7 +21,6 @@ Every profile launch file includes this with its own target (turtle, sim, bench,
 so `pixi run virtualcar` and the rest start both muxes as before.
 """
 
-from aav_description import vehicle
 from aav_io_mux.provenance import accepted_of, choose, STANDS
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
@@ -35,8 +31,6 @@ from launch_ros.actions import Node
 def launch_setup(context):
     target, source = choose(LaunchConfiguration('target').perform(context).strip(),
                             LaunchConfiguration('source').perform(context).strip())
-    package = vehicle.IO_MUX_IMPLS[vehicle.check_io_mux_impl(
-        LaunchConfiguration('io_mux_impl').perform(context))]
     # STANDS only for target stands: every other target starts exactly as before.
     stands = STANDS in accepted_of(target) if target else False
     sensor = {'source': source}
@@ -52,10 +46,10 @@ def launch_setup(context):
         sensor['stands_topics'] = topics
         output.update(stands_topics=topics, stands_publisher=LaunchConfiguration(
             'stands_publisher').perform(context).strip())
-    actions = [Node(package=package, executable='sensor_mux', name='sensor_mux',
+    actions = [Node(package='aav_io_mux', executable='sensor_mux', name='sensor_mux',
                     parameters=[sensor])]
     if target:
-        actions.append(Node(package=package, executable='output_mux', name='output_mux',
+        actions.append(Node(package='aav_io_mux', executable='output_mux', name='output_mux',
                             parameters=[output]))
     return actions
 
@@ -80,8 +74,5 @@ def generate_launch_description():
                               description='where the output mux keeps a latched STOP '
                                           "across a restart (empty: not kept; the car's: "
                                           '~/.local/state/aav/output-mux-latch)'),
-        DeclareLaunchArgument('io_mux_impl', default_value=vehicle.DEFAULT_IO_MUX_IMPL,
-                              description='rust (aav_io_mux; the Python removed 22 Nov): '
-                                          'which sensor mux and output mux run'),
         OpaqueFunction(function=launch_setup),
     ])

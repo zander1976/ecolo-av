@@ -40,10 +40,9 @@ Parameters: `lane_map` (a `lanes.yaml`) or `lanemap` (a tiles folder: its lane l
 names and defaults as the Python's (`aav_lane_pose_py`'s README). Every 10 s it logs how many
 pictures each gate refused (`junction 14, ok 120, ...`).
 
-### Which one runs
+### When it runs
 
-`localization.launch.py lane_pose_impl:=rust` (`vehicle.LANE_POSE_IMPLS`, default `rust`),
-with `lane_pose:=true`. `car.launch.py` and `sim.launch.py` pass it on.
+`localization.launch.py`, with `lane_pose:=true`. `car.launch.py` and `sim.launch.py` pass it on.
 
 ## Invariants
 

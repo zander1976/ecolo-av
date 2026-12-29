@@ -3,7 +3,7 @@ The Lab on one computer (a Mac): the car's real lidar and a camera, the Lab page
 
   ros2 launch aav_bringup lab.launch.py [lidar_ip:=192.168.1.201] [lidar_port:=2368]
       [camera:=none] [camera_fov:=1.2] [lab:=maps/scenes/lab] [port:=8780]
-      [detector_impl:=rust] [model:=]
+      [model:=]
   pixi run lab-mac                       (the same, on this computer only: the lidar alone)
   pixi run lab-mac camera:=1             (and the USB camera: on a MacBook, 0 is its own)
 
@@ -168,7 +168,7 @@ def parts(context):
                  remappings=[('image_raw', image),
                              ('camera_info', f'/sensors/camera/{CAMERA}/camera_info')]),
             include('aav_detector', 'detector.launch.py', image=image,
-                    detector_impl=arg('detector_impl', 'rust'), model=arg('model', ''),
+                    model=arg('model', ''),
                     labels='', confidence='0.5', publish_image='false'),
         ]
     baked = False
@@ -211,9 +211,6 @@ def generate_launch_description():
                               description="the Lab's scene folder: scene.yaml, session.log"),
         DeclareLaunchArgument('port', default_value='8780',
                               description="the web page's port, on 127.0.0.1"),
-        DeclareLaunchArgument('detector_impl', default_value='rust',
-                              description='rust (aav_detector: Core ML on a Mac, ONNX '
-                                          'Runtime elsewhere; the Python removed 17 Dec)'),
         DeclareLaunchArgument('model', default_value='',
                               description='the detector model; empty: '
                                           'models/rf-detr-nano.onnx (the Rust one)'),

@@ -166,6 +166,5 @@ Not tested: the Velodyne itself on a Mac, a USB camera, a real person walking.
 | `camera_fov` | 1.2 | the camera's view across, rad |
 | `lab` | `maps/scenes/lab` | where the baked room goes |
 | `port` | 8780 | the web page |
-| `detector_impl` | rust | `python` needs `pixi run -e ml` |
 
 The launch file: `ros/bringup/aav_bringup/launch/lab.launch.py`.

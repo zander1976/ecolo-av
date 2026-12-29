@@ -176,12 +176,6 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map(tmp_path):
     assert lane_route(world='road', stack='best') == ''
     assert lane_route(world='road', path='hybrid') == ''
 
-    # TODO 214: path:=lane_jerk passes with the jerk-limited QP; the others the cosine.
-    def pass_shape(**args):
-        return included(started(SIM, **args))['navigation.launch.py']['lane_pass_shape']
-    assert pass_shape(world='road', path='lane_jerk') == 'jerk'
-    assert pass_shape(world='road') == ''
-
     # 3 Dec: the smooth join is the only one; no lane_join:= (Ben, 2 Dec).
     assert 'lane_join' not in included(started(SIM, world='road'))['navigation.launch.py']
 
@@ -289,7 +283,7 @@ def test_setup_car_is_the_virtual_car_and_a_switch_by_hand_still_wins():
     assert 'stop_sign_watcher' in names(actions)
     root = os.environ.get('PIXI_PROJECT_ROOT', os.getcwd())
     if not SIM.detector_or_warning(root):
-        assert car['detector.launch.py']['detector_impl'] == 'rust'
+        assert car['detector.launch.py']['confidence'] == '0.5'
     else:
         assert 'detector.launch.py' not in car
     # The behaviour planner reads the world's lane map's stops (map_stops:=world).
@@ -324,9 +318,7 @@ def test_the_launch_files_defaults_start_what_they_always_have():
                          'watchdog.launch.py', 'geofence.launch.py'}
     assert sent['ravensim.launch.py']['world'] == 'empty'
     # ego's commands reach Ravensim through the output mux, only while everything is SIM.
-    assert sent['io_mux.launch.py'] == {'target': 'sim', 'source': 'sim', 'io_mux_impl': 'rust'}
-    with pytest.raises(ValueError, match='io_mux_impl:=Python'):   # removed 22 Nov
-        started(SIM, io_mux_impl='Python')
+    assert sent['io_mux.launch.py'] == {'target': 'sim', 'source': 'sim'}
     nav = sent['navigation.launch.py']
     assert (nav['radar'], nav['lidar'], nav['stop_zone'], nav['camera_obstacles']) == (
         'false', 'false', 'false', 'false')
@@ -481,8 +473,7 @@ def test_the_geofence_runs_with_its_lock_and_a_sim_sized_circle():
     assert sent['geofence.launch.py'] == {'backend': 'sim', 'radius': '200.0',
                                           'centre_x': '0.0', 'centre_y': '0.0',
                                           'max_speed': '', 'use_sim_time': 'true',
-                                          'fix_topic': '/localization/gps/odom',
-                                          'geofence_impl': 'rust'}
+                                          'fix_topic': '/localization/gps/odom'}
     assert included(started(SIM, spine='true'))['geofence.launch.py']['backend'] == 'spine'
     assert included(started(SIM, esp32='true'))['geofence.launch.py']['backend'] == \
         'sim_esp32'
@@ -593,8 +584,7 @@ def test_the_road_worlds_full_graph(hud_package, detector_model):
     # camera_obstacles needs the road users (12 Dec: it had stop signs only).
     labels = sent['detector.launch.py'].pop('labels').split(',')
     assert labels[0] == 'stop sign' and 'person' in labels and 'car' in labels
-    assert sent['detector.launch.py'] == {'use_sim_time': 'true', 'detector_impl': 'rust',
-                                          'confidence': '0.5'}
+    assert sent['detector.launch.py'] == {'use_sim_time': 'true', 'confidence': '0.5'}
     assert sent['lane_finder.launch.py'] == {'lane_finder_impl': 'rust'}
     assert 'lane_follower.launch.py' not in sent   # removed 19 Nov (TODO 264)
     assert sent['hud.launch.py'] == {}   # aav_hud's window (15 Oct)
@@ -604,17 +594,15 @@ def test_the_road_worlds_full_graph(hud_package, detector_model):
     assert {'stop_sign_watcher', 'camera_obstacles'} <= names(actions)
 
 
-def test_the_detector_is_rust_and_needs_its_model(monkeypatch, tmp_path):
-    # The Rust detector only since 17 Dec (aav_detector_py removed). Its model isn't in
+def test_the_detector_needs_its_model(monkeypatch, tmp_path):
+    # Its model isn't in
     # git (CI has none): pretend it is here, then that it isn't.
     (tmp_path / 'models').mkdir()
     (tmp_path / 'models' / 'rf-detr-nano.onnx').write_bytes(b'')
     monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path))
-    for impl in ('Rust', 'auto', ''):
-        sent = included(started(SIM, world='road', perception='true', detector_impl=impl))
-        assert sent['detector.launch.py']['detector_impl'] == 'rust'
+    assert 'detector.launch.py' in included(started(SIM, world='road', perception='true'))
     monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path / 'nowhere'))
-    sent = included(started(SIM, world='road', perception='true', detector_impl='rust'))
+    sent = included(started(SIM, world='road', perception='true'))
     assert 'detector.launch.py' not in sent    # no model: a warning, and no detector
     assert 'no detector' in SIM.detector_or_warning(str(tmp_path / 'nowhere'))
     assert SIM.detector_or_warning(str(tmp_path), platform='linux') == ''
@@ -622,10 +610,6 @@ def test_the_detector_is_rust_and_needs_its_model(monkeypatch, tmp_path):
     package = str(tmp_path / 'models' / 'rf-detr-nano.mlpackage')
     assert SIM.detector_or_warning(str(tmp_path), platform='darwin',
                                    exists=lambda path: path == package) == ''
-    with pytest.raises(ValueError, match='save/camera-stream-detector-py'):
-        started(SIM, world='road', perception='true', detector_impl='python')
-    with pytest.raises(ValueError, match='detector_impl:=cpp'):
-        started(SIM, world='road', perception='true', detector_impl='cpp')
 
 
 @pytest.mark.parametrize('part', CAMERA_PARTS)
@@ -681,8 +665,7 @@ def cameras_command(actions):
 
 
 def test_esp32_stand_in_is_the_rust_firmware_on_the_same_port_and_name():
-    """esp32:=true runs virtual_esp32 as sim_esp32; esp32_impl:= takes only rust (17 Dec)."""
-    assert included(started(SIM, esp32='true'))['ravensim.launch.py']['esp32_impl'] == 'rust'
+    """esp32:=true runs virtual_esp32 as sim_esp32."""
     port = 47000 + int(os.environ.get('ROS_DOMAIN_ID', '0'))
     rust = node(started(RAVENSIM, esp32='true'), 'sim_esp32')
     assert (rust._Node__package, rust._Node__node_executable) == ('aav_spine_sim',
@@ -696,9 +679,6 @@ def test_esp32_stand_in_is_the_rust_firmware_on_the_same_port_and_name():
     assert parameters(rust)['steering_sign'] == -1.0
     other = node(started(RAVENSIM, esp32='true', esp32_status_port='8796'), 'sim_esp32')
     assert parameters(other)['status_port'] == 8796
-    for gone in ('cpp', 'python'):
-        with pytest.raises(ValueError, match='esp32_impl'):
-            started(RAVENSIM, esp32='true', esp32_impl=gone)
 
 
 def test_ravensim_runs_the_sensors_only_where_the_world_renders_them():
@@ -943,17 +923,9 @@ def test_cameras_chase_starts_the_chase_camera_alone():
     assert '--camera-rate' not in measured
 
 
-def test_the_spine_in_the_loop_runs_the_rust_bridge_unless_asked():
-    def bridge(**args):
-        actions = started(RAVENSIM, world='empty', spine='true', **args)
-        a = node(actions, 'spine_bridge')
-        return a.node_package, a.node_executable
-
-    assert bridge() == ('aav_spine', 'spine_bridge')
-    with pytest.raises(ValueError, match='bridge:=python'):     # went 15 Dec
-        bridge(bridge='python')
-    with pytest.raises(ValueError, match='bridge:=cpp'):
-        bridge(bridge='cpp')
+def test_the_spine_in_the_loop_runs_the_rust_bridge():
+    a = node(started(RAVENSIM, world='empty', spine='true'), 'spine_bridge')
+    assert (a.node_package, a.node_executable) == ('aav_spine', 'spine_bridge')
 
 
 def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path, monkeypatch):
@@ -1307,10 +1279,7 @@ def test_the_global_ekf_reads_the_lane_pose_only_with_lane_pose():
     (lane,) = LOCALIZATION.lane_pose_node(context_for(LOCALIZATION, lane_pose='true',
                                                       lane_map='/x/lanes.yaml'))
     assert lane._Node__node_executable == 'lane_pose'
-    assert lane._Node__package == 'aav_lane_pose'      # Rust, the default (13 Dec)
-    with pytest.raises(ValueError, match='lane_pose_impl'):     # the Python went 15 Dec
-        LOCALIZATION.lane_pose_node(context_for(
-            LOCALIZATION, lane_pose='true', lane_map='/x/lanes.yaml', lane_pose_impl='python'))
+    assert lane._Node__package == 'aav_lane_pose'
     assert LOCALIZATION.lane_pose_node(context_for(LOCALIZATION)) == []
     with pytest.raises(ValueError, match='lane_map'):
         LOCALIZATION.lane_pose_node(context_for(LOCALIZATION, lane_pose='true'))

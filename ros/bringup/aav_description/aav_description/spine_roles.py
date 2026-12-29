@@ -1,11 +1,5 @@
 """
-Which spine_bridge the launch files start, and what it does on the bus.
-
-No ROS imports. The node `spine_bridge`, with this package's config/spine.yaml: aav_spine
-(Rust, T1.8). bridge:=python, this package's Python twin, went on 15 Dec (Ben: one path;
-git tag save/python-fallbacks-2026-12-15); the Python node stays only for its own tests
-until this package's launch file and config move (TODO). The launch argument, `bridge:=rust`,
-is a hook, in spine.launch.py, bench.launch.py, sim.launch.py and ravensim.launch.py.
+What spine_bridge (aav_spine, Rust) does on the CAN bus. No ROS imports.
 
 Its `role`: `spine` drives the car over CAN; `sensors` only reads the wheel nodes, and
 sends nothing. car.launch.py picks it from `actuators:=`, the car's wiring
@@ -13,23 +7,11 @@ sends nothing. car.launch.py picks it from `actuators:=`, the car's wiring
 UART and the Orin's CAN bus has only sensors on it; `can`, the KEFC plan's CAN spine.
 """
 
-PACKAGES = {'rust': 'aav_spine'}
-DEFAULT = 'rust'
-EXECUTABLE = 'spine_bridge'
-
 # spine_bridge's role parameter; the first is the node's own default.
 ROLES = ('spine', 'sensors')
 # car.launch.py's actuators:=, and the role it gives the CAN bus's spine_bridge.
 ACTUATORS = {'uart': 'sensors', 'can': 'spine'}
 DEFAULT_ACTUATORS = 'uart'   # the car as it is wired today (Ben, 23 Oct)
-
-
-def package(language: str) -> str:
-    """Return the ROS package whose spine_bridge to start, for bridge:=<language>."""
-    try:
-        return PACKAGES[language.strip().lower()]
-    except KeyError:
-        raise ValueError(f'bridge:={language}: use one of {sorted(PACKAGES)}') from None
 
 
 def check_role(role: str) -> str:

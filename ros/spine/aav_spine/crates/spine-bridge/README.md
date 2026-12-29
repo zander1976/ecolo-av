@@ -4,8 +4,8 @@
 
 `spine_bridge`'s logic with no ROS: what the Orin sends the spine over CAN, and what it
 makes of the frames it hears. The ROS node (`bridge-node`) only turns messages into
-calls here, and `Update`s back into messages. A port of `aav_spine_py`'s
-`spine_bridge.py`, `wheel_speed.py` and `output_gate.py`; its tests carry their cases.
+calls here, and `Update`s back into messages. Ported from the
+Python bridge (gone 29 Dec); its tests carry that one's cases.
 
 ## Interface
 

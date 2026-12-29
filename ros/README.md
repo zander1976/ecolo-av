@@ -30,11 +30,10 @@ sensors ─▶ pose, perception ─▶ plan ─▶ control (follower) ─▶ saf
 | [bringup](./bringup/README.md) | starting it all | the launch profiles, and `vehicle.yaml`: the only place car measurements live |
 | [interfaces](./interfaces/README.md) | messages | the team's own message, service and action types |
 
-A package has its plain name, with no `_rs`: the Rust node is the default (13 Dec). A
-`_py` package is a Python node kept as a fall-back: only `aav_spine_py` is left
-(`bridge:=python`); `*_impl:=` takes only `rust` since December. Where
-a Rust node's Python twin had only maths, a launch file and config, the two are one
-package (`aav_ego`, `aav_io_mux`, `aav_safety`, `aav_lidar`, `aav_lane_finder`,
+A package has its plain name, with no `_rs`: the Rust node is the default (13 Dec). No
+`_py` package is left: the last Python twin of a Rust node, `aav_spine_py`,
+went on 29 Dec. Where a Rust node's Python twin had only maths, a launch file and config, the two are one
+package (`aav_ego`, `aav_spine`, `aav_legacy`, `aav_io_mux`, `aav_safety`, `aav_lidar`, `aav_lane_finder`,
 `aav_drive_to_point`): the Python modules are the Rust's yardstick in the tests.
 
 ## Global Invariants

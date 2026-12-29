@@ -1,6 +1,6 @@
 //! /spine/arm and the boot self-test (TODO 255): with the ready gate (the car), the bridge
 //! refuses to arm until the self-test says READY, and was heard recently. The same cases
-//! as aav_spine_py's test_output_gate.py's ready gate.
+//! as test/test_output_gate.py's ready gate.
 
 use std::time::{Duration, Instant};
 

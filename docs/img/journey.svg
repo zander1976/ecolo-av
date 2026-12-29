@@ -80,7 +80,7 @@
   <text class="s" x="168" y="410" text-anchor="middle">legacy_uart_bridge, on the Motor-Pi</text>
   <text class="tag" x="168" y="427" text-anchor="middle">UNTESTED ON THE CAR</text>
   <rect class="new" x="346" y="370" width="300" height="66" rx="8"/>
-  <text class="t" x="496" y="392" text-anchor="middle">KEFC: aav_spine_py</text>
+  <text class="t" x="496" y="392" text-anchor="middle">KEFC: aav_spine</text>
   <text class="s" x="496" y="410" text-anchor="middle">spine_bridge, on Orin #1</text>
   <text class="m" x="496" y="427" text-anchor="middle">/can/tx → can0</text>
 

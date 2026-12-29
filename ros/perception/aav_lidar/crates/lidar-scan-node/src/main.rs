@@ -12,7 +12,7 @@
 //!             (s): nav2.yaml's lidar_scan: block, as the Python reads it. lidar_xyz (m),
 //!             lidar_rpy (rad): vehicle.yaml's lidar_link; body ([x from, x to, half the
 //!             width], m): the car's own outline (lidar_scan::body_box).
-//!             navigation.launch.py passes all three (lidar_impl:=rust); they have no
+//!             navigation.launch.py passes all three; they have no
 //!             defaults, so a missing one stops the node.
 //!
 //! No serving, no calls, never TF. The maths is the `lidar-scan` crate, with no ROS.

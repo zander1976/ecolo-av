@@ -490,7 +490,7 @@ These have no card here yet. Each package's README answers the same questions.
 | `aav_routes` | street routes (Valhalla) as GPS waypoints for the navigator | `ros/plan/aav_routes/README.md`, then [Routes](routes.md) |
 | `aav_lidar` | the flat scan's maths in Python (`scan.py`, `ground.py`); its node removed 22 Nov | `ros/perception/aav_lidar/README.md` |
 | `aav_lidar` | `lidar_scan` in Rust: the roof lidar's cloud as a 2D scan for the costmap and the stop zone | `ros/perception/aav_lidar/README.md` |
-| `aav_voxels` | `voxels` in Rust: the lidar's cubes, the Python node's drop-in (`voxels_impl:=rust`) | `ros/perception/aav_voxels/README.md` |
+| `aav_voxels` | `voxels` in Rust: the lidar's cubes, the Python node's drop-in | `ros/perception/aav_voxels/README.md` |
 | `aav_safety` | the sensor watchdog: a twist_mux lock (30) when a sensor fails | `ros/safety/aav_safety/README.md`, then [Simulation](simulation.md#the-sensor-watchdog) |
 | `aav_ghost` | ghost obstacles: a pretend person only navigation sees | `ros/sim/aav_ghost/README.md`, then [Ghost obstacles](ghost-obstacles.md) |
 | `aav_run_info` | `run_info`: which algorithms this run uses, on `/system/algorithms`, for the screens | `ros/bringup/aav_run_info/README.md` |

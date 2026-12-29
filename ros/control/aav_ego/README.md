@@ -16,10 +16,6 @@ ego since 22 Nov: the Python nodes were removed (tag `save/python-fallbacks-1`);
                  look_ahead ──► /ego/plan_ahead, /ego/ahead (10 Hz)
 ```
 
-Pick it with `ego_impl:=rust` (`ego.launch.py`, `sim.launch.py`). Not in `stacks.yaml`:
-the league's levels choose algorithms; this is the same algorithm in another language,
-like `voxels_impl:=`.
-
 How fast: see "Measured" below.
 
 ## Interface
@@ -100,7 +96,7 @@ name (`/ego:`, `/look_ahead:`): both have a `rate_hz`, and a plain dict would re
 
 - The same answers as the Python modules: `tests/vectors.rs` reads `vectors.json`, which
   `gen_vectors.py` writes from them. Change one, change both, and write the vectors again.
-- The node names and topics the Python had. `ego_impl:=` takes `rust` only (a hook). The
+- The node names and topics the Python had. The
   watchdog's `node_ego` and `node_look_ahead` find both nodes.
 - The safety rules are ego's own, unchanged: a stale command stops at full deceleration;
   braking is never softened; a change of direction passes through a stop; the lead never
@@ -159,11 +155,9 @@ Navigation's runs differ a little from run to run, whichever ego drives.
 
 Most of the Python's cost at 1000 Hz is `/clock` itself: rclpy wakes for each message.
 
-### The simulator's default
+### Rust against the Python
 
-Since 16 Nov this is **the simulator's default** (`sim.launch.py`,
-`vehicle.SIM_DEFAULT_EGO_IMPL`), and the car's too (`vehicle.DEFAULT_EGO_IMPL`,
-`ego.launch.py`, `car.launch.py`; Ben, 16 Nov). Both gates were no worse with Rust (ego, behaviour and voxels all Rust, against all Python):
+Since 16 Nov this is the ego of the simulator and the car (Ben, 16 Nov). Both gates were no worse with Rust (ego, behaviour and voxels all Rust, against all Python):
 
 | Gate | Python | Rust |
 |---|---|---|
@@ -175,13 +169,13 @@ Since 16 Nov this is **the simulator's default** (`sim.launch.py`,
 | university_box, off the path worst (m) | 0.47, 0.38 | 0.35, 0.57 |
 
 `pixi run measure controllers --stacks own_calm_chunks --tours lot university_box --runs 2
---reversing --launch behaviour:=true lane_route:=true` and the three `_impl:=`s. The
+--reversing --launch behaviour:=true lane_route:=true` once in each language. The
 differences are within one run to the next.
 
 ## Side Effects
 
 - Publishes the five topics above. Stops cleanly on SIGINT, SIGTERM or SIGHUP (`ctrlc`).
-- `ego.launch.py ego_impl:=rust` writes its parameter file in the system's temp folder.
+- `ego.launch.py` writes its parameter file in the system's temp folder.
 - colcon builds into its own `target/` folder in the build directory.
 
 ## Verification
@@ -197,9 +191,9 @@ pixi run build && colcon test --packages-select aav_ego && colcon test-result --
 | `ego-core` unit tests | each module's own cases |
 | `tests/vectors.rs` | the Python's answers (above); `-- --nocapture` prints each largest difference |
 | `test/test_ego_node.py` | the process: a command drives, the bicycle's steering, the trace and stop point, look_ahead's keys, a stop when the command goes silent, a clean Ctrl-C; no `body` stops it; `--ego-only` |
-| `aav_ego`'s `test_ego_launch.py` | `ego_impl:=rust`: one process, both nodes' parameter files |
+| `aav_ego`'s `test_ego_launch.py` | one process, both nodes' parameter files |
 
-In the simulator: `pixi run virtualcar world:=road ego_impl:=rust`. Not yet run on the car.
+In the simulator: `pixi run virtualcar world:=road`. Not yet run on the car.
 
 ## The Python half: the launch file, the config and the maths
 
@@ -257,7 +251,6 @@ Launch arguments:
 | `look_ahead` | `true`: also start `look_ahead` (the screens' trajectory line); `false`: ego alone |
 | `road_ahead` | `false`; `true`: hold navigation to `/world/road_ahead` (`sim.launch.py` sets it with `behaviour:=true`, its writer) |
 | `speed_loop` | `default`: the spine's speed loop profile the car runs (`default`, `smooth`, `lqi`, `firm`), set as `trace_speed_loop` over `ego.yaml`'s, so the trace's twin assumes it; `sim.launch.py` and `bench.launch.py` pass theirs (TODO 163). An unknown name is refused |
-| `ego_impl` | `rust` only: [`aav_ego`](../aav_ego/README.md), ego and look_ahead in one Rust process (the default since Ben, 16 Nov; `sim.launch.py` and `car.launch.py` pass it on). `python` is refused since 22 Nov; the switch stays as a hook |
 
 Parameters. From `config/ego.yaml`:
 

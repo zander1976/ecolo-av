@@ -414,3 +414,10 @@ After [the audit](history/audit-2026-12-23-code-and-design.md). Every row that f
 | **No passing on the real car yet** (`go_round:=false`) | it can't yet tell how far it sees, or give a pass up | 26 Dec, on Ben's go-ahead |
 | **Scored simulator runs use measured noise and a new seed** | perfect sensors hid three faults | 26 Dec, on Ben's go-ahead |
 | **The global filter trusts the GPS 3 times less, and its heading's doubt grows 10 times slower** ([why](learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)) | it turned the car to explain the GPS's drift: up to 35° crooked setting off | 26 Dec, on Ben's go-ahead |
+
+## Decided on 29 December
+
+| Decision | Why | By |
+|---|---|---|
+| **Only the algorithms we plan to use stay**; no Python node of ours on the car | each one that went is in [lessons learned](history/lessons-learned.md), with its score and its tag | Ben, 29 Dec |
+| **No `*_impl:=` switch with one choice**: left are `lane_finder_impl` (`rust`, `learned`) and `drive_to_point_impl` | the Python they chose against is gone; a hook nobody uses is one more thing to read | 29 Dec, on Ben's go-ahead |

@@ -38,7 +38,7 @@ programs only meet through messages.
 | The radar clustering, `aav_radar_clusters` | Rust (`rclrs`) | A rewrite of the 2025-26 C++ node, which it replaced on 15 Oct |
 | The lidar's cubes, `aav_voxels` | Rust (`rclrs`) | A port of `aav_voxels_py`' Python node (TODO 185, 15 Nov): the same cubes, 8 times faster. The default since 9 Dec (Ben: "we already have it"); the only one now |
 | The flat scan and the things, `aav_lidar`, `aav_things` | Rust (`rclrs`) | Ports of `aav_lidar`'s and `aav_things`' Python nodes (TODO 185, 17 Nov): the same scan and things, at a third and a fifth of the CPU. The only ones, in the simulator and on the car: the Python things removed 20 Nov, the Python `lidar_scan` 22 Nov (`aav_lidar` keeps `scan.py` and `ground.py`) |
-| The CAN bridge, `aav_spine` | Rust (`rclrs`) | A port of our first Python node (T1.8), on the firmware's own CAN code. Not yet run on the car (no record of it) |
+| The CAN bridge, `aav_spine` | Rust (`rclrs`) | On the firmware's own CAN code (T1.8). The default since 23 Oct, the only one since 29 Dec (the Python node: tag `save/spine-bridge-py-2026-12-29`). Not yet run on the car (no record of it) |
 | The spine firmware, `firmware/spine` | Rust, `no_std` | Memory-safe, and its logic is tested on a laptop |
 | The in-car HUD and the map window, `aav_hud` | Rust (`rclrs`, raylib) | One program that is also its ROS node (Ben, 11 Oct). They stay raylib, on the Pi (Ben, 5 Nov) |
 | Screens on a laptop or desktop: the developer window (`aav_dev_window`), our simulator's cameras | Rust (Bevy) | Bevy only off the car: the Orin runs no graphics and no simulator (Ben, 5 Nov) |
