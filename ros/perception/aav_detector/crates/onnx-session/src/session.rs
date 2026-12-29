@@ -23,10 +23,18 @@ static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// One session built at a time, so each one's notes are its own.
 static BUILDING: Mutex<()> = Mutex::new(());
 static ENVIRONMENT: OnceLock<Environment> = OnceLock::new();
+/// Held while the environment is built, so only one ever is: ONNX Runtime keeps the first
+/// one's logger by its address, and a second one thrown away could free it under it.
+static STARTING: Mutex<()> = Mutex::new(());
 
 /// ONNX Runtime's one environment for this process. Its warnings go to stderr; its lines
 /// on the providers' shares of the graph are kept as notes.
 fn environment() -> Result<&'static Environment> {
+    if let Some(env) = ENVIRONMENT.get() {
+        return Ok(env);
+    }
+    let _only_one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    // Another thread may have built it while this one waited.
     if let Some(env) = ENVIRONMENT.get() {
         return Ok(env);
     }
