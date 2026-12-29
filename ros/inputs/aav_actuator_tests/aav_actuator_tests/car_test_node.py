@@ -91,6 +91,7 @@ import time
 
 from aav_actuator_tests import car_test as ct
 from aav_actuator_tests import hallway
+from aav_actuator_tests import person
 from aav_actuator_tests import reports
 from aav_actuator_tests import safety
 from aav_actuator_tests.actuator_test import Aborted
@@ -330,9 +331,10 @@ class CarTest:
             self.say('  [ ] The e-stop person stays at the button for EVERY step, the faults too')
             self.say('Each test asks again before it moves. To stop at any time: Ctrl-C '
                      'here, the e-stop, or the joystick deadman.')
-            if not sys.stdin.isatty():
+            if person.nobody():
                 return 'the real car needs a person at the keyboard to confirm'
-            typed = ask('Type "car-test" to start (anything else cancels): ')
+            typed = person.confirm('Type "car-test" to start (anything else cancels): ',
+                                   'car-test')
             if not safety.confirmed(typed, 'car-test'):
                 return 'cancelled: nothing moved'
         return None
@@ -679,7 +681,8 @@ class CarTest:
     def ask_go(self, step):
         """On the car: say what the person will do, and wait for Enter. False: skipped."""
         self.say(f'A person: when the wheels turn, {step.ask}.')
-        answer = ask('Press Enter to start this step (or type skip): ')
+        answer = person.ready('Press Enter to start this step (or type skip): ',
+                              'START THIS STEP', (('skip', 'SKIP IT'),))
         return answer is not None and answer.strip().lower() != 'skip'
 
     def wait_watchdog_ok(self, name, seconds):
@@ -739,7 +742,8 @@ class CarTest:
             if not self.set_fault(step.sensor, 'ok'):
                 return f'Ravensim refused fault.{step.sensor} ok'
         else:
-            ask(f'Put it back ({step.sensor}: plug it in, start its driver). Press Enter: ')
+            person.ready(f'Put it back ({step.sensor}: plug it in, start its driver). '
+                         'Press Enter: ')
         if not self.wait_watchdog_ok(step.sensor, MEND_TIME):
             return f'the watchdog still names {step.sensor} {MEND_TIME:g} s after: ' \
                    f'{self.node.state()}'
@@ -878,7 +882,7 @@ class CarTest:
                        None if still is None else still,
                        'the time from the pull itself is unknown: a person did it')
         status, detail = ct.judge_fault(seen, None, ct.STILL_AFTER)
-        ask('Put it back. Press Enter: ')
+        person.ready('Put it back. Press Enter: ')
         return ct.Result(step, status, detail)
 
     def estop(self, step, sim):
@@ -967,10 +971,10 @@ class HallwayTest(CarTest):
         self.real = d.real
         length = a.length
         if length is None:
-            if not sys.stdin.isatty():
+            if person.nobody():
                 return 'the hallway length is needed: --length, or a person to type it'
-            typed = ask('The hallway, measured with a tape: metres from the start line to '
-                        'the far wall: ')
+            typed = person.number('The hallway, measured with a tape: metres from the '
+                                  'start line to the far wall: ', 1, 200)
             try:
                 length = float(typed or '')
             except ValueError:
@@ -990,9 +994,10 @@ class HallwayTest(CarTest):
                 self.say(f'  [ ] {item}')
             self.say('Each pass asks again before it moves. To stop at any time: Ctrl-C '
                      'here, the e-stop, or the joystick deadman.')
-            if not sys.stdin.isatty():
+            if person.nobody():
                 return 'the real car needs a person at the keyboard to confirm'
-            typed = ask('Type "hallway" to start (anything else cancels): ')
+            typed = person.confirm('Type "hallway" to start (anything else cancels): ',
+                                   'hallway')
             if not safety.confirmed(typed, 'hallway'):
                 return 'cancelled: nothing moved'
         return None
@@ -1043,9 +1048,10 @@ class HallwayTest(CarTest):
             return True
         turn = ('turn it round' if p.direction != self.passes[-2]['direction']
                 else 'facing the same way')
-        typed = ask(f'Put the car back on the start line, {turn} (now facing {p.direction}): '
-                    'push it, or drive it with the joystick. Then Enter (s skips this pass, '
-                    'q stops): ')
+        typed = person.ready(
+            f'Put the car back on the start line, {turn} (now facing {p.direction}): '
+            'push it, or drive it with the joystick. Then Enter (s skips this pass, '
+            'q stops): ', 'IT IS ON THE LINE', (('s', 'SKIP THIS PASS'), ('q', 'STOP HERE')))
         if (typed or '').strip().lower() == 'q':
             raise KeyboardInterrupt
         return (typed or '').strip().lower() != 's'
@@ -1162,15 +1168,8 @@ class Waiting:
         threading.Thread(target=self.read, args=(prompt,), daemon=True).start()
 
     def read(self, prompt):
-        self.text = ask(prompt)
+        self.text = person.ready(prompt, 'IT IS BACK IN')
         self.done = True
-
-
-def ask(prompt):
-    try:
-        return input(prompt)
-    except EOFError:
-        return None
 
 
 def watchdog_inputs():
@@ -1306,6 +1305,7 @@ def main(argv=None):
     node = CarTestNode(bool(args.sim))
     kind = HallwayTest if args.hallway else LotTest if args.lot else CarTest
     run = kind(node, args, folder, sim, out)
+    person.watch()
     try:
         run.run()
     except KeyboardInterrupt:

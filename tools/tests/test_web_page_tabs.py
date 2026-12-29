@@ -532,3 +532,87 @@ def test_a_held_button_beats_with_its_own_number_and_lets_go_when_refused(browse
     assert again[0]['n'] == '1' and again[0]['hold'] != first[0]['hold']
     assert not errors
     page.close()
+
+
+def test_car_test_asks_with_buttons_and_only_its_own_page_answers(browser):
+    said = {'stands_not_now': None, 'hallway_not_now': None, 'real': True, 'running': None,
+            'test': None, 'by': None, 'seconds': 0, 'stopping': False, 'question': None,
+            'last': None, 'lines': []}
+    page, errors, asked = open_with(browser, {'/api/cartest': said})
+
+    def posts(what):
+        return [parse_qs(urlparse(u).query, keep_blank_values=True)
+                for m, u in asked if m == 'POST' and f'do={what}&' in u + '&']
+    page.click('.side > button[data-top="tests"]')
+    page.click('.side button[data-tgroup="hall"]')
+    page.wait_for_function('!document.getElementById("ct-go").disabled')
+    assert page.locator('#ct-st').inner_text() == 'THE REAL CAR'
+    assert not page.locator('#ct-only').is_visible() and page.locator('#ct-repeats').is_visible()
+    assert posts('beat') == []
+    page.click('#ct-go')
+    page.wait_for_timeout(100)
+    start = posts('start')[0]
+    assert start['test'] == ['hallway'] and start['repeats'] == ['3']
+    me = start['by'][0]
+    # It runs and asks: this page beats, and shows the question's own buttons.
+    said.update(running="the hallway's speed tests", by=me, lines=['[ ] The hall is empty'],
+                question={'id': '7-1', 'ask': 'Type "hallway" to start', 'number': None,
+                          'buttons': [{'say': 'hallway', 'words': 'YES, START', 'does': 'go'},
+                                      {'say': 'cancel', 'words': 'NO', 'does': 'stop'}]})
+    page.wait_for_selector('#ct-answers button')
+    assert page.locator('#ct-answers button').all_inner_texts() == ['YES, START', 'NO']
+    assert 'The hall is empty' in page.locator('#ct-lines').inner_text()
+    page.wait_for_timeout(1000)
+    assert len(posts('beat')) >= 2 and posts('beat')[-1]['by'] == [me]
+    assert posts('answer') == [], 'nothing is answered by itself'
+    page.click('#ct-answers button.go')
+    page.wait_for_timeout(100)
+    assert posts('answer')[0]['say'] == ['hallway'] and posts('answer')[0]['id'] == ['7-1']
+    # A number: what is typed stays while the page is drawn again.
+    said['question'] = {'id': '7-2', 'ask': 'How long is it?', 'number': [1, 200], 'buttons': []}
+    page.wait_for_selector('#ct-number')
+    page.fill('#ct-number', '14.5')
+    page.wait_for_timeout(700)
+    page.click('[data-ct-number]')
+    page.wait_for_timeout(100)
+    assert posts('answer')[-1]['say'] == ['14.5']
+    # Another page's: watched, stoppable, not answered, not beaten for.
+    said['by'] = 'somebody-else'
+    page.wait_for_function('document.getElementById("ct-say").textContent.includes("Another")')
+    assert page.locator('#ct-answers button').first.is_disabled()
+    n = len(posts('beat'))
+    page.wait_for_timeout(900)
+    assert len(posts('beat')) == n
+    page.click('#ct-stop')
+    # Over: the report.
+    said.update(running=None, question=None, by=None, last={
+        'words': 'the hallway', 'passed': True, 'how': 'passed', 'folder': '/x',
+        'report': '# Stops in 0.4 m <b>'})
+    page.wait_for_selector('#ct-report:not([hidden])')
+    page.click('#ct-report summary')
+    assert '0.4 m <b>' in page.locator('#ct-report-text').inner_text()
+    assert len(posts('stop')) == 1 and errors == []
+    page.close()
+
+
+def test_keep_saves_the_last_minutes_from_any_place(browser):
+    said = {'at': 0, 'what': 'light', 'minutes': 30, 'doing': 'light', 'have': 754,
+            'bytes': 2e8, 'free': 1e11, 'waiting': 0, 'said': '', 'last': None}
+    page, errors, asked = open_with(browser, {'/api/always': said})
+    page.wait_for_selector('#alw:not([hidden])')
+    assert '12 min 34 s' in page.locator('#alw-have').inner_text()
+    assert page.locator('#alw-min').input_value() == '30'
+    page.click('.places button[data-place="hall"]')
+    page.fill('#alw-words', 'near the cone & back')
+    page.click('#alw-keep')
+    page.select_option('#alw-what', 'lidar')
+    page.wait_for_timeout(100)
+    posts = [parse_qs(urlparse(u).query) for m, u in asked
+             if m == 'POST' and '/api/always' in u]
+    assert posts[0]['do'] == ['keep'] and posts[0]['place'] == ['hall']
+    assert posts[0]['words'] == ['near the cone & back']
+    assert posts[1] == {'do': ['set'], 'what': ['lidar'], 'minutes': ['30']}, posts[1]
+    said.update(doing=None, said='paused: the disk is nearly full. Copy the bags off')
+    page.wait_for_function('document.getElementById("alw-st").textContent === "PAUSED"')
+    assert errors == []
+    page.close()

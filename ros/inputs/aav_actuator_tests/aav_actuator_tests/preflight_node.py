@@ -39,9 +39,9 @@ The logic is in preflight.py and safety.py; this file only connects them to ROS.
 
 import math
 import os
-import sys
 import time
 
+from aav_actuator_tests import person
 from aav_actuator_tests import preflight as pf
 from aav_actuator_tests import procedures as pr
 from aav_actuator_tests import safety
@@ -254,12 +254,11 @@ class PreflightRun(Run):
             lines += [pf.Line(pf.Status.SKIP, 'the drive', '--no-drive: nothing moved')]
         else:
             seen = None
-            if not node.has_steering and sys.stdin.isatty() and not self.ground:
-                try:
-                    text = input('No measured steering angle. Did the front wheels turn '
-                                 'left, then right, then straight? [y/n]: ').strip().lower()
-                except EOFError:
-                    text = ''
+            if not node.has_steering and not person.nobody() and not self.ground:
+                text = person.ready('No measured steering angle. Did the front wheels turn '
+                                    'left, then right, then straight? [y/n]: ', 'NOT SURE',
+                                    (('y', 'YES'), ('n', 'NO')))
+                text = (text or '').strip().lower()
                 seen = text.startswith('y') if text else None
             lines += pf.motion_lines(self.rows, self.settings.cap, lock, centre, tolerance,
                                      open_loop, seen)

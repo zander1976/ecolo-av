@@ -67,6 +67,7 @@ import sys
 import time
 import warnings
 
+from aav_actuator_tests import person
 from aav_actuator_tests import procedures as pr
 from aav_actuator_tests import reports
 from aav_actuator_tests import safety
@@ -398,13 +399,11 @@ class Run:
             if not a.stands:
                 self.say(f'  [ ] Room for up to {self.envelope.max_distance:.0f} m of driving')
             self.say('To stop at any time: Ctrl-C here, the e-stop, or the joystick deadman.')
-            if not sys.stdin.isatty():
+            if person.nobody():
                 self.say('REFUSED: the real car needs a person at the keyboard to confirm')
                 return 1
-            try:
-                typed = input(f'Type "{self.test.name}" to start (anything else cancels): ')
-            except EOFError:
-                typed = None
+            typed = person.confirm(
+                f'Type "{self.test.name}" to start (anything else cancels): ', self.test.name)
             if not safety.confirmed(typed, self.test.name):
                 self.say('Cancelled: nothing moved.')
                 return 1
@@ -428,7 +427,7 @@ class Run:
         if not math.isfinite(node.v['ax']):
             self.say('WARNING: no IMU (/sensors/imu/data_raw): no g figures from it')
         if self.test.stage == 3 and not node.has_steering:
-            if sys.stdin.isatty():
+            if not person.nobody():
                 self.manual = True
                 self.say('NOTE: no measured steering angle (/vehicle/steering). At each '
                          'measuring point the car stops and asks you for the angle.')
@@ -566,13 +565,10 @@ class Run:
         # Nothing is published meanwhile: twist_mux and ego time out and the wheels stop,
         # with the steering held where it is.
         started = time.monotonic()
+        text = person.number(f'  {step.phase}: the wheel angle in degrees, + left '
+                             '(Enter to skip): ', -60, 60, may_skip=True)
         try:
-            text = input(f'  {step.phase}: the wheel angle in degrees, + left '
-                         '(Enter to skip): ')
-        except EOFError:
-            text = ''
-        try:
-            angle = math.radians(float(text))
+            angle = math.radians(float(text or ''))
         except ValueError:
             angle = NAN
         for row in reversed(self.rows):
@@ -842,6 +838,7 @@ def main(argv=None):
     # ego's own lease puts the rate back 5 s after the tests slot goes quiet.
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, interrupted)
+    person.watch()
     if args.test == 'preflight':
         # Its own counters and report (preflight_node.py); the same Run underneath.
         from aav_actuator_tests.preflight_node import PreflightNode, PreflightRun

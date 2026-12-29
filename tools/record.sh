@@ -26,8 +26,44 @@
 #            holds the newest 64 MB (small: the IMU, odometry, commands, the car's state,
 #            about 60 s) or 256 MB (big: the lidar and the compressed cameras, about 10 s)
 #            and writes them only when its /web_preroll_<kind>/snapshot service is called
+#   --rolling light|lidar DIR  the recording that is always on (tools/rolling_record.py
+#            starts it and deletes what is old): a new file every minute
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# What a drive records, but for the front camera's pictures and the lidar's cloud.
+light=(
+  /vehicle/odom /vehicle/status /vehicle/joint_states /vehicle/wheels
+  /vehicle/steering /vehicle/throttle /vehicle/brake /vehicle/sim/truth /system/source
+  /sensors/imu/data_raw /sensors/imu/data /sensors/imu/mag /sensors/gps/fix /sensors/gps/fix_velocity /vehicle/battery
+  /drivers/joy/joy /safety/estop /safety/estop/state /control/cmd_vel /drivers/joy/cmd_vel /drivers/keyboard/cmd_vel /drivers/scripted/cmd_vel /drivers/nav/cmd_vel
+  /drivers/point/cmd_vel /drivers/rc/cmd_vel /drivers/tests/cmd_vel /drive_to_point/_action/feedback /drive_to_point/_action/status
+  /cmd_vel_nav /ego/actuator_cmd /control/car/actuator_cmd /control/car/heartbeat /drivers/buttons/cmd_vel /control/command_mux/state /hud/heartbeat /safety/self_test/status /can/tx /can/rx /control/car/link_frame /vehicle/esp32/uplink_health
+  /localization/odom/local /localization/odom/global /localization/gps/odom /localization/gps/fix /localization/gps/heading
+  /tf /tf_static /robot_description /plan /goal_pose /clock
+  /sensors/camera/front_left/camera_info
+  /sensors/camera/front_right/camera_info /sensors/camera/rear/camera_info /sensors/radar/points
+  /perception/detections /perception/stop_sign /perception/stop_sign/distance /perception/camera_obstacles
+  /perception/lane/geometry /perception/radar/clusters /perception/voxels/cubes /perception/voxels/status
+  /safety/sensor_watchdog/lock /safety/sensor_watchdog/state /safety/stop_zone/state
+  /safety/hand/lock /safety/hand/kept /safety/hand/only_talks /safety/stop_hold/lock /safety/geofence/lock /safety/geofence/state /safety/output_mux/state
+  /world/road_ahead /world/trajectory /drivers/nav/behaviour/state /drivers/nav/local_plan
+  /drivers/point/plan /drivers/nav/track/status /drivers/nav/navigator/status /drivers/nav/planner/status
+  /drivers/nav/costmap/status /drivers/nav/route/path /drivers/nav/route/status
+  /ego/trace /ego/stop_point /ego/ahead /localization/ndt/pose /localization/ndt/status
+  /localization/health /system/algorithms /system/sensor_mux/state
+  /world/virtual/bodies /system/world_link /system/virtual_things /safety/virtual/scan /world/virtual/things
+  /world/virtual/markers /system/record/mark /localization/level_body/status
+)
+if [[ "${1:-}" == --rolling ]]; then
+  what="${2:?--rolling light|lidar DIR}" dir="${3:?--rolling light|lidar DIR}"
+  case "$what" in
+    light) ;;
+    lidar) light+=(/sensors/lidar/points /sensors/camera/front_left/image_raw/compressed) ;;
+    *) echo "--rolling light or lidar" >&2; exit 2 ;;
+  esac
+  exec tools/ros.sh ros2 bag record --max-bag-duration 60 --disable-keyboard-controls \
+    --node-name rolling_record -o "$dir" --include-hidden-topics --topics "${light[@]}"
+fi
 if [[ "${1:-}" == --preroll ]]; then
   kind="${2:?--preroll small|big DIR}" dir="${3:?--preroll small|big DIR}"
   case "$kind" in
@@ -45,6 +81,10 @@ if [[ "${1:-}" == --preroll ]]; then
   exec tools/ros.sh ros2 bag record --snapshot-mode --max-cache-size "$cache" \
     --node-name "web_preroll_$kind" -o "$dir" --include-hidden-topics --topics "${topics[@]}"
 fi
+# A real recording: the one that is always on makes room for it (rolling_record.py). The
+# number stays this process's own through every exec below.
+mkdir -p bags/.recording
+: > "bags/.recording/$$"
 if [[ "${1:-}" == --mapping ]]; then
   shift
   # --sim starts its own Ravensim: this computer only.
@@ -74,26 +114,5 @@ if [[ $video == 1 ]]; then
 else
   run=(exec tools/ros.sh)
 fi
-"${run[@]}" ros2 bag record -o "$out" --include-hidden-topics --topics \
-  /vehicle/odom /vehicle/status /vehicle/joint_states /vehicle/wheels \
-  /vehicle/steering /vehicle/throttle /vehicle/brake /vehicle/sim/truth /system/source \
-  /sensors/imu/data_raw /sensors/imu/data /sensors/imu/mag /sensors/gps/fix /sensors/gps/fix_velocity /vehicle/battery \
-  /drivers/joy/joy /safety/estop /safety/estop/state /control/cmd_vel /drivers/joy/cmd_vel /drivers/keyboard/cmd_vel /drivers/scripted/cmd_vel /drivers/nav/cmd_vel \
-  /drivers/point/cmd_vel /drivers/rc/cmd_vel /drivers/tests/cmd_vel /drive_to_point/_action/feedback /drive_to_point/_action/status \
-  /cmd_vel_nav /ego/actuator_cmd /control/car/actuator_cmd /control/car/heartbeat /drivers/buttons/cmd_vel /control/command_mux/state /hud/heartbeat /safety/self_test/status /can/tx /can/rx /control/car/link_frame /vehicle/esp32/uplink_health \
-  /localization/odom/local /localization/odom/global /localization/gps/odom /localization/gps/fix /localization/gps/heading \
-  /tf /tf_static /robot_description /plan /goal_pose /clock \
-  /sensors/camera/front_left/image_raw/compressed /sensors/camera/front_left/camera_info \
-  /sensors/camera/front_right/camera_info /sensors/camera/rear/camera_info /sensors/radar/points \
-  /perception/detections /perception/stop_sign /perception/stop_sign/distance /perception/camera_obstacles \
-  /perception/lane/geometry /perception/radar/clusters /perception/voxels/cubes /perception/voxels/status \
-  /safety/sensor_watchdog/lock /safety/sensor_watchdog/state /safety/stop_zone/state \
-  /safety/hand/lock /safety/hand/kept /safety/hand/only_talks \
-  /safety/stop_hold/lock /safety/geofence/lock /safety/geofence/state /safety/output_mux/state \
-  /world/road_ahead /world/trajectory /drivers/nav/behaviour/state /drivers/nav/local_plan \
-  /drivers/point/plan /drivers/nav/track/status /drivers/nav/navigator/status /drivers/nav/planner/status \
-  /drivers/nav/costmap/status /drivers/nav/route/path /drivers/nav/route/status \
-  /ego/trace /ego/stop_point /ego/ahead /localization/ndt/pose /localization/ndt/status \
-  /localization/health /system/algorithms /system/sensor_mux/state \
-  /world/virtual/bodies /system/world_link /system/virtual_things /safety/virtual/scan /world/virtual/things \
-  /world/virtual/markers /system/record/mark /localization/level_body/status ${lidar[@]+"${lidar[@]}"}
+"${run[@]}" ros2 bag record -o "$out" --include-hidden-topics --topics "${light[@]}" \
+  /sensors/camera/front_left/image_raw/compressed ${lidar[@]+"${lidar[@]}"}

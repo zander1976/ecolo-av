@@ -30,7 +30,10 @@ use std::{
     collections::VecDeque,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -193,7 +196,7 @@ enum Recipe {
 }
 
 /// The value of `name` in a query.
-fn value<'q>(query: &'q str, name: &str) -> Option<&'q str> {
+pub fn value<'q>(query: &'q str, name: &str) -> Option<&'q str> {
     query
         .split('&')
         .filter_map(|pair| pair.split_once('='))
@@ -341,6 +344,9 @@ pub struct Drivers {
     repo: Option<PathBuf>,
     which: Which,
     pads: pads::Shared,
+    /// One of these has the car, for [`crate::cartest`]; and it has it.
+    busy: Arc<AtomicBool>,
+    car_test: Arc<AtomicBool>,
     now: Option<Driving>,
     last: Option<Ended>,
     lines: VecDeque<String>,
@@ -369,10 +375,21 @@ impl Drivers {
             repo,
             which,
             pads,
+            busy: Arc::default(),
+            car_test: Arc::default(),
             now: None,
             last: None,
             lines: VecDeque::new(),
         }
+    }
+
+    /// Never beside `car-test`: `busy` is true while a driver has the car, `car_test`
+    /// while that has it.
+    #[must_use]
+    pub fn beside(mut self, busy: Arc<AtomicBool>, car_test: Arc<AtomicBool>) -> Self {
+        self.busy = busy;
+        self.car_test = car_test;
+        self
     }
 
     fn is_virtual(&self) -> bool {
@@ -389,6 +406,9 @@ impl Drivers {
         if self.now.is_some() {
             return Err("somebody drives already: STOP first".into());
         }
+        if self.car_test.load(Ordering::SeqCst) {
+            return Err("car-test runs (the Tests tab): STOP it first".into());
+        }
         Ok(repo)
     }
 
@@ -400,6 +420,7 @@ impl Drivers {
         let process = Running::start(command).map_err(|e| format!("it did not start: {e}"))?;
         println!("aav_web: who drives: {}", recipe.words());
         self.lines.clear();
+        self.busy.store(true, Ordering::SeqCst);
         self.now = Some(Driving {
             recipe,
             began: Instant::now(),
@@ -438,6 +459,7 @@ impl Drivers {
             println!("aav_web: who drives: {words}: {how}");
             self.last = Some(Ended { words, passed, how });
             self.now = None;
+            self.busy.store(false, Ordering::SeqCst);
         } else if d
             .stopped
             .as_ref()

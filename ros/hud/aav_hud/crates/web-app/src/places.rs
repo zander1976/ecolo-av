@@ -534,7 +534,7 @@ pub enum Input {
 
 /// A MARK's words from the query: percent-decoded, printable, at most
 /// [`crate::record::MARK_LEN`] characters.
-fn mark_words(encoded: &str) -> String {
+pub fn mark_words(encoded: &str) -> String {
     let bytes = encoded.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
