@@ -48,7 +48,6 @@ stack:=car`, the default, the same list as `stack:=ours` in `stacks.yaml`.
 |---|---|---|
 | `planner:=own` (default) | ours: Nav2's lattice ported to Rust (more in the table below) | 8 Nov: the test lot 12 of 12 as Nav2's |
 | `planner:=own planner_search:=hybrid` | ours running Hybrid-A* (`path:=hybrid`, a challenger) | 14 Nov ([page](own-planner.md)) |
-| `lattice_headings:=32` | the lattice with 32 headings, not 16 | 30 Oct (Nav2's lattice), reversing: every leg, 197 s; slower plans. No better |
 
 Ours is the default everywhere since Nav2 went (17 Nov); the simulator ran it from 14 Nov.
 Nav2's planners (`lattice`, `hybrid`, `smac2d`, `navfn`, `theta_star`) went with it; their
@@ -193,7 +192,7 @@ Sim column below. On 17 Nov Nav2 went: the bench and the car run ours too.
 
 | System | Sim | Bench | Car | Why this default | On trial beside it |
 |---|---|---|---|---|---|
-| Who draws the route | `own` (ours) | `own` | `own` | Nav2's lattice ported; Nav2's went on 17 Nov | Hybrid-A* in ours (`planner_search:=hybrid`), `lattice32` |
+| Who draws the route | `own` (ours) | `own` | `own` | Nav2's lattice ported; Nav2's went on 17 Nov | Hybrid-A* in ours (`planner_search:=hybrid`) |
 | Who steers | `mpc` (ours) | `mpc` | `mpc` | the one MPC: the planner plans round the costmap, the MPC keeps out of pills round what the lidar sees; it reverses (since 20 Nov) | none (MPPI went 15 Dec) |
 | The costmaps | ours | ours | ours | Nav2's went on 17 Nov | |
 | Who runs the goal | ours (`aav_navigator`) | ours | ours | Nav2's went on 17 Nov | |

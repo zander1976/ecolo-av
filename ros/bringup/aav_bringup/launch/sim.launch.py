@@ -150,7 +150,6 @@ bench's argument names:
                       empty: sim_speed's
   planner:=own        (the default) our planner (aav_planner: Nav2's lattice in
                       Rust; docs/own-planner.md). Nav2's planners went on 17 Nov.
-                      lattice_headings:=32: the lattice's trial file, 32 headings
                       plan_smoothing:=strong: the planner's smoother pulls harder, so a
                       road at an angle is no staircase (a challenger, TODO 168)
                       mpc_corridor:=true: mpc keeps between its lane's two
@@ -1144,7 +1143,6 @@ def launch_setup(context):
                                costmap=vehicle.check_costmap(arg('costmap')),
                                navigator=vehicle.check_navigator(arg('navigator')),
                                smoother=vehicle.check_smoother(arg('smoother')),
-                               lattice_headings=arg('lattice_headings'),
                                plan_smoothing=vehicle.check_plan_smoothing(
                                    arg('plan_smoothing')),
                                mpc_corridor=arg('mpc_corridor'),
@@ -1844,10 +1842,6 @@ def generate_launch_description():
                                           "strong, it also takes out the lattice's staircase "
                                           "(TODO 168). Empty: the stack's choice (ours: "
                                           'strong; best: nav2)'),
-        DeclareLaunchArgument('lattice_headings',
-                              default_value=str(vehicle.LATTICE_HEADINGS[0]),
-                              description='with planner:=own: 16 headings (the default) '
-                                          'or 32 (a trial file)'),
         DeclareLaunchArgument('lidar_memory', default_value='0.0',
                               description='s the local lidar layer keeps a mark after the '
                                           'lidar loses it (0: the newest scan only; TODO 188)'),

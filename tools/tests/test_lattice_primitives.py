@@ -5,30 +5,25 @@ import json
 import math
 
 import lattice_primitives as lp
-import pytest
 
 V = lp.vehicle.load(lp.VEHICLE)['vehicle']
-# Every committed file: 16 headings (the default) and 32 (the trial, lattice_headings:=32).
-HEADINGS = pytest.mark.parametrize('headings', lp.vehicle.LATTICE_HEADINGS)
 
 
-def committed(headings=lp.HEADINGS):
-    with open(lp.out_path(headings)) as f:
+def committed():
+    with open(lp.OUT) as f:
         return json.load(f)
 
 
-@HEADINGS
-def test_the_committed_file_fits_vehicle_yaml_and_the_maps(headings):
+def test_the_committed_file_fits_vehicle_yaml_and_the_maps():
     # Fails after a change to the wheelbase, the steering lock or a map's cells:
-    # run pixi run python3 tools/lattice_primitives.py (--headings 32) and commit what it writes.
-    lattice = committed(headings)
+    # run pixi run python3 tools/lattice_primitives.py and commit what it writes.
+    lattice = committed()
     assert lp.problems(lattice, V, lp.nav2_resolution()) == []
-    assert lattice['lattice_metadata']['num_of_headings'] == headings
+    assert lattice['lattice_metadata']['num_of_headings'] == lp.HEADINGS
 
 
-@HEADINGS
-def test_no_primitive_turns_tighter_than_the_planners_radius(headings):
-    lattice = committed(headings)
+def test_no_primitive_turns_tighter_than_the_planners_radius():
+    lattice = committed()
     radius = lattice['lattice_metadata']['turning_radius']
     arcs = [p['trajectory_radius'] for p in lattice['primitives'] if p['trajectory_radius']]
     assert arcs and min(arcs) >= radius - lp.TOLERANCE
@@ -36,9 +31,8 @@ def test_no_primitive_turns_tighter_than_the_planners_radius(headings):
     assert min(arcs) > lp.vehicle.min_turning_radius(V)
 
 
-@HEADINGS
-def test_every_heading_has_moves_forward_and_a_turn(headings):
-    lattice = committed(headings)
+def test_every_heading_has_moves_forward_and_a_turn():
+    lattice = committed()
     every = set(range(lattice['lattice_metadata']['num_of_headings']))
     starts = {p['start_angle_index'] for p in lattice['primitives']}
     turns = {p['start_angle_index'] for p in lattice['primitives']
@@ -47,9 +41,8 @@ def test_every_heading_has_moves_forward_and_a_turn(headings):
 
 
 def test_a_heading_with_no_turn_is_caught():
-    # 32 headings at the generator's own stopping threshold (5): only straight moves from
-    # east, north, west and south (30 Oct). Here: heading 0's turns taken out.
-    lattice = copy.deepcopy(committed(32))
+    # As the 32-heading set was from east, north, west and south (30 Oct).
+    lattice = copy.deepcopy(committed())
     lattice['primitives'] = [p for p in lattice['primitives']
                              if p['start_angle_index'] != 0
                              or p['end_angle_index'] == 0]
@@ -70,12 +63,3 @@ def test_the_config_is_the_planners_radius_on_the_maps_cells():
     assert cfg['motion_model'] == 'ackermann' and cfg['grid_resolution'] == 0.25
     assert math.isclose(cfg['turning_radius'], lp.vehicle.plan_turning_radius(V), abs_tol=1e-3)
     assert (cfg['num_of_headings'], cfg['stopping_threshold']) == (16, 5)
-    assert (lp.config(V, 0.25, 32)['num_of_headings'],
-            lp.config(V, 0.25, 32)['stopping_threshold']) == (32, 10)
-
-
-def test_each_file_has_its_own_name():
-    assert lp.vehicle.lattice_file_name() == 'lattice_ackermann.json'
-    assert lp.vehicle.lattice_file_name(32) == 'lattice_ackermann_32.json'
-    with pytest.raises(ValueError):
-        lp.vehicle.lattice_file_name(24)

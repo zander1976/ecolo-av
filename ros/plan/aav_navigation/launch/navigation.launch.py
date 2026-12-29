@@ -81,8 +81,7 @@ values Nav2's RewrittenYaml once wrote).
 Switches:
   planner_search:=hybrid  our planner runs Nav2's Hybrid-A* ported instead of the lattice,
                           on nav2.yaml's GridBased block (Reeds-Shepp with reversing:=true)
-  lattice_headings:=32, plan_smoothing:=strong
-                          the lattice's trial file and its smoother (docs/own-planner.md)
+  plan_smoothing:=strong  the lattice's smoother pulls harder (docs/own-planner.md)
   tracker:=mpc            the one MPC (aav_mpc), the only follower since 15 Dec; it
                           reverses with reversing:=true (TODO 213)
   mpc_corridor:=true      mpc keeps between its lane's two lines (a challenger,
@@ -261,7 +260,7 @@ def rewritten_copy(source, rewrites):
     return out.name
 
 
-def lattice_for(share, v, map_yaml, headings=vehicle.LATTICE_HEADINGS[0]):
+def lattice_for(share, v, map_yaml):
     """
     Return the lattice primitives' path, checked against the car and the map.
 
@@ -269,14 +268,14 @@ def lattice_for(share, v, map_yaml, headings=vehicle.LATTICE_HEADINGS[0]):
     or for a car that now turns wider, it would plan moves the car can't make. Refuse
     rather than start it so (pixi run python3 tools/lattice_primitives.py makes a new file).
     """
-    path = f'{share}/config/{vehicle.lattice_file_name(headings)}'
+    path = f'{share}/config/{vehicle.LATTICE_FILE}'
     with open(path) as f:
         meta = json.load(f)['lattice_metadata']
     with open(map_yaml) as f:
         resolution = yaml.safe_load(f)['resolution']
     wrong = vehicle.lattice_problems(meta, v, resolution)
-    if meta.get('num_of_headings') != int(headings):
-        wrong.append(f"{meta.get('num_of_headings')} headings, not {headings}")
+    if meta.get('num_of_headings') != vehicle.LATTICE_HEADINGS:
+        wrong.append(f"{meta.get('num_of_headings')} headings, not {vehicle.LATTICE_HEADINGS}")
     if wrong:
         raise ValueError(f'the lattice: {path}: ' + '; '.join(wrong) +
                          '. Run pixi run python3 tools/lattice_primitives.py, '
@@ -462,9 +461,7 @@ def nodes(context):
     cfg = vehicle.load()
     v = cfg['vehicle']
     map_yaml = LaunchConfiguration('map').perform(context)
-    headings = (LaunchConfiguration('lattice_headings').perform(context).strip() or
-                vehicle.LATTICE_HEADINGS[0])
-    lattice_file = lattice_for(share, v, map_yaml, headings)
+    lattice_file = lattice_for(share, v, map_yaml)
     rewrites = vehicle.nav2_rewrites(v, reversing, planner)
     cube_floor = LaunchConfiguration('cube_floor').perform(context).strip()
     if cube_floor:
@@ -971,11 +968,6 @@ def generate_launch_description():
                               description=', '.join(vehicle.PLANNERS) + ': own '
                                           '(aav_planner, the lattice or Hybrid-A* in Rust). '
                                           'docs/own-planner.md'),
-        DeclareLaunchArgument('lattice_headings',
-                              default_value=str(vehicle.LATTICE_HEADINGS[0]),
-                              description='with planner:=own: 16 headings (the default '
-                                          'file) or 32 (a trial: '
-                                          'config/lattice_ackermann_32.json)'),
         DeclareLaunchArgument('mpc_corridor', default_value='false',
                               description='with tracker:=mpc: true, it keeps between '
                                           "its lane's two lines (the lane map's; a "

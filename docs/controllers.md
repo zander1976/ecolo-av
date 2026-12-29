@@ -479,21 +479,19 @@ robots (0.5 m and 1 m turning radius). So we make our own with Nav2's own genera
 
 ```bash
 pixi run python3 tools/lattice_primitives.py          # makes the list again (after pixi run get vendor)
-pixi run python3 tools/lattice_primitives.py --check  # still right for vehicle.yaml? (both files)
-pixi run python3 tools/lattice_primitives.py --headings 32   # the trial file, lattice_headings:=32
+pixi run python3 tools/lattice_primitives.py --check  # still right for vehicle.yaml?
 ```
 
 | Setting | Value | From |
 |---|---|---|
 | turning radius | 3.572 m | full lock (2.86 m) × 1.25, as Hybrid uses (`vehicle.plan_turning_radius`) |
 | cells | 0.25 m | the maps (`maps/*.yaml`); the costmap uses the map's cells |
-| headings | 16 (default); 32 (trial) | the generator's advice; `lattice_headings:=32` |
-| moves | 96; 144 | forward only; the planner adds the same moves backwards with `reversing:=true` |
-| size, time to make | 84 kB; 95 kB | about 2 s each |
+| headings | 16 | the generator's advice. 32 was tried: slower plans, no better path ([lessons learned](history/lessons-learned.md)) |
+| moves | 96 | forward only; the planner adds the same moves backwards with `reversing:=true` |
+| size, time to make | 84 kB | about 2 s each |
 
-The 32-heading file needs the generator to search further (`stopping_threshold` 10, not
-5). At 5 it had **no turn** off east, north, west or south: the car could only go
-straight from there. `--check` now refuses a file like that.
+`--check` refuses a file with **no turn** off one of its headings: the car could only go
+straight from there.
 
 ![Every move in the list, from the middle: straight lines and arcs of 3.6 m or wider](img/lattice-primitives.png)
 
@@ -557,12 +555,12 @@ longer. With the lag-free model (as Nav2's MPPI) the smooth paths came out a lit
 
 ```bash
 pixi run measure controllers --planners own own_hybrid --tours lot --forward-only
-pixi run measure controllers --planners own own32 --reversing --runs 3 --tours lot
+pixi run measure controllers --planners own own_hybrid --reversing --runs 3 --tours lot
 ```
 
 Each planner drives the lot tour behind MPPI. The car may back up, as the sim does by
 default (`--reversing`, the tool's default too since 15 Dec; the first line above, from
-before then, was forward only: `--forward-only` now); `own32` is the lattice on its 32-heading file, `own_hybrid` our Hybrid-A*. Before each leg, the planner alone is asked
+before then, was forward only: `--forward-only` now); `own_hybrid` is our Hybrid-A*. Before each leg, the planner alone is asked
 for the path too, so these are measured without the follower:
 
 | Number | Means |

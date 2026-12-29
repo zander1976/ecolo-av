@@ -50,16 +50,14 @@ The trials (docs/trials.md):
                     the costmap and the stop zone read the lidar as cubes (voxels:=true,
                     aav_voxels_py) instead of the flat scan: the same legs, and each leg's
                     note says the voxels node's ms a cloud and cubes a cloud
-    pixi run measure controllers --planners own own_hybrid own32 --reversing --tours lot
+    pixi run measure controllers --planners own own_hybrid --reversing --tours lot
                     our planner's searches and files (planner:=), each with the MPC unless
                     --trackers says otherwise. Before each leg it also asks the planner
                     alone for a path: its planning time, the path's length and its tightest
                     turn against the car's full lock. Then a table of the whole tour: legs
                     finished, time, path length, planning time, kept to the turning radius
-                    (docs/controllers.md, Planners); own32: the lattice's 32-heading file
-    pixi run measure controllers --planners own own_hybrid --reversing --tours lot
-                    our planner's two searches: the State Lattice (own) against Hybrid-A*
-                    (own_hybrid: planner_search:=hybrid; docs/own-planner.md)
+                    (docs/controllers.md, Planners). own: the State Lattice; own_hybrid:
+                    Hybrid-A* (planner_search:=hybrid; docs/own-planner.md)
     pixi run measure controllers --stacks own own_calm --tours fieldhouse --speed 2.5
                     the campus route, P4 to the Fieldhouse (453 m, TODO 140): the campus
                     graph's GPS waypoints, as street_router makes them, sent to the
@@ -242,10 +240,6 @@ TOURS = {
 STACKS = {
     'own': ('tracker', 'mpc',
             ['planner:=own', 'costmap:=own', 'navigator:=own']),
-    # All ours on the lattice's 32-heading file: a road at an angle is less of a
-    # staircase (the sway's third source, 15 Nov). A trial against own.
-    'own32': ('tracker', 'mpc',
-              ['planner:=own', 'costmap:=own', 'navigator:=own', 'lattice_headings:=32']),
     # All ours, the follower taking the GPS's map corrections slowly (TODO 186): a
     # challenger against own, scored in the same runs.
     'own_slow': ('tracker', 'mpc',
@@ -287,7 +281,7 @@ STACKS = {
                                'plan_smoothing:=strong', 'map_correction:=slow',
                                'costmap_chunks:=auto', 'local_chunks:=true']),
 }
-STACK_LABELS = {'own': 'all-ours', 'own32': 'all-ours-32',
+STACK_LABELS = {'own': 'all-ours',
                 'own_slow': 'all-ours-slow', 'own_strong': 'all-ours-strong',
                 'own_strong_slow': 'all-ours-strong-slow', 'own_calm': 'all-ours-calm',
                 'own_calm_chunks': 'all-ours-calm-chunks',
@@ -310,9 +304,9 @@ MAP_SPEC = os.path.join(ROOT, 'ros', 'plan', 'aav_navigation', 'maps',
 COLOURS = {'rpp': '#1f6fb4', 'mpc': '#2f9e44',
            # --planners: a column is a planner's name when one follower drives them all.
            'hybrid': '#e8590c', 'lattice': '#1f6fb4', 'smac2d': '#2b8a3e',
-           'navfn': '#862e9c', 'theta_star': '#c92a2a', 'lattice32': '#5f3dc4',
-           'own': '#0b7285', 'all-ours': '#0b7285', 'own32': '#5f3dc4',
-           'all-ours-32': '#5f3dc4', 'all-ours-slow': '#e67700',
+           'navfn': '#862e9c', 'theta_star': '#c92a2a',
+           'own': '#0b7285', 'all-ours': '#0b7285',
+           'all-ours-slow': '#e67700',
            'all-ours-strong': '#c92a2a', 'all-ours-strong-slow': '#e8590c',
            'all-ours-calm': '#2f9e44', 'all-ours-calm-chunks': '#e67700',
            'all-ours-calm-chunks-maps': '#862e9c',
@@ -1120,13 +1114,10 @@ def followers(args):
             for kind, name in chosen for planner in args.planners]
 
 
-# --planners words beyond vehicle.PLANNERS: the same planner on another of its files.
-# own32: our State Lattice on its 32-heading trial file (lattice_headings:=32).
-PLANNER_VARIANTS = {f'own{h}': ('own', [f'lattice_headings:={h}'])
-                    for h in vehicle.LATTICE_HEADINGS[1:]}
+# --planners words beyond vehicle.PLANNERS: our planner with another search.
 # own_hybrid: our planner running Hybrid-A* (planner_search:=hybrid; the league's
 # hybrid), against own, the lattice (lattice).
-PLANNER_VARIANTS['own_hybrid'] = ('own', ['planner_search:=hybrid'])
+PLANNER_VARIANTS = {'own_hybrid': ('own', ['planner_search:=hybrid'])}
 PLANNER_WORDS = vehicle.PLANNERS + tuple(PLANNER_VARIANTS)
 
 
@@ -1522,12 +1513,11 @@ def main():
                              'spaces or commas between')
     parser.add_argument('--planners', nargs='+', type=planner_names, default=None,
                         help='the planners (planner:=): ' + ', '.join(PLANNER_WORDS) +
-                             ' (own32: ours on its 32-heading file); each behind '
-                             'the MPC unless --trackers says')
+                             '; each behind the MPC unless --trackers says')
     parser.add_argument('--stacks', nargs='+', choices=list(STACKS), default=None,
                         help='every navigation piece ours (own: '
-                             'navigator, planner, costmap, the MPC; own32: the same on the '
-                             "lattice's 32 headings; own_slow: map_correction:=slow; "
+                             'navigator, planner, costmap, the MPC; '
+                             'own_slow: map_correction:=slow; '
                              'own_strong: plan_smoothing:=strong; '
                              'own_strong_slow: both; own_calm: both, '
                              'its old name)')

@@ -58,7 +58,7 @@ it searches.
 | `allow_reverse_expansion` | true with `reversing:=true` | forward and back ([Reversing](#reversing)) |
 | `reverse_penalty` | 2.0 | a reverse metre costs twice a forward one |
 | `cusp_penalty` | 4 m | each change of gear costs as much as 4 m of driving ([own planner](own-planner.md)) |
-| headings | 16 (32 with `lattice_headings:=32`) | the directions a path may point in |
+| headings | 16 | the directions a path may point in |
 
 ## 2. The path follower
 

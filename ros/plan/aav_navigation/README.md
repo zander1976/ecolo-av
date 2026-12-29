@@ -57,7 +57,6 @@ slot (the digital twin, step 2), so it can also start alone.
 | `reversing` | false | true: Reeds-Shepp paths, reverse to `-max_reverse_speed`, the navigator backs up far enough for the lidar to see what held the car (`vehicle.backup_distance`: 4.86 m on today's car, TODO 319) |
 | `max_speed` | empty (1.0 m/s) | the follower's top speed (`sim.launch.py sim_speed:=`) |
 | `planner` | `own` | `own`: our planner (`aav_planner`: Nav2's State Lattice in Rust, `config/lattice_ackermann.json`; refused if it no longer fits `vehicle.yaml` or the map's cells). `docs/own-planner.md` |
-| `lattice_headings` | 16 | 16 headings (`config/lattice_ackermann.json`) or 32, a trial (`config/lattice_ackermann_32.json`) |
 | `planner_search` | `lattice` | `hybrid`, a challenger: our planner runs Nav2's Hybrid-A* ported instead of the State Lattice, on `nav2.yaml`'s `GridBased` block (Reeds-Shepp with `reversing:=true`, else Dubins; `docs/own-planner.md`) |
 | `plan_around` | true | false: the planner sees only the map, so the car stops (stop tests) |
 | `tracker` | `mpc` | the path follower: the one MPC, `mpc` (`aav_mpc`, the champion since 13 Dec; its reverse since 20 Nov, TODO 213). It serves `follow_path`. `aav_track`'s Python MPCs went on 3 Dec (`save/mpc-variants`); MPPI (`aav_mppi`) on 15 Dec (`save/mppi-2026-12-15`) |
@@ -113,7 +112,7 @@ Files:
 | Folder | Holds |
 |---|---|
 | `config/nav2.yaml` | the blocks our ports read, in Nav2's layout (the costmaps, the lattice, the smoother, the stop zone) |
-| `config/lattice_ackermann.json` | the State Lattice planner's moves for our car: made by Nav2's generator, `pixi run python3 tools/lattice_primitives.py` (`tools/lattice_primitives.py`); never edit by hand. `lattice_ackermann_32.json`: the same with 32 headings, a trial (`--headings 32`, `lattice_headings:=32`) |
+| `config/lattice_ackermann.json` | the State Lattice planner's moves for our car: made by Nav2's generator, `pixi run python3 tools/lattice_primitives.py` (`tools/lattice_primitives.py`); never edit by hand. |
 | `config/amcl.yaml` | AMCL, the trial (`amcl:=true`), ours and stock alike: `tf_broadcast: false`, the lidar scan, base_link |
 | `maps/` | `empty`, `proving_ground` and `example_lot` maps and their specs ([maps/README.md](./maps/README.md)) |
 

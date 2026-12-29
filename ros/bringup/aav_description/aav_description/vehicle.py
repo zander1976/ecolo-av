@@ -1382,9 +1382,10 @@ def server_planner(planner):
 
 # The lattice's turning radius against plan_turning_radius: the file keeps 3 decimals.
 LATTICE_TOLERANCE = 0.005
-# The lattice primitives files (lattice_headings:=): 16 headings, the default, and 32, a
-# trial (finer headings, more moves; tools/lattice_primitives.py --headings 32).
-LATTICE_HEADINGS = (16, 32)
+# The lattice's primitives, in aav_navigation's config/ (tools/lattice_primitives.py makes
+# it), and its headings: 32 made slower plans and no better path (30 Oct; gone 29 Dec).
+LATTICE_FILE = 'lattice_ackermann.json'
+LATTICE_HEADINGS = 16
 
 
 # Our planner's search (planner_search:=, with planner:=own; docs/own-planner.md): lattice,
@@ -1403,16 +1404,6 @@ def check_planner_search(search, planner='own'):
         raise ValueError(f"planner_search:={name} is our planner's (planner:=own), "
                          f"not planner:={planner}'s")
     return name
-
-
-def lattice_file_name(headings=LATTICE_HEADINGS[0]):
-    """Return the primitives file's name in aav_navigation's config/, for its headings."""
-    headings = int(headings)
-    if headings not in LATTICE_HEADINGS:
-        raise ValueError(f'lattice_headings:={headings}: pick one of '
-                         f'{", ".join(str(h) for h in LATTICE_HEADINGS)}')
-    tail = '' if headings == LATTICE_HEADINGS[0] else f'_{headings}'
-    return f'lattice_ackermann{tail}.json'
 
 
 def default_planner(reversing):
