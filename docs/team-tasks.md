@@ -46,7 +46,7 @@ first download. You need about 30 GB free and a GitHub account with an SSH key.
 | 5 | `pixi run build` | `Summary: ... packages finished`, no `failed` |
 | 6 | `pixi run doctor` | OK lines; a FIX line says what to change |
 | 7 | `pixi run virtualcar` (leave it running) | no windows: the whole car, on a virtual Carleton |
-| 8 | Open <http://localhost:8780> in a browser | the car's web page: every sensor OK |
+| 8 | Look at the browser page it opens (or <http://localhost:8780>) | the car's web page: every sensor OK |
 
 ```bash
 curl -fsSL https://pixi.sh/install.sh | sh      # then a new terminal

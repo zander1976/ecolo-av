@@ -100,6 +100,7 @@ where the car thinks you are. Its **SEE & HEAR** tab picks what you watch.
 
 | Do | You see |
 |---|---|
+| `pixi run virtualcar`, then **the same again** in a second terminal | two cars, each with its own page. Drive one past the other |
 | `pixi run twin-demo` | two cars round the campus; they meet, and wait for each other |
 | `pixi run twin-demo --cars 4` | four. It needs a strong laptop |
 | `pixi run drone --watch` | a drone takes off, flies and lands, in the same world |

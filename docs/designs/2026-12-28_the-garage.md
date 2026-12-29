@@ -1,7 +1,7 @@
 # The Garage: one command, everything in the browser
 
-**Status: proposed (28 Dec), nothing built.** It joins parts we have: the web page, the
-car files, the parts swap, the shared world.
+**Status: agreed (Ben, 28 Dec: "yes" to GQ1-GQ3). Step 1 built 29 Dec;** the rest to build. It
+joins parts we have: the web page, the car files, the parts swap, the shared world.
 
 Ben, 28 Dec: "there is a lot of commands. I think they all need to just be dropdowns that
 allow you to edit the vehicle itself. we should just have `pixi run virtualcar` and if you
@@ -24,6 +24,49 @@ want a second one then run it again."
 The command starts a car. **Everything after that is a click.** Tests and scripts keep their
 own commands; people don't need them.
 
+## The one idea under it: sources and components
+
+Ben, 28 Dec: "the sensor component is attached to a ros sensor either real or virtual in any
+namespace ... My virtual car can attach a real camera component and then my virtual car can
+see the real world."
+
+```text
+ SOURCES (anywhere)                         COMPONENTS (on a car)
+ ben-mbp   real camera ──────────┐          red    camera   ◀─ ben-mbp's real camera
+           PS4 pad ────────────┐ └────────▶        lidar    ◀─ its own, virtual
+ red       virtual lidar ──┐   └──────────▶        controls ◀─ the PS4 pad
+ orin      real lidar      └──────────────▶        driver   ◀─ the map planner
+           real cameras, GPS, IMU           orin   camera   ◀─ its own, real
+```
+
+- **A source** is anything that sends: a camera, a lidar, a GPS, a gamepad, a driver, a
+  recording. Real or virtual, on any computer. Each one is **listed** in the shared world:
+  its name, its kind, real or virtual, how fast, and where it sits.
+- **A component** is a place on a car: "front camera", "lidar", "controls", "driver". It
+  **attaches to one source**. A car is just its list of components.
+- **The real car and a virtual car are the same list.** Only the sources differ.
+- The driving software never knows. It reads `/sensors/lidar/points` in its own room, as now;
+  the component puts the chosen source there.
+
+| Attaching must also carry | Because |
+|---|---|
+| **Where the sensor sits** (height, direction) | a lidar on a desk is not on the roof |
+| **REAL or SIM**, all the way through | the safety locks decide by it |
+| **The time it was measured** | two computers' clocks differ: more than 0.25 s apart is refused |
+| **A small picture, not a raw one** | one raw camera fills the network ([bandwidth](../bandwidth.md)); a camera travels as video |
+
+| Rule | |
+|---|---|
+| A source may feed many cars | yes: ten virtual cars can watch one real camera |
+| A component has one source | two would argue: the second is refused |
+| A source goes quiet | the car stops, as for a broken sensor today |
+| **The real car, on the ground, takes only its own real sensors** | never a virtual one, never one from another computer |
+| GPS, IMU and wheels must come from the **same** moving body | a GPS from the desk and wheels from the simulator disagree, and the car stops. The page offers them as one choice: **"how I move"** |
+
+**Built already, one at a time:** a real lidar and camera on a virtual car (`lidar:=real`); the
+car file's slots; the shared world that would carry the list. **New:** the list of sources, and
+attaching across rooms and computers.
+
 ## 1. Numbers, and who is in charge
 
 **Nobody is, on purpose.** DDS (what ROS talks through) has no master: every program finds the
@@ -44,7 +87,8 @@ others by itself. A ROS number is a **room**: only programs in the same room hea
 
 | Still to do | Why |
 |---|---|
-| A single `virtualcar` joins room 101 by itself | today only with `world_peer:=true` |
+| ✅ A single `virtualcar` joins room 101 by itself | 29 Dec, on this computer only: SHARE opens it to others |
+| Each source listed in room 101, beside each car | so any car can attach to it |
 | Try it on two laptops | **never done.** Some WiFi blocks the way cars find each other; then the others' addresses go in the car file (built) |
 
 ## 2. Which website do I open?
@@ -74,7 +118,8 @@ instead of the pretend one". Nobody should have to know that. They become this:
 | Who drives | section 5 |
 | Controller | section 4 |
 
-- They are the car file's slots, which exist. What is new is the page, and saving the file.
+- Each dropdown lists the sources found, by name. They fill the car file's slots, which exist.
+  What is new is the list, the page, and saving the file.
 - **First version: APPLY restarts the car**, about 2 minutes. The GPS swaps live today; the
   others live inside the simulator, so live swaps come later.
 - "A recording" is how a virtual car gets **all** the real sensors at once. It plays them
@@ -95,7 +140,8 @@ firmware's rules with no car. It becomes one choice in a list.
                                                                   red: Controller = ben-mbp/pad
 ```
 
-**The car picks its controller**, not the other way round. It is broadcast, as Ben asked, but
+A controller is a source like any other. **The car picks its controller**, not the other way
+round. It is broadcast, as Ben asked, but
 only the cars that chose it listen: one bump of a stick must not move every car in the room.
 
 | Rule | |
@@ -173,19 +219,20 @@ Each step works by itself, and today's commands work until it does.
 
 | # | Step | You get |
 |---|---|---|
-| 1 | **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
-| 2 | **The Garage**: start, stop and edit a car | dropdowns, not commands |
+| 1 | ✅ **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
+| 2 | **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
 | 3 | **Its eyes in the browser**, and downloading a recording | the bench needs these first |
 | 4 | **Who drives**: the dropdown, and patterns | the hall's tests with a button |
 | 5 | **The Tests page** from one file | everyone sees what is left |
-| 6 | **Controllers** across computers, virtual cars only | plug in and play |
+| 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |
 | 7 | **The real car**: watching, then parts while parked, then controllers | with the hardware lead |
 
 ## Proof it works
 
 | Check | Pass |
 |---|---|
-| `pixi run virtualcar` three times on one laptop | three cars, each sees the others |
+| `pixi run virtualcar` twice on one laptop | ✅ 29 Dec: each sees the other, both reach a goal, 3 runs of 3 |
+| Three and four times | not tried yet |
 | The same on two laptops | each page lists every car |
 | Someone who has never seen it | a car driving with their own camera in 10 minutes, no help |
 | Pull the controller's cable | that car stops within 1 s; the others drive on |
@@ -193,7 +240,9 @@ Each step works by itself, and today's commands work until it does.
 
 ## Questions
 
-| # | Question | Suggested |
+**Answered: Ben took all three suggestions, 28 Dec.**
+
+| # | Question | Answer |
 |---|---|---|
 | GQ1 | May others change your car? | no: watch only, until you tick SHARE |
 | GQ2 | Before the drone's camera? | yes: the team needs steps 1 to 5 for the bench |
