@@ -7,6 +7,8 @@
 //! Subscribes  nothing.
 //! Publishes   topic_name (/map)            nav_msgs/OccupancyGrid, reliable, transient
 //!                                         local, keep last 1: the map, in frame_id
+//!             /system/maps_loaded         diagnostic_msgs/DiagnosticStatus, latched: the
+//!                                         file it sent (map-loaded)
 //! Serves      nothing.
 //! Calls       nothing.
 //! Parameters  yaml_filename (the map's .yaml: required), topic_name (/map),
@@ -84,6 +86,15 @@ fn main() -> Result<()> {
         "{yaml}: {width} x {height} cells of {} m on {topic}, in {frame}",
         map.yaml.resolution
     );
+
+    // Which file it really read, for the web page's Places tab.
+    let kind = if topic == "/map" {
+        map_loaded::Kind::Occupancy
+    } else {
+        map_loaded::Kind::Amcl
+    };
+    let what = format!("{width} x {height} cells");
+    let _loaded = map_loaded::say(&node, kind, &yaml, &what)?;
 
     let commands = Arc::clone(executor.commands());
     ctrlc::set_handler(move || commands.halt_spinning())?;

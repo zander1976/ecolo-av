@@ -815,6 +815,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "map-loaded"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+ "ros-env",
+]
+
+[[package]]
 name = "matrixmultiply"
 version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -872,6 +880,7 @@ dependencies = [
  "anyhow",
  "ctrlc",
  "map-chunks",
+ "map-loaded",
  "ndt-core",
  "rclrs",
  "ros-env",

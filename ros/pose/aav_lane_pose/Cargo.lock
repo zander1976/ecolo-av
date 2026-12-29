@@ -631,6 +631,7 @@ dependencies = [
  "car-timer",
  "ctrlc",
  "lane-fix",
+ "map-loaded",
  "rclrs",
  "ros-env",
  "watch-rclrs",
@@ -682,6 +683,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 dependencies = [
  "value-bag",
+]
+
+[[package]]
+name = "map-loaded"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+ "ros-env",
 ]
 
 [[package]]

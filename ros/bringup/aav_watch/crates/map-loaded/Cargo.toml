@@ -1,0 +1,15 @@
+[package]
+name = "map-loaded"
+description = "A node says which map it really loaded, once it has it: /system/maps_loaded"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rclrs = "0.8"
+# The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
+ros-env = "0.3"
+
+[lints]
+workspace = true

@@ -573,6 +573,18 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         );
         Some(map)
     };
+    // Which lanes it really read, for the web page's Places tab.
+    let lanes_loaded = lanes
+        .as_ref()
+        .map(|map| {
+            let from = if lanemap.is_empty() {
+                &lane_map
+            } else {
+                &lanemap
+            };
+            map_loaded::say(node, map_loaded::Kind::Lanes, from, &map.describe())
+        })
+        .transpose()?;
     if lanemap.is_empty() && !map_stops.is_empty() {
         let stops =
             lanes::load_stops(&map_stops).with_context(|| format!("map_stops {map_stops}"))?;
@@ -674,7 +686,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     };
     let watch = Watch::new(node)?;
     let worker = node.create_worker(state);
-    let mut keep: Vec<Box<dyn Any>> = Vec::new();
+    let mut keep: Vec<Box<dyn Any>> = vec![Box::new(lanes_loaded)];
 
     for lock in Lock::ALL {
         keep.push(Box::new(worker.create_subscription(

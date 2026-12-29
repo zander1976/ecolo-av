@@ -262,6 +262,9 @@ pub fn build(node: &Node, sources: Sources) -> Result<Running> {
         slack: s.slack,
         use_background: s.background,
         dropped_background: 0,
+        scene_loaded: (!s.scene.is_empty())
+            .then(|| map_loaded::Speaker::new(node, map_loaded::Kind::Scene))
+            .transpose()?,
         scene: (!s.scene.is_empty()).then(|| SceneFile::new(PathBuf::from(&s.scene))),
         names: s.names,
         namer: s.namer,
@@ -380,6 +383,8 @@ pub struct ThingsNode {
     dropped_background: u64,
     /// The baked scene (`background_scene`), read again when its file changes.
     scene: Option<SceneFile>,
+    /// Says which scene is in use, each time it is read (`/system/maps_loaded`).
+    scene_loaded: Option<map_loaded::Speaker>,
     names: bool,
     namer: Namer,
     /// Each named vehicle's box, grown the way first chosen while it stays still.
@@ -664,6 +669,16 @@ impl ThingsNode {
         };
         if let Some(said) = file.refresh(Instant::now()) {
             log_info!(&self.logger, "background_scene: {said}");
+            if let Some(word) = &self.scene_loaded {
+                let path = file.path.to_string_lossy();
+                let sent = match &file.scene {
+                    Some(s) => word.loaded(&path, &format!("{} still cells", s.cells.len())),
+                    None => word.failed(&path, &said),
+                };
+                if let Err(e) = sent {
+                    log_warn!(&self.logger, "{}: {e}", map_loaded::TOPIC);
+                }
+            }
         }
         let Some(scene) = &file.scene else {
             return points;

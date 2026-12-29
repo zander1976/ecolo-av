@@ -77,7 +77,7 @@ fn main() -> Result<()> {
     let cubes = params.cubes.get();
     let settings = params.match_settings();
     let chunk_dir = params.map_chunks.get();
-    let (matcher, chunks) = if chunk_dir.is_empty() {
+    let (matcher, chunks, _loaded) = if chunk_dir.is_empty() {
         if &*params.cubes_from.get() != "pcd" {
             bail!(
                 "cubes_from:={}: needs map_chunks (the voxels/ layer beside them)",
@@ -96,7 +96,9 @@ fn main() -> Result<()> {
             matcher.levels().collect::<Vec<_>>(),
             started.elapsed().as_secs_f64()
         );
-        (matcher, None)
+        let what = format!("{} points", map.len());
+        let loaded = map_loaded::say(&node, map_loaded::Kind::Ndt, &map_path, &what)?;
+        (matcher, None, loaded)
     } else {
         // The map in 64 m chunks (ndt-chunks writes them; the grid is chunks.yaml beside
         // the folder): only the 3 x 3 round the car is held, rebuilt as it drives.
@@ -134,7 +136,10 @@ fn main() -> Result<()> {
             matcher.levels().collect::<Vec<_>>(),
             started.elapsed().as_secs_f64()
         );
-        (matcher, Some(chunks))
+        let what = format!("tiles, {} round the car", chunks.loaded());
+        let path = real.to_string_lossy();
+        let loaded = map_loaded::say(&node, map_loaded::Kind::Ndt, &path, &what)?;
+        (matcher, Some(chunks), loaded)
     };
     let mut localizer = Localizer::new(matcher, params.localizer_settings()?);
     if !params.start_from_global.get() {

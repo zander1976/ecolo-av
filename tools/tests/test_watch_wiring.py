@@ -34,6 +34,7 @@ LOCKS = {
 # not in the run step 5 measures), and the libraries.
 LATER = {
     'ros/bringup/aav_watch/crates/car-timer': "the clock of every node's timers, a library",
+    'ros/bringup/aav_watch/crates/map-loaded': 'says which map a node loaded, a library',
     'ros/bringup/aav_watch/crates/watch-rclrs': 'the watch itself',
     'ros/hud/aav_hud/crates/debug-app': 'a screen',
     'ros/hud/aav_hud/crates/hud-app': 'a screen',

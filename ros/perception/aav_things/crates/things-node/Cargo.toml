@@ -28,6 +28,8 @@ car-timer = { path = "../../../../bringup/aav_watch/crates/car-timer" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"
+# Says which map it loaded, for the web page's Places tab (/system/maps_loaded).
+map-loaded = { path = "../../../../bringup/aav_watch/crates/map-loaded" }
 # watch:=true: the node watching itself (0.9; docs/designs/2026-12-21_watching-ros.md).
 watch-rclrs = { path = "../../../../bringup/aav_watch/crates/watch-rclrs" }
 
