@@ -226,7 +226,7 @@ What the boxes mean, the addresses and the rules: [Every step](every-step.md).
 
 1. A line of 30 m, both ends marked. Always from the same mark
 2. A person with the joystick: the one to beat
-3. By wheels only ([way 1](a-to-b.md#2-way-1-the-scripted-drive-today)). To a GPS point: `pixi run drive-to-point --lat .. --lon ..`. The map: click the end
+3. By wheels only: straight ([way 1](a-to-b.md#2-way-1-the-scripted-drive-today)), then with a turn, 10 m ahead and 5 m left ([how](a-to-b.md#by-the-wheels-alone-with-a-turn-29-dec)). To a GPS point: `pixi run drive-to-point --lat .. --lon ..`. The map: click the end
 4. 3 times each. Tape-measure where it stopped. `pixi run measure atob bags/<each>`
 5. Now a box in the middle of the line. Which go round, which stop, which need you?
 

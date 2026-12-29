@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Drive to one point and stop there (docs/a-to-b.md; aav_drive_to_point's drive_to_point).
 #
-# usage: tools/drive_to_point.sh (--lat L --lon L | --x X --y Y | --ahead M [--left M]) [--speed V] [--sim]
+# usage: tools/drive_to_point.sh (--lat L --lon L | --x X --y Y | --ahead M [--left M]) [--speed V] [--wheels] [--sim]
+#   --wheels  by counting the wheels alone, no GPS and no map: with --ahead [--left], 50 m at
+#             most. On the real car: start it with drive_by_wheels:=true; 0.5 m/s at most
 #   --sim     Ravensim: this computer only (tools/ros.sh --local), on simulated time
 #   neither   the real car: whatever shares this ROS domain, so NOT --local. It asks you to
 #             type "drive" first; ego caps the speed at 1 m/s

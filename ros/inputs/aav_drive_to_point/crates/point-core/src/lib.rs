@@ -25,6 +25,7 @@ pub mod drive;
 pub mod line;
 pub mod rules;
 pub mod run;
+pub mod wheels;
 
 /// ego's crate: the car model and the stopping law, for the node.
 pub use ego_core;

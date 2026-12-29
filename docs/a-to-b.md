@@ -147,6 +147,32 @@ pixi run drive-to-point --lat 45.38630 --lon -75.69580     # the real car: a GPS
 pixi run sim-check --drive-to-point-only                   # the proof below (then in Gazebo) (8 minutes)
 ```
 
+### By the wheels alone, with a turn (29 Dec)
+
+The same driver, told to count its wheels: **no GPS, no map**. For a hall, and to see how good
+dead reckoning is. You say where B is **from where the car stands**.
+
+```text
+          left
+            ▲      B   10 m ahead, 5 m left
+            │   .'
+   car ─────┼─'──────► ahead
+```
+
+```bash
+pixi run drive-to-point --sim --wheels --ahead 10 --left 5     # a virtual car (or its Drive tab: WHO DRIVES)
+pixi run drive-to-point --wheels --ahead 10 --left 5           # the real car, started with drive_by_wheels:=true
+```
+
+| | |
+|---|---|
+| It knows its place by | `/localization/odom/local`: the wheels and the gyro |
+| **It can't know it is wrong** | a wheel 5 % too big: it says "at B" and stands 5 % short. Only a tape tells |
+| Refuses | B behind or beside it, or over 50 m away (turning round and distance spoil the count) |
+| Stops | the count jumps, starts again or goes quiet; it wanders too far; anybody else drives |
+| Its slot | the scripted drive's (50), as the straight one: the fence and the guard hold it, the GPS's lock doesn't |
+| The real car | only when asked for (`drive_by_wheels:=true`), a person types `drive`, 0.5 m/s at most |
+
 Or the action itself: `ros2 action send_goal /drive_to_point aav_interfaces/action/DriveToPoint "{x: 20.0, y: 0.0}" --feedback`.
 
 ### Proven in Gazebo (15 Oct)

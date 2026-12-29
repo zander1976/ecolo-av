@@ -51,8 +51,8 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
 | 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
 | 3b | The **Eyes** tab: the camera's boxes, the wireframes and SEE & HEAR: built. **Stand in front of a real camera with it open**: is the capsule where you are? | **anyone** with a laptop camera | ⬜ |
-| 4 | **Who drives**, as a dropdown on the Drive tab: built, five drivers. **Try each one, and try to break it**: STOP at a bad moment, close the page, touch the joystick | **anyone** | ⬜ |
-| 4b | A to B with a **turn**, by counting wheels only. Straight works; `point_driver` needs a switch from `/localization/odom/global` to `odom/local` ([where](ros/inputs/aav_drive_to_point/README.md)) | **anyone**, Rust | ⬜ |
+| 4 | **Who drives**, as a dropdown on the Drive tab: built, six drivers. **Try each one, and try to break it**: STOP at a bad moment, close the page, touch the joystick | **anyone** | ⬜ |
+| 4b | A to B with a **turn**, by counting wheels only: built ([how](docs/a-to-b.md#by-the-wheels-alone-with-a-turn-29-dec)), on the Drive tab's list. **Try it in the hall**: tape where it stops, 5 times. How far off is it? | **anyone** at the car | ⬜ |
 | 5 | The Tests page (Tests, **Jobs**): built, all 124 jobs, each with its steps, what it proves and what it doesn't, I'LL TAKE IT and TRY IT. **Take one** | **everybody** | ⬜ |
 | 5b | **Read ten jobs in [`docs/jobs.yaml`](docs/jobs.yaml)**: would *it counts when* convince you? What is left (`left:`)? Say it better | **anyone**, no code | ⬜ |
 | 5c | **Score every way of knowing** (wheels, GPS, the lidar's map, the mix) from one recording and a list of tape marks: built, `pixi run measure where` ([P13](docs/steps-4-lot.md#p13)). Tried on a simulator's drive. **Try it on a real one**: a straight 10 m is enough ([H14](docs/steps-3-hall.md#h14)) | **anyone** at the car | ⬜ |

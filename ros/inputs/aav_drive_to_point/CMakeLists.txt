@@ -51,6 +51,8 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_rules test/test_rules.py)
   ament_add_pytest_test(test_run test/test_run.py)
   ament_add_pytest_test(test_rust_vectors test/test_rust_vectors.py)
+  # The process, by the wheels alone: a turn, a takeover, a jump, the real car's cap.
+  ament_add_pytest_test(wheels_driver_node test/test_wheels_driver_node.py TIMEOUT 180)
 endif()
 
 ament_package()

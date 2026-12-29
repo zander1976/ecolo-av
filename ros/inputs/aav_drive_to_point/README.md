@@ -25,6 +25,25 @@ starts it (`drive_to_point_impl:=rust`, the default); `sim.launch.py`, `bench.la
 `car.launch.py` pass the switch on (`rust` only: a challenger's hook).
 `tools/drive_to_point.sh` runs this client.
 
+### By the wheels alone (`by:=wheels`, node `wheels_driver`, 29 Dec)
+
+The same program, on the count of the wheels and the gyro: no GPS, no map
+([how to run it](../../../docs/a-to-b.md#by-the-wheels-alone-with-a-turn-29-dec)).
+
+| | `point_driver` | `wheels_driver` |
+|---|---|---|
+| Action | `/drive_to_point` | `/drive_by_wheels`: `x` = m ahead of where the car stands, `y` = m left; no lat/lon |
+| Its place | `/localization/odom/global` | `/localization/odom/local` |
+| Sends on | `/drivers/point/cmd_vel` (25) | `/drivers/scripted/cmd_vel` (50), and reads it: the scripted driver sending there stops it |
+| Also reads | the fix, the watchdog's lock, the fence | none of them, as a scripted drive; twist_mux's locks above 50 still hold it |
+| Refuses B | behind: it turns round | under 1 m ahead, or over 50 m away |
+| Way driven, at most | `2·d + 2πR + 10` m | `1.6·d + 2` m |
+| Speed | ego's cap | the same, and 0.5 m/s unless `/system/source` says SIM or BENCH |
+| Stops too when | | the count moves more than the speed says (a restart, a jump) |
+| Started by | sim, bench, car | sim; the car only with `drive_by_wheels:=true` |
+
+The rules: `point-core`'s `wheels.rs` (Rust only: the Python yardstick doesn't have them).
+
 ## Invariants
 
 - **The same answers as the Python**: `tests/vectors.rs` reads `vectors.json`, which
@@ -131,9 +150,10 @@ Parameters (`config/drive_to_point.yaml`; `max_brake`, `wheelbase`, `max_steerin
 | `stuck_time`, `still_speed`, `still_time` | 5.0 s, 0.05 m/s, 1.0 s | stuck; standing still; at B before it reports |
 | `max_off_line`, `max_overrun` | 3.0 m, 2.0 m | the drive's corridor (`line.Fence`): either side of the line to B; past B |
 | `rate_hz` | 50 Hz | command rate |
+| `by` | `map` | `wheels`: by the wheels alone (above) |
 
 **`drive_to_point`** (`aav_drive_to_point`; `tools/drive_to_point.sh`): `--lat/--lon`, `--x/--y`, or `--ahead [--left]`;
-`--speed`; `--sim` (this computer only, the simulator's clock). Reads `/system/source` and
+`--speed`; `--wheels` (by the wheels alone, with `--ahead`); `--sim` (this computer only, the simulator's clock). Reads `/system/source` and
 `/localization/odom/global`; calls `/drive_to_point`. Ctrl-C cancels the goal.
 
 Modules (none has ROS):
@@ -194,4 +214,5 @@ runs it). `pixi run test` runs everything. In Ravensim: `pixi run sim-check --dr
 | `test_drive.py` | whole drives on a fake car, with brake lag |
 | `test_rules.py` | refusals and stop reasons |
 | `test_run.py` | the plan from ego's caps; a drive's stop, cancel and stuck car |
+| `test_wheels_driver_node.py` | the process by the wheels alone: a turn, a jump, silence, the scripted driver, the real car's cap |
 | `test_rust_vectors.py` | these modules still give `aav_drive_to_point`'s vectors |
