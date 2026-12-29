@@ -77,6 +77,9 @@ One address for each car. Nothing to install.
 | Places: map the lab and the hall, record, process | making a campus map (`pixi run map-area`) |
 | Tests: the bench, the hall, the lot, and their results | **downloading a recording** |
 
+**Too many commands?** Agreed. The plan is one command, then dropdowns in the browser: the design
+`docs/designs/2026-12-28_the-garage.md`. Until it is built, the commands here are the way.
+
 ### How the data gets to you
 
 ```text
