@@ -197,4 +197,4 @@ works: that film is the backup.
 | **The Orin** | the main computer on the car |
 | **ego** | the last step before the wheels: it keeps every command inside the car's limits |
 
-The rest: [Glossary](glossary.md). Every command: the README. Every test: [Tests](tests.md).
+The rest: [Glossary](glossary.md). [Every command](commands.md). Every test: [Tests](tests.md).

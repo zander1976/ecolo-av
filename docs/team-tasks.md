@@ -72,7 +72,7 @@ No graphics card (a Linux laptop without one): `tools/software_gl.sh pixi run vi
 
 | For | Read |
 |---|---|
-| Every command | [README.md](../README.md#every-command) |
+| Every command | [README.md](commands.md) |
 | Your first hour, step by step | [Your first day](first-day.md) |
 | How the parts fit | [How it fits](how-it-fits.md), then the `arch-*.md` pages ([Perception](arch-perception.md), [Pose](arch-pose.md), [Plan](arch-plan.md), [Control](arch-control.md), [Safety](arch-safety.md)) |
 | Where the code is | [Code map](codemap.md) |

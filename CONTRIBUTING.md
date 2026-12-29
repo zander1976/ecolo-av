@@ -139,7 +139,7 @@ Closes #12
 | update `PROVENANCE.md` when you change inherited code | copy old code without saying where from |
 | change `docs/interfaces.yaml` first when a topic changes | change a topic without the contract |
 | give a new or changed feature its row in `docs/features.md`, in the same commit | leave the features table behind |
-| give a new `pixi run` task its row in README.md's "Every command" | add a task nobody can find |
+| give a new `pixi run` task its row in [Every command](docs/commands.md) | add a task nobody can find |
 | changed `docs/*.md`? commit the Markdown only (`pixi run docs` to look at the result) | commit `docs/html/`: it is built, not written (CI publishes it from main to <https://aav-2025-2026.github.io/ecolo-av/>) |
 | | commit `build/`, `install/`, `log/`, `target/` or `.pixi/` |
 | | commit keys, passwords, tokens or `.env` files: the repo is public |

@@ -2,7 +2,7 @@
 
 The team's scripts: tests and checks, the docs, the car and car day, the simulator,
 the network, downloads, firmware helpers, analysis, the MCP server and Ben's mailer.
-Most are run by a `pixi run` task (`pixi.toml`); README.md's "Every command" lists them
+Most are run by a `pixi run` task (`pixi.toml`); `docs/commands.md` lists them
 all. Each script's own header or docstring says how to use it.
 
 ## Overview
@@ -295,7 +295,7 @@ Each lands outside git, checksum pinned where the script says.
   an ESP32), `machine_survey.sh`, `net_map.py`, `doctor.py`, `car_day_check.py` only read.
 - Each test run on a shared machine: its own `ROS_DOMAIN_ID` (at most 232), and stop it
   by process group, never `pkill` by node name.
-- A new `pixi run` task gets a row in README.md's "Every command".
+- A new `pixi run` task gets a row in `docs/commands.md`.
 
 ## Side Effects
 

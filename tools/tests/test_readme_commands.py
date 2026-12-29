@@ -1,7 +1,7 @@
 """
-README.md lists every pixi task, so the front page shows every command (Ben, 25 Oct).
+docs/commands.md lists every pixi task (Ben, 25 Oct; a page of its own since 29 Dec).
 
-A task counts as listed when a `code` span in the README starts with its name, with or
+A task counts as listed when a `code` span on the page starts with its name, with or
 without `pixi run` and `-e <environment>` in front.
 """
 
@@ -29,7 +29,7 @@ def tasks():
 
 
 def listed():
-    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    text = (ROOT / 'docs' / 'commands.md').read_text(encoding='utf-8')
     text = re.sub(r'^```.*?^```', '', text, flags=re.S | re.M)   # the code blocks
     spans = re.findall(r'`([^`]+)`', text)
     out = set()
@@ -40,6 +40,6 @@ def listed():
     return out
 
 
-def test_every_pixi_task_is_in_the_readme():
+def test_every_pixi_task_is_on_the_commands_page():
     missing = sorted(tasks() - listed())
-    assert not missing, f'add these to README.md, "Every command": {missing}'
+    assert not missing, f'add these to docs/commands.md: {missing}'

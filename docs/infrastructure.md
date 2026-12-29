@@ -110,7 +110,7 @@ because `pixi.lock` pins them all.
 ## The one-word tasks
 
 All defined in `pixi.toml`, and run from the repo's top folder: `pixi run <task>`.
-Every one, with what it does: README's [Every command](../README.md#every-command).
+Every one, with what it does: [Every command](commands.md).
 
 ## The scripts in tools/
 

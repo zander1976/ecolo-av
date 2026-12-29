@@ -122,7 +122,7 @@ lidar's own kept cubes (not ported: the car's cubes stand for them), NDT's match
 ellipses. `debug-hud` and `nav-view` stay until step 5; the `.rviz` layouts went 28 Nov.
 
 **Step 5, where it is (26 Nov):** the four commands are in, first in the README's
-[Every command](../README.md#the-four-commands); every old name still works, marked "old
+[Every command](commands.md#every-day); every old name still works, marked "old
 name: use ...".
 
 Ben, 26 Nov: "a ravensim that is just the monitoring everything and displays the results.

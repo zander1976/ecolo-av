@@ -36,8 +36,6 @@ STYLE = DOCS / 'style.css'
 # The published site's links to code go to the file on GitHub, on main (--site).
 GITHUB_REPO = 'https://github.com/AAV-2025-2026/ecolo-av'
 WPM = 150          # an unhurried reading speed, so the times are a promise
-READ_FIRST = 34    # PAGES[:34] are the reading list: the core pages
-LEARN_END = 50    # PAGES[34:50] are the learn pages; the rest are reference
 
 # (file in docs/, menu title, what it's for). A name in ROOT_PAGES is a page kept at the
 # repository's root instead, built the same way (none since 25 Oct: every page is in docs/).
@@ -95,6 +93,7 @@ PAGES = [
      "The release candidate for car day: what's new since 0.5, the tests, what's left"),
     ('release-0.5.md', 'Release 0.5',
      "The release before: what's new since 0.4-rc1, how to run it, what was left"),
+    ('commands.md', 'Every command', 'Each pixi run command, by what you want to do'),
     ('first-day.md', 'Your first day', 'Install, the turtle, rqt_graph, Ravensim, a goal'),
     ('mac.md', 'Your Mac', 'Set up the Mac, join the car, drive and watch'),
     ('try-the-car.md', 'Try the car',
@@ -276,6 +275,9 @@ PAGES = [
     ('nightly.md', 'Nightly driving scores',
      'The same drives every night, a row a run, a graph: pixi run nightly, and launchd'),
 ]
+# The reading list is every page before the first learn page; after the learn pages, reference.
+READ_FIRST = next(i for i, p in enumerate(PAGES) if p[0] == 'learn-car.md')
+LEARN_END = next(i for i, p in enumerate(PAGES) if p[0] == 'ros2.md')
 BUILT = {name for name, _, _ in PAGES}
 # The pages kept at the root: their name here -> their file, from the root.
 ROOT_PAGES = {}
