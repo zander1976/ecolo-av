@@ -1162,9 +1162,12 @@ def launch_setup(context):
                                    arg('things_background_chunks'))
                                if arg('things_background_chunks') else '',
                                things_names=things_names,
-                               # The web page's Lab: its baked room is not things.
+                               # The web page's Lab: its baked room is not things. Only in the
+                               # Lab: on the road, what stood where a lab wall is was hidden
+                               # (29 Dec; places:=true alone turned it on).
                                things_scene=(os.path.join(lab_dir, 'scene.yaml')
-                                             if lab_dir else ''),
+                                             if arg('lab') or arg('on_stands').lower() == 'true'
+                                             else ''),
                                planner_search=arg('planner_search'),
                                amcl=amcl, amcl_x=start_x, amcl_y=start_y,
                                amcl_impl=vehicle.check_amcl_impl(arg('amcl_impl')),
