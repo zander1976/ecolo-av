@@ -477,7 +477,8 @@ camera's parts need world:=road. Every node runs on simulated time.
 import os
 import sys
 
-from aav_description import car_file as car_files, cars, setups, stacks, vehicle, watching
+from aav_description import (car_file as car_files, cars, place as places, setups, stacks, vehicle,
+                             watching)
 from aav_description.lane_map import (check_lane_graph, check_lane_source,
                                       DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE,
                                       lanemap_folder)
@@ -1328,6 +1329,18 @@ def launch_setup(context):
             # hall:=, SIM is allowed).
             places=root if arg('places').lower() == 'true' else '',
             hall_scene=arg('hall_scene'),
+            # A virtual car's place is its world (T4): another is picked by starting it in
+            # another world, through the Garage that started it (tools/virtualcar.py).
+            place=places.for_the_page(
+                {worlds.CAMPUS: 'campus', 'test_lot': 'lot'}.get(world, ''), 'world',
+                {'ndt': (ndt_chunks or ndt_map) if ndt else '',
+                 'occupancy': os.path.join(nav_share, 'maps', maps[world])
+                 if flag['nav'] else '',
+                 'amcl': os.path.join(nav_share, 'maps', 'example_lot_amcl.yaml')
+                 if amcl else '',
+                 'lanes': (lanemap or lane_map) if flag['behaviour'] and flag['nav']
+                 else (lanemap or pose_map) if lane_pose else ''},
+                restart=os.environ.get('AAV_GARAGE_CAR', ''), maps=os.path.join(root, 'maps')),
             # No cameras (cameras:=false): the Nodes tab doesn't call them missing.
             cameras=str(cameras).lower(),
             # The Parts tab's swap buttons: with the keeper, unless web_parts says.

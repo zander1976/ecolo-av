@@ -6,6 +6,7 @@ some arguments, and looks at what it would start. Nothing starts: no ROS, no dev
 """
 
 import importlib.util
+import json
 import os
 
 from aav_description import stacks, vehicle
@@ -39,6 +40,8 @@ def no_car_lane_map_here(monkeypatch, tmp_path):
     """Put the car's lane map nowhere, unless a test gives one: the same on every computer."""
     monkeypatch.setattr(vehicle, 'CAR_LANE_MAP', str(tmp_path / 'nowhere' / 'lanes.yaml'))
     monkeypatch.setattr(vehicle, 'CAR_TILES', str(tmp_path / 'nowhere' / 'chunks'))
+    # Nor a place somebody picked on this computer's page.
+    monkeypatch.setenv('XDG_RUNTIME_DIR', str(tmp_path / 'nowhere'))
 
 
 def context_for(launch_file, **args):
@@ -215,6 +218,52 @@ def test_the_map_and_the_start_pose_reach_their_launch_files():
     assert sent['localization.launch.py']['gps'] == 'true'
     default = included(started(CAR, machine='all'))['navigation.launch.py']['map']
     assert default.endswith(os.path.join('maps', 'empty.yaml'))
+
+
+def a_hall(tmp_path):
+    """Make a folder of maps: a mapped hall, and the campus's lanes beside it."""
+    for name in ('scenes/hall/ndt/ndt.pcd', 'scenes/hall/ndt/map2d.yaml',
+                 'campus/lanes.yaml', 'campus/campus.yaml'):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('lanes: []\n')
+    return str(tmp_path)
+
+
+def test_a_picked_place_gives_its_maps_and_no_other_places(monkeypatch, tmp_path):
+    # TODO T4: the page wrote the pick; the car starts again with it.
+    maps = a_hall(tmp_path)
+    monkeypatch.setattr(vehicle, 'CAR_LANE_MAP', f'{maps}/campus/lanes.yaml')
+    monkeypatch.setenv('XDG_RUNTIME_DIR', str(tmp_path))
+    (tmp_path / 'aav').mkdir()
+    (tmp_path / 'aav' / 'place.json').write_text('{"place": "hall", "start": [1, 2, 0.5]}')
+    car = included(started(CAR, machine='orin', web_maps=maps, places='true'))
+    hall = f'{maps}/scenes/hall/ndt/'
+    assert car['ndt.launch.py']['ndt_map'] == hall + 'ndt.pcd'
+    assert car['ndt.launch.py']['ndt_x'] == '1.0' and car['ndt.launch.py']['ndt_yaw'] == '0.5'
+    nav = car['navigation.launch.py']
+    assert nav['map'] == nav['amcl_map'] == hall + 'map2d.yaml' and nav['amcl'] == 'true'
+    # The campus's lanes, the car's default, are another place's.
+    assert nav['lane_map'] == '' and nav['lanemap'] == ''
+    page = json.loads(car['web.launch.py']['place'])
+    assert (page['id'], page['how'], page['restart']) == ('hall', 'page', 'systemd')
+    assert page['asked'] == {'ndt': hall + 'ndt.pcd', 'occupancy': hall + 'map2d.yaml',
+                             'amcl': hall + 'map2d.yaml'}
+    # One typed by hand wins, and the page is told.
+    car = included(started(CAR, machine='orin', web_maps=maps, places='true', map='/x.yaml'))
+    assert car['navigation.launch.py']['map'] == '/x.yaml'
+    assert json.loads(car['web.launch.py']['place'])['by_hand'] == ['map:=/x.yaml']
+
+
+def test_nobody_picked_changes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setenv('XDG_RUNTIME_DIR', str(tmp_path))
+    plain = included(started(CAR, machine='orin', place='none'))
+    page = included(started(CAR, machine='orin'))
+    assert page['navigation.launch.py'] == plain['navigation.launch.py']
+    assert 'ndt.launch.py' not in page
+    said = json.loads(page['web.launch.py']['place'])
+    assert (said['id'], said['how']) == ('', 'none')
+    assert said['asked']['occupancy'].endswith('empty.yaml')
 
 
 def test_the_lidar_runs_where_its_packets_go_and_navigation_reads_it():

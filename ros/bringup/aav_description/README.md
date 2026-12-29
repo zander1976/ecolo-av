@@ -149,6 +149,14 @@ Which lane the car drives in, so the road ahead's line is the lane's centre (W3,
 Lanelet2 was tried first (14 Nov): its Python modules don't import on a Mac, so this format
 for now (`docs/decisions.md`).
 
+### `aav_description.place` (no ROS): which place the car is in
+
+One folder of maps, one place a folder. `arguments(name, maps)`: the launch arguments that give
+the car that place's maps and no other's; `apply`: the same, a map typed by hand winning;
+`chosen('page', ...)`: the pick the web page wrote (`pick_file()`, gone after a power cycle);
+`listing(maps)`: every place, what it has, and the job that makes what it lacks. See them:
+`python3 ros/bringup/aav_description/aav_description/place.py --maps maps`.
+
 ### `aav_description.tiles_link` (no ROS): the campus tiles' link
 
 `maps/campus/chunks` is a link to the approved `chunks-<n>/` (the map joiner, §6; Rust's
