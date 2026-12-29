@@ -19,11 +19,13 @@ it again" (docs/designs/2026-12-28_the-garage.md).
 | start | the world's | beside the first (behind it, on the road) |
 
 Every car shares where it is on the world domain (`world_peer:=true`), on this computer only,
-so each one sees the others. Four at most: the laptop's CPU. The page opens by itself when
-this runs in a terminal; `AAV_NO_BROWSER=1` stops that.
+so each one sees the others. Four at most: the laptop's CPU. The Garage (tools/garage.py: every
+car on one page, its sensors in dropdowns) opens by itself when this runs in a terminal;
+`AAV_NO_BROWSER=1` stops that.
 
 Each car's number is a locked file, held while its launch lives: a car that crashes frees
-its number by itself. A `car_file:=` given by hand is started exactly as given.
+its number by itself. A `car_file:=` given by hand is started exactly as given. `--number N`
+is the Garage's: the same car again, after a change.
 """
 
 import fcntl
@@ -48,7 +50,10 @@ BEHIND = 8.0   # m between cars on the road: beside each other is the oncoming l
 # each other: sensors came in bursts, the watchdogs held both, no goal reached. With 200
 # both arrived (29 Dec).
 HERE = {'world_peer': 'true', 'world_range': 'LOCALHOST', 'clock_hz': str(vc.CLOCK_HZ)}
-OPEN_WITHIN = 180.0   # s: a car's page answers long before this
+OPEN_WITHIN = 60.0    # s: the Garage answers long before this
+GARAGE = 8770         # its page's port (tools/garage.py)
+# This terminal's own room: the Garage's first car belongs there, whoever starts it.
+HOME = {'ROS_DOMAIN_ID': os.environ.get('ROS_DOMAIN_ID', '')}
 
 
 def given(extra):
@@ -98,21 +103,49 @@ def port_free(port):
         return s.connect_ex(('127.0.0.1', port)) != 0
 
 
-def claim(folder, number):
+def claim(folder, number, tries=5):
     """
     Return the open, locked file of car `number`, or None when a car holds it.
 
     The lock lives as long as the file is open: this program's launch takes it over, so it
-    goes with the car, however the car ends.
+    goes with the car, however the car ends. Tried a few times: the Garage takes each free one
+    for an instant, once a second, to see that it is free (state_of).
     """
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     held = (folder / f'car-{number}').open('a+')
-    try:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
+    for _ in range(tries):
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return held
+        except BlockingIOError:
+            time.sleep(0.05)
+    held.close()
+    return None
+
+
+def cars_folder():
+    """Return the folder of this person's cars on this computer."""
+    return Path(tempfile.gettempdir()) / f'aav-virtualcars-{os.getuid()}'
+
+
+def note(held, **state):
+    """Write who holds a number into its file: the Garage reads it (state_of)."""
+    held.seek(0)
+    held.truncate()
+    held.write(json.dumps(state) + '\n')
+    held.flush()
+
+
+def state_of(folder, number):
+    """Return what car `number` wrote (note), or None when no car holds that number."""
+    held = claim(folder, number, tries=1)
+    if held is not None:
         held.close()
         return None
-    return held
+    try:
+        return json.loads((folder / f'car-{number}').read_text())
+    except (OSError, ValueError):
+        return None     # it is writing it now
 
 
 def pick(folder, first_runs, free=port_free):
@@ -172,8 +205,16 @@ def world_named(path):
     return file.stem if ours else path
 
 
+def open_garage(port):
+    """Start the Garage, unless one runs, and open its page once it answers."""
+    subprocess.Popen([sys.executable, str(Path(__file__).with_name('garage.py'))],
+                     start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    open_page(port, os.getppid())
+
+
 def open_page(port, launch):
-    """Open the car's page once it answers; give up when the launch (its pid) has ended."""
+    """Open a page once it answers; give up when the launch (its pid) has ended."""
     url = f'http://127.0.0.1:{port}'
     end = time.monotonic() + OPEN_WITHIN
     while time.monotonic() < end:
@@ -189,14 +230,14 @@ def open_page(port, launch):
         return
 
 
-def run(command, held, port):
+def run(command, held):
     """Become the launch: Ctrl-C reaches it as always, and it keeps the car's number."""
     sys.stdout.flush()
     if sys.stdout.isatty() and not os.environ.get('AAV_NO_BROWSER'):
-        subprocess.Popen([sys.executable, __file__, '--open-page', str(port),
-                          str(os.getpid())], start_new_session=True,
+        # In this terminal's own room, not a next car's: the Garage starts first cars too.
+        subprocess.Popen([sys.executable, __file__, '--open-garage'], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+                         stderr=subprocess.DEVNULL, env=dict(os.environ, **HOME))
     if held is not None:
         os.set_inheritable(held.fileno(), True)
     os.execvp(command[0], command)
@@ -204,23 +245,33 @@ def run(command, held, port):
 
 def main(argv=None):
     extra = list(sys.argv[1:] if argv is None else argv)
-    if extra[:1] == ['--open-page']:
-        open_page(int(extra[1]), int(extra[2]))
+    if extra[:1] == ['--open-garage']:
+        open_garage(GARAGE)
         return 0
+    asked = int(extra[1]) if extra[:1] == ['--number'] else None
+    if asked is not None:
+        extra = extra[2:]
     have = given(extra)
     port = int(have.get('web_port', vc.WEB_PORT))
     if 'car_file' in have or any(a.startswith('-') for a in extra):
         run(['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'setup:=car', *extra],
-            None, port)
+            None)
 
-    folder = Path(tempfile.gettempdir()) / f'aav-virtualcars-{os.getuid()}'
+    folder = cars_folder()
     world = running_world()
     try:
-        number, held = pick(folder, world is not None)
+        number, held = ((asked, claim(folder, asked)) if asked is not None
+                        else pick(folder, world is not None))
+        if held is None:
+            raise RuntimeError(f'car {number} runs already')
+        if number == 1 and world is not None:
+            raise RuntimeError('a car started some other way holds this room: stop it first')
         if number == 1:
+            note(held, number=1, name=NAMES[0], pid=os.getpid(), page=port, args=extra,
+                 domain=int(os.environ.get('ROS_DOMAIN_ID') or 0))
             print(f'virtualcar: the first car; its page: http://127.0.0.1:{port}. '
                   'Another one: run this again in another terminal')
-            run(first_command(extra), held, port)
+            run(first_command(extra), held)
         from aav_io_mux.domains import in_use
         domain = vc.pick_domains(1, lambda d: not in_use(d, 1.0))[0]
     except RuntimeError as e:
@@ -230,15 +281,13 @@ def main(argv=None):
     port = int(have.get('web_port', car.web_port))
     file = folder / f'{car.name}.yaml'
     file.write_text(vc.car_file_text(vc.CAR_FILE.read_text(), car))
-    held.truncate(0)
-    held.write(json.dumps({'name': car.name, 'domain': domain, 'page': port,
-                           'world': world}) + '\n')
-    held.flush()
+    note(held, number=number, name=car.name, pid=os.getpid(), page=port, domain=domain,
+         args=[a for a in extra if not a.startswith('world:=')] + [f'world:={world}'])
     print(f'virtualcar: a car runs here already, so this one is {car.name.upper()}: '
           f'its page: http://127.0.0.1:{port}, room (ROS_DOMAIN_ID) {domain}, '
           f'in the same world ({world})')
     os.environ['ROS_DOMAIN_ID'] = str(domain)
-    run(next_command(car, file, world, extra), held, port)
+    run(next_command(car, file, world, extra), held)
 
 
 if __name__ == '__main__':

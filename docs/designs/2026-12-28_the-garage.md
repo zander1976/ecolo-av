@@ -1,6 +1,7 @@
 # The Garage: one command, everything in the browser
 
-**Status: agreed (Ben, 28 Dec: "yes" to GQ1-GQ3). Step 1 built 29 Dec;** the rest to build. It
+**Status: agreed (Ben, 28 Dec: "yes" to GQ1-GQ3). Steps 1 and 2 built 29 Dec;** the rest
+to build. It
 joins parts we have: the web page, the car files, the parts swap, the shared world.
 
 Ben, 28 Dec: "there is a lot of commands. I think they all need to just be dropdowns that
@@ -164,7 +165,7 @@ instead of the pretend one". Nobody should have to know that. They become this:
 
 - Each dropdown lists the sources found, by name. They fill the car file's slots, which exist.
   What is new is the list, the page, and saving the file.
-- **First version: APPLY restarts the car**, about 2 minutes. The GPS swaps live today; the
+- **First version: APPLY restarts the car**: 12 s in the first try, on the road with no cameras. The GPS swaps live today; the
   others live inside the simulator, so live swaps come later.
 - "A recording" is how a virtual car gets **all** the real sensors at once. It plays them
   without driving: the car can't turn left if the recording turned right.
@@ -264,7 +265,7 @@ Each step works by itself, and today's commands work until it does.
 | # | Step | You get |
 |---|---|---|
 | 1 | ✅ **Run it again**: `virtualcar` finds an empty room, names itself, joins the world, opens the page | many cars, no numbers to learn |
-| 2 | **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
+| 2 | ✅ **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
 | 3 | **Its eyes in the browser**, and downloading a recording | the bench needs these first |
 | 4 | **Who drives**: the dropdown, and tests as recipes | the hall's tests with a button |
 | 5 | **The Tests page** from one file | everyone sees what is left |
@@ -280,7 +281,7 @@ Each step works by itself, and today's commands work until it does.
 | The same on two laptops | each page lists every car |
 | Someone who has never seen it | a car driving with their own camera in 10 minutes, no help |
 | Pull the controller's cable | that car stops within 1 s; the others drive on |
-| Kill the Garage | the cars keep running, and still stop safely |
+| Close the Garage | its cars run in their own sessions; not tried by killing it |
 
 ## Questions
 

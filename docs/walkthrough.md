@@ -33,6 +33,11 @@ Once, for the campus: `pixi run campus`. Then keep two terminals open.
 | `pixi run virtualcar`, wait for it, then `pixi run ravensim` | your own car on a virtual Carleton |
 | open <http://localhost:8780> | the page we use at the real car, too |
 
+**The Garage** opens by itself: every car on your laptop, and its sensors in dropdowns. **+ Another
+car** adds one. **Watch and drive** opens a car's own page.
+
+![The Garage, with two virtual cars](img/garage.png)
+
 **The three views, and when to use each:**
 
 | View | Shows | Use it to ask |

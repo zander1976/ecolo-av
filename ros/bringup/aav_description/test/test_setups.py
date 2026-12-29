@@ -59,7 +59,9 @@ def test_pixi_run_virtualcar_is_the_virtual_car():
     with open(PIXI) as f:
         lines = f.readlines()
     line = next(t for t in lines if t.startswith('virtualcar = '))
-    assert f'setup:={setups.CAR}' in line
+    assert 'tools/virtualcar.py' in line
+    with open(os.path.join(os.path.dirname(PIXI), 'tools', 'virtualcar.py')) as f:
+        assert f"'setup:={setups.CAR}'" in f.read()
     # Its old name, sim, went on 13 Dec.
     assert not any(t.startswith('sim = ') for t in lines)
 
