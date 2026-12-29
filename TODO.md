@@ -10,13 +10,50 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 
 | Who can move it | Section |
 |---|---|
-| **new here** | [The walkthrough](docs/walkthrough.md): try everything, then pick your piece |
+| **new here** | [How to help](#how-to-help-start-here), then [the walkthrough](docs/walkthrough.md): try everything, then pick your piece |
 | **everyone: the order of it all** | [From the bench to the road](docs/bench-to-road.md): every job left at each place (bench, hall, lot, roads), one at a time, with a box for a name |
 | anyone, any time | [Team tasks](docs/team-tasks.md): pick a card |
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
 | the hardware lead | [The hardware lead's items](#the-hardware-leads-items) |
 | software, later | [After car day](#after-car-day), [Give back](#at-the-end-give-back-and-open-source); where to start on each: [Bigger jobs](docs/team-tasks.md#bigger-jobs-and-where-to-start) |
+
+## How to help: start here
+
+**You need no code for most of it, and no car for the first two.** Pick one row, do it this week.
+
+| You have | Do this | Time | Then |
+|---|---|---|---|
+| **An hour and a laptop** | install it, run `pixi run virtualcar`, drive it from the page that opens ([start here](docs/team-tasks.md#start-here)) | 1 h | tell us where you got stuck: that is a real job |
+| **A laptop with a camera** | how far away does it still know a person? ([card 1](docs/team-tasks.md#1-camera-finds-a-person)) | 1 h | a table in your issue |
+| **A GitHub account** | **review pull request #87.** Everybody waits for it | an evening | approve it, or say what is wrong |
+| **A friend with a laptop** | two cars from two laptops in one world. **Never been tried** ([card 6](docs/team-tasks.md#6-two-virtual-cars-one-world)) | 2 h | did each see the other? |
+| **An evening at the car** | one job from [the bench](docs/bench-to-road.md#stage-1-the-bench), with the hardware lead | 2 to 3 h | your name on its row |
+| **Some Rust or Python** | a row marked **anyone** in [The Garage](#the-garage-everything-in-the-browser) | a week | a pull request |
+| **A phone** | film and photograph every real test. We have almost none, and April needs them | any time | the team's folder |
+
+**Taking a job:** put your name in its box in
+[From the bench to the road](docs/bench-to-road.md), open an issue with its number (such as
+"B14 wheel sensors"), and say "I'm on it". In a pair is better: one does, one writes it down.
+**A test that fails is a result.** Stuck for an hour? Ask.
+
+## The Garage: everything in the browser
+
+Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_the-garage.md).
+
+| # | What | Who | Status |
+|---|---|---|---|
+| 1 | Run `virtualcar` again for another car | Ben | 🟡 on Ben's branch, not in a pull request yet |
+| 2 | One page: every car, its world and sensors in dropdowns | Ben | 🟡 the same |
+| 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
+| 3a | Download a recording from the car's page | Ben | 🔧 |
+| 3b | The camera's boxes, the capsules and SEE & HEAR in the browser | Ben | ⬜ |
+| 4 | Who drives, as a dropdown; a test attaches its own driver and puts it back | Ben | ⬜ |
+| 4b | A to B by counting wheels only (dead reckoning) | **anyone**, Rust | ⬜ |
+| 5 | The Tests page: what, the proof, what is left, who | Ben | ⬜ |
+| 5b | **Write each job's proof**: what would convince you it works? | **anyone**, no code | ⬜ |
+| 6 | Controllers, then sensors, from another computer | Ben | ⬜ after two laptops are tried |
+| 7 | The real car's sensors on a virtual car; the real car on stands in a virtual world | Ben, the hardware lead | ⬜ waits for the parts below |
 
 ## Before car day
 
@@ -72,7 +109,8 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | What each stop cuts; the brake on power loss; the e-stop input (B3, B4, Q3, Q6) | ⬜ |
 | CAN: U7 fitted, the actuators' wire counts, the rotors ([CAN plan](docs/can-plan.md)) | ⬜ |
 | Power: 5 V for the Pis, the 12 V rail, the Orin's supply, a wiring diagram, a 1 h soak | ⬜ |
-| A speed sensor on the driven wheels; steering and brake position sensors | ⬜ |
+| **A switch that proves the wheels are off the ground**, so the real car on stands may live in a virtual world | ⬜ |
+| A speed sensor on the driven wheels (the same test needs it); steering and brake position sensors | ⬜ |
 | Weigh the car; the wheel diameter; the tracks; the sensors' positions on tape ([car numbers](docs/car_measurements.md)) | ⬜ |
 | The steering actuator's ends and centre; then brake and throttle | ⬜ |
 | Cameras on the Orin and the Pi, and their calibration | ⬜ |
