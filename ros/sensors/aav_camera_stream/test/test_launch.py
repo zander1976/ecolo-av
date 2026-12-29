@@ -48,10 +48,9 @@ def test_no_calibration_means_no_undistortion():
 def test_the_rust_node_runs_with_its_parameters_file():
     m = load()
     values = {name: default for name, default, _ in m.ARGS}
-    assert values['camera_stream_impl'] == 'rust'
     assert values['publish_detections'] == 'true'
     p = m.node_parameters('front_left', {}, values, '/repo')
-    assert 'camera_stream_impl' not in p and p['publish_detections'] is True
+    assert p['publish_detections'] is True
     assert not {'detector', 'model', 'device', 'confidence', 'labels'} & set(p)
     from ament_index_python.packages import PackageNotFoundError
     try:

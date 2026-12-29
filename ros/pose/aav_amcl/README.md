@@ -2,8 +2,7 @@
 
 ## Overview
 
-AMCL in Rust (rclrs), in stock `nav2_amcl`'s place: **`amcl_impl:=rust`**, the default
-(TODO 231). A **trial**, scored only, as stock's was: never TF, nothing drives by it.
+AMCL in Rust (rclrs), in stock `nav2_amcl`'s place (TODO 231). A **trial**, scored only, as stock's was: never TF, nothing drives by it.
 `measure controllers --amcl` scores it against the simulator's truth. Stock was
 removed on 20 Nov (TODO 232, tag `save/nav2-amcl`); its scores stay below.
 

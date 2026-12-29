@@ -1,21 +1,7 @@
-"""Which detector runs, which model it reads, and whether it can run here."""
+"""Which model the detector reads, and whether it can run here."""
 
 from aav_description import vehicle
 import pytest
-
-
-def test_rust_is_the_only_detector_and_auto_means_it():
-    assert vehicle.DEFAULT_DETECTOR_IMPL == 'rust'
-    assert vehicle.DETECTOR_IMPLS == {'rust': 'aav_detector'}
-    for asked in ('rust', ' Rust ', 'auto', ''):
-        assert vehicle.check_detector_impl(asked) == 'rust'
-
-
-def test_the_python_detector_is_refused_with_where_it_went():
-    with pytest.raises(ValueError, match='save/camera-stream-detector-py-2026-12-17'):
-        vehicle.check_detector_impl('python')
-    with pytest.raises(ValueError, match='pick rust'):
-        vehicle.check_detector_impl('cpp')
 
 
 def test_the_model_a_mac_and_linux_read():

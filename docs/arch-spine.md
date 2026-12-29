@@ -60,7 +60,7 @@ The spine's safety is never swapped. Its other choices:
 | Level | Default | Other choices |
 |---|---|---|
 | The link to the actuators | `actuators:=uart` (today's wiring) | `actuators:=can` (the CAN spine) |
-| The bridge | Rust (`legacy_impl:=rust`) | none: the Python went on 17 Dec |
+| The bridge | Rust | none: the Python went on 17 Dec |
 | The speed loop | Motor Pi `open` (car); spine-core `default` (sim) | `pi`; spine `smooth`, `firm`, `lqi` |
 
 ## What is tested

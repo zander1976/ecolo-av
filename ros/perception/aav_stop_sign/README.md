@@ -47,8 +47,7 @@ Parameters: `stop_distance_m` 4.7, `focal_px` 343, `sign_height_m` 0.75, `min_sc
 ### Which one runs
 
 This one: `car.launch.py` (the `stop_signs` part), `sim.launch.py` and `bench.launch.py`
-(with `perception:=true`). `stop_sign_impl:=` (`vehicle.STOP_SIGN_IMPLS`) takes `rust`
-only; it stays as a challenger's hook.
+(with `perception:=true`).
 
 ## Invariants
 

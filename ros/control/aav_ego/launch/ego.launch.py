@@ -2,12 +2,10 @@
 ego: /control/cmd_vel (TwistStamped from twist_mux) -> /ego/actuator_cmd (AckermannDriveStamped).
 
   ros2 launch aav_ego ego.launch.py [use_sim_time:=false] [max_speed:=0.3] [look_ahead:=true]
-                                [road_ahead:=false] [car_command:=false] [ego_impl:=rust]
+                                [road_ahead:=false] [car_command:=false]
                                 [speed_loop:=default]
 
-ego_impl (rust): aav_ego, ego and look_ahead in one Rust process, the default on the
-car and in the simulator (Ben, 16 Nov). This package's two Python nodes went on 22 Nov
-(tag save/python-fallbacks-1); its maths, config and this file stay. The process's
+ego and look_ahead run in one Rust process (this package's Python is its yardstick). Its
 parameters go in a file of their own (both nodes have a rate_hz), with vehicle.yaml's path
 and the body outline.
 
@@ -94,9 +92,6 @@ def ego_node(context):
     if vehicle.check_car_command(context.launch_configurations.get('car_command', 'false')):
         params.append({'car_cmd_drivers': list(vehicle.CAR_COMMAND_DRIVERS)})
     look_ahead = context.launch_configurations.get('look_ahead', 'true').strip().lower() == 'true'
-    # rust only since the Python nodes went (22 Nov); the check refuses anything else.
-    vehicle.check_ego_impl(context.launch_configurations.get(
-        'ego_impl', vehicle.DEFAULT_EGO_IMPL))
     return [rust_node(context, params, car, look_ahead)]
 
 
@@ -117,7 +112,7 @@ def rust_node(context, params, car, look_ahead):
                                      delete=False) as f:
         yaml.safe_dump({'/ego': {'ros__parameters': ego},
                         '/look_ahead': {'ros__parameters': look}}, f)
-    return Node(package=vehicle.EGO_IMPLS['rust'], executable='ego', parameters=[f.name],
+    return Node(package='aav_ego', executable='ego', parameters=[f.name],
                 arguments=[] if look_ahead else ['--ego-only'])
 
 
@@ -138,9 +133,6 @@ def generate_launch_description():
                                           'twist drives'),
         DeclareLaunchArgument('look_ahead', default_value='true',
                               description='also start look_ahead (the trajectory line)'),
-        DeclareLaunchArgument('ego_impl', default_value=vehicle.DEFAULT_EGO_IMPL,
-                              description='rust: which ego runs (aav_ego: ego and look_ahead '
-                                          'in one process; the Python removed 22 Nov)'),
         DeclareLaunchArgument('speed_loop', default_value=vehicle.DEFAULT_SPEED_LOOP,
                               description="the spine's speed loop profile the car runs "
                                           '(default, smooth, lqi, firm): the trace assumes it'),

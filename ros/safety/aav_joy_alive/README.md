@@ -37,11 +37,9 @@ In the namespace `/drivers/joy` (`aav_teleop` `teleop.launch.py`).
 Parameters (`aav_teleop` `config/joy_alive.yaml`): `enable_button` 0, `motion_axes` [1],
 `motion_threshold` 0.05, `silent_after` 0.5 s, `frozen_after` 2.0 s (0 off), `rate_hz` 10.
 
-### Which one runs
+### Where it runs
 
-`teleop.launch.py joy_alive_impl:=rust` (`vehicle.JOY_ALIVE_IMPLS`, default
-`rust`); `car.launch.py` passes it on. Not in `stacks.yaml`: the same algorithm in
-another language.
+`aav_teleop`'s `teleop.launch.py` starts it, beside `joy_node`.
 
 ## Invariants
 
@@ -76,4 +74,4 @@ pixi run build && colcon test --packages-select aav_joy_alive && colcon test-res
 |---|---|
 | `joy-alive-core` unit tests | waiting, frozen, silence, bad settings, `g` |
 | `tests/vectors.rs` | the Python's answers, event by event |
-| `aav_teleop`'s `test/test_joy_chain.py` | the chain, both languages: a pretend pad → joy_alive → teleop_twist_joy → twist_mux → ego. A live hand drives; frozen stops (and stays stopped with the trigger held); released and pressed drives again; silent stops |
+| `aav_teleop`'s `test/test_joy_chain.py` | the chain: a pretend pad → joy_alive → teleop_twist_joy → twist_mux → ego. A live hand drives; frozen stops (and stays stopped with the trigger held); released and pressed drives again; silent stops |

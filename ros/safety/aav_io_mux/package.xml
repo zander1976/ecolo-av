@@ -26,8 +26,6 @@
   <!-- The Python half: the launch file, the config, the maths (no ROS). -->
   <!-- domains.py (free_domain) uses rclpy; the guard test uses the messages. -->
   <exec_depend>rclpy</exec_depend>
-  <!-- io_mux.launch.py: io_mux_impl:= (vehicle.IO_MUX_IMPLS); rust, the only muxes. -->
-  <exec_depend>aav_description</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 

@@ -54,7 +54,7 @@ files were removed (tag `save/legacy-py-2026-12-17b`).
 
 | Here now | Was | Changed |
 |---|---|---|
-| `launch/legacy.launch.py` | `aav_legacy_py/launch/` | its package name; the `*_impl` help says rust only |
+| `launch/legacy.launch.py` | `aav_legacy_py/launch/` | its package name; the `*_impl` switches went on 29 Dec |
 | `config/legacy.yaml` | `aav_legacy_py/config/` | nothing (`steering_sign` as it was) |
 | `aav_legacy/*.py` (the yardstick, not installed) | `aav_legacy_py/aav_legacy_py/` | the import name `aav_legacy_py` → `aav_legacy` |
 | `test/` (the yardstick's tests, the chain tests) | `aav_legacy_py/test/` | the chain tests run the Rust bridge only |

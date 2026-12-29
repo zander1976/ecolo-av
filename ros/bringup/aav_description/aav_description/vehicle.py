@@ -650,69 +650,6 @@ def check_smoother(smoother):
     return name
 
 
-# Which voxels node cuts the lidar into cubes (voxels:= or screen_cubes:=, voxels_impl:=):
-# rust (aav_voxels, the default since 9 Dec: the same node name, topics and answers as
-# the Python, about 8 times faster). The Python (aav_voxels_py) went on 15 Dec (git tag
-# save/python-fallbacks-2026-12-15). The switch stays, a hook.
-VOXELS_IMPLS = {'rust': 'aav_voxels'}
-DEFAULT_VOXELS_IMPL = 'rust'
-
-
-def check_voxels_impl(impl):
-    """Return the voxels node's language (lower case), or raise ValueError saying what to pick."""
-    name = str(impl).strip().lower()
-    if name not in VOXELS_IMPLS:
-        raise ValueError(f'voxels_impl:={impl}: pick one of {", ".join(VOXELS_IMPLS)}')
-    return name
-
-
-# Which lidar_scan flattens the lidar (lidar:=true, lidar_impl:=): rust (aav_lidar, the
-# default since 17 Nov: the same node name, topics and ranges, 2 % of a core against 5 %).
-# The Python node (aav_lidar's) went on 22 Nov (tag save/python-fallbacks-1); aav_lidar
-# keeps scan.py and ground.py, which other code imports. The switch stays, a hook.
-LIDAR_IMPLS = {'rust': 'aav_lidar'}
-DEFAULT_LIDAR_IMPL = 'rust'
-
-
-def check_lidar_impl(impl):
-    """Return lidar_scan's language (lower case), or raise ValueError saying what to pick."""
-    name = str(impl).strip().lower()
-    if name not in LIDAR_IMPLS:
-        raise ValueError(f'lidar_impl:={impl}: pick one of {", ".join(LIDAR_IMPLS)}')
-    return name
-
-
-# Which AMCL runs (amcl:=true, amcl_impl:=): rust (aav_amcl, the default since 18 Nov,
-# TODO 231: stock's topics, parameters and frames, a plain node). Stock nav2_amcl, the last
-# of Nav2, went on 20 Nov (TODO 232, tag save/nav2-amcl); the switch stays, a hook.
-AMCL_IMPLS = {'rust': 'aav_amcl'}
-DEFAULT_AMCL_IMPL = 'rust'
-
-
-def check_amcl_impl(impl):
-    """Return which AMCL runs (lower case), or raise ValueError saying what to pick."""
-    name = str(impl).strip().lower()
-    if name not in AMCL_IMPLS:
-        raise ValueError(f'amcl_impl:={impl}: pick one of {", ".join(AMCL_IMPLS)}')
-    return name
-
-
-# Which things node tracks the cubes (things:=true, things_impl:=): rust (aav_things,
-# the default since 17 Nov: the same node name, topics, parameters and things, 1.5 % of a
-# core against 7.5 %). The Python went on 20 Nov (tag save/python-things); the switch
-# stays, a challenger's hook.
-THINGS_IMPLS = {'rust': 'aav_things'}
-DEFAULT_THINGS_IMPL = 'rust'
-
-
-def check_things_impl(impl):
-    """Return the things node's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in THINGS_IMPLS:
-        raise ValueError(f'things_impl:={impl}: pick one of {", ".join(THINGS_IMPLS)}')
-    return name
-
-
 # The lidar group (aav_lidar_group's lidar_group; navigation.launch.py lidar_group:=true,
 # the default since 13 Dec, docs/designs/2026-12-13_lidar-merge.md): the nodes it can run
 # in one program, by name, each with the package whose node it is.
@@ -720,28 +657,10 @@ LIDAR_GROUP = {'lidar_scan': 'aav_lidar', 'voxels': 'aav_voxels', 'things': 'aav
                'radar_clusters': 'aav_radar_clusters'}
 
 
-# Which object detector runs (aav_detector's detector.launch.py; sim, lab and car
-# detector_impl:=): rust (aav_detector: RF-DETR through Core ML itself on a Mac, ONNX
-# Runtime elsewhere: TensorRT, then CUDA, then the CPU on the Orin). The only one since 17
-# Dec (TODO 2a: the Python detector, aav_detector_py, removed; tag
-# save/camera-stream-detector-py-2026-12-17). auto, the old default, means rust. The
-# switch stays, a hook.
-DETECTOR_IMPLS = {'rust': 'aav_detector'}
-DEFAULT_DETECTOR_IMPL = 'rust'
+# The detector (aav_detector, Rust): RF-DETR through Core ML itself on a Mac, ONNX Runtime
+# elsewhere (TensorRT, then CUDA, then the CPU on the Orin).
 PYTHON_DETECTOR_GONE = ('the Python detector (aav_detector_py) was removed on 17 Dec (tag '
                         'save/camera-stream-detector-py-2026-12-17)')
-
-
-def check_detector_impl(impl):
-    """Return the detector's language: rust (auto and empty mean rust); else a ValueError."""
-    name = str(impl).strip().lower()
-    if name in ('', 'auto'):
-        return 'rust'
-    if name == 'python':
-        raise ValueError(f'detector_impl:={impl}: {PYTHON_DETECTOR_GONE}: pick rust')
-    if name not in DETECTOR_IMPLS:
-        raise ValueError(f'detector_impl:={impl}: pick rust (or auto)')
-    return name
 
 
 # The detector's model files, from the repository's root: Core ML's package on a Mac
@@ -830,101 +749,6 @@ def detector_problem(platform, built, models, exists, runtime_why=''):
     return ''
 
 
-# Which ego runs (ego.launch.py, car.launch.py, sim.launch.py ego_impl:=): rust
-# (aav_ego: ego and look_ahead in one process; the default on the car and in the
-# simulator, Ben, 16 Nov). The Python nodes (aav_ego's two) went on 22 Nov (tag
-# save/python-fallbacks-1); aav_ego keeps the launch file, the config and the maths.
-# The switch stays, a hook.
-EGO_IMPLS = {'rust': 'aav_ego'}
-DEFAULT_EGO_IMPL = 'rust'
-# The simulator's default: the car's since 16 Nov (the name stays for sim.launch.py).
-SIM_DEFAULT_EGO_IMPL = DEFAULT_EGO_IMPL
-
-
-def check_ego_impl(impl):
-    """Return ego's language (lower case), or raise ValueError saying what to pick."""
-    name = str(impl).strip().lower()
-    if name not in EGO_IMPLS:
-        raise ValueError(f'ego_impl:={impl}: pick one of {", ".join(EGO_IMPLS)}')
-    return name
-
-
-# Which behaviour node runs, with behaviour:=true (navigation.launch.py, car.launch.py,
-# sim.launch.py behaviour_impl:=): rust (aav_behaviour, the default on the car and in
-# the simulator, Ben, 16 Nov). The Python went on 20 Nov (tag save/python-behaviour); the
-# switch stays, a challenger's hook.
-BEHAVIOUR_IMPLS = {'rust': 'aav_behaviour'}
-DEFAULT_BEHAVIOUR_IMPL = 'rust'
-# The simulator's default: the car's since 16 Nov (the name stays for sim.launch.py).
-SIM_DEFAULT_BEHAVIOUR_IMPL = DEFAULT_BEHAVIOUR_IMPL
-
-
-# Which sensor watchdog runs (watchdog.launch.py, car.launch.py, sim.launch.py
-# watchdog_impl:=): rust (aav_watchdog, the default since Ben decided, 16 Nov:
-# "watchdog in rust sure"). The Python went on 20 Nov (tag save/python-safety-nodes); the
-# switch stays, a challenger's hook.
-WATCHDOG_IMPLS = {'rust': 'aav_watchdog'}
-DEFAULT_WATCHDOG_IMPL = 'rust'
-
-
-def check_watchdog_impl(impl):
-    """Return the sensor watchdog's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in WATCHDOG_IMPLS:
-        raise ValueError(f'watchdog_impl:={impl}: pick one of {", ".join(WATCHDOG_IMPLS)}')
-    return name
-
-
-# Which sensor mux and output mux run (io_mux.launch.py, car.launch.py, sim.launch.py
-# io_mux_impl:=): rust (aav_io_mux, the default on the car and in the simulator since
-# Ben decided, 17 Nov: "Rust tomorrow ... I don't think we want to do this again later").
-# The Python nodes (aav_io_mux's) went on 22 Nov (tag save/python-fallbacks-1); that
-# package keeps the launch file and the rules. Both muxes switch together; the switch
-# stays, a hook.
-IO_MUX_IMPLS = {'rust': 'aav_io_mux'}
-DEFAULT_IO_MUX_IMPL = 'rust'
-
-
-def check_io_mux_impl(impl):
-    """Return the muxes' language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in IO_MUX_IMPLS:
-        raise ValueError(f'io_mux_impl:={impl}: pick one of {", ".join(IO_MUX_IMPLS)}')
-    return name
-
-
-# Which legacy_uart_bridge runs (legacy.launch.py, car.launch.py, sim.launch.py esp32:=true;
-# legacy_impl:=): rust (aav_legacy, the default since Ben decided, 17 Nov: "Rust
-# tomorrow ... I don't think we want to do this again later"). legacy_impl:=python went on
-# 15 Dec (Ben: one path); the Python bridge itself on 17 Dec, its package (aav_legacy_py)
-# folded into aav_legacy (tag save/legacy-py-2026-12-17b). A hook.
-LEGACY_IMPLS = {'rust': 'aav_legacy'}
-DEFAULT_LEGACY_IMPL = 'rust'
-
-
-def check_legacy_impl(impl):
-    """Return the UART bridge's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in LEGACY_IMPLS:
-        raise ValueError(f'legacy_impl:={impl}: pick one of {", ".join(LEGACY_IMPLS)}')
-    return name
-
-
-# Which rc_driver runs (rc.launch.py, legacy.launch.py, car.launch.py; rc_impl:=): rust
-# (aav_rc, the default since 17 Nov, with the bridge). The Python (aav_rc_py) went on
-# 15 Dec (git tag save/python-fallbacks-2026-12-15). The switch stays, a hook.
-RC_IMPLS = {'rust': 'aav_rc'}
-DEFAULT_RC_IMPL = 'rust'
-
-
-def check_rc_impl(impl):
-    """Return rc_driver's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in RC_IMPLS:
-        raise ValueError(f'rc_impl:={impl}: pick one of {", ".join(RC_IMPLS)}')
-    return name
-
-
 # Which point_driver drives to one point (drive_to_point.launch.py, and the sim, bench and car
 # profiles that start it; drive_to_point_impl:=): rust (aav_drive_to_point, the default
 # since 18 Nov). The Python node and client (aav_drive_to_point's) went on 22 Nov (tag
@@ -940,23 +764,6 @@ def check_drive_to_point_impl(impl):
     if name not in DRIVE_TO_POINT_IMPLS:
         raise ValueError(f'drive_to_point_impl:={impl}: pick one of '
                          f'{", ".join(DRIVE_TO_POINT_IMPLS)}')
-    return name
-
-
-# Which arm_when_open arms the stand-ins' spine (bench.launch.py arm:=true, ravensim.launch.py
-# spine:=true; arm_when_open_impl:=): rust (aav_spine's, beside the Rust bridge, the
-# default since 18 Nov). The Python went on 22 Nov (tag
-# save/python-fallbacks-1); the switch stays, a hook.
-ARM_WHEN_OPEN_IMPLS = {'rust': 'aav_spine'}
-DEFAULT_ARM_WHEN_OPEN_IMPL = 'rust'
-
-
-def check_arm_when_open_impl(impl):
-    """Return arm_when_open's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in ARM_WHEN_OPEN_IMPLS:
-        raise ValueError(f'arm_when_open_impl:={impl}: pick one of '
-                         f'{", ".join(ARM_WHEN_OPEN_IMPLS)}')
     return name
 
 
@@ -980,28 +787,6 @@ def check_lane_finder_impl(impl):
     return name
 
 
-# Which camera_stream pulls each camera Pi stream (aav_camera_stream's
-# camera_stream.launch.py, the car's camera_stream part; camera_stream_impl:=): rust
-# (aav_camera_stream, Ben, 18 Nov: "lets port them to rust"). It runs no model: the
-# detector (aav_detector) reads its image_raw. The only one since 17 Dec (TODO 2a: the
-# Python one, which ran the detector inside, removed; tag
-# save/camera-stream-detector-py-2026-12-17). The switch stays, a hook.
-CAMERA_STREAM_IMPLS = {'rust': 'aav_camera_stream'}
-DEFAULT_CAMERA_STREAM_IMPL = 'rust'
-
-
-def check_camera_stream_impl(impl):
-    """Return camera_stream's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name == 'python':
-        raise ValueError(f'camera_stream_impl:={impl}: the Python camera_stream was removed '
-                         'on 17 Dec (tag save/camera-stream-detector-py-2026-12-17): pick rust')
-    if name not in CAMERA_STREAM_IMPLS:
-        raise ValueError(f'camera_stream_impl:={impl}: pick one of '
-                         f'{", ".join(CAMERA_STREAM_IMPLS)}')
-    return name
-
-
 # The camera stream's decoders (aav_camera_stream's stream-core decoders.rs) and the
 # program each runs, for car.launch.py's check that this computer has it. '': the node
 # picks (auto; gst-soft and gst-mac: the gst environment's GStreamer, or the system's).
@@ -1022,12 +807,6 @@ def decoder_program(decoder, transport='tcp', program=''):
         return ''
     return str(program).strip() or DECODER_PROGRAMS.get(decoder, '')
 
-
-# Which joy_alive runs (teleop.launch.py, car.launch.py; joy_alive_impl:=): rust
-# (aav_joy_alive, the default since Ben, 17 Nov: "I don't think we want to do this again
-# later"). The Python went on 20 Nov (tag save/python-safety-nodes).
-JOY_ALIVE_IMPLS = {'rust': 'aav_joy_alive'}
-DEFAULT_JOY_ALIVE_IMPL = 'rust'
 
 # Which joystick driver runs (teleop.launch.py, sim.launch.py, car.launch.py; joy_teleop:=):
 # stock (teleop_twist_joy, the default: the steering stick is a turn rate) or ackermann
@@ -1083,125 +862,6 @@ def joy_teleop_params(teleop_yaml, cfg):
     params.update(max_steering_angle=float(v['max_steering_angle']),
                   wheelbase=float(v['wheelbase']))
     return params
-
-
-def check_joy_alive_impl(impl):
-    """Return joy_alive's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in JOY_ALIVE_IMPLS:
-        raise ValueError(f'joy_alive_impl:={impl}: pick one of {", ".join(JOY_ALIVE_IMPLS)}')
-    return name
-
-
-# Which geofence, stop_hold and goal_leash run (geofence_impl:=, stop_hold_impl:=,
-# goal_leash_impl:=): rust (aav_safety, the defaults since 19 Nov: Ben, 16 Nov, "lets
-# remove python were possible"; the Python's answers event by event and bit by bit). The
-# Python nodes went on 20 Nov (tag save/python-safety-nodes); the switches stay, hooks.
-# geofence.launch.py, navigation.launch.py, car, sim and bench pass them on.
-SAFETY_IMPLS = {'rust': 'aav_safety'}
-GEOFENCE_IMPLS = STOP_HOLD_IMPLS = GOAL_LEASH_IMPLS = SAFETY_IMPLS
-DEFAULT_GEOFENCE_IMPL = 'rust'
-DEFAULT_STOP_HOLD_IMPL = 'rust'
-DEFAULT_GOAL_LEASH_IMPL = 'rust'
-
-
-def _check_safety_impl(argument, impl):
-    name = str(impl).strip().lower()
-    if name not in SAFETY_IMPLS:
-        raise ValueError(f'{argument}:={impl}: pick one of {", ".join(SAFETY_IMPLS)}')
-    return name
-
-
-def check_geofence_impl(impl):
-    """Return the geofence's language (lower case), or raise ValueError: what to pick."""
-    return _check_safety_impl('geofence_impl', impl)
-
-
-def check_stop_hold_impl(impl):
-    """Return stop_hold's language (lower case), or raise ValueError: what to pick."""
-    return _check_safety_impl('stop_hold_impl', impl)
-
-
-def check_goal_leash_impl(impl):
-    """Return goal_leash's language (lower case), or raise ValueError: what to pick."""
-    return _check_safety_impl('goal_leash_impl', impl)
-
-
-# Which gps_heading runs (localization.launch.py, gps_heading_impl:=): rust
-# (aav_gps_heading, the default since 19 Nov: course.py's answers to the bit). The
-# Python went on 20 Nov (tag save/python-gps-heading); the switch stays, a challenger's hook.
-GPS_HEADING_IMPLS = {'rust': 'aav_gps_heading'}
-DEFAULT_GPS_HEADING_IMPL = 'rust'
-
-
-def check_gps_heading_impl(impl):
-    """Return gps_heading's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in GPS_HEADING_IMPLS:
-        raise ValueError(f'gps_heading_impl:={impl}: pick one of {", ".join(GPS_HEADING_IMPLS)}')
-    return name
-
-
-# Which lane_pose runs (localization.launch.py with lane_pose:=true, car and sim pass it on;
-# lane_pose_impl:=): rust (aav_lane_pose, the default since Ben, 13 Dec: "Lets try to
-# update everything to the modern versions all in rust"; lane_fix.py's answers on shared
-# vectors). The Python (aav_lane_pose_py) went on 15 Dec (git tag
-# save/python-fallbacks-2026-12-15). The switch stays, a hook.
-LANE_POSE_IMPLS = {'rust': 'aav_lane_pose'}
-DEFAULT_LANE_POSE_IMPL = 'rust'
-
-
-def check_lane_pose_impl(impl):
-    """Return lane_pose's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in LANE_POSE_IMPLS:
-        raise ValueError(f'lane_pose_impl:={impl}: pick one of {", ".join(LANE_POSE_IMPLS)}')
-    return name
-
-
-# Which stop_sign_watcher runs (car.launch.py's stop_signs, sim.launch.py and
-# bench.launch.py with perception; stop_sign_impl:=): rust (aav_stop_sign, the default
-# since Ben, 17 Nov). The Python node (aav_detector_py's) went on 22 Nov (tag
-# save/python-fallbacks-1); its rules, stop_sign.py, stay there as the Rust's yardstick.
-# The switch stays, a hook.
-STOP_SIGN_IMPLS = {'rust': 'aav_stop_sign'}
-DEFAULT_STOP_SIGN_IMPL = 'rust'
-
-
-def check_stop_sign_impl(impl):
-    """Return stop_sign_watcher's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in STOP_SIGN_IMPLS:
-        raise ValueError(f'stop_sign_impl:={impl}: pick one of {", ".join(STOP_SIGN_IMPLS)}')
-    return name
-
-
-# Which localization_health runs (localization.launch.py, car.launch.py, sim.launch.py
-# localization_health_impl:=): rust (aav_localization_health, the default on the car and
-# in the simulator, Ben, 16 Nov: the same answers at 1.5 % of a core against 9.4 %). The
-# Python went on 20 Nov (tag save/python-localization-health); the switch stays, a hook.
-# Warn only, so no safety lock.
-LOCALIZATION_HEALTH_IMPLS = {'rust': 'aav_localization_health'}
-DEFAULT_LOCALIZATION_HEALTH_IMPL = 'rust'
-# The simulator's default: the car's since 16 Nov (the name stays for sim.launch.py).
-SIM_DEFAULT_LOCALIZATION_HEALTH_IMPL = DEFAULT_LOCALIZATION_HEALTH_IMPL
-
-
-def check_localization_health_impl(impl):
-    """Return localization_health's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in LOCALIZATION_HEALTH_IMPLS:
-        raise ValueError(f'localization_health_impl:={impl}: pick one of '
-                         f'{", ".join(LOCALIZATION_HEALTH_IMPLS)}')
-    return name
-
-
-def check_behaviour_impl(impl):
-    """Return the behaviour node's language (lower case), or raise ValueError: what to pick."""
-    name = str(impl).strip().lower()
-    if name not in BEHAVIOUR_IMPLS:
-        raise ValueError(f'behaviour_impl:={impl}: pick one of {", ".join(BEHAVIOUR_IMPLS)}')
-    return name
 
 
 # The spine's speed loop profile the car runs (sim.launch.py and bench.launch.py
@@ -1893,19 +1553,9 @@ CAR_COMMAND_TRACKERS = ('mpc',)
 CAR_COMMAND_DRIVERS = ('nav', 'joy', 'rc')
 
 
-def rc_car_command_params(rc_impl, value):
-    """
-    Return rc_driver's car_command parameter for car_command:= ({} when off).
-
-    Only the Rust rc_driver (aav_rc) sends a car command: with rc_impl python, true is
-    refused, as ego would then listen for one that never comes.
-    """
-    if not check_car_command(value):
-        return {}
-    if check_rc_impl(rc_impl) != 'rust':
-        raise ValueError('car_command:=true needs rc_impl:=rust: only the Rust rc_driver '
-                         'sends a car command')
-    return {'car_command': True}
+def rc_car_command_params(value):
+    """Return rc_driver's car_command parameter for car_command:= ({} when off)."""
+    return {'car_command': True} if check_car_command(value) else {}
 
 
 def check_car_command(value, tracker=None):

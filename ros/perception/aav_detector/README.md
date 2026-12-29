@@ -99,5 +99,5 @@ on Linux nothing is downloaded or linked (above).
 cargo test -p detector-core                                   # the maths (tools/test.sh)
 cargo test -p detector-core --features ort,coreml,coreml-native   # + the Python's boxes
 cargo run --release -p detector-core --features ort,coreml,coreml-native --example timing
-pixi run -e ml sim-check --perception --with detector_impl:=rust
+pixi run -e ml sim-check --perception
 ```

@@ -268,17 +268,12 @@ Never run it where the `spine` part runs: two `/vehicle/odom` publishers stop th
 
 ### Launch
 
-`legacy.launch.py [uart:=true] [encoder:=true] [rc:=true] [legacy_impl:=rust] [rc_impl:=rust]
+`legacy.launch.py [uart:=true] [encoder:=true] [rc:=true]
 [port:=] [frame_version:=] [adaptive_brake:=false]`: the bridge, the encoder, and
 `rc_driver` beside the bridge.
 `port` and `frame_version` (empty: `legacy.yaml`'s) change one run without editing the file:
 the bridge has `namespace='/'`, so launch's values beat the YAML (`docs/languages.md`,
 "Launch overrides"; `aav_bringup`'s `test_rust_overrides.py`).
-
-| Switch | The only choice (a hook) |
-|---|---|
-| `legacy_impl` | `rust`: this package's `legacy_uart_bridge` (the Python went on 17 Dec) |
-| `rc_impl` | `rust`: `aav_rc`'s `rc_driver` (the Python went on 15 Dec) |
 
 ### Crates
 

@@ -43,7 +43,7 @@ current): after adding, moving or removing a package, run
 
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
-| [aav_amcl](../ros/pose/aav_amcl/README.md) | Rust | AMCL in Rust (rclrs), in stock nav2_amcl's place (amcl_impl:=rust, the default) | `crates/amcl-core` | `crates/amcl-node` | `test/` | - |
+| [aav_amcl](../ros/pose/aav_amcl/README.md) | Rust | AMCL in Rust (rclrs), in stock nav2_amcl's place | `crates/amcl-core` | `crates/amcl-node` | `test/` | - |
 | [aav_gps_guard](../ros/pose/aav_gps_guard/README.md) | Rust | gps_guard, in Rust (rclrs) | `crates/gps-guard-core` | `crates/gps-guard-node` | `test/` | - |
 | [aav_gps_heading](../ros/pose/aav_gps_heading/README.md) | Rust | gps_heading in Rust (rclrs) | `crates/gps-heading-core` | `crates/gps-heading-node` | `test/` | - |
 | [aav_lane_pose](../ros/pose/aav_lane_pose/README.md) | Rust | lane_pose in Rust (rclrs) | `crates/lane-fix` | `crates/lane-pose-node` | `test/` | - |

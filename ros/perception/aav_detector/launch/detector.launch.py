@@ -25,8 +25,6 @@ What you can set:
               /perception/detections
   use_sim_time  true in Ravensim (sim.launch.py): the detector is a process, not a
               launch_ros Node, so launch_ros's SetParameter doesn't reach it
-  detector_impl  rust (the default; auto means it too): a hook. The Python detector was
-              removed on 17 Dec (tag save/camera-stream-detector-py-2026-12-17)
   detector, compressed  rfdetr and false only (the Python's YOLO and JPEG went with it)
 
 On Linux the node opens ONNX Runtime when it starts (nothing is linked): this file sets
@@ -51,7 +49,7 @@ from launch_ros.actions import Node
 def program():
     """Return aav_detector's detector, or '' where it isn't built."""
     try:
-        prefix = get_package_prefix(vehicle.DETECTOR_IMPLS['rust'])
+        prefix = get_package_prefix('aav_detector')
     except PackageNotFoundError:
         return ''
     path = os.path.join(prefix, 'lib', 'aav_detector', 'detector')
@@ -70,7 +68,6 @@ def detector(context):
     def now(name):
         return arg(name).perform(context)
 
-    vehicle.check_detector_impl(now('detector_impl'))
     if now('detector').strip().lower() != 'rfdetr':
         raise ValueError(f'detector:={now("detector")}: the detector runs RF-DETR only '
                          f'({vehicle.PYTHON_DETECTOR_GONE}, and YOLO with it)')
@@ -144,8 +141,6 @@ def generate_launch_description():
         DeclareLaunchArgument('picture', default_value=''),
         DeclareLaunchArgument('node_name', default_value='object_detector'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
-        DeclareLaunchArgument('detector_impl', default_value=vehicle.DEFAULT_DETECTOR_IMPL,
-                              description='rust (auto means it too)'),
         Node(
             package='image_publisher', executable='image_publisher_node', name='test_camera',
             parameters=[{'filename': arg('picture'), 'publish_rate': 10.0,

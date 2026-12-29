@@ -421,3 +421,4 @@ After [the audit](history/audit-2026-12-23-code-and-design.md). Every row that f
 | Decision | Why | By |
 |---|---|---|
 | **Only the algorithms we plan to use stay**; no Python node of ours on the car | each one that went is in [lessons learned](history/lessons-learned.md), with its score and its tag | Ben, 29 Dec |
+| **No `*_impl:=` switch with one choice**: left are `lane_finder_impl` (`rust`, `learned`) and `drive_to_point_impl` | the Python they chose against is gone; a hook nobody uses is one more thing to read | 29 Dec, on Ben's go-ahead |

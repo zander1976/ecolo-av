@@ -12,10 +12,10 @@ names the world around them.
 | Set-up | Switches | What it is |
 |---|---|---|
 | (none) | world:=empty esp32:=false | the launch file's defaults, as |
-|        | perception:=false detector_impl:=rust | every test starts it |
+|        | perception:=false                    | every test starts it |
 |        | web:=false |  |
 | car | world:=campus esp32:=true | everything the car provides, on Carleton's |
-|     | perception:=true detector_impl:=rust | campus (the street map's place): every |
+|     | perception:=true                    | campus (the street map's place): every |
 |     | web:=true               | topic the car has (pixi run check virtual), |
 |     |                         | and the Orin's web page on 127.0.0.1:8780 |
 
@@ -31,16 +31,13 @@ from __future__ import annotations
 
 from typing import Dict, Mapping, Optional
 
-from aav_description.vehicle import DEFAULT_DETECTOR_IMPL
-
 NONE = ''        # setup:= empty: no set-up, each switch's own default
 CHOSEN = ''      # a set-up switch's declared default: "the set-up's choice"
 CAR = 'car'      # what pixi run virtualcar passes (Ben, 25 Nov: it is the virtual car)
 
 # What each switch is with no set-up and nothing given by hand.
 FALLBACK = {'world': 'empty', 'esp32': 'false', 'perception': 'false',
-            'detector_impl': DEFAULT_DETECTOR_IMPL, 'web': 'false', 'spot': 'p4',
-            'faults': 'false'}
+            'web': 'false', 'spot': 'p4', 'faults': 'false'}
 
 SETUPS = {
     CAR: {'what': 'everything the car provides: the campus, the simulated ESP32 and the '
@@ -48,7 +45,7 @@ SETUPS = {
                   "check virtual); and the Orin's web page (aav_web, 127.0.0.1:8780); the car "
                   'starts in the lot outside the Engineering Design Center (spot:=edc); '
                   "the camera and lidar through their relays, so car-test's faults work",
-          'world': 'campus', 'esp32': 'true', 'perception': 'true', 'detector_impl': 'rust',
+          'world': 'campus', 'esp32': 'true', 'perception': 'true',
           'web': 'true', 'spot': 'edc', 'faults': 'true'},
 }
 

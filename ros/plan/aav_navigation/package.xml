@@ -17,7 +17,7 @@
   <exec_depend>aav_voxels</exec_depend>
   <exec_depend>aav_ghost</exec_depend>
   <exec_depend>aav_safety</exec_depend>
-  <exec_depend>aav_safety</exec_depend>   <!-- stop_hold, the default (stop_hold_impl) -->
+  <exec_depend>aav_safety</exec_depend>   <!-- stop_hold -->
   <exec_depend>aav_mpc</exec_depend>
   <exec_depend>aav_smoother</exec_depend>
   <exec_depend>aav_costmap</exec_depend>

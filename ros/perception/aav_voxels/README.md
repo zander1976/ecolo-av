@@ -14,8 +14,8 @@ default, until this one has run on the car.
                              └────────────► /perception/voxels/status
 ```
 
-Pick it with `voxels_impl:=rust` (`navigation.launch.py`, `sim.launch.py`,
-`car.launch.py`), beside `voxels:=true` or `screen_cubes:=true`.
+It runs with `voxels:=true` or `screen_cubes:=true` (`navigation.launch.py`,
+`sim.launch.py`, `car.launch.py`).
 
 How fast (Ben's MacBook, M4 Max, 15 Nov):
 
@@ -108,8 +108,7 @@ distances. On the recorded clouds it takes 0.14-0.66 ms, 2 to 7 times the cubes'
 - The same answers as `aav_voxels_py`' `cubes.py`: `tests/python_vectors.rs` checks 9
   recorded clouds (below). Change one, change both, and record the vectors again.
 - `voxels` has no ROS. Logic changes go there, with tests.
-- The same node name and topics as the Python, so nothing downstream can tell which runs.
-  Only one of the two runs at a time (`voxels_impl:=`).
+- The same node name and topics the Python had (it went on 15 Dec).
 - Rust style: enums and `Result`, no `unwrap` in library code; `cargo fmt` and
   `cargo clippy -D warnings` clean. `Cargo.lock` committed; builds use `--locked`.
 
@@ -163,7 +162,7 @@ cd ros/perception/aav_voxels && cargo run --release -p voxels --example timing -
 VOXELS_VECTORS=/tmp/cloud.txt cargo test -p voxels     # and the same answers on it
 ```
 
-In the simulator: `pixi run virtualcar world:=road voxels:=true voxels_impl:=rust`. Run on
+In the simulator: `pixi run virtualcar world:=road voxels:=true`. Run on
 15 Nov (headless, our simulator): the node started from the launch file's parameters,
 published cubes and ground at 10 Hz, the road fitted, no clouds dropped, and it exited
 cleanly on Ctrl-C. Not yet run on the car.

@@ -43,12 +43,9 @@ slot (the digital twin, step 2), so it can also start alone.
 | `radar` | false | the local costmap's obstacle layer reads `/sensors/radar/points` |
 | `lidar` | false | `lidar_scan` (aav_lidar) flattens `/sensors/lidar/points` to `/sensors/lidar/scan`, for the costmap and the stop zone |
 | `voxels` | false | with `lidar`: a trial, `aav_voxels_py`' `voxels` cuts the cloud into 0.25 m cubes; the costmap's lidar_layer and the stop zone read those instead of the scan, and `lidar_scan` runs only for `amcl` ([design](../../../docs/designs/2026-10-30_voxels.md)) |
-| `voxels_impl` | `python` | with `voxels` or `screen_cubes`: `python` (`aav_voxels_py`) or `rust` (`aav_voxels`: the same node, topics and cubes; the launch file passes it `vehicle.yaml`'s lidar mount and the car's outline) |
-| `lidar_impl` | `rust` | with `lidar`: `rust` (`aav_lidar`, the default since 17 Nov: the same scan; the launch file passes it `vehicle.yaml`'s lidar mount and the car's outline). The Python was removed on 22 Nov |
-| `things_impl` | `rust` | with `things`: `rust` (`aav_things`; the Python removed 20 Nov) |
 | `lidar_group` | true | `lidar_scan`, `voxels`, `things` and `radar_clusters` (those that run, their Rust nodes) in one program, `aav_lidar_group`'s `lidar_group`: the same nodes, parameters and topics, the cloud read once, the cubes and clusters handed to `things` in memory ([design](../../../docs/designs/2026-12-13_lidar-merge.md)); its parameters in one file, a block per node. `false`: each its own program, as before 13 Dec |
 | `radar_clusters` | false | start `radar_clusters` here: in the lidar group where it runs, else from its own launch file. The profiles (sim, car, bench) pass it, with `radar_eps` (0.8 m) and `radar_minimum_points` (15; 5 for the stand-ins' radar), where navigation runs and `lidar_group:=true`; otherwise they start it themselves, as before |
-| `kerbs` | false | with `lidar` (ignored without): the kerbs (TODO 119, [kerbs](../../../docs/kerbs.md)). The Rust `voxels` node (`aav_voxels`, whatever `voxels_impl` says) runs with `steps:=true`, and the local costmap's `kerb_layer` marks `/perception/voxels/steps`: marks only, kept until the window rolls past; with `plan_around` the global one's too (13 Dec), so the planner routes round a kerb the map lacks; the stop zone's `steps` source stops for them |
+| `kerbs` | false | with `lidar` (ignored without): the kerbs (TODO 119, [kerbs](../../../docs/kerbs.md)). The Rust `voxels` node (`aav_voxels`) runs with `steps:=true`, and the local costmap's `kerb_layer` marks `/perception/voxels/steps`: marks only, kept until the window rolls past; with `plan_around` the global one's too (13 Dec), so the planner routes round a kerb the map lacks; the stop zone's `steps` source stops for them |
 | `stop_zone` | empty | the stop zone (`aav_stop_zone`); empty: on wherever radar, lidar, ghost or camera guard runs |
 | `program_zone` | empty | the guard (Ben, 24 Dec): empty, with the stop zone; `false`, off (`car.launch.py` on stands) |
 | `camera_obstacles` | false | the costmap's camera layer reads `/perception/camera_obstacles` (off until Q22) |
@@ -79,7 +76,6 @@ slot (the digital twin, step 2), so it can also start alone.
 | `lanemap` | empty | a tiles folder whose lane layer (`lanemap/`, [map tiles](../../../docs/map-tiles.md#the-lane-layer)) every lane part reads: the planner (with `lane_graph:=lanemap`), behaviour (its lane, edges and stop lines), the costmap's lanes (with `lane_costs`) and mpc's corridor (with `mpc_corridor`). Given, or with `lane_graph:=lanemap` empty: the tiles beside the lane map (`maps/campus/chunks`). A folder without a lane layer is refused at the start (`lane_map.lanemap_folder`) |
 | `local_chunks` | false | with `costmap_chunks`: true, the local costmap's static layer from the 3 x 3 chunks round the car too, so no costmap of ours reads `/map` (TODO 175) |
 | `amcl` | false | true (needs `lidar:=true`): AMCL, scored only, on `/localization/amcl/pose` (`config/amcl.yaml`: `tf_broadcast: false`) |
-| `amcl_impl` | `rust` | with `amcl`: `rust` (`aav_amcl`, the default since 18 Nov, TODO 231: a plain node); stock `nav2_amcl` removed 20 Nov (TODO 232). The same `config/amcl.yaml`, topics and frames |
 | `amcl_x`, `amcl_y`, `amcl_yaw` | 0 | AMCL's start pose, map frame (`sim.launch.py` gives the sim's start) |
 | `amcl_map` | empty | empty: AMCL reads `/map`; else its own map YAML, on `/localization/amcl/map` (`sim.launch.py`: `maps/example_lot_amcl.yaml`, [why](./maps/README.md#why-amcl-has-a-map-of-its-own)) |
 | `use_sim_time`, `autostart` | false, true | |
@@ -101,7 +97,7 @@ Nodes started (all ours):
 | `lidar_scan` (`aav_lidar`), `ghost_obstacle` | with `lidar:=true`, `ghost:=true` |
 | `things` (`aav_things`) | with `lidar:=true things:=true` |
 | `lidar_group` (`aav_lidar_group`) | with `lidar_group:=true` (the default): `lidar_scan`, `voxels`, `things` and `radar_clusters` inside it, in their own programs' place |
-| `voxels` (`aav_voxels_py`, or `aav_voxels` with `voxels_impl:=rust`) | with `voxels:=true` or `screen_cubes:=true`; `aav_voxels` with `kerbs:=true` |
+| `voxels` (`aav_voxels`) | with `voxels:=true` or `screen_cubes:=true`; `aav_voxels` with `kerbs:=true` |
 | `amcl` (`aav_amcl`), `amcl_map_server` | with `amcl:=true`: our AMCL; with `amcl_map:=`, our map server for its map |
 
 Inputs: `/localization/odom/local`, `/tf`, `/goal_pose`, and the obstacle topics above.

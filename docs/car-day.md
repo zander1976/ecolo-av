@@ -401,15 +401,14 @@ hand. It needs the car kit's Jetson ONNX Runtime ([ONNX](onnx.md#onnx-runtime-on
 
 ### 4f. The Rust nodes are the ones running
 
-Every node runs in **Rust** on the car by default. Most have no Python twin left (removed
-20-22 Nov, tags `save/python-*`); the camera stream and the detector went
-Rust-only on 17 Dec (`save/camera-stream-detector-py-2026-12-17`). Check this each time you start
+Every node of ours runs in **Rust** on the car; no Python twin is left (tags `save/python-*`,
+the last on 29 Dec). Check this each time you start
 `car.launch.py`.
 
 | # | Do | You should see | If not |
 |---|---|---|---|
-| 1 | read the first lines of `car.launch.py` (`~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin ...`) | `languages: ego_impl:=rust behaviour_impl:=rust watchdog_impl:=rust localization_health_impl:=rust lidar_impl:=rust things_impl:=rust io_mux_impl:=rust legacy_impl:=rust rc_impl:=rust lane_finder_impl:=rust joy_alive_impl:=rust stop_sign_impl:=rust drive_to_point_impl:=rust camera_stream_impl:=rust detector_impl:=rust geofence_impl:=rust stop_hold_impl:=rust goal_leash_impl:=rust (any of them :=python falls back)` | a word other than `rust`: someone passed `:=python` |
-| 2 | on the Orin: `ps -eo args \| grep -E 'install/aav_[a-z_]+/lib/' \| grep -v -e _py/ -e grep` (the Rust nodes: since 13 Dec they have the plain names, the Python fall-backs `_py`) | `aav_ego/lib/...`, `aav_watchdog/lib/...`, `aav_localization_health/lib/...`, `aav_lidar/lib/...`, `aav_io_mux/lib/...`, `aav_stop_sign/lib/...` (and `aav_lane_finder/lib/...` with the lane part); on the Motor Pi `aav_legacy/lib/...`, `aav_rc/lib/...` (and `aav_joy_alive/lib/...` with teleop there) (and `aav_behaviour`, `aav_things` with behaviour and things on) | a package missing: its build failed, see `~/aav-jazzy/build.log` |
+| 1 | read the first lines of `car.launch.py` (`~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin ...`) | `every node of ours is Rust; lane_finder_impl:=rust drive_to_point_impl:=rust` | `lane_finder_impl:=learned`: the challenger, someone asked for it |
+| 2 | on the Orin: `ps -eo args \| grep -E 'install/aav_[a-z_]+/lib/' \| grep -v -e _py/ -e grep` (ours, all Rust) | `aav_ego/lib/...`, `aav_watchdog/lib/...`, `aav_localization_health/lib/...`, `aav_lidar/lib/...`, `aav_io_mux/lib/...`, `aav_stop_sign/lib/...` (and `aav_lane_finder/lib/...` with the lane part); on the Motor Pi `aav_legacy/lib/...`, `aav_rc/lib/...` (and `aav_joy_alive/lib/...` with teleop there) (and `aav_behaviour`, `aav_things` with behaviour and things on) | a package missing: its build failed, see `~/aav-jazzy/build.log` |
 | 3 | `ros2 node list` | `/ego`, `/look_ahead`, `/sensor_watchdog`, `/localization_health`, `/lidar_scan`, `/sensor_mux`, `/output_mux` (and `/things`): the same names as the Python's | |
 
 **If a Rust node misbehaves:** stop the car (e-stop) and stop the launch. Write down what

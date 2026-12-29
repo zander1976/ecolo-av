@@ -32,7 +32,6 @@ Each launch file's docstring lists all its arguments. The common ones:
 | `nav`, `teleop` | sim, bench | navigation (our stack), the joystick |
 | `perception`, `lane`, `camera_obstacles` | sim, bench | the object detector and the stop-sign watcher; lane keeping; boxes into the costmap |
 | `hud` | sim, bench | the HUD window (`aav_hud`, raylib); needs a screen |
-| `io_mux_impl:=rust` | sim, car (the others pass it through) | which sensor mux and output mux: `aav_io_mux` (the default since 17 Nov; the Python, `aav_io_mux`'s, removed 22 Nov) |
 | `reversing` | car, sim, bench | may navigation back up (at 0.5 m/s at most). `true` everywhere; on the car only where the lidar watches behind. Until the wheels tell direction (H5), the sign is the last command's |
 | `max_speed`; `sim_speed` | car; sim | the top speed, m/s |
 | `start_y` (m), `start_yaw` (rad); the car and sim also `start_x` | car, sim, bench | where the car starts in the map frame. `world:=campus` starts in lot P4 unless told otherwise |

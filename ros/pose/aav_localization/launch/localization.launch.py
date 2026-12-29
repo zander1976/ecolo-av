@@ -7,10 +7,10 @@ ekf_global is in part_localization.launch.py, which this file includes: the loca
 slot's part (the digital twin, step 2), so it can also start alone.
 
   ros2 launch aav_localization localization.launch.py [gps:=true] [gps_heading:=true]
-      [health:=true] [localization_health_impl:=rust] [gps_heading_impl:=rust]
+      [health:=true]
       [ndt_ekf:=false]
       [pose_source:=gps] [pose_trust_score:=] [gps_cov_scale:=3.0]
-      [lane_pose:=false] [lane_map:=] [lanemap:=] [lane_pose_impl:=rust]
+      [lane_pose:=false] [lane_map:=] [lanemap:=]
       [start_x:=0.0] [start_y:=0.0]
       [start_yaw:=0.0] [use_sim_time:=false]
 
@@ -71,8 +71,6 @@ static map -> odom identity stands in, so map-frame tools still work.
       ──> /localization/health, /diagnostics: warn-only checks (gyro bias, IMU mounting,
       GPS quality, stamps, frames, TF, front wheels, runaway EKFs). Drives nothing and
       changes nothing above. health:=false leaves it out.
-      localization_health_impl: rust (aav_localization_health), the only one since
-      the Python went on 20 Nov
 """
 
 import os
@@ -90,13 +88,11 @@ POSE_SOURCES = ('gps', 'ndt')
 
 
 def health_node(context):
-    """Start localization_health (localization_health_impl:=), or none."""
+    """Start localization_health, or none."""
     if LaunchConfiguration('health').perform(context).lower() != 'true':
         return []
-    impl = vehicle.check_localization_health_impl(
-        LaunchConfiguration('localization_health_impl').perform(context))
     return [Node(
-        package=vehicle.LOCALIZATION_HEALTH_IMPLS[impl],
+        package='aav_localization_health',
         executable='localization_health',
         name='localization_health', namespace='/',
         parameters=[os.path.join(FindPackageShare('aav_localization_health').perform(context),
@@ -105,14 +101,12 @@ def health_node(context):
 
 
 def gps_heading_node(context):
-    """Start gps_heading in Rust or Python (gps_heading_impl:=), with gps and gps_heading."""
+    """Start gps_heading, with gps and gps_heading."""
     on = all(LaunchConfiguration(n).perform(context).lower() == 'true'
              for n in ('gps', 'gps_heading'))
     if not on:
         return []
-    impl = vehicle.check_gps_heading_impl(
-        LaunchConfiguration('gps_heading_impl').perform(context))
-    return [Node(package=vehicle.GPS_HEADING_IMPLS[impl], executable='gps_heading',
+    return [Node(package='aav_gps_heading', executable='gps_heading',
                  name='gps_heading',
                  parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}])]
 
@@ -170,7 +164,7 @@ def local_ekf(context):
 
 
 def lane_pose_node(context):
-    """Start lane_pose in Rust or Python (lane_pose_impl:=), with lane_pose, or none."""
+    """Start lane_pose, or none."""
     if LaunchConfiguration('lane_pose').perform(context).lower() != 'true':
         return []
     lane_map = LaunchConfiguration('lane_map').perform(context)
@@ -179,14 +173,10 @@ def lane_pose_node(context):
     if not (lane_map or lanemap):
         raise ValueError('lane_pose:=true needs lane_map:= (a lanes.yaml) or lanemap:= '
                          '(a tiles folder)')
-    impl = vehicle.check_lane_pose_impl(LaunchConfiguration('lane_pose_impl').perform(context))
     params = {'lane_map': lane_map, 'use_sim_time': LaunchConfiguration('use_sim_time')}
     if lanemap:
-        if impl != 'rust':
-            raise ValueError('lanemap:= needs lane_pose_impl:=rust: the Python reads '
-                             'lanes.yaml only')
         params['lanemap'] = lanemap
-    return [Node(package=vehicle.LANE_POSE_IMPLS[impl], executable='lane_pose',
+    return [Node(package='aav_lane_pose', executable='lane_pose',
                  name='lane_pose', parameters=[params])]
 
 
@@ -196,14 +186,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gps', default_value='true'),
         DeclareLaunchArgument('gps_heading', default_value='true'),
-        DeclareLaunchArgument('gps_heading_impl', default_value=vehicle.DEFAULT_GPS_HEADING_IMPL,
-                              description='rust (aav_gps_heading): which gps_heading runs '
-                                          '(the Python removed 20 Nov)'),
         DeclareLaunchArgument('health', default_value='true'),
-        DeclareLaunchArgument('localization_health_impl',
-                              default_value=vehicle.DEFAULT_LOCALIZATION_HEALTH_IMPL,
-                              description='rust (aav_localization_health): which '
-                                          'localization_health runs (the Python removed 20 Nov)'),
         DeclareLaunchArgument('ndt_ekf', default_value='false',
                               description="ekf_global also takes NDT's pose (a trial)"),
         DeclareLaunchArgument('pose_source', default_value='gps',
@@ -224,9 +207,6 @@ def generate_launch_description():
         DeclareLaunchArgument('lanemap', default_value='',
                               description='a tiles folder whose lane layer lane_pose reads '
                                           'instead (the lane layer plan)'),
-        DeclareLaunchArgument('lane_pose_impl', default_value=vehicle.DEFAULT_LANE_POSE_IMPL,
-                              description='lane_pose in rust (aav_lane_pose; the Python went '
-                                          '15 Dec)'),
         DeclareLaunchArgument('global_ekf', default_value='true',
                               description='false: no ekf_global; something else gives '
                                           'map -> odom (the sim, truth_pose:=true)'),

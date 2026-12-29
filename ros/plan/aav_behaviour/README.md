@@ -20,9 +20,7 @@ locks, odometry, /plan, the scan or the things, a stop sign, the fence
                  speed, acceleration and time at each point (1 Dec)
 ```
 
-Pick it with `behaviour_impl:=rust` (`navigation.launch.py`, `sim.launch.py`), with
-`behaviour:=true` (or `stack:=ours`). Not in `stacks.yaml`: the league's levels choose
-algorithms; this is the same algorithm in another language, like `ego_impl:=`.
+It runs with `behaviour:=true` (or `stack:=ours`).
 
 What it does, the states and the cap: below, and `docs/stopping.md`.
 
@@ -143,8 +141,7 @@ Parameters (from `vehicle.behaviour_params`: nav2.yaml, vehicle.yaml, ego.yaml):
 
 - The same answers as the Python modules: `tests/vectors.rs` reads `vectors.json`, a golden
   fixture since the Python went (20 Nov): never regenerate it.
-- The same node name and topics as the Python, so nothing downstream can tell which runs.
-  Only one of the two runs at a time (`behaviour_impl:=`).
+- The same node name and topics the Python had (it went on 20 Nov).
 - The rules are the Python's, unchanged: it only ever slows navigation; a cap is 0.0 or in
   [floor, base]; it never clears a lock; a clean exit sends nothing.
 - `behaviour-core` has no ROS. Rust API Guidelines: enums (`State`, `StopReason`, `Lock`,
@@ -190,7 +187,7 @@ with `ps` every 2 s.
 |---|---|---|
 | share of a core | **9.0 %** | **1.3 %** |
 
-| sim-check, `behaviour_impl:=` | Python | Rust |
+| sim-check | Python | Rust |
 |---|---|---|
 | the road world (start-up, the graph against the contract, sensors, lidar, the scripted drive, the EKF, wheels) | pass | pass |
 | scripted drive | 5.83 m (plan 6.5), +0.00 m to the side | the same |
@@ -199,11 +196,9 @@ with `ps` every 2 s.
 
 The Python's one fail was on a busy computer (load 9 on 16 cores); it isn't the port's.
 
-### The simulator's default
+### Rust against the Python
 
-Since 16 Nov this is **the simulator's default** (`sim.launch.py`,
-`vehicle.SIM_DEFAULT_BEHAVIOUR_IMPL`), and the car's too (`vehicle.DEFAULT_BEHAVIOUR_IMPL`,
-`navigation.launch.py`, `car.launch.py`; Ben, 16 Nov). Both gates were no worse with Rust (ego, behaviour and voxels all Rust, against all Python):
+Since 16 Nov this is the one of the simulator and the car (Ben, 16 Nov). Both gates were no worse with Rust (ego, behaviour and voxels all Rust, against all Python):
 
 | Gate | Python | Rust |
 |---|---|---|
@@ -215,7 +210,7 @@ Since 16 Nov this is **the simulator's default** (`sim.launch.py`,
 | university_box, off the path worst (m) | 0.47, 0.38 | 0.35, 0.57 |
 
 `pixi run measure controllers --stacks own_calm_chunks --tours lot university_box --runs 2
---reversing --launch behaviour:=true lane_route:=true` and the three `_impl:=`s. The
+--reversing --launch behaviour:=true lane_route:=true` once in each language. The
 differences are within one run to the next.
 
 ## Side Effects
@@ -236,5 +231,5 @@ pixi run build && colcon test --packages-select aav_behaviour && colcon test-res
 | `tests/vectors.rs` | the Python's answers (above); `-- --nocapture` prints each largest difference |
 | `test/test_behaviour_node.py` | the process: a goal along a plan (DRIVE, the road ahead on the road world's lane, its kerb), a thing ahead (APPROACH, the cap, the road's end at its stop), the stop zone's lock (WAIT at the floor), a clean Ctrl-C |
 
-In the simulator: `pixi run virtualcar world:=road behaviour:=true behaviour_impl:=rust`. Not yet
+In the simulator: `pixi run virtualcar world:=road behaviour:=true`. Not yet
 run on the car.

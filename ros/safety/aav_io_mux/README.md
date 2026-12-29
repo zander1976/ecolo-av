@@ -36,11 +36,9 @@ colcon builds it through `CMakeLists.txt` (`cargo build --release --locked`), in
 `lib/aav_io_mux/sensor_mux` and `lib/aav_io_mux/output_mux`. It reuses `aav_ego`'s
 `ego-core` (Python's `%g`).
 
-### Picking it
+### Which language
 
-`io_mux.launch.py io_mux_impl:=rust` (`vehicle.DEFAULT_IO_MUX_IMPL`; the only value, a hook).
-`car.launch.py` and `sim.launch.py` declare it and pass it on; the other profiles (bench,
-turtle, replay) take it from the command line the same way.
+Rust only: `io_mux.launch.py` starts both muxes from this package, in every profile.
 
 ### Nodes
 
@@ -177,15 +175,10 @@ STANDS = 4 is the real car on its stands, fed a pose on the campus: never REAL.
 
 ### Interface
 
-Launch: `ros2 launch aav_io_mux io_mux.launch.py target:=car|sim|bench|turtle|stands [source:=real|sim|bench|replay] [io_mux_impl:=rust] [stands_topics:=] [stands_publisher:=]`
+Launch: `ros2 launch aav_io_mux io_mux.launch.py target:=car|sim|bench|turtle|stands [source:=real|sim|bench|replay] [stands_topics:=] [stands_publisher:=]`
 (the last two for `target:=stands` only).
 An empty `target` starts no output mux (a replay drives nothing). An empty `source`
 takes the target's. A source the target can't take is refused before anything starts.
-
-**Which language.** Rust: `io_mux_impl:=rust`, the default since Ben, 17 Nov ("Rust
-tomorrow"), starts both muxes from [`aav_io_mux`](../aav_io_mux/README.md). It is the
-only value since 22 Nov; the switch stays as a hook. `car.launch.py` and `sim.launch.py`
-pass it on.
 
 **`sensor_mux`** (the node is `aav_io_mux`'s)
 

@@ -7,8 +7,6 @@ Bench mode: the real car's software on one computer, with stand-ins for the hard
       [camera_obstacles:=false] [reversing:=true] [lidar:=false] [plan_around:=true]
       [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
       [geofence_radius:=100.0]
-      [stop_sign_impl:=rust]
-      [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
   pixi run bench                            (the same)
   pixi run -e ml bench perception:=true     (adds YOLO and the stop-sign watcher)
   pixi run bench lane:=true                 (the lane finder on the pretend camera)
@@ -169,25 +167,19 @@ def launch_setup(context):
                                camera_obstacles=flag['camera_obstacles'],
                                reversing=str(flag['reversing']).lower(),
                                plan_around=str(flag['plan_around']).lower(),
-                               speed_loop=model_loop,
-                               stop_hold_impl=vehicle.check_stop_hold_impl(
-                                   LaunchConfiguration('stop_hold_impl').perform(context))))
+                               speed_loop=model_loop))
     # The sensor watchdog guards navigation and the AI slot as on the car, always:
     # the mux's sensors lock needs its heartbeat (aav_command_mux mux.launch.py sensor_lock).
     actions.append(include('aav_safety', 'watchdog.launch.py',
                            inputs='odom,imu,gps,local,global,radar'
                            + (',lidar' if flag['lidar'] else '')))
     # The goal leash (TODO 116): a laptop driver that goes quiet loses its goals, as on the car.
-    leash = vehicle.check_goal_leash_impl(LaunchConfiguration('goal_leash_impl').perform(context))
-    actions.append(Node(package=vehicle.GOAL_LEASH_IMPLS[leash], executable='goal_leash',
-                        name='goal_leash'))
+    actions.append(Node(package='aav_safety', executable='goal_leash', name='goal_leash'))
     # The geofence holds every program near its edge, as on the car, always: the mux's
     # geofence lock needs its heartbeat (mux.launch.py geofence_lock).
     actions.append(include('aav_safety', 'geofence.launch.py', backend='spine',
                            radius=LaunchConfiguration('geofence_radius').perform(context),
-                           centre_x=0.0, centre_y=start['start_y'], max_speed='',
-                           geofence_impl=vehicle.check_geofence_impl(
-                               LaunchConfiguration('geofence_impl').perform(context))))
+                           centre_x=0.0, centre_y=start['start_y'], max_speed=''))
     teleop = LaunchConfiguration('teleop').perform(context).lower()
     if teleop not in ('false', 'true', 'stand_in'):
         raise ValueError(f'teleop:={teleop}: use true (a joystick here), stand_in or false')
@@ -199,9 +191,8 @@ def launch_setup(context):
     if flag['perception']:
         actions += [
             include('aav_detector', 'detector.launch.py', labels='stop sign'),
-            Node(package=vehicle.STOP_SIGN_IMPLS[vehicle.check_stop_sign_impl(
-                LaunchConfiguration('stop_sign_impl').perform(context))],
-                executable='stop_sign_watcher', name='stop_sign_watcher'),
+            Node(package='aav_stop_sign', executable='stop_sign_watcher',
+                 name='stop_sign_watcher'),
         ]
     if flag['camera_obstacles']:
         actions.append(Node(package='aav_camera_obstacles', executable='camera_obstacles',
@@ -217,8 +208,7 @@ def launch_setup(context):
     if flag['arm']:
         # Once the safety gate is OPEN: spine_bridge refuses before.
         actions.append(TimerAction(period=12.0, actions=[Node(
-            package=vehicle.ARM_WHEN_OPEN_IMPLS[vehicle.check_arm_when_open_impl(
-                LaunchConfiguration('arm_when_open_impl').perform(context))],
+            package='aav_spine',
             executable='arm_when_open', name='arm_when_open',
             output='screen')]))
     return actions
@@ -233,30 +223,14 @@ def generate_launch_description():
                               description='true if a joystick is plugged into this computer; '
                                           'stand_in: the joystick path, a script plays '
                                           'the pad (no joy_node)'),
-        DeclareLaunchArgument('stop_sign_impl', default_value=vehicle.DEFAULT_STOP_SIGN_IMPL,
-                              description='rust (aav_stop_sign; the Python removed 22 Nov): '
-                                          'the stop-sign watcher, with perception'),
         DeclareLaunchArgument('perception', default_value='false',
                               description='the object detector and the stop-sign watcher '
                                           '(the ml environment)'),
-        DeclareLaunchArgument('geofence_impl', default_value=vehicle.DEFAULT_GEOFENCE_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'the geofence'),
-        DeclareLaunchArgument('stop_hold_impl', default_value=vehicle.DEFAULT_STOP_HOLD_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'stop_hold, with navigation'),
-        DeclareLaunchArgument('goal_leash_impl', default_value=vehicle.DEFAULT_GOAL_LEASH_IMPL,
-                              description='rust (aav_safety; the Python removed 20 Nov): '
-                                          'the goal leash'),
         DeclareLaunchArgument('drive_to_point_impl',
                               default_value=vehicle.DEFAULT_DRIVE_TO_POINT_IMPL,
                               description='rust (aav_drive_to_point; the Python '
                                           'removed 22 Nov): which point_driver drives to '
                                           'a point'),
-        DeclareLaunchArgument('arm_when_open_impl',
-                              default_value=vehicle.DEFAULT_ARM_WHEN_OPEN_IMPL,
-                              description='rust: arm_when_open, which arms the spine '
-                                          "(aav_spine's; the Python removed 22 Nov)"),
         DeclareLaunchArgument('lane_finder_impl',
                               default_value=vehicle.DEFAULT_LANE_FINDER_IMPL,
                               description='rust (aav_lane_finder; the Python removed '

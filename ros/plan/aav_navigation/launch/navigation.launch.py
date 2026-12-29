@@ -4,16 +4,16 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
   ros2 launch aav_navigation navigation.launch.py [map:=<path to map yaml>]
       [radar:=false] [lidar:=false] [stop_zone:=<radar or lidar>] [program_zone:=<stop_zone>]
       [camera_obstacles:=false] [ghost:=false] [voxels:=false]
-      [voxels_impl:=rust] [voxel_map:=false] [nav_group:=false]
-      [kerbs:=false] [lidar_impl:=rust] [things_impl:=rust] [stop_hold_impl:=rust]
+      [voxel_map:=false] [nav_group:=false]
+      [kerbs:=false]
       [lidar_group:=true] [radar_clusters:=false] [radar_eps:=0.8] [radar_minimum_points:=15]
       [reversing:=false] [max_speed:=] [planner:=own] [planner_search:=lattice]
-      [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
+      [plan_around:=true] [behaviour:=false] [things:=false]
       [trajectory:=true] [reference:=trajectory]
       [replan_hz:=1.0] [replan_from:=path] [goal_snap:=off] [stop_box_check:=true]
       [tracker:=mpc]
       [map_correction:=slow] [speed_loop:=default]
-      [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
+      [amcl:=false] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
       [keeper_slots:=] [use_sim_time:=false] [autostart:=true]
 
@@ -95,11 +95,10 @@ Switches:
                           each the only option since Nav2 went; kept for a challenger
   amcl:=true              AMCL, scored only: on the map and /sensors/lidar/scan
                           (lidar:=true); amcl_map:= gives it its own map (amcl_map_server).
-                          amcl_impl:=rust (aav_amcl: a plain node; stock nav2_amcl went
-                          on 20 Nov, TODO 232); config/amcl.yaml
+                          aav_amcl, a plain node; config/amcl.yaml
   voxels:=true            (with lidar:=true) aav_voxels's 0.25 m cubes instead of the scan,
-                          for the costmap and the stop zone; voxels_impl:=rust for the
-                          Rust node. screen_cubes:=true: the cubes for the screens only
+                          for the costmap and the stop zone. screen_cubes:=true: the
+                          cubes for the screens only
   nav_group:=true         costmap, planner, navigator, velocity_smoother and the follower
                           in one program (aav_nav_group, TODO 23, a challenger): the same
                           node names, parameters, topics and actions
@@ -434,14 +433,10 @@ def nodes(context):
     speed_loop = vehicle.check_speed_loop(LaunchConfiguration('speed_loop').perform(context),
                                           tracker)
     amcl = flag(context, 'amcl')
-    amcl_impl = vehicle.check_amcl_impl(LaunchConfiguration('amcl_impl').perform(context))
     voxels = flag(context, 'voxels')
     screen_cubes = flag(context, 'screen_cubes')
-    voxels_impl = vehicle.check_voxels_impl(LaunchConfiguration('voxels_impl').perform(context))
     things = flag(context, 'things')
     voxel_map = flag(context, 'voxel_map')
-    lidar_impl = vehicle.check_lidar_impl(LaunchConfiguration('lidar_impl').perform(context))
-    things_impl = vehicle.check_things_impl(LaunchConfiguration('things_impl').perform(context))
     # The kerbs need the lidar; a world without one just runs without them.
     kerbs = flag(context, 'kerbs') and lidar
     if (voxels or screen_cubes or things or voxel_map) and not lidar:
@@ -533,12 +528,9 @@ def nodes(context):
                                      'frame_id': 'map', 'use_sim_time': use_sim_time}]))
     if behaviour:
         # Not a lifecycle node; respawns, so a dead one comes back in DRIVE (sending 0.0).
-        # behaviour_impl:=rust: the Rust port, the same name, topics and parameters; it
-        # finds vehicle.yaml on AMENT_PREFIX_PATH itself (vehicle_yaml '').
-        impl = vehicle.check_behaviour_impl(
-            LaunchConfiguration('behaviour_impl').perform(context))
+        # It finds vehicle.yaml on AMENT_PREFIX_PATH itself (vehicle_yaml '').
         actions.append(Node(
-            package=vehicle.BEHAVIOUR_IMPLS[impl], executable='behaviour', name='behaviour',
+            package='aav_behaviour', executable='behaviour', name='behaviour',
             namespace='/',
             output='screen', respawn=True, respawn_delay=1.0,
             parameters=[vehicle.behaviour_params(nav2, cfg, ego, max_speed, speed_loop=speed_loop),
@@ -592,10 +584,7 @@ def nodes(context):
         # a zone flickers between stop and go at its edge. It locks nothing until the zone
         # first says STOP.
         config = FindPackageShare('aav_safety').perform(context) + '/config/stop_hold.yaml'
-        # stop_hold_impl: rust (aav_safety; the Python went on 20 Nov).
-        hold = vehicle.check_stop_hold_impl(
-            LaunchConfiguration('stop_hold_impl').perform(context))
-        actions.append(Node(package=vehicle.STOP_HOLD_IMPLS[hold], executable='stop_hold',
+        actions.append(Node(package='aav_safety', executable='stop_hold',
                             name='stop_hold', namespace='/', output='screen',
                             parameters=[config, {'use_sim_time': use_sim_time}]))
     if program_zone:
@@ -615,7 +604,7 @@ def nodes(context):
                          'status': '/safety/program_stop_zone/status',
                          'box': '/safety/program_stop_zone/box',
                          'use_sim_time': use_sim_time}]))
-        actions.append(Node(package=vehicle.STOP_HOLD_IMPLS[hold], executable='stop_hold',
+        actions.append(Node(package='aav_safety', executable='stop_hold',
                             name='program_stop_hold', namespace='/', output='screen',
                             remappings=[('/safety/stop_zone/state',
                                          '/safety/program_stop_zone/state'),
@@ -633,20 +622,17 @@ def nodes(context):
         # The Rust node (the only one since 22 Nov) reads no vehicle.yaml, so the
         # lidar's mount and the car's outline come with it.
         car = voxels_car(cfg)
-        perception.append(('lidar_scan', vehicle.LIDAR_IMPLS[lidar_impl], [nav2_file],
+        perception.append(('lidar_scan', 'aav_lidar', [nav2_file],
                            {'use_sim_time': use_sim_time, **car}))
     if voxels or screen_cubes or things or kerbs:
         # The cubes, for the costmap and the stop zone (voxels:=true), or only for the
         # developer window (screen_cubes:=true) or the things (things:=true): the costmap
         # then stays on the flat scan.
-        # voxels_impl:=rust: the Rust port, the same name and topics; it reads no
-        # vehicle.yaml, so the car's numbers come with it.
-        # kerbs:=true: only the Rust node finds steps, so it runs whatever voxels_impl says.
-        impl = 'rust' if kerbs else voxels_impl
-        car = voxels_car(cfg) if impl == 'rust' else {}
+        # The node reads no vehicle.yaml, so the car's numbers come with it.
+        car = voxels_car(cfg)
         if kerbs:
             car['steps'] = True
-        perception.append(('voxels', vehicle.VOXELS_IMPLS[impl], [nav2_file],
+        perception.append(('voxels', 'aav_voxels', [nav2_file],
                            {'use_sim_time': use_sim_time, **car}))
     if voxel_map:
         # The one voxel map (aav_voxel_map, TODO 22, a challenger): its own program, the
@@ -668,7 +654,7 @@ def nodes(context):
     if things:
         # The cubes as things, on /world/things (aav_things).
         config = FindPackageShare('aav_things').perform(context) + '/config/things.yaml'
-        perception.append(('things', vehicle.THINGS_IMPLS[things_impl], [config],
+        perception.append(('things', 'aav_things', [config],
                            {'radar': radar,
                             'background': flag(context, 'things_background'),
                             'background_chunks': things_chunks(LaunchConfiguration(
@@ -826,7 +812,7 @@ def nodes(context):
         # Not a lifecycle node: it respawns like our others. namespace='/': so the
         # start (a launch dict) beats amcl.yaml in rclrs too (docs/languages.md).
         actions.append(Node(
-            package=vehicle.AMCL_IMPLS[amcl_impl], executable='amcl', name='amcl',
+            package='aav_amcl', executable='amcl', name='amcl',
             namespace='/', output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
             parameters=[config, start], remappings=remaps))
     return actions
@@ -942,22 +928,6 @@ def generate_launch_description():
                               description='true (with lidar:=true): the Rust voxels node '
                                           'finds kerbs (steps in the ground) and the local '
                                           "costmap's kerb_layer marks them (TODO 119)"),
-        DeclareLaunchArgument('behaviour_impl', default_value=vehicle.DEFAULT_BEHAVIOUR_IMPL,
-                              description='rust (aav_behaviour; the Python removed 20 Nov): '
-                                          'which behaviour node runs, with behaviour:=true'),
-        DeclareLaunchArgument('voxels_impl', default_value=vehicle.DEFAULT_VOXELS_IMPL,
-                              description='rust (aav_voxels; the Python went 15 Dec; the '
-                                          'same node in Rust): which voxels node runs, with '
-                                          'voxels:=true or screen_cubes:=true'),
-        DeclareLaunchArgument('stop_hold_impl', default_value=vehicle.DEFAULT_STOP_HOLD_IMPL,
-                              description='rust (aav_safety, the default) or python '
-                                          '(aav_safety): which stop_hold runs'),
-        DeclareLaunchArgument('lidar_impl', default_value=vehicle.DEFAULT_LIDAR_IMPL,
-                              description='rust (aav_lidar; the Python removed 22 Nov): '
-                                          'which lidar_scan runs, with lidar:=true'),
-        DeclareLaunchArgument('things_impl', default_value=vehicle.DEFAULT_THINGS_IMPL,
-                              description='rust (aav_things; the Python removed 20 Nov): '
-                                          'which things node runs, with things:=true'),
         DeclareLaunchArgument('max_speed', default_value='',
                               description="m/s: Nav2's top speed, if not nav2.yaml's 1.0 "
                                           '(sim.launch.py sim_speed:=)'),
@@ -1121,9 +1091,6 @@ def generate_launch_description():
         DeclareLaunchArgument('amcl', default_value='false',
                               description='true (with lidar:=true): AMCL as a trial, '
                                           'scored only: /localization/amcl/pose'),
-        DeclareLaunchArgument('amcl_impl', default_value=vehicle.DEFAULT_AMCL_IMPL,
-                              description='rust: which AMCL (aav_amcl; stock nav2_amcl '
-                                          'removed 20 Nov)'),
         DeclareLaunchArgument('amcl_x', default_value='0.0',
                               description="m, map frame: AMCL's start"),
         DeclareLaunchArgument('amcl_y', default_value='0.0',

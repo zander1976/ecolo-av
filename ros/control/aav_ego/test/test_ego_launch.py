@@ -26,14 +26,6 @@ def nodes(**config):
     return ego_launch.ego_node(context)
 
 
-def test_rust_is_the_only_ego():
-    # Ben, 16 Nov: the Rust ego on the car too. The Python nodes went on 22 Nov.
-    (process,) = nodes()
-    assert process.node_package == 'aav_ego'
-    with pytest.raises(ValueError, match='ego_impl:=python'):
-        nodes(ego_impl='python')
-
-
 def test_no_caps_by_default():
     (process,) = nodes()
     assert isinstance(process, Node)
@@ -57,7 +49,7 @@ def test_max_speed_caps_reverse_too():
     from aav_description import vehicle
     reverse = float(vehicle.load()['vehicle']['max_reverse_speed'])
     for cap in ('0.3', '1.0'):
-        (process,) = nodes(ego_impl='rust', max_speed=cap)
+        (process,) = nodes(max_speed=cap)
         ego = rust_params(process)['/ego']['ros__parameters']
         assert ego['max_speed'] == float(cap)
         assert ego['max_reverse_speed'] == min(float(cap), reverse)
@@ -85,7 +77,7 @@ def rust_params(node):
 
 
 def test_ego_impl_rust_is_one_process_with_both_nodes():
-    (process,) = nodes(ego_impl='rust', use_sim_time='true', sim_max_speed='3.0')
+    (process,) = nodes(use_sim_time='true', sim_max_speed='3.0')
     assert isinstance(process, Node)
     assert process.node_package == 'aav_ego' and process.node_executable == 'ego'
     files = rust_params(process)
@@ -94,16 +86,6 @@ def test_ego_impl_rust_is_one_process_with_both_nodes():
     assert ego['rate_hz'] == 50.0 and ego['vehicle_yaml'].endswith('vehicle.yaml')
     assert look['use_sim_time'] is True and len(look['body']) == 3
     assert 'rate_hz' not in look
-
-
-def test_ego_impl_rust_without_look_ahead():
-    (process,) = nodes(ego_impl='rust', look_ahead='false')
-    assert process._Node__arguments == ['--ego-only']
-
-
-def test_ego_impl_is_checked():
-    with pytest.raises(ValueError, match='ego_impl'):
-        nodes(ego_impl='cpp')
 
 
 def test_speed_loop_reaches_the_trace():

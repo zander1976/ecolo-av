@@ -32,8 +32,8 @@
 //! Parameters  size (m), min_height, max_height (m above the road), range_max (m from
 //!             base_link): nav2.yaml's voxels: block, as the Python reads it. lidar_xyz (m),
 //!             lidar_rpy (rad): vehicle.yaml's lidar_link; body ([x from, x to, half the
-//!             width], m): aav_lidar scan.body_box. navigation.launch.py passes all three
-//!             (voxels_impl:=rust); they have no defaults, so a missing one stops the node.
+//!             width], m): aav_lidar scan.body_box. navigation.launch.py passes all
+//!             three; they have no defaults, so a missing one stops the node.
 //!             steps (bool, false), step_min (m, 0.10), step_radius (m, 0.3), step_range
 //!             (m, 12), step_keep (s, 10): the kerbs' step finder and how long it keeps
 //!             each kerb (navigation.launch.py kerbs:=true).

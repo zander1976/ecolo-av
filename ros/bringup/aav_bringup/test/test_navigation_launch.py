@@ -453,13 +453,6 @@ def test_amcl_may_have_a_map_of_its_own():
     assert nodes['amcl_map_server']._Node__package == 'aav_costmap'
 
 
-def test_amcl_impl_is_ours_only():
-    # Stock nav2_amcl, the last of Nav2, went on 20 Nov (TODO 232, tag save/nav2-amcl).
-    for impl in ('stock', 'python'):
-        with pytest.raises(ValueError, match='amcl_impl'):
-            nav_nodes(lidar='true', amcl='true', amcl_impl=impl)
-
-
 def test_the_sim_passes_the_trials_on_and_checks_them():
     # Ours by default (stack:=ours): the MPC, the champion too (stack:=best), 13 Dec.
     assert sent_to_navigation(SIM)['tracker'] == 'mpc'
@@ -475,7 +468,6 @@ def test_the_sim_passes_the_trials_on_and_checks_them():
                               start_yaw='1.0')
     assert (sent['amcl'], sent['lidar']) == ('true', 'true')
     assert (sent['amcl_y'], sent['amcl_yaw']) == ('4.0', '1.0')
-    assert sent['amcl_impl'] == 'rust'
     assert sent['amcl_map'].endswith('maps/example_lot_amcl.yaml')
     assert os.path.exists(sent['amcl_map'])
     assert sent_to_navigation(SIM, world='test_lot')['amcl_map'] == ''
@@ -768,10 +760,7 @@ def test_the_sim_and_the_car_pass_voxels_on():
     assert car['voxels'] == 'false'
 
 
-def test_the_rust_voxels_the_only_one():
-    # The Python (aav_voxels_py) went on 15 Dec (git tag save/python-fallbacks-2026-12-15).
-    with pytest.raises(ValueError, match='voxels_impl:=python'):
-        nav_nodes(lidar='true', voxels='true', voxels_impl='python')
+def test_the_voxels_node_gets_the_cars_numbers():
     for args in ({'voxels': 'true'}, {'screen_cubes': 'true'}):
         rust = nav_nodes(lidar='true', **args)['voxels']
         assert (rust._Node__package, rust._Node__node_executable) == ('aav_voxels', 'voxels')
@@ -787,56 +776,18 @@ def test_the_rust_voxels_the_only_one():
         assert back == pytest.approx(-v['body']['rear_overhang'] - 0.3)
         assert front == pytest.approx(v['body']['length'] - v['body']['rear_overhang'] + 0.1)
         assert half == pytest.approx(v['body']['width'] / 2 + 0.3)
-    assert 'voxels' not in nav_nodes(lidar='true', voxels_impl='rust')   # no cubes asked for
-    with pytest.raises(ValueError, match='voxels_impl'):
-        nav_nodes(lidar='true', voxels='true', voxels_impl='c++')
-
-
-def test_the_sim_and_the_car_pass_voxels_impl_on():
-    assert sent_to_navigation(SIM)['voxels_impl'] == 'rust'
-    assert sent_to_navigation(SIM, world='road', voxels='true',
-                              voxels_impl='Rust')['voxels_impl'] == 'rust'
-    assert sent_to_navigation(CAR, machine='all')['voxels_impl'] == 'rust'
-    assert sent_to_navigation(CAR, machine='all', voxels='true',
-                              voxels_impl='rust')['voxels_impl'] == 'rust'
-    with pytest.raises(ValueError, match='voxels_impl'):
-        sent_to_navigation(SIM, voxels_impl='go')
+    assert 'voxels' not in nav_nodes(lidar='true')   # no cubes asked for
 
 
 def test_lidar_scan_and_things_are_rust():
     nodes = nav_nodes(lidar='true', things='true')
-    assert nodes['lidar_scan']._Node__package == vehicle.LIDAR_IMPLS[vehicle.DEFAULT_LIDAR_IMPL]
-    assert nodes['things']._Node__package == vehicle.THINGS_IMPLS[vehicle.DEFAULT_THINGS_IMPL]
-    rust = nav_nodes(lidar='true', things='true', lidar_impl='rust', things_impl='rust')
-    scan, things = rust['lidar_scan'], rust['things']
+    scan, things = nodes['lidar_scan'], nodes['things']
     assert (scan._Node__package, scan._Node__node_executable) == ('aav_lidar', 'lidar_scan')
     assert (things._Node__package, things._Node__node_executable) == ('aav_things', 'things')
     # The Rust scan reads no vehicle.yaml: the lidar's mount and the outline come with it.
     cfg = vehicle.load()
     assert list(given(scan)['lidar_xyz']) == pytest.approx(cfg['sensors']['lidar_link']['xyz'])
     assert len(given(scan)['body']) == 3
-    # The things: the same settings either way.
-    assert given(things)['background'] == given(nodes['things'])['background']
-    # The Python lidar_scan went on 22 Nov: refused, as any other name.
-    with pytest.raises(ValueError, match='lidar_impl:=python'):
-        nav_nodes(lidar='true', lidar_impl='python')
-    with pytest.raises(ValueError, match='lidar_impl'):
-        nav_nodes(lidar='true', lidar_impl='c++')
-    with pytest.raises(ValueError, match='things_impl'):
-        nav_nodes(lidar='true', things='true', things_impl='go')
-
-
-def test_the_sim_and_the_car_pass_lidar_impl_and_things_impl_on():
-    for key, default in (('lidar_impl', vehicle.DEFAULT_LIDAR_IMPL),
-                         ('things_impl', vehicle.DEFAULT_THINGS_IMPL)):
-        assert sent_to_navigation(SIM)[key] == default
-        assert sent_to_navigation(SIM, world='road', **{key: 'Rust'})[key] == 'rust'
-        assert sent_to_navigation(CAR, machine='all')[key] == default
-        # The Python things went on 20 Nov, the Python lidar_scan on 22 Nov.
-        with pytest.raises(ValueError, match=f'{key}:=python'):
-            sent_to_navigation(CAR, machine='all', **{key: 'python'})
-        with pytest.raises(ValueError, match=key):
-            sent_to_navigation(SIM, **{key: 'go'})
 
 
 def test_kerbs_run_the_rust_voxels_node_with_its_step_finder():
@@ -844,7 +795,7 @@ def test_kerbs_run_the_rust_voxels_node_with_its_step_finder():
     # No lidar: no kerbs, and no refusal (a world without one runs as before).
     assert 'voxels' not in nav_nodes(kerbs='true')
     nodes = nav_nodes(lidar='true', kerbs='true')
-    # The scan stays; the Rust node runs beside it, even if voxels_impl says python.
+    # The scan stays; the voxels node runs beside it.
     assert {'voxels', 'lidar_scan'} <= set(nodes)
     assert nodes['voxels']._Node__package == 'aav_voxels'
     assert given(nodes['voxels'])['steps'] is True

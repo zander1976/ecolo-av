@@ -39,7 +39,7 @@
   <exec_depend>aav_lane_geometry</exec_depend>
   <exec_depend>aav_lane_finder</exec_depend>
   <exec_depend>aav_safety</exec_depend>
-  <exec_depend>aav_watchdog</exec_depend>   <!-- sensor_watchdog, the default (watchdog_impl:=rust) -->
+  <exec_depend>aav_watchdog</exec_depend>   <!-- sensor_watchdog -->
   <exec_depend>aav_stands</exec_depend>   <!-- the stands model (car.launch.py stands_twin:=true) -->
   <exec_depend>aav_peer</exec_depend>   <!-- the peer-to-peer world (world_peer:=true, virtual_things:=true) -->
   <exec_depend>imu_filter_madgwick</exec_depend>

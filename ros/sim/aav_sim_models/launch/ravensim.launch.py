@@ -10,9 +10,8 @@ Ravensim as the car: the world, the car, its sensors, the adapter and the camera
       [imu_model.<key>:=] [gps_model.<key>:=]
       [actuator_model:=true] [actuators:=] [payload:=0] [adaptive_brake:=false]
       [faults:=false] [spine:=false] [arm:=true] [rc_pad:=false] [rc_pad_mode:=high]
-      [esp32:=false] [esp32_loop:=pi] [esp32_impl:=rust] [esp32_status_port:=8766]
+      [esp32:=false] [esp32_loop:=pi] [esp32_status_port:=8766]
       [esp32_arm:=itself]
-      [legacy_impl:=rust]
 
 Ravensim is our own simulator (aav_simulator, Rust; docs/own-simulator.md). It reads the
 world file (worlds/*.sdf, model:// from models/), moves the car, casts the lidar's and
@@ -69,8 +68,7 @@ firmware's 1.0 m/s cap, the one its overspeed rule trips 0.25 past, to that spee
 the firmware's own cap, a course at 1.5 m/s braked at 1.25 again and again (18 Dec).
 
 Its page at http://127.0.0.1:8766/bench has Controls, Measure and Tests (web screens
-step 4). esp32_impl:= takes only rust (17 Dec: the 2025-26 C++ in Python went, kept at
-save/sim-esp32-py-2026-12-17); it stays as the hook for another stand-in.
+step 4). The 2025-26 C++ in Python went on 17 Dec (save/sim-esp32-py-2026-12-17).
 
 In the sim the bridge's no-timeout lock is lifted (allow_programs_without_timeout), so
 programs drive as on a supervised stand: there is no car to run away.
@@ -149,11 +147,6 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 import yaml
 
-# esp32_impl:= with esp32:=true: the Rust firmware (aav_spine_sim's virtual_esp32), the only
-# stand-in since 17 Dec (Ben: "Rust ESP32 default"; the C++ in Python at
-# save/sim-esp32-py-2026-12-17).
-ESP32_IMPLS = ('rust',)
-
 
 def flag(context, name):
     return LaunchConfiguration(name).perform(context).lower() == 'true'
@@ -200,8 +193,7 @@ def spine_in_the_loop(context, v, sim_time):
         # Once the safety gate is OPEN: spine_bridge refuses before. On a steady clock,
         # not the simulated one.
         actions.append(TimerAction(period=12.0, actions=[Node(
-            package=vehicle.ARM_WHEN_OPEN_IMPLS[vehicle.check_arm_when_open_impl(
-                LaunchConfiguration('arm_when_open_impl').perform(context))],
+            package='aav_spine',
             executable='arm_when_open', name='arm_when_open',
             output='screen')]))
     return actions
@@ -241,9 +233,7 @@ def esp32_in_the_loop(context, car, sim_time):
         esp32,
         # One dict, legacy.yaml's values first: a parameter file's node-specific values
         # would beat any dict given beside it (launch_ros sends dicts as /**).
-        # legacy_impl:= picks its language: rust (aav_legacy, the default) or python.
-        Node(package=vehicle.LEGACY_IMPLS[vehicle.check_legacy_impl(
-                 LaunchConfiguration('legacy_impl').perform(context))],
+        Node(package='aav_legacy',
              executable='legacy_uart_bridge', name='legacy_uart_bridge',
              parameters=[{**legacy, **steering, **model,
                           'port': f'socket://127.0.0.1:{port}', 'source': 'sim',
@@ -445,9 +435,6 @@ def launch_setup(context):
         raise ValueError('esp32_loop: pi or open')
     if LaunchConfiguration('esp32_arm').perform(context) not in ('itself', 'person'):
         raise ValueError('esp32_arm: itself or person')
-    if LaunchConfiguration('esp32_impl').perform(context) not in ESP32_IMPLS:
-        raise ValueError('esp32_impl: rust (the Rust firmware; the 2025-26 C++ in Python '
-                         'went on 17 Dec)')
     stands = flag(context, 'stands_twin')
     if stands and (spine or esp32 or flag(context, 'faults')):
         raise ValueError('stands_twin:=true: the actuator model plays the car on its stands '
@@ -714,10 +701,6 @@ def generate_launch_description():
         DeclareLaunchArgument('esp32_arm', default_value='itself',
                               description='with esp32:=true: who arms the bridge: itself, or '
                                           'person (as on the car: pixi run arm --sim)'),
-        DeclareLaunchArgument('esp32_impl', default_value='rust',
-                              description='with esp32:=true: which ESP32 stands in: rust '
-                                          "only (virtual_esp32, the Rust firmware's own, with "
-                                          'the bench on its page)'),
         DeclareLaunchArgument('esp32_status_port', default_value='8766',
                               description="with esp32:=true: the ESP32 stand-in's page and "
                                           '/ws on 127.0.0.1 (0: off); another for a second '
@@ -730,10 +713,6 @@ def generate_launch_description():
         DeclareLaunchArgument('esp32_loop', default_value='pi',
                               description="with esp32:=true: the bridge's speed_loop.mode, "
                                           'pi or open'),
-        DeclareLaunchArgument('arm_when_open_impl',
-                              default_value=vehicle.DEFAULT_ARM_WHEN_OPEN_IMPL,
-                              description='rust: arm_when_open, which arms the spine '
-                                          "(aav_spine's; the Python removed 22 Nov)"),
         DeclareLaunchArgument('arm', default_value='true',
                               description='with spine:=true: arm the spine after 12 s'),
         DeclareLaunchArgument('rc_pad', default_value='false',
@@ -742,9 +721,6 @@ def generate_launch_description():
         DeclareLaunchArgument('rc_pad_mode', default_value='high',
                               description="with rc_pad:=true: the mode switch's start, "
                                           'high (manual) or low (normal)'),
-        DeclareLaunchArgument('legacy_impl', default_value=vehicle.DEFAULT_LEGACY_IMPL,
-                              description='with esp32:=true: legacy_uart_bridge in rust '
-                                          '(aav_legacy, the only one)'),
         DeclareLaunchArgument('noise_seed', default_value='1',
                               description='the sensors noise seed; the same '
                                           'seed, the same streams'),

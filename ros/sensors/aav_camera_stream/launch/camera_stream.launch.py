@@ -28,8 +28,6 @@ What you can set:
   source      real (the car), or sim, bench, replay for a stand-in stream, or stands
               (the real car on its stands)
   time_code   true: read tools/stream_check.py's time code, to measure the delay
-  camera_stream_impl  rust (a hook: the Python node, which ran the detector inside, was
-              removed on 17 Dec; tag save/camera-stream-detector-py-2026-12-17)
 
 The streams run no model: the detector (aav_detector's detector.launch.py) reads their
 image_raw. Each node reads one parameters file, under its own name.
@@ -70,13 +68,12 @@ ARGS = [
     ('source', 'real', 'real, sim, bench or replay: for /system/source'),
     ('time_code', 'false', "read the stream check's time code"),
     ('use_sim_time', 'false', "true in a simulator: stamps on the simulator's clock"),
-    ('camera_stream_impl', vehicle.DEFAULT_CAMERA_STREAM_IMPL, 'rust (a hook)'),
 ]
 INTS = ('width', 'height', 'preview_width')
 FLOATS = ('fps', 'delay', 'preview_period')
 BOOLS = ('publish_image', 'publish_camera_info', 'publish_detections', 'time_code',
          'use_sim_time')
-NOT_PARAMETERS = ('cameras', 'host', 'port', 'camera_stream_impl')
+NOT_PARAMETERS = ('cameras', 'host', 'port')
 
 
 def typed(name, text):
@@ -101,16 +98,15 @@ def node_parameters(camera, settings, values, root):
 
 def node_command(name, params_file):
     """Return the command that runs one camera's node, with its parameters."""
-    package = vehicle.CAMERA_STREAM_IMPLS['rust']
+    package = 'aav_camera_stream'
     program = os.path.join(get_package_prefix(package), 'lib', package, 'camera_stream')
     return [program, '--ros-args', '-r', f'__node:={name}', '--params-file', params_file]
 
 
 def launch_setup(context):
     values = {name: LaunchConfiguration(name).perform(context) for name, _, _ in ARGS}
-    vehicle.check_camera_stream_impl(values['camera_stream_impl'])
     vehicle.decoder_program(values['decoder'], values['transport'])
-    share = FindPackageShare(vehicle.CAMERA_STREAM_IMPLS['rust']).perform(context)
+    share = FindPackageShare('aav_camera_stream').perform(context)
     with open(os.path.join(share, 'config', 'cameras.yaml')) as f:
         known = yaml.safe_load(f)['cameras']
     root = os.environ.get('PIXI_PROJECT_ROOT', os.getcwd())

@@ -50,7 +50,7 @@ takes ego's commands and writes its 13-byte frames over local TCP to `sim_esp32`
 `aav_spine_sim`'s `virtual_esp32`, the Rust firmware's own logic, with Controls, Measure
 and Tests at `http://127.0.0.1:8766/bench` (web screens step 4). `esp32_loop:=pi|open` is
 the bridge's `speed_loop.mode`. The 2025-26 C++ in Python it replaced went on 17 Dec
-(`save/sim-esp32-py-2026-12-17`); `esp32_impl:=` takes only `rust`.
+(`save/sim-esp32-py-2026-12-17`).
 
 ## Interface
 
@@ -62,7 +62,7 @@ under `tools/software_gl.sh`), `graphics` (auto, simple, pretty; auto = pretty o
 `payload` (kg aboard), `adaptive_brake`, `lag_scale`, `on_stands` (the car starts on stands),
 `speed_wheels` (rear, or front as today's car), `free_wheel_mass` (20 kg, a guess), `faults`, `spine`, `arm`, `bridge`
 (rust or python), `rc_pad` (with `spine`: an RC receiver on the spine and a PS4 gamepad as
-the FS-i6X, `aav_spine_sim`'s `rc_pad`), `rc_pad_mode` (high or low), `esp32`, `esp32_loop` (pi or open), `esp32_sim_speed` (empty: the firmware's 1.0 m/s cap; `sim.launch.py` passes its `sim_speed`, so the stand-in's overspeed rule trips past ego's own top speed), `esp32_impl` (rust only), `esp32_status_port` (8766), `noise_seed`, `wheel_noise`,
+the FS-i6X, `aav_spine_sim`'s `rc_pad`), `rc_pad_mode` (high or low), `esp32`, `esp32_loop` (pi or open), `esp32_sim_speed` (empty: the firmware's 1.0 m/s cap; `sim.launch.py` passes its `sim_speed`, so the stand-in's overspeed rule trips past ego's own top speed), `esp32_status_port` (8766), `noise_seed`, `wheel_noise`,
 `wheel_slip`, `body_springs` (false; true: the body on springs, `vehicle.yaml`'s `body_springs:`: the sensors pitch and roll with it, the cameras from `/vehicle/sim/sprung`; docs/vehicle-model.md), `clock_hz`, `real_time_factor` (1.0; 0: as fast as it can), `gps_part` (real, world, off: the GPS part, below), `imu_part` (sim, off: the IMU part, below), `sensor_noise` (plain, the default: today's sensor noise exactly; measured: the car file's sensor components, from `car_file` (empty: the default virtual car's), `imu_model.<key>:=` typed by hand winning; physics and sensor parts, step 1; the GPS's since step 2, `gps_model.<key>:=`), `stands_twin` (the virtual check of the stands model, `aav_stands`: this car on its stands, its body's truth, IMU and GPS on `/vehicle/sim/body/*`, its lidar on `/sensors/lidar/points_raw`, `sim_adapter` on `/control/car/actuator_cmd` and STANDS; no `sim_imu` or `sim_gps` here).
 
 ### Launch: `launch/vehicle.launch.py`
