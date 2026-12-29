@@ -11,12 +11,16 @@
 //! sim_cameras --world road.sdf        # an SDF world (the core's reader), not the test copy
 //!                                     # its road paint from its lane layer, else lanes.yaml:
 //!                                     # --paint-from lanes_yaml, --lanemap DIR (paint_source)
-//! sim_cameras --at 49,-71,0          # parked there (m, m, rad), in the map frame
+//! sim_cameras --at 49,-71,0          # parked there (m, m, rad), in the map frame; or in
+//!                                     # the air: x,y,z,roll,pitch,yaw
 //! sim_cameras --poses p.csv --save D  # one picture per camera at each x,y,yaw line, then stop
 //!                                     # (tools/lane_data.py: the learned lane finder's data)
 //! sim_cameras --image-topic front_left=/x/image_raw  # its picture elsewhere (faults)
 //! sim_cameras --camera-rate rear=5 --camera-mount-error front_left=0,0,0,0,0,0.05
 //!                                   # a car file's camera slot (RavenBody step 9)
+//! sim_cameras --rig FILE              # another vehicle's cameras (a file as cameras.yaml),
+//!                                     # each with its own mount: the drone's downward one
+//! sim_cameras --namespace drone_1     # every topic under that vehicle's name
 //! sim_cameras --software              # a software renderer only (lavapipe), even beside a GPU
 //! sim_cameras --graphics simple       # plain colours, flat sky (default in software; pretty on a GPU)
 //! sim_cameras --graphics pretty       # grass blades too (TODO 280); --grass off: none
@@ -96,7 +100,7 @@ struct Options {
     rates: Vec<(String, f64)>,
     /// ...and where it really sits off its mount: x, y, z (m), roll, pitch, yaw (rad).
     mount_errors: Vec<(String, [f64; 6])>,
-    at: Option<[f64; 3]>,
+    at: Option<Pose>,
     /// A file of `x,y,yaw` lines: draw each pose once, save, and stop.
     poses: Option<PathBuf>,
     adapter: Adapter,
@@ -112,6 +116,10 @@ struct Options {
     paint_from: PaintFrom,
     /// The lane layer's tiles folder for the paint; None: the world's own.
     lanemap: Option<PathBuf>,
+    /// Another vehicle's cameras, in place of the car's `config/cameras.yaml`.
+    rig: Option<PathBuf>,
+    /// Another vehicle's name, before every topic; empty for the car.
+    namespace: String,
 }
 
 impl Options {
@@ -140,6 +148,8 @@ impl Options {
             sun_time: None,
             paint_from: PaintFrom::default(),
             lanemap: None,
+            rig: None,
+            namespace: String::new(),
         };
         while let Some(arg) = args.next() {
             let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -174,10 +184,13 @@ impl Options {
                         .split(',')
                         .map(|s| number(s.trim()))
                         .collect::<Result<Vec<_>, _>>()?;
-                    let [x, y, yaw] = n[..] else {
-                        return Err(format!("--at {v}: x,y,yaw"));
-                    };
-                    o.at = Some([x, y, yaw]);
+                    o.at = Some(match n[..] {
+                        [x, y, yaw] => Pose::planar(x, y, yaw),
+                        [x, y, z, roll, pitch, yaw] => {
+                            Pose::from_xyz_rpy([x, y, z], [roll, pitch, yaw])
+                        }
+                        _ => return Err(format!("--at {v}: x,y,yaw or x,y,z,roll,pitch,yaw")),
+                    });
                 }
                 "--poses" => o.poses = Some(PathBuf::from(value("--poses")?)),
                 "--world" => o.world = Some(PathBuf::from(value("--world")?)),
@@ -211,6 +224,16 @@ impl Options {
                         .split_once('=')
                         .ok_or(format!("--image-topic {v}: camera=/topic"))?;
                     o.topics.push((name.to_owned(), topic.to_owned()));
+                }
+                "--rig" => o.rig = Some(PathBuf::from(value("--rig")?)),
+                "--namespace" => {
+                    let name = value("--namespace")?;
+                    let name = name.trim_matches('/');
+                    let plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+                    if name.is_empty() || !name.chars().all(plain) {
+                        return Err(format!("--namespace {name}: letters, digits and _"));
+                    }
+                    o.namespace = format!("/{name}");
                 }
                 "--software" => o.adapter = Adapter::Software,
                 "--graphics" => {
@@ -253,7 +276,7 @@ impl Options {
 }
 
 const USAGE: &str = "sim_cameras [--ros] [--pose script|truth|sprung] [--seconds S] \
-[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--camera-rate camera=HZ] [--camera-mount-error camera=x,y,z,roll,pitch,yaw] [--software] [--graphics auto|simple|pretty] [--grass off|full|light] [--season auto|christmas|none] [--sun-time YYYY-MM-DDTHH:MM|HH:MM] [--paint-from lanemap|lanes_yaml] [--lanemap DIR]";
+[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW|X,Y,Z,ROLL,PITCH,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--camera-rate camera=HZ] [--camera-mount-error camera=x,y,z,roll,pitch,yaw] [--rig FILE] [--namespace NAME] [--software] [--graphics auto|simple|pretty] [--grass off|full|light] [--season auto|christmas|none] [--sun-time YYYY-MM-DDTHH:MM|HH:MM] [--paint-from lanemap|lanes_yaml] [--lanemap DIR]";
 
 fn number(s: &str) -> Result<f64, String> {
     s.parse().map_err(|e| format!("{s}: {e}"))
@@ -300,7 +323,14 @@ fn main() -> ExitCode {
 }
 
 fn run(o: &Options) -> Result<(), String> {
-    let mut rig = Rig::from_yaml(CAMERAS, VEHICLE).map_err(|e| e.to_string())?;
+    let mut rig = match &o.rig {
+        Some(file) => {
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| format!("--rig {}: {e}", file.display()))?;
+            Rig::from_yaml(&text, VEHICLE).map_err(|e| format!("--rig {}: {e}", file.display()))?
+        }
+        None => Rig::from_yaml(CAMERAS, VEHICLE).map_err(|e| e.to_string())?,
+    };
     if let Some(names) = &o.cameras {
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         rig = rig.only(&names);
@@ -461,7 +491,8 @@ fn run_in(o: &Options, rig: Rig, world: &SimWorld, dirs: &[PathBuf]) -> Result<(
 
     #[cfg(feature = "ros")]
     let (out, truth, entities, entity_poses) = if o.ros {
-        let (out, (rx, placed, poses)) = ros::RosOut::start(cameras.rig(), o.pose.topic())?;
+        let (out, (rx, placed, poses)) =
+            ros::RosOut::start(cameras.rig(), o.pose.topic(), &o.namespace)?;
         (Some(out), Some(rx), Some(placed), Some(poses))
     } else {
         (None, None, None, None)
@@ -498,7 +529,7 @@ fn run_in(o: &Options, rig: Rig, world: &SimWorld, dirs: &[PathBuf]) -> Result<(
                     .duration_since(UNIX_EPOCH)
                     .map_err(|e| e.to_string())?;
                 let car = match o.at {
-                    Some([x, y, yaw]) => Pose::planar(x, y, yaw),
+                    Some(at) => at,
                     None => {
                         Pose::planar((o.from + elapsed.as_secs_f64() * o.speed) % LAP, 0.0, 0.0)
                     }

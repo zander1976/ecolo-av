@@ -52,6 +52,10 @@ pixi run sim-cameras --ros --pose sprung     # where /vehicle/sim/sprung says: t
                                              # body (the simulator's body_springs)
 pixi run sim-cameras --world maps/campus/campus.sdf --at 49,-71,0 --save /tmp/pics
                                              # an SDF world, parked there (x, y, yaw)
+pixi run sim-cameras --world W --at 10,2,6,0,0.1,0.7 --rig R/cameras.yaml --save DIR
+                                             # another vehicle's cameras, in the air there
+                                             # (x,y,z,roll,pitch,yaw); R: robots/quad.
+                                             # --namespace drone_1: its topics' first name
 pixi run sim-cameras --world W --cameras front_left --poses p.csv --save DIR
                                              # one picture per camera at each x,y,yaw
                                              # line, then stop (tools/lane_data.py)
