@@ -37,6 +37,7 @@
 //! | serves | with `--tls-cert FILE --tls-key FILE`: the same over HTTPS on `--bind`:`--tls-port` (8781; HTTP/2 by ALPN), beside the plain HTTP: browsers give WebGPU only to a secure page (`docs/designs/2026-12-05_screens-in-the-browser.md`, section 2) |
 //! | serves | with `--places REPO`: the record strip (Places as the home, step 2; [`record`]): `POST /api/places?do=rec&place=&step=`, `do=mark&text=`, `do=rec_stop`; REC starts `tools/record.sh` in its own process group, STOP is Ctrl-C to it; with `--preroll` two snapshot recorders (`tools/record.sh --preroll`) keep the last minute, asked for it on REC (`ros2 service call /web_preroll_<kind>/snapshot`); MARK publishes `/system/record/mark` (node `web_lab`) |
 //! | serves | with `--lab DIR`: `POST /api/lab?do=<name>`, `GET /api/lab/scene`; `GET /api/lab/esp32` (the Rust ESP32's `/direct`, from `--esp32`, which the page's pedal and steering cards use straight when it answers) and `POST /api/lab/esp32` (one of its echoes, into `DIR/session.log`), from this page's own origin only |
+//! | serves | `GET /api/jobs`: every job from the bench to the road, from `docs/jobs.yaml` ([`jobs`]) |
 //! | serves | `GET /api/eyes?since=N`, `/api/eyes/picture`: the Eyes tab, from the node `web_eyes`, subscribed only while the tab is open ([`eyes`], `eyes_ros`) |
 //! | serves | with `--places REPO`: `GET /api/recordings` (every recording in `bags/`) and `GET /api/recordings/<name>.tar` (one, copied; on the car only while parked; [`download`]) |
 //! | serves | with `--lab DIR`, the Lab's checklist (`do=tick&step=..&done=..`, `do=new_session`), its ticks in `DIR/checklists/`; with `--places REPO`, `GET /api/places/fit?bag=<name>` (a recording's Allan picture, `fit/allan/allan.svg`, a plain name only) |
@@ -62,6 +63,7 @@ mod health;
 #[cfg(feature = "ros")]
 mod health_ros;
 mod holds;
+mod jobs;
 mod lab;
 mod lab_list;
 #[cfg(feature = "ros")]
@@ -2115,6 +2117,7 @@ fn serve(served: Served, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
             .merge(ladder::routes(tests, same_origin))
             .merge(downloads)
             .merge(eyes::routes(own_eyes))
+            .merge(jobs::routes())
             .fallback(|| async { (StatusCode::NOT_FOUND, "not here").into_response() })
             .layer(axum::middleware::from_fn(move |request, next| {
                 check_host(hosts.clone(), request, next)

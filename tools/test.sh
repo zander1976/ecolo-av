@@ -427,6 +427,9 @@ fi
 section "docs/interfaces.md"
 python3 tools/gen_interfaces_md.py --check && echo "in sync"
 
+section "docs/bench-to-road.md's jobs"
+python3 tools/gen_jobs.py --check && echo "in sync"
+
 section "docs/codemap.md"
 python3 tools/codemap.py --check && echo "in sync"
 section_time

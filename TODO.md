@@ -32,9 +32,10 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 | **Some Rust or Python** | a row marked **anyone** in [The Garage](#the-garage-everything-in-the-browser) | a week | a pull request |
 | **A phone** | film and photograph every real test. We have almost none, and April needs them | any time | the team's folder |
 
-**Taking a job:** put your name in its box in
-[From the bench to the road](docs/bench-to-road.md), open an issue with its number (such as
-"B14 wheel sensors"), and say "I'm on it". In a pair is better: one does, one writes it down.
+**Taking a job:** on any car's page, **Tests, Jobs**, press **I'LL TAKE IT**: it opens an issue,
+filled in, for you to send. Your name then goes on the job's row in
+[`docs/jobs.yaml`](docs/jobs.yaml) (`who:`), and
+`pixi run python tools/gen_jobs.py` puts it in [the document](docs/bench-to-road.md). In a pair is better: one does, one writes it down.
 **A test that fails is a result.** Stuck for an hour? Ask.
 
 ## The Garage: everything in the browser
@@ -50,8 +51,8 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | 3b | The **Eyes** tab: the camera's boxes, the wireframes and SEE & HEAR: built. **Stand in front of a real camera with it open**: is the capsule where you are? | **anyone** with a laptop camera | ⬜ |
 | 4 | Who drives, as a dropdown; a test attaches its own driver and puts it back | Ben | ⬜ |
 | 4b | A to B by counting wheels only (dead reckoning) | **anyone**, Rust | ⬜ |
-| 5 | The Tests page: what, the proof, what is left, who | Ben | ⬜ |
-| 5b | **Write each job's proof**: what would convince you it works? | **anyone**, no code | ⬜ |
+| 5 | The Tests page (Tests, **Jobs**): built, all 75 jobs with I'LL TAKE IT. Its RUN buttons come with step 4 | Ben | 🟡 |
+| 5b | **Read ten jobs in [`docs/jobs.yaml`](docs/jobs.yaml)**: would *it counts when* convince you? What is left (`left:`)? Say it better | **anyone**, no code | ⬜ |
 | 6 | Controllers, then sensors, from another computer | Ben | ⬜ after two laptops are tried |
 | 7 | The real car's sensors on a virtual car; the real car on stands in a virtual world | Ben, the hardware lead | ⬜ waits for the parts below |
 

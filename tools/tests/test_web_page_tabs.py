@@ -79,7 +79,7 @@ def test_every_tab_and_sub_tab_picks_exactly_one(browser):
     # No headings left that look like buttons.
     assert page.locator('.side .grp').count() == 0
     assert page.locator('.side > button').all_inner_texts() == [
-        'Places', 'Drive', 'Car', 'Tests', 'System']
+        'Places', 'Drive', 'Eyes', 'Car', 'Tests', 'System']
     for top in ['drive', 'car', 'tests', 'system', 'places']:
         page.click(f'.side > button[data-top="{top}"]')
         p = picked(page)
@@ -112,7 +112,7 @@ def test_every_tab_and_sub_tab_picks_exactly_one(browser):
         assert page.locator('#places .places button.on').all_inner_texts() == [
             page.locator(f'#places [data-place="{place}"]').inner_text()]
     for group in ['hall', 'lot', 'scores', 'perception', 'safety', 'carfits', 'performance',
-                  'bench']:
+                  'bench', 'jobs']:
         page.click('.side > button[data-top="tests"]')
         page.click(f'.side .sub [data-tgroup="{group}"]')
         p = picked(page)
@@ -305,6 +305,109 @@ def test_the_monitor_fills_every_section_and_updates(browser):
     assert all(m == 'GET' for m, _ in asked), [a for a in asked if a[0] != 'GET']
     assert errors == []
     page.evaluate('localStorage.removeItem("aav-monitor-compact")')
+    page.close()
+
+
+def open_with(browser, answers):
+    """Open the page on its own car, each address in `answers` answered with its JSON."""
+    page = browser.new_page(viewport={'width': 1400, 'height': 900})
+    errors, asked, html = [], [], page_html()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+
+    def serve(route):
+        url = route.request.url.split('#')[0]
+        path = urlparse(url).path
+        asked.append((route.request.method, url))
+        if path == '/':
+            route.fulfill(status=200, content_type='text/html', body=html)
+        elif path == '/api/snapshot':
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps({**snapshot(), 'car': {'own': True}}))
+        elif path in answers:
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps(answers[path]))
+        else:
+            route.fulfill(status=503, body='')
+    page.route('**/*', serve)
+    page.goto('http://aav.test/')
+    return page, errors, asked
+
+
+def test_a_job_can_be_found_and_taken(browser):
+    # As docs/jobs.yaml (this environment has no YAML reader; jobs.rs tests the file).
+    job = {'part': 'L', 'how': '`pixi run x`, [how](page.md#a)', 'pass': '**9** of 10',
+           'left': '', 'who': '', 'done': ''}
+    part = {'needs': 'a laptop', 'code': ['tools']}
+    spec = {'site': 'https://site.test/', 'code': 'https://code.test/',
+            'parts': [{**part, 'id': 'L', 'title': 'Your laptop', 'stage': 'laptop'},
+                      {**part, 'id': 'H', 'title': 'The hall', 'stage': 'hall'}],
+            'jobs': [{**job, 'id': 'L1', 'job': 'Know', 'who': 'Sam', 'done': '2027-01-10'},
+                     {**job, 'id': 'L2', 'job': '**Break** every sensor'},
+                     {**job, 'id': 'H1', 'job': 'Map it', 'part': 'H', 'left': 'All of it.'}]}
+    page, errors, _ = open_with(browser, {'/api/jobs': spec})
+    page.click('.side > button[data-top="tests"]')
+    page.wait_for_selector('#jb-list .job')
+    assert page.locator('#jb-list .job').count() == len(spec['jobs'])
+    assert page.locator('#jb-count').inner_text().startswith(f"1 of {len(spec['jobs'])} done")
+    # Somebody has the first one: no button on it.
+    assert page.locator('#jb-list .job').first.locator('a.take').count() == 0
+    page.check('#jb-free')
+    page.select_option('#jb-stage', 'laptop')
+    assert page.locator('#jb-list .job > b').all_inner_texts() == ['L2']
+    take = page.locator('#jb-list a.take').first
+    issue = parse_qs(urlparse(take.get_attribute('href')).query)
+    assert take.get_attribute('href').startswith('https://code.test/issues/new?')
+    assert issue['title'] == ['L2: Break every sensor'] and 'It counts when' in issue['body'][0]
+    text = page.locator('#jb-list').inner_text()
+    assert '**' not in text and '`' not in text   # its marks are drawn
+    assert page.locator('#jb-list a', has_text='how').get_attribute(
+        'href') == 'https://site.test/page.html#a'
+    # The four first steps are kept on this computer.
+    page.check('[data-four="watch"]')
+    page.reload()
+    page.click('.side > button[data-top="tests"]')
+    assert page.is_checked('[data-four="watch"]')
+    assert errors == []
+    page.close()
+
+
+def test_the_eyes_draw_a_person_and_a_switch_hides_words(browser):
+    person = {'from': 'things', 'colour': [255, 60, 60], 'words': 'person, 7 m',
+              'lines': [[0.4, 0.3, 0.6, 0.3], [0.6, 0.3, 0.6, 0.8]], 'top': [0.5, 0.25],
+              'foot': [[8.0, -0.3, 8.0, 0.3]]}
+    view = {'picture': None, 'detector': True,
+            'boxes': [{'words': 'person 91 %', 'sure': True, 'at': [0.4, 0.3, 0.6, 0.8]}],
+            'spots': [person], 'lidar': [80, 0, 81, 2], 'radar': None, 'body': [1.4, -0.5, 1.1],
+            'lines': [{'id': 1, 'level': 'Info', 'who': 'Driving', 'routine': False,
+                       'text': '[navigator] a goal'},
+                      {'id': 2, 'level': 'Warn', 'who': 'Driving', 'routine': False,
+                       'text': '[ego] too fast'}],
+            'who': ['Camera', 'Lanes', 'Driving']}
+    page, errors, asked = open_with(browser, {'/api/eyes': view})
+    page.wait_for_timeout(500)
+    assert not any('/api/eyes' in u for _, u in asked)   # not open: not asked
+    page.click('.side > button[data-top="eyes"]')
+    page.wait_for_function('eyes.view !== null && eyes.lines.length > 0')
+    page.wait_for_timeout(400)
+    assert page.locator('#ey-det').inner_text() == 'person 91 %'
+    assert '1 thing' in page.locator('#ey-near').inner_text()
+    # The person's red is on the picture, and gone with its switch.
+    red = """() => { const c = document.getElementById("ey-cam");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4)
+        if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90 && d[i + 3] > 200) n++; return n; }"""
+    assert page.evaluate(red) > 100
+    page.locator('#ey-see-cam label', has_text='wireframes').locator('input').uncheck()
+    page.wait_for_timeout(300)
+    assert page.evaluate(red) == 0
+    # Hushed: its chatter goes, its warning stays.
+    assert 'a goal' in page.locator('#ey-lines').inner_text()
+    page.locator('#ey-hear label', has_text='Driving').locator('input').uncheck()
+    said = page.locator('#ey-lines').inner_text()
+    assert 'a goal' not in said and 'too fast' in said
+    assert all(m == 'GET' for m, _ in asked)
+    assert errors == []
+    page.evaluate('localStorage.removeItem("aav-eyes")')
     page.close()
 
 

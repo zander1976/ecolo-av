@@ -482,6 +482,8 @@ pub enum Tab {
     Places,
     /// Drive.
     Drive,
+    /// Eyes: its own `/api/eyes`; nothing heavy of the snapshot's.
+    Eyes,
     /// Car: the Monitor and the inputs graph.
     Car,
     /// Tests: the Lab's and Places' panels too.
@@ -513,9 +515,10 @@ enum Heavy {
 
 impl Tab {
     /// Every tab, with its name in the address.
-    const NAMES: [(&'static str, Tab); 9] = [
+    const NAMES: [(&'static str, Tab); 10] = [
         ("places", Tab::Places),
         ("drive", Tab::Drive),
+        ("eyes", Tab::Eyes),
         ("car", Tab::Car),
         ("tests", Tab::Tests),
         ("nodes", Tab::Nodes),

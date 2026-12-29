@@ -45,6 +45,10 @@ main{max-width:none;min-width:0}
 .switches label{display:flex;gap:6px;align-items:center;font-size:16px}.switches input{width:20px;height:20px}
 #ey-lines{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
 #ey-lines .Warn{color:var(--wait);font-weight:700}#ey-lines .Error{color:var(--stop);font-weight:700}
+.four{margin:6px 0;padding-left:22px;font-size:17px;line-height:1.9}.four input{width:20px;height:20px;vertical-align:middle}
+.job{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:54px 1fr auto;gap:4px 12px;align-items:start}
+.job>b:first-child{color:var(--red)}.job p{margin:2px 0;max-width:900px}.job .left{color:var(--wait)}
+.job a.take{border:2px solid var(--ink);border-radius:6px;padding:8px 12px;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap}
 section{display:none}section.on{display:block}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .v-OK,.v-LIVE,.v-RUNNING{color:var(--ok);font-weight:700}
@@ -172,7 +176,7 @@ details.why code{white-space:pre-wrap}
   <button data-top="eyes">Eyes</button>
   <button data-top="car">Car</button>
   <button data-top="tests">Tests</button>
-  <div class="sub" data-under="tests" hidden><button data-tgroup="bench" class="on">Bench</button><button data-tgroup="hall">Hall</button><button data-tgroup="lot">Lot</button><button data-tgroup="scores">Scores</button><button data-tgroup="perception">Perception</button><button data-tgroup="safety">Safety</button><button data-tgroup="carfits">Car fits</button><button data-tgroup="performance">Performance</button></div>
+  <div class="sub" data-under="tests" hidden><button data-tgroup="jobs" class="on">Jobs</button><button data-tgroup="bench">Bench</button><button data-tgroup="hall">Hall</button><button data-tgroup="lot">Lot</button><button data-tgroup="scores">Scores</button><button data-tgroup="perception">Perception</button><button data-tgroup="safety">Safety</button><button data-tgroup="carfits">Car fits</button><button data-tgroup="performance">Performance</button></div>
   <button data-top="system">System</button>
   <div class="sub" data-under="system" hidden><button data-tab="nodes">Nodes</button><button data-tab="health">Health</button><button data-tab="ros">ROS</button><button data-tab="hops">Hops</button><button data-tab="parts">Parts</button><button data-tab="views">Views</button></div>
   <small>The car at the top: every tab follows it. Places (home): pick a place, then ① Map ② Watch ③ Test ⑤ Process, with ④ Record on every step. Drive: the buttons slot (this page's own car only). Eyes: what the camera and the lidar see, and who says what. Car: the Monitor, everything the car senses and does. Tests: the scores and every recording. System: Nodes, ROS, Hops, Parts and Views.</small>
@@ -510,10 +514,26 @@ details.why code{white-space:pre-wrap}
     <pre id="pl-lines" style="max-height:240px;overflow:auto;font-size:12px"></pre></div>
 </section>
 <section id="tests">
-  <div class="places"><button data-tgroup="bench" class="on">Bench</button><button data-tgroup="hall">Hall</button><button data-tgroup="lot">Lot</button><button data-tgroup="scores">Scores</button><button data-tgroup="perception">Perception</button><button data-tgroup="safety">Safety</button><button data-tgroup="carfits">Car fits</button><button data-tgroup="performance">Performance</button></div>
+  <div class="places"><button data-tgroup="jobs" class="on">Jobs</button><button data-tgroup="bench">Bench</button><button data-tgroup="hall">Hall</button><button data-tgroup="lot">Lot</button><button data-tgroup="scores">Scores</button><button data-tgroup="perception">Perception</button><button data-tgroup="safety">Safety</button><button data-tgroup="carfits">Car fits</button><button data-tgroup="performance">Performance</button></div>
   <p class="note">Run a test where it belongs: on the <b>bench</b> (the Lab, the car on stands), in the <b>hall</b>, or on a <b>lot</b>.
   A test opens once its place is mapped on the Places tab; a greyed one says why.</p>
   <div id="tg-results" hidden></div>
+  <div id="tg-jobs">
+    <div class="card" id="jb-new"><h2>New here? Four steps</h2>
+      <ol class="four">
+        <li><label><input type="checkbox" data-four="watch"> <b>Watch.</b> Open <b>Eyes</b>: what the camera and the lidar see.</label></li>
+        <li><label><input type="checkbox" data-four="drive"> <b>Drive.</b> On a virtual car, open <b>Drive</b>: set a speed, hold GO.</label></li>
+        <li><label><input type="checkbox" data-four="break"> <b>Break it.</b> In a terminal: <code>pixi run sim-fault gps stop</code>. The car stops, and names it.</label></li>
+        <li><label><input type="checkbox" data-four="take"> <b>Take a job</b> below. The laptop ones need no car.</label></li>
+      </ol>
+      <p class="note"><a id="jb-walk" target="_blank" rel="noopener">The walkthrough</a> says more. A test that fails is a result: write down what happened.</p></div>
+    <div class="card"><h2>Jobs <span class="st" id="jb-count">-</span></h2>
+      <div class="switches"><label>Where <select id="jb-stage"><option value="">everywhere</option><option value="laptop">Your laptop (no car)</option><option value="bench">The bench</option><option value="hall">The hall</option><option value="lot">A parking lot</option><option value="roads">The roads</option></select></label>
+        <label><input type="checkbox" id="jb-free"> only jobs nobody has</label></div>
+      <div id="jb-list"></div>
+      <p class="note">I'LL TAKE IT opens a GitHub issue, filled in: you read it and send it. Done counts only on the real thing: a pass in the simulator is not one.
+      The list is <code>docs/jobs.yaml</code>; it came with this program, so a name added since shows after an update.</p></div>
+  </div>
   <div id="tg-bench">
   <p id="tg-bench-why" class="warn"></p>
   <div id="lab-bench">
@@ -685,7 +705,7 @@ const viewsOff = () => !!about && !about.views;
 const SYSTEM = ["nodes", "health", "ros", "hops", "parts", "views"];
 let systemLast = "nodes";
 // The place picked (Places) and the test group (Tests): the side's sub-items show them too.
-let place = "lab", tgroup = "bench";
+let place = "lab", tgroup = "jobs";
 // The side's top item a tab belongs to.
 const topOf = t => SYSTEM.includes(t) ? "system" : t;
 // The car picker: the car every tab follows (?car=<id>), and the cars aav_web lists.
@@ -1822,6 +1842,46 @@ function processNow(p, own) {
   }).join("") || `<tr><td colspan="6" class="note">No recording here yet: press ● REC on any step.</td></tr>`;
   $("pr-lines").textContent = (pr.running ? `${JOB_WORDS[pr.running[1]]} on ${pr.running[0]}, ${Math.round(pr.running[2])} s\n` : "") + pr.lines.join("\n");
 }
+// Tests, Jobs: docs/jobs.yaml, asked for once.
+let jobs = null;
+// The file's **bold**, `code` and [links](page.md), after esc: nothing in it is HTML.
+function jobWords(t) {
+  const to = u => /^https?:/.test(u) ? u : u.startsWith("../") ? jobs.code + "blob/main/" + u.slice(3) : jobs.site + u.replace(".md", ".html");
+  return esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, u) => `<a href="${to(u)}" target="_blank" rel="noopener">${words}</a>`)
+    .replace(/&lt;(https?:[^&\s]+)&gt;/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+}
+const jobPlain = t => t.replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+function jobIssue(j, part) {
+  const body = `**The job:** ${jobPlain(j.job)}\n**How:** ${jobPlain(j.how)}\n**It counts when:** ${jobPlain(j.pass)}\n**It takes:** ${part.needs}\n\n` +
+    `- [ ] I'm on it (my name: )\n- [ ] Done, on (date), with (who)\n\n**What happened:**\n\n**The recording or pictures:**\n\nThen: name and proof into docs/jobs.yaml, row ${j.id}.`;
+  return jobs.code + "issues/new?title=" + encodeURIComponent(`${j.id}: ${jobPlain(j.job)}`) + "&body=" + encodeURIComponent(body);
+}
+function jobsNow() {
+  if (!jobs) return;
+  const stage = $("jb-stage").value, free = $("jb-free").checked;
+  const mine = p => jobs.jobs.filter(j => j.part === p.id && !(free && (j.who || j.done)));
+  const parts = jobs.parts.filter(p => (!stage || p.stage === stage) && mine(p).length);
+  $("jb-count").textContent = `${jobs.jobs.filter(j => j.done).length} of ${jobs.jobs.length} done · ${jobs.jobs.filter(j => !j.who && !j.done).length} need a name`;
+  $("jb-list").innerHTML = parts.map(p => `<h3>${esc(p.title)}</h3><p class="note">It takes: ${esc(p.needs)} · the code: ` +
+    p.code.map(c => `<a href="${jobs.code}tree/main/${esc(c)}" target="_blank" rel="noopener">${esc(c)}</a>`).join(", ") + "</p>" +
+    mine(p).map(j => `<div class="job"><b>${esc(j.id)}</b><div><p><b>${jobWords(j.job.replace(/\*\*/g, ""))}</b></p><p>How: ${jobWords(j.how)}</p><p>It counts when: ${jobWords(j.pass)}</p>` +
+      (j.left ? `<p class="left">Left: ${jobWords(j.left)}</p>` : "") + "</div>" +
+      (j.done ? `<span class="st ok">✅ ${esc(j.who)} ${jobWords(j.done)}</span>` : j.who ? `<span class="st">${esc(j.who)}</span>`
+        : `<a class="take" href="${esc(jobIssue(j, p))}" target="_blank" rel="noopener">I'LL TAKE IT</a>`) + "</div>").join("")).join("") || `<p class="note">None left here.</p>`;
+}
+async function jobsAsk() {
+  if (jobs || tab !== "tests" || tgroup !== "jobs") return;
+  try { const r = await fetch("/api/jobs", {cache: "no-store"}), got = await r.json(); if (!r.ok || got.error) throw new Error(got.error || r.status); jobs = got; $("jb-walk").href = got.site + "walkthrough.html"; jobsNow(); }
+  catch (e) { $("jb-count").textContent = "no list: " + e.message; $("jb-count").className = "st bad"; }
+}
+setInterval(jobsAsk, 1000);
+$("jb-stage").onchange = jobsNow; $("jb-free").onchange = jobsNow;
+document.querySelectorAll("[data-four]").forEach(b => {
+  const key = "aav-four-" + b.dataset.four;
+  try { b.checked = localStorage.getItem(key) === "1"; } catch (e) { /* private window */ }
+  b.onchange = () => { try { localStorage.setItem(key, b.checked ? "1" : "0"); } catch (e) { /* private window */ } };
+});
 // The Eyes tab: asked for 5 times a second, only while it is open; the car's side stops 5 s after.
 const eyes = {since: 0, picture: null, image: null, view: null, busy: false, lines: [], built: false,
   see: {boxes: true, wires: true, guesses: true, virtual: true, lidar: true, radar: true}, hear: {"Lanes": false}, routine: false};
@@ -2098,7 +2158,7 @@ function placesTab(s) {
   $("pl-track").hidden = place !== "lot";
   const lotHome = place === "lot" && tab === "places" ? $("pl-track-slot") : $("tg-lot");
   for (const id of ["tg-lot-why", "pl-lot"]) if ($(id).parentNode !== lotHome) lotHome.insertBefore($(id), lotHome.id === "tg-lot" ? $("tl-job") : null);
-  for (const n of ["bench", "hall", "lot"]) $("tg-" + n).hidden = tgroup !== n;
+  for (const n of ["jobs", "bench", "hall", "lot"]) $("tg-" + n).hidden = tgroup !== n;
   const p = s.places;
   const off = "Off: start aav_web with --places REPO (car.launch.py places:=true; the virtual car: sim.launch.py places:=true).";
   $("pl-off").textContent = place === "lab" || p ? "" : off;

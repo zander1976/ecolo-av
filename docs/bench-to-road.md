@@ -17,6 +17,16 @@ own**: one or two people can pick it, do it, and write down the answer. Put your
 > - Most jobs need no coding. Many need no car.
 > - The "pass" numbers are **suggestions**: agree on them before the test, not after.
 
+## Take a job
+
+On any car's page: **Tests, Jobs**. Pick where, read what counts, press **I'LL TAKE IT**. It opens
+a GitHub issue, filled in; you read it and send it.
+
+![The Jobs list on the car's page: each job, how to do it, and when it counts](img/jobs.png)
+
+The page and the tables below come from one file, `docs/jobs.yaml`. Edit that, never the tables;
+then `pixi run python tools/gen_jobs.py`.
+
 ## The rules, every time
 
 | Rule | Why |
@@ -114,6 +124,8 @@ when it hears nothing for 0.1 s. The browser asks the Orin; the Orin asks the ES
 No car, no hardware lead, no risk. **Start here today.** Install:
 [Team tasks](team-tasks.md#start-here).
 
+<!-- jobs: L (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
+
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | L1 | Know what normal looks like | `pixi run virtualcar world:=road`, then `pixi run ravensim`; click a goal | it gets there, stops for the sign, and your e-stop works | ____ |
@@ -124,6 +136,8 @@ No car, no hardware lead, no risk. **Start here today.** Install:
 | L6 | Every web page | [card 8](team-tasks.md#8-web-page-tour), in Safari and Chrome | each tab opens and is right | ____ |
 | L7 | How much data moves | `pixi run measure bandwidth --local --seconds 30 --markdown` | a table, biggest first | ____ |
 
+<!-- /jobs -->
+
 ---
 
 ## Stage 1. The bench
@@ -133,6 +147,8 @@ needs only two people. Full steps: [Car day](car-day.md).
 
 ### 1a. The computers
 
+<!-- jobs: 1a (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
+
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | B1 | Back up every computer on the car | [Car day A2](car-day.md#a2-back-up-every-machine) | one restored, to prove it | ____ |
@@ -141,9 +157,13 @@ needs only two people. Full steps: [Car day](car-day.md).
 | B4 | How full is the network? | [card 23](team-tasks.md#23-network-traffic-who-sends-how-much) | nothing over 1 MB/s on WiFi | ____ |
 | B5 | Record 10 minutes, everything on | `pixi run record-drive --name bench` | no gaps; its size written down | ____ |
 
+<!-- /jobs -->
+
 ### 1b. The sensors, one at a time
 
 Nothing moves. Each needs only that one sensor.
+
+<!-- jobs: 1b (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -157,7 +177,11 @@ Nothing moves. Each needs only that one sensor.
 | B13 | **IMU** | [card 4](team-tasks.md#4-imu-on-our-stack): still for 10 minutes | "same" as Betsi's measurement | ____ |
 | B14 | **Wheel sensors** | turn each wheel by hand, 10 turns | 10 turns counted, the right wheel, the right way | ____ |
 
+<!-- /jobs -->
+
 ### 1c. The real lidar on a virtual car
+
+<!-- jobs: 1c (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -166,9 +190,13 @@ Nothing moves. Each needs only that one sensor.
 | B17 | A stop sign in your hand | the same | it stops for the sign, then goes on | ____ |
 | B18 | Pull the lidar's cable while it drives | the same | it stops, and says why | ____ |
 
+<!-- /jobs -->
+
 ### 1d. The actuators, on stands
 
 **With the hardware lead.** Wheels in the air.
+
+<!-- jobs: 1d (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -179,11 +207,15 @@ Nothing moves. Each needs only that one sensor.
 | B23 | The throttle | Tests, Bench: ACCELERATE, held 2 s | the wheels turn, then stop; 15 % or less | ____ |
 | B24 | How late the steering is | Tests, Bench: STEERING STEPS, 3 times | a number, and the page's verdict | ____ |
 
+<!-- /jobs -->
+
 ![The ESP32's bench page, on the pretend ESP32: the car moves only while GO is held](img/web-esp32-bench.png)
 
 *Picture: The ESP32's bench page, on the pretend ESP32: the car moves only while GO is held. Not the real car.*
 
 ### 1e. Who drives
+
+<!-- jobs: 1e (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -191,9 +223,13 @@ Nothing moves. Each needs only that one sensor.
 | B26 | A person beats the computer | [card 19](team-tasks.md#19-the-rc-takes-over-from-the-computer) | the person wins, 10 of 10 | ____ |
 | B27 | Nothing moves until a person says so | `pixi run arm` | still before; still again after any stop | ____ |
 
+<!-- /jobs -->
+
 ### 1f. The stops, and everything that can fail
 
 **The most important page we have**: the [first-drive checklist](first-drive-checklist.md).
+
+<!-- jobs: 1f (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Break this | The car must | Checklist | Name |
 |---|---|---|---|---|
@@ -206,11 +242,17 @@ Nothing moves. Each needs only that one sensor.
 | B34 | a person in front | stop; go only when they are clear | 7.1 | ____ |
 | B35 | all of it in one go: `pixi run car-test --stands` | one report, all PASS | all | ____ |
 
+<!-- /jobs -->
+
 ### 1g. The whole car, going nowhere
+
+<!-- jobs: 1g (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | B36 | **The real car on stands drives the virtual campus** | [the stands model](../ros/sim/aav_stands/README.md): `target:=stands stands_twin:=true`. **It waits for two parts**, the hardware lead's choice: a switch that proves the car is on stands, and a speed sensor on the driven wheels | its real wheels turn and steer as the virtual one goes round; it stops for a real person | ____ |
+
+<!-- /jobs -->
 
 > **The gate. We leave the bench when:**
 >
@@ -224,6 +266,8 @@ Nothing moves. Each needs only that one sensor.
 ## Stage 2. The hall
 
 Two maps, then: **how does this car move?** The simulator uses guesses today. No GPS indoors.
+
+<!-- jobs: H (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -241,6 +285,8 @@ Two maps, then: **how does this car move?** The simulator uses guesses today. No
 | H12 | A person steps in front | the same | it stops, every time | ____ |
 | H13 | The Orin and the network again, moving | B3 and B4 | still under half | ____ |
 
+<!-- /jobs -->
+
 - Start indoors with `gps:=false geofence:=false`. A spotter at each end.
 - In a plain hall the lidar can slide **along** the walls: that is what the boxes are for.
 - The numbers go into `vehicle.yaml` by hand, only the trusted ones.
@@ -254,6 +300,8 @@ Two maps, then: **how does this car move?** The simulator uses guesses today. No
 
 A closed lot is a test track we can put anything on: real cones, or **pretend things the real
 car believes in**, so the first crash is with nobody.
+
+<!-- jobs: P (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
 
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
@@ -270,6 +318,8 @@ car believes in**, so the first crash is with nobody.
 | P11 | Point A to B | click the map | there, with no help | ____ |
 | P12 | The failures again, rolling slowly | B28 to B32 | the same answers as on stands | ____ |
 
+<!-- /jobs -->
+
 ![A parked car taken out of a map, in the simulator: before and after](img/map-editor-parked-cars.png)
 
 *Picture: A parked car taken out of a map, in the simulator: before and after. Not the real car.*
@@ -280,6 +330,8 @@ car believes in**, so the first crash is with nobody.
 
 **Permission for the route first.** One stretch at a time, done well.
 
+<!-- jobs: R (made from docs/jobs.yaml by tools/gen_jobs.py: edit that) -->
+
 | # | Job | How | Pass | Name |
 |---|---|---|---|---|
 | R1 | Drive a stretch by hand, 3 times or more | `pixi run record-drive --name <stretch>`; different days and light | no gaps | ____ |
@@ -289,6 +341,8 @@ car believes in**, so the first crash is with nobody.
 | R5 | Drive it on the virtual car, on that map | [the twin](labelling.md#the-twin-todo-253) | 5 of 5, with people crossing | ____ |
 | R6 | Drive it for real, a safety driver in the seat | the map: click where to go | it stops for people and signs; nobody has to grab the stick | ____ |
 | R7 | Join two stretches | R5, then R6 | no jump where they meet | ____ |
+
+<!-- /jobs -->
 
 ![The campus map in the browser, on a virtual car](img/web-map-campus.png)
 

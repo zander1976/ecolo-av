@@ -268,7 +268,7 @@ Each step works by itself, and today's commands work until it does.
 | 2 | ✅ **The Garage**: every car on one page; start, stop and edit one, from the sources on this computer | dropdowns, not commands |
 | 3 | ✅ **Its eyes in the browser** (the **Eyes** tab), and downloading a recording (Places, ⑤ Process) | the bench needs these first |
 | 4 | **Who drives**: the dropdown, and tests as recipes | the hall's tests with a button |
-| 5 | **The Tests page** from one file | everyone sees what is left |
+| 5 | ✅ **The Tests page** from one file (Tests, **Jobs**; `docs/jobs.yaml`). Its RUN buttons come with step 4 | everyone sees what is left |
 | 6 | **Sources from other computers**: controllers first, then cameras and lidars; virtual cars only | plug in and play |
 | 7 | **The real car**: its sensors feed a virtual car; then, on stands, a virtual world feeds it; then controllers | with the hardware lead |
 

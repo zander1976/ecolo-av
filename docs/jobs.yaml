@@ -1,0 +1,449 @@
+# Every job from the bench to the road: the one list (docs/designs/2026-12-28_the-garage.md, 7).
+# docs/bench-to-road.md's tables and the web page's Tests, Jobs are both made from it:
+#
+#     pixi run python tools/gen_jobs.py            # after an edit: writes the document's tables
+#
+# Taking a job: put your name in `who`. Done: `done`, a date and a link to the proof (the
+# issue, a recording). A pass in the simulator is not `done`: these are the real thing.
+# The words may use **bold**, `code` and [links](page.md), as the document does.
+
+parts:
+  - id: 'L'
+    title: 'Your laptop'
+    stage: laptop
+    needs: 'a laptop; no car'
+    code: [tools, ros/bringup]
+  - id: '1a'
+    title: 'The computers'
+    stage: bench
+    needs: 'the car, switched on; nothing moves'
+    code: [tools, docs]
+  - id: '1b'
+    title: 'The sensors, one at a time'
+    stage: bench
+    needs: 'that one sensor; nothing moves'
+    code: [ros/sensors, ros/perception]
+  - id: '1c'
+    title: 'The real lidar on a virtual car'
+    stage: bench
+    needs: 'the lidar and a laptop; nothing moves'
+    code: [ros/perception/aav_things, ros/perception/aav_detector, ros/safety]
+  - id: '1d'
+    title: 'The actuators, on stands'
+    stage: bench
+    needs: 'the hardware lead; wheels in the air'
+    code: [ros/inputs/aav_actuator_tests, firmware/spine]
+  - id: '1e'
+    title: 'Who drives'
+    stage: bench
+    needs: 'the hardware lead; wheels in the air'
+    code: [ros/inputs, ros/safety]
+  - id: '1f'
+    title: 'The stops, and everything that can fail'
+    stage: bench
+    needs: 'the hardware lead, and a person on the e-stop'
+    code: [ros/safety, ros/spine]
+    columns: {job: 'Break this', pass: 'The car must', how: 'Checklist'}
+  - id: '1g'
+    title: 'The whole car, going nowhere'
+    stage: bench
+    needs: 'the hardware lead; two parts we do not have yet'
+    code: [ros/sim/aav_stands]
+  - id: 'H'
+    title: 'The hall'
+    stage: hall
+    needs: 'the car, a spotter at each end, a person on the e-stop'
+    code: [ros/pose, ros/inputs/aav_actuator_tests]
+  - id: 'P'
+    title: 'A parking lot'
+    stage: lot
+    needs: 'a closed lot, a safety driver, a person on the e-stop'
+    code: [ros/plan, ros/control, tools/courses]
+  - id: 'R'
+    title: 'The roads'
+    stage: roads
+    needs: 'permission for the route, a safety driver'
+    code: [ros/plan, ros/bringup/aav_description]
+
+jobs:
+  - id: L1
+    part: 'L'
+    job: 'Know what normal looks like'
+    how: '`pixi run virtualcar world:=road`, then `pixi run ravensim`; click a goal'
+    pass: 'it gets there, stops for the sign, and your e-stop works'
+  - id: L2
+    part: 'L'
+    job: 'Break every sensor'
+    how: '`pixi run sim-fault gps stop`, then the others ([how](simulation.md))'
+    pass: 'each one is named, and the car stops'
+  - id: L3
+    part: 'L'
+    job: 'The camera knows a person'
+    how: '`pixi run cam-check`, <http://localhost:8791>'
+    pass: '9 pictures of 10 at 5 m, in good and poor light'
+  - id: L4
+    part: 'L'
+    job: 'The camera knows a stop sign'
+    how: 'the same, a printed sign, near and far'
+    pass: 'the furthest distance, written down'
+  - id: L5
+    part: 'L'
+    job: 'Two laptops, one world'
+    how: '[card 6](team-tasks.md#6-two-virtual-cars-one-world)'
+    pass: 'each sees the other''s car'
+    left: 'Nobody has ever tried it.'
+  - id: L6
+    part: 'L'
+    job: 'Every web page'
+    how: '[card 8](team-tasks.md#8-web-page-tour), in Safari and Chrome'
+    pass: 'each tab opens and is right'
+  - id: L7
+    part: 'L'
+    job: 'How much data moves'
+    how: '`pixi run measure bandwidth --local --seconds 30 --markdown`'
+    pass: 'a table, biggest first'
+  - id: B1
+    part: '1a'
+    job: 'Back up every computer on the car'
+    how: '[Car day A2](car-day.md#a2-back-up-every-machine)'
+    pass: 'one restored, to prove it'
+  - id: B2
+    part: '1a'
+    job: 'Our software on the Orin and the Motor Pi'
+    how: '[Car install](car-install.md)'
+    pass: '`pixi run check car`: 0 failed'
+  - id: B3
+    part: '1a'
+    job: 'How busy is the Orin?'
+    how: '[card 25](team-tasks.md#25-the-orins-cpu-gpu-and-memory)'
+    pass: 'under half of its processor and memory'
+  - id: B4
+    part: '1a'
+    job: 'How full is the network?'
+    how: '[card 23](team-tasks.md#23-network-traffic-who-sends-how-much)'
+    pass: 'nothing over 1 MB/s on WiFi'
+  - id: B5
+    part: '1a'
+    job: 'Record 10 minutes, everything on'
+    how: '`pixi run record-drive --name bench`'
+    pass: 'no gaps; its size written down'
+  - id: B6
+    part: '1b'
+    job: '**Lidar: map the lab**'
+    how: '[card 2](team-tasks.md#2-lidar-bakes-the-lab): 3 passes, then BAKE'
+    pass: 'an empty room shows **nothing new** for a minute'
+  - id: B7
+    part: '1b'
+    job: '**Lidar: the cubes**'
+    how: 'the same page: SHOW VOXEL MAP, small and big cubes'
+    pass: 'walls stay put; a person clears within 3 s of leaving'
+  - id: B8
+    part: '1b'
+    job: '**Lidar: walk round the car**'
+    how: 'tape marks at 2, 5 and 10 m, every side'
+    pass: 'within 0.2 m; the blind spots drawn on paper'
+  - id: B9
+    part: '1b'
+    job: '**Cameras on the car**'
+    how: '[card 15](team-tasks.md#15-the-cars-cameras)'
+    pass: 'person and stop sign named, both cameras'
+  - id: B10
+    part: '1b'
+    job: '**Lidar and camera together**'
+    how: '`pixi run lab-mac camera:=1`; walk past'
+    pass: 'one thing, with a name **and** a distance'
+  - id: B11
+    part: '1b'
+    job: '**Radar**'
+    how: 'the page''s Car tab; walk towards it'
+    pass: 'points at your distance, 10 a second'
+  - id: B12
+    part: '1b'
+    job: '**GPS**'
+    how: 'outside, still, then walking: [card 3](team-tasks.md#3-gps-walk-outside)'
+    pass: 'how far it wanders in 10 minutes'
+  - id: B13
+    part: '1b'
+    job: '**IMU**'
+    how: '[card 4](team-tasks.md#4-imu-on-our-stack): still for 10 minutes'
+    pass: '"same" as Betsi''s measurement'
+  - id: B14
+    part: '1b'
+    job: '**Wheel sensors**'
+    how: 'turn each wheel by hand, 10 turns'
+    pass: '10 turns counted, the right wheel, the right way'
+  - id: B15
+    part: '1c'
+    job: 'The lidar alone'
+    how: '`pixi run virtualcar world:=road lidar:=real`; step in front'
+    pass: 'the virtual car stops'
+    left: 'The real lidar has never been tried on it.'
+  - id: B16
+    part: '1c'
+    job: 'Lidar and camera'
+    how: '`pixi run real-sensors` ([how](real-sensors.md))'
+    pass: '10 stops of 10, for "person"'
+    left: 'The camera half has been tried, with a laptop camera; the lidar half never.'
+  - id: B17
+    part: '1c'
+    job: 'A stop sign in your hand'
+    how: 'the same'
+    pass: 'it stops for the sign, then goes on'
+  - id: B18
+    part: '1c'
+    job: 'Pull the lidar''s cable while it drives'
+    how: 'the same'
+    pass: 'it stops, and says why'
+  - id: B19
+    part: '1d'
+    job: 'The ESP32''s first flash'
+    how: '`pixi run esp walk` ([bench](esp32-bench.md))'
+    pass: 'every row, and the way back tried'
+  - id: B20
+    part: '1d'
+    job: 'The steering''s ends and centre'
+    how: '[Car day A6](car-day.md#a6-the-steering-actuators-ends-way-a)'
+    pass: 'three marks; lock to lock PASSED'
+  - id: B21
+    part: '1d'
+    job: 'How far the wheels turn'
+    how: '[card 22](team-tasks.md#22-measuring-the-steering-angle)'
+    pass: 'degrees, left and right'
+  - id: B22
+    part: '1d'
+    job: 'The brake''s limit'
+    how: '[Car day A7](car-day.md#a7-the-brake-on-stands)'
+    pass: 'full brake, within its safe limit'
+  - id: B23
+    part: '1d'
+    job: 'The throttle'
+    how: 'Tests, Bench: ACCELERATE, held 2 s'
+    pass: 'the wheels turn, then stop; 15 % or less'
+  - id: B24
+    part: '1d'
+    job: 'How late the steering is'
+    how: 'Tests, Bench: STEERING STEPS, 3 times'
+    pass: 'a number, and the page''s verdict'
+  - id: B25
+    part: '1e'
+    job: 'The remote, the joystick, the keyboard'
+    how: 'each alone, on stands'
+    pass: 'the wheels do what the hands say, the right way round'
+  - id: B26
+    part: '1e'
+    job: 'A person beats the computer'
+    how: '[card 19](team-tasks.md#19-the-rc-takes-over-from-the-computer)'
+    pass: 'the person wins, 10 of 10'
+  - id: B27
+    part: '1e'
+    job: 'Nothing moves until a person says so'
+    how: '`pixi run arm`'
+    pass: 'still before; still again after any stop'
+  - id: B28
+    part: '1f'
+    job: 'press each e-stop: wireless, red button, joystick, screen, web page, laptop'
+    how: '1'
+    pass: 'stop, and stay stopped'
+  - id: B29
+    part: '1f'
+    job: 'the remote switched off'
+    how: '2.3'
+    pass: 'brake within 0.1 s'
+  - id: B30
+    part: '1f'
+    job: 'the joystick unplugged, then held still'
+    how: '2.5 to 2.7'
+    pass: 'slow to 0'
+  - id: B31
+    part: '1f'
+    job: 'each sensor unplugged: lidar, IMU, GPS, camera'
+    how: '4'
+    pass: 'stop, and name it'
+  - id: B32
+    part: '1f'
+    job: 'the Motor Pi''s program killed; the Orin''s cable out'
+    how: '6'
+    pass: 'brake within 0.13 s, 10 of 10'
+  - id: B33
+    part: '1f'
+    job: 'pretend data on the car''s network'
+    how: '5.3'
+    pass: 'refuse to drive on it'
+  - id: B34
+    part: '1f'
+    job: 'a person in front'
+    how: '7.1'
+    pass: 'stop; go only when they are clear'
+  - id: B35
+    part: '1f'
+    job: 'all of it in one go: `pixi run car-test --stands`'
+    how: 'all'
+    pass: 'one report, all PASS'
+  - id: B36
+    part: '1g'
+    job: '**The real car on stands drives the virtual campus**'
+    how: '[the stands model](../ros/sim/aav_stands/README.md): `target:=stands stands_twin:=true`. **It waits for two parts**, the hardware lead''s choice: a switch that proves the car is on stands, and a speed sensor on the driven wheels'
+    pass: 'its real wheels turn and steer as the virtual one goes round; it stops for a real person'
+    left: 'The switch and the speed sensor: neither is chosen yet.'
+  - id: H1
+    part: 'H'
+    job: '**Map it, pushed by hand**'
+    how: 'boxes along both walls, uneven gaps; `pixi run record-drive --name hall`, down and back, 3 times'
+    pass: 'no gaps in the recording'
+  - id: H2
+    part: 'H'
+    job: '**Make the map**, on a laptop'
+    how: 'the page''s BAKE, or `pixi run map-drive bags/<name>`'
+    pass: 'both walls and every box, sharp'
+  - id: H3
+    part: 'H'
+    job: '**Map it again** another day'
+    how: 'the same'
+    pass: 'what moved between the days is left out'
+  - id: H4
+    part: 'H'
+    job: '**Where am I?**'
+    how: 'tape marks; push the car to each'
+    pass: 'within 0.5 m, with no GPS'
+  - id: H5
+    part: 'H'
+    job: 'First metres, by joystick'
+    how: '[Car day A10](car-day.md#a10-the-ground-at-walking-pace)'
+    pass: 'goes, turns and stops as asked'
+  - id: H6
+    part: 'H'
+    job: '**Speeding up**'
+    how: '`pixi run car-test --hallway`: up to 1 m/s'
+    pass: 'how hard, how late'
+  - id: H7
+    part: 'H'
+    job: '**Coasting**'
+    how: 'the same run'
+    pass: 'how fast it slows by itself'
+  - id: H8
+    part: 'H'
+    job: '**Braking**'
+    how: 'the same run'
+    pass: '**the stopping distance**'
+  - id: H9
+    part: 'H'
+    job: '**Steering** on the ground'
+    how: 'the same run'
+    pass: 'how late the wheels turn'
+  - id: H10
+    part: 'H'
+    job: 'All of it again, a person aboard'
+    how: 'the same'
+    pass: 'the heavier car''s numbers'
+  - id: H11
+    part: 'H'
+    job: '**It drives the hall itself**, 0.3 m/s'
+    how: 'the page''s STRAIGHT, held'
+    pass: '5 of 5, nobody touches the joystick'
+  - id: H12
+    part: 'H'
+    job: 'A person steps in front'
+    how: 'the same'
+    pass: 'it stops, every time'
+  - id: H13
+    part: 'H'
+    job: 'The Orin and the network again, moving'
+    how: 'B3 and B4'
+    pass: 'still under half'
+  - id: P1
+    part: 'P'
+    job: '**Map the lot**, by hand, 3 laps or more'
+    how: '`pixi run record-drive --name lot`; other days, other parked cars'
+    pass: '"good for" the map'
+  - id: P2
+    part: 'P'
+    job: '**Take out what moved**'
+    how: '`pixi run map-area lot bags/<1> bags/<2> bags/<3>`, then `pixi run map-edit`'
+    pass: 'no parked cars left in the map'
+  - id: P3
+    part: 'P'
+    job: '**Where am I?** GPS against the lidar'
+    how: 'drive a lap'
+    pass: 'within 0.2 m of each other'
+  - id: P4
+    part: 'P'
+    job: 'The car''s numbers, faster'
+    how: '`pixi run actuator-test speed-up`, `coast`, `brake`, `circles`'
+    pass: 'the virtual car still matches'
+  - id: P5
+    part: 'P'
+    job: 'Hard stops, sharp turns'
+    how: '3 stops, a turn each way'
+    pass: 'how the body leans'
+  - id: P6
+    part: 'P'
+    job: 'The course **on the virtual car** first'
+    how: '`pixi run course s-course`'
+    pass: 'every gate'
+  - id: P7
+    part: 'P'
+    job: 'The course for real, 0.3 then 0.5 m/s'
+    how: '[the Lot page](car-day.md#lot-the-lot-page), cones out'
+    pass: '5 of 5'
+  - id: P8
+    part: 'P'
+    job: '**Virtual obstacles, real car**'
+    how: 'start with `ghost:=true`, then `pixi run ghost ahead 10` ([how](ghost-obstacles.md))'
+    pass: 'it stops for somebody who isn''t there'
+    left: 'Tried in the simulator only.'
+  - id: P9
+    part: 'P'
+    job: '**A whole virtual course**: pretend cones and people walking'
+    how: 'the real car joins the shared world: `world_peer:=true virtual_things:=true` ([how](join-the-world.md))'
+    pass: 'it drives round them all'
+    left: 'Built and tried between virtual cars only.'
+  - id: P10
+    part: 'P'
+    job: 'Real ones: a box, a sign, then a person **with a safety driver**'
+    how: 'after P8'
+    pass: 'it stops, every time'
+  - id: P11
+    part: 'P'
+    job: 'Point A to B'
+    how: 'click the map'
+    pass: 'there, with no help'
+  - id: P12
+    part: 'P'
+    job: 'The failures again, rolling slowly'
+    how: 'B28 to B32'
+    pass: 'the same answers as on stands'
+  - id: R1
+    part: 'R'
+    job: 'Drive a stretch by hand, 3 times or more'
+    how: '`pixi run record-drive --name <stretch>`; different days and light'
+    pass: 'no gaps'
+  - id: R2
+    part: 'R'
+    job: 'Make its map'
+    how: '`pixi run map-area`'
+    pass: 'kerbs, walls and poles sharp'
+  - id: R3
+    part: 'R'
+    job: '**Add the detail**: lanes, stop lines, signs, crossings'
+    how: '[Labelling](labelling.md), then the map editor'
+    pass: 'a second person has checked it'
+  - id: R4
+    part: 'R'
+    job: 'The camera''s lanes against the map''s'
+    how: 'the recording, on a laptop'
+    pass: 'where they agree, and where the paint is gone'
+  - id: R5
+    part: 'R'
+    job: 'Drive it on the virtual car, on that map'
+    how: '[the twin](labelling.md#the-twin-todo-253)'
+    pass: '5 of 5, with people crossing'
+  - id: R6
+    part: 'R'
+    job: 'Drive it for real, a safety driver in the seat'
+    how: 'the map: click where to go'
+    pass: 'it stops for people and signs; nobody has to grab the stick'
+  - id: R7
+    part: 'R'
+    job: 'Join two stretches'
+    how: 'R5, then R6'
+    pass: 'no jump where they meet'
