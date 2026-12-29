@@ -10,7 +10,8 @@ What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
 
 | Who can move it | Section |
 |---|---|
-| **everyone: read this first** | [From the bench to the road](docs/bench-to-road.md): the stages in order, how to switch the sensors, what each test gives us |
+| **new here** | [The walkthrough](docs/walkthrough.md): try everything, then pick your piece |
+| **everyone: the order of it all** | [From the bench to the road](docs/bench-to-road.md): the stages in order, how to switch the sensors, what each test gives us |
 | anyone, any time | [Team tasks](docs/team-tasks.md): pick a card |
 | a teammate, at a desk | [Before car day](#before-car-day) |
 | whoever is at the car | [At the car](#at-the-car), [the testing ladder](#the-real-car-testing-ladder) |
