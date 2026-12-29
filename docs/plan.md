@@ -76,7 +76,7 @@ the next concrete step.
 
 | # | Task | Due | Status | % | Next |
 |---|---|---|---|---:|---|
-| T1.1 | Repository, contract and CI | 6 Nov | ✅ | 90 | time a new laptop through [Getting started](getting-started.md) (Arsh, 24 Oct): under 30 min? |
+| T1.1 | Repository, contract and CI | 6 Nov | ✅ | 90 | time a new laptop through [Getting started](first-day.md) (Arsh, 24 Oct): under 30 min? |
 | T1.2 | Bring in the earlier teams' code | 20 Nov | ✅ | 100 | |
 | T1.3 | Orin backup and upgrade to JetPack 7.2.1 | 27 Nov | 🔧 | 10 | full disk image, then test the restore (irreplaceable files already copied off) |
 | T1.4 | Raspberry Pis to Ubuntu 24.04 | 27 Nov | 🔧 | 10 | one imaging script; the car kit is ready (`pixi run car-kit`) |

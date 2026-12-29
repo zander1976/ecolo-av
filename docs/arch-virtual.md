@@ -60,9 +60,9 @@ Services: `/vehicle/sim/spawn_entity`, `delete_entity`, `set_entity_state`, `set
 | `aav_peer` | Rust | the world link, `sim_bodies`, `crowd`, virtual things |
 | `aav_turtlesim` | Python | the other stand-in: turtlesim |
 
-## Defaults and challengers
+## What runs
 
-| Level | Default | Other choices |
+| Job | What runs | You can also pick |
 |---|---|---|
 | Simulator | Ravensim (`pixi run virtualcar`) | turtlesim (`pixi run turtle`), bench mode |
 | GPS noise | `sensor_noise:=measured` (a slow drift) | plain |

@@ -288,7 +288,7 @@ So the Hall and the campus share the bake (`map-area`); the Lab keeps `scene-cor
 the car doesn't move. When the one voxel map wins as NDT's map, `voxel-bake` takes all
 three, and the joiner writes `voxels/` from it in the same footprint (the voxel design's step 7).
 Today it has **not** won: as the costmap's lidar input it drove the s-course 5 of 5 but
-slower, nearer the cones, at 320-430 MB ([trials](../trials.md#the-one-voxel-map-feeds-the-costmap-15-dec)).
+slower, nearer the cones, at 320-430 MB ([trials](../history/trials-2026-12.md#the-one-voxel-map-feeds-the-costmap-15-dec)).
 NDT from `voxels/` is not scored yet. So the joiner writes `ndt/` and `cells/`, and stays
 ready for `voxels/`.
 

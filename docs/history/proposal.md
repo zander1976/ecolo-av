@@ -52,7 +52,7 @@ we are. Details live in the pages linked from each row.
 | **Linux and Mac** | one `pixi.toml`: the same commands on Ubuntu, AlmaLinux and macOS, no admin rights; nightly Mac CI | ✅ | [Mac](../mac.md) |
 | **Watching** | Lichtblick / Foxglove (`sim ... foxglove:=true`), RViz, recording and replaying drives | ✅ | |
 | **Testing** | 516 tests (Python, Rust, launch files), graph checks, `sim-check`, `bench-check`, the actuator tests; GitHub CI on every push to main | ✅ | [tests](../tests.md) |
-| **Simulation stays on the laptop** | `pixi run sim`, `turtle`, `bench` never reach a real car on the same network (fixed 15 Oct: they used to) | ✅ | [run](../run.md) |
+| **Simulation stays on the laptop** | `pixi run sim`, `turtle`, `bench` never reach a real car on the same network (fixed 15 Oct: they used to) | ✅ | [run](../first-day.md) |
 | **The car audit** | tools to map the car's network and survey every computer, read-only | ✅ ready for 16 Oct | [Friday](friday-todo-2026-10-16.md) |
 
 ## 3. What's left, and how sure we are

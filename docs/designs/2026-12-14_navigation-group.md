@@ -7,7 +7,7 @@
   `main.rs` into `lib.rs` (`run(executor)`); `main.rs` is a few lines
 * **Date:** 2026-12-14
 * **Builds on:** [the lidar group](2026-12-13_lidar-merge.md),
-  [the load check](../load-check-2026-12-13.md)
+  [the load check](../history/load-check-2026-12-13.md)
 
 ---
 

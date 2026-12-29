@@ -99,7 +99,7 @@ before the first goal.
 | It lost 78 s and 62 s at a stop line | the car crept back at 0.07 m/s, then forward, and never stood 2 s still | `mppi_lag` never backs up under a planned speed above 0; a car under 0.05 m/s plans from rest |
 | The start-up race | goals before `map -> odom` | `controller_compare.py` waits for `map -> odom -> base_link` and the odometry (60 s, then says what is missing) |
 
-Not yet scored again. Details: [the trajectories design](designs/2026-11-30_trajectories.md#6a-built-so-far-1-2-dec).
+Not yet scored again. Details: [the trajectories design](../designs/2026-11-30_trajectories.md#6a-built-so-far-1-2-dec).
 
 ## Follow-up: Hybrid-A* on long legs (2 Dec, branch `hybrid-time`)
 
@@ -115,7 +115,7 @@ pixi run measure controllers --trackers mppi_lag --tours lot university --revers
   --launch $BASE lane_route:=false planner_search:=hybrid --out ~/aav-tests/hybrid-time
 ```
 
-Details: [own-planner.md](own-planner.md#a-far-goal-round-a-bend-the-step-goes-down-the-road-2-dec).
+Details: [own-planner.md](../own-planner.md#a-far-goal-round-a-bend-the-step-goes-down-the-road-2-dec).
 
 ## The MPC's sway: tuning or model? (2 Dec, afternoon)
 

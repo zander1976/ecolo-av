@@ -69,7 +69,7 @@ New to the team? Run these in order, on a Mac or on Linux. The setup before step
 
 **Tips**
 
-- Something fails? [Run it](../run.md) lists the usual causes.
+- Something fails? [Run it](../first-day.md) lists the usual causes.
 - Gazebo shows goals accepted but the car never moves: stop everything, then
   `pixi run fastdds shm clean`, then start again.
 - "This computer only" commands (`turtle`, `sim`, `bench`...) never reach a real car on
@@ -574,7 +574,7 @@ A **planner** draws the path; a **path follower** steers along it.
 The lattice's moves: short arcs our car can really drive, forwards and backwards.
 {: .caption }
 
-More: [Switches](../switches.md#who-draws-the-route), [Trials](trials-log.md#diffusion-2-nov-a-model-draws-the-lattice-guards).
+More: [Switches](switches-2026-12.md#who-draws-the-route), [Trials](trials-log.md#diffusion-2-nov-a-model-draws-the-lattice-guards).
 
 ## Following: steering along the path
 
@@ -601,7 +601,7 @@ More: [Switches](../switches.md#who-draws-the-route), [Trials](trials-log.md#dif
 Reversing allowed: both followers make the U-turn by backing up (a three-point turn); MPPI's turn is the wider.
 {: .caption }
 
-More: [Controllers](../controllers.md), [Switches](../switches.md#who-steers-along-the-path).
+More: [Controllers](../controllers.md), [Switches](switches-2026-12.md#who-steers-along-the-path).
 
 ## Safety: the layers that stop the car
 

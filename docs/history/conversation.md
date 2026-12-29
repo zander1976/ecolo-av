@@ -925,7 +925,7 @@ Done on 10 October: the pages in `docs/html/` and the PDF (`pixi run docs`) cove
 
 ### Is `aav_turtlesim` different from the regular turtlesim?
 
-- No, it's the stock turtlesim. Our `turtlesim_adapter` steers it with the car's bicycle model, so like the car, it can't turn on the spot. ([Run it](../run.md))
+- No, it's the stock turtlesim. Our `turtlesim_adapter` steers it with the car's bicycle model, so like the car, it can't turn on the spot. ([Run it](../first-day.md))
 
 ### We talked about Python for the nodes and C++ for the rest. Is that still the case? Should everything be Rust? Which languages are used now?
 
@@ -1810,7 +1810,7 @@ Ben's words: [messages, 3 Dec](messages-2026-12-03.md). He answered four direct 
 by picking options.
 
 **Q:** NDT matched into the EKF steadied both followers on University Drive
-([league, 3 Dec](../league-results-2026-12-03.md)). Make it the default?
+([league, 3 Dec](league-results-2026-12-03.md)). Make it the default?
 
 **A (Ben):** "Yes, default with a map". `ndt_ekf:=auto`: on where the world or the car has
 an NDT map (the lot's, the campus's guessed one, the car's `ndt_map:=`), the GPS and the EKF
@@ -2009,7 +2009,7 @@ circle round each thing that moves; the stop zone is the last resort. Two gaps f
 fixed: the kerbs reached only the local costmap (now the planner's too), and a parked
 car's circle was wider than the planner's pass, so the MPC stood behind it (now each
 thing is a pill by its kind, Ben's choice, and the pass keeps 1.0 m more, not 0.5). Scores:
-[league results](../league-results-2026-12-13.md#how-the-mpc-avoids-13-dec).
+[league results](league-results-2026-12-13.md#how-the-mpc-avoids-13-dec).
 
 **Q (Ben):** Allow MPPI fallback?
 
@@ -2100,7 +2100,7 @@ cloud. Scored 15 Dec: 99.8 % the same cells as today's costmap, no win yet (TODO
 ### The MPC, MPPI and the safety filter
 
 **A (13-14 Dec):** The MPC is the default follower (lot 0.021 against MPPI's 0.038, 30 of 30
-legs; [league](../league-results-2026-12-13.md)). MPPI stays, by hand only
+legs; [league](league-results-2026-12-13.md)). MPPI stays, by hand only
 (`tracker:=mppi`). The safety filter is **off by default**: with it the MPC reached 9 of 12
 legs, without it 12 of 12. Keep or strip it waits on more league data.
 
@@ -2310,5 +2310,5 @@ Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **
   - whether the 8-spoke encoder can hold walking pace; Still open: the Orin's CAN was down on 6 Nov, so no wheel frame has been seen.
   - the IR sensor spacing needed for quadrature;
   - the Orin module part number, before JetPack 7.2.
-- **Lanelet2 in Ravensim (1 Dec):** **Folded 2 Dec:** scored (lot 0.020, University 0.070 against 0.056; [league](../league-results-2026-12-02.md)); now TODO's Lanelet2 row: why University sways more, then a map fixed by driving.
+- **Lanelet2 in Ravensim (1 Dec):** **Folded 2 Dec:** scored (lot 0.020, University 0.070 against 0.056; [league](league-results-2026-12-02.md)); now TODO's Lanelet2 row: why University sways more, then a map fixed by driving.
 - **A clean slate (2 Dec):** one MPC (the barriers in), the trajectory and the smooth join the defaults, the Pi's map from disk, the coasting bug (OVERSPEED), Arsh's page. Nothing built until Ben says; `TODO.md`, "A clean slate, then one stack".

@@ -100,7 +100,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | KEFC request | Ben's October 2026 hardware request: the CAN bus, the wheel nodes, a second Orin, a rear camera | [CAN plan](can-plan.md) |
 | KISS-ICP | lidar odometry: how far the car moved, from matching each lidar cloud to the last ones. Open source (MIT); a trial here (`kiss_icp:=true`) | `ros/localization/aav_kiss_icp`, [Trials](trials.md) |
 | KTC-100 | a linear position sensor (a potentiometer) | the steering, new (KEFC) |
-| lattice (State Lattice) | a planner that joins short pre-computed curves the car can drive, reversing too. Nav2's, ported to Rust in `aav_planner`: our default planner since 1 Nov (`planner:=own`); Hybrid-A* with `planner_search:=hybrid` | `nav2.yaml`, [Controllers](controllers.md#planners) |
+| lattice (State Lattice) | a planner that joins short pre-computed curves the car can drive, reversing too. Nav2's, ported to Rust in `aav_planner`: our default planner since 1 Nov (`planner:=own`); Hybrid-A* with `planner_search:=hybrid` | `nav2.yaml`, [Controllers](history/controllers-2026-12.md#planners) |
 | launch file | a Python file that starts many nodes with their settings | `ros/*/*/launch/` |
 | lidar | a laser scanner: 3D points around the car | the roof Velodyne VLP-16, stock `velodyne` driver, `/sensors/lidar/points` |
 | lock (twist_mux) | a `true`/`false` topic that blocks lower drivers | `/safety/estop`, `/perception/stop_sign` |
@@ -113,7 +113,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | mock | a pretend sensor or board, for tests | `mock_imu`, `spine_sim` |
 | Motor-Pi | the Raspberry Pi 4 that drives the ESP32 today, over UART | the 2025-26 path |
 | MPC | model-predictive control: each tick, solve for the best next few seconds of steering and speed on a model of the car, then use only the first step. **Our path follower** since 13 Dec (`tracker:=mpc`) | [aav_mpc](../ros/control/aav_mpc/README.md) |
-| MPPI | Model-predictive path integral: our path follower until 13 Dec (removed 15 Dec, tag `save/mppi-2026-12-15`). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](mppi.md)) | [path followers](history/path-followers.md) |
+| MPPI | Model-predictive path integral: our path follower until 13 Dec (removed 15 Dec, tag `save/mppi-2026-12-15`). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi`, [its page](history/mppi.md)) | [path followers](history/path-followers.md) |
 | Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` and `nav2_amcl` | `ros/plan/aav_navigation` |
 | `NavSatFix` | a ROS message: latitude, longitude, altitude | `/sensors/gps/fix` |
 | `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom`, `/localization/gps/odom_ekf` |

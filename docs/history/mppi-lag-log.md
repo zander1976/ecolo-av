@@ -1,6 +1,6 @@
 # MPPI with lag: the investigations
 
-Moved from [MPPI with lag](../mppi.md) on 18 Nov (TODO 172: shorter pages), word for
+Moved from [MPPI with lag](mppi.md) on 18 Nov (TODO 172: shorter pages), word for
 word: the dated runs and the hunts for the sway, 7-15 Nov. The page keeps how it works,
 its settings and how to run it.
 

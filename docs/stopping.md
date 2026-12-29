@@ -390,7 +390,7 @@ What it gives (the car's half width 0.5 m + 0.2 m margin):
   ahead still holds the car (`moving_within`): onto its first 10 m (`person_hold_ahead`,
   15 Dec), or further on if it comes across the road, 45° or more to it
   (`person_hold_across`, 19 Dec: cross traffic, an unnamed box and so a person, had not
-  held the car since 15 Dec; [trials](trials.md#cross-traffic-held-again-19-dec)).
+  held the car since 15 Dec; [trials](history/trials-2026-12.md#cross-traffic-held-again-19-dec)).
 - **Off:** `people:=false` (`sim.launch.py`, `navigation.launch.py`): the 10 m hold for
   everyone, as before.
 

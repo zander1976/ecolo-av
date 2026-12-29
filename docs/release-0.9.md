@@ -161,7 +161,7 @@ They would have happened on the real car too (the last one once it may pass).
 ## On the real car
 
 **Nothing of 0.6 to 0.9 has run on the real car yet.** The car still runs what it ran in
-0.5 ([Release 0.5](release-0.5.md#on-the-real-car)). The order for car day:
+0.5 ([Release 0.5](history/release-0.5.md#on-the-real-car)). The order for car day:
 [TODO.md](../TODO.md)'s "Car day" rows, then [the ladder](car-day.md).
 
 ## Known issues
@@ -187,5 +187,5 @@ They would have happened on the real car too (the last one once it may pass).
 
 ## Older releases
 
-[0.5](release-0.5.md) (12 Dec) · [0.4-rc1 on the car](history/release-0.4-rc1.md) (18 Nov) ·
+[0.5](history/release-0.5.md) (12 Dec) · [0.4-rc1 on the car](history/release-0.4-rc1.md) (18 Nov) ·
 [0.4](history/release-0.4.md) · [0.2 and 0.3](history/release-0.2.md)

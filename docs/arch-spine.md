@@ -46,22 +46,19 @@ Service: `/spine/arm`.
 
 | Where | Language | Does |
 |---|---|---|
-| `aav_legacy` (`_py` the fall-back) | Rust | the UART bridge to the ESP32, on the Motor Pi (today) |
-| `aav_spine` (`_py` the fall-back) | Rust | the CAN bridge (wheels today; the spine later) |
+| `aav_legacy` | Rust | the UART bridge to the ESP32, on the Motor Pi (today) |
+| `aav_spine` | Rust | the CAN bridge (wheels today; the spine later) |
 | `firmware/spine/boards/esp32-umod` | Rust (`no_std`, Embassy) | the ESP32's program, on the car since 28 Nov |
 | `firmware/spine/crates/spine-core` | Rust | the spine's logic: arming, stop rules, the speed loop |
 | `firmware/spine/crates/*` | Rust | the drivers (`jrk-g2`, `ad5311`, `mcp2515`...) and glue (`spine-board`) |
 | `firmware/can/aav.dbc` | DBC | the CAN contract, with shared test vectors |
 
-## Defaults and challengers
+## What runs
 
-The spine's safety is never swapped. Its other choices:
-
-| Level | Default | Other choices |
+| Job | Today | Later |
 |---|---|---|
-| The link to the actuators | `actuators:=uart` (today's wiring) | `actuators:=can` (the CAN spine) |
-| The bridge | Rust (`legacy_impl:=rust`) | none: the Python went on 17 Dec |
-| The speed loop | Motor Pi `open` (car); spine-core `default` (sim) | `pi`; spine `smooth`, `firm`, `lqi` |
+| The link to the actuators | `actuators:=uart`: the Motor Pi to the ESP32 | `actuators:=can`: the CAN spine |
+| The speed loop on the car | the bridge's `open`: needs no wheel speed | `pi`, once it passes on the ground ([Controllers](controllers.md#speed-and-brake)) |
 
 ## What is tested
 

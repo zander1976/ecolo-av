@@ -100,7 +100,7 @@ The rule (Ben, 19 Nov): strip what we know won't work, with a `save/` tag first.
 
 ## The lidar group (13 Dec)
 
-[The lidar group](designs/2026-12-13_lidar-merge.md), step 4: `lidar_scan`, `voxels`,
+[The lidar group](../designs/2026-12-13_lidar-merge.md), step 4: `lidar_scan`, `voxels`,
 `things` and `radar_clusters` in one program (`aav_lidar_group`), measured the same way
 as above, before and after.
 
@@ -148,7 +148,7 @@ bit). The Orin is still to measure (car day).
 
 ## The navigation group (15 Dec)
 
-[The navigation group](designs/2026-12-14_navigation-group.md), step 4: `costmap`,
+[The navigation group](../designs/2026-12-14_navigation-group.md), step 4: `costmap`,
 `planner`, `navigator`, `velocity_smoother` and the follower in one program
 (`aav_nav_group`, `nav_group:=true`), measured as the lidar group was.
 
@@ -182,4 +182,4 @@ quiet computer, 3 times, before the swap.
 **15 Dec, the swap.** Step 2 written (`test_same_answers.py`: the same parameters,
 costmaps, plan and commands), then 3 runs each way on the s-course, at load under 6: all
 passed; CPU the same (10.9 against 11.0 % of a core), memory 205 to 84 MB, 5 processes to 1.
-The group is the default in the sim and on the car ([the scores](trials.md#the-navigation-group-one-program-15-dec-the-default)).
+The group is the default in the sim and on the car ([the scores](trials-2026-12.md#the-navigation-group-one-program-15-dec-the-default)).

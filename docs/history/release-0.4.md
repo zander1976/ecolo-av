@@ -19,7 +19,7 @@ first checks, what is untested there, the seven blockers.
 
 | I want to | Run |
 |---|---|
-| set up a new laptop | [Getting started](../getting-started.md) (30 minutes) |
+| set up a new laptop | [Getting started](../first-day.md) (30 minutes) |
 | drive the simulated car | `pixi run sim`, then `pixi run dev-window --live` |
 | see everything at once | `pixi run demo` (`--debug` adds the seeing screen) |
 | check it all works | `pixi run sim-check` (2 min) |

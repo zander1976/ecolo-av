@@ -227,7 +227,7 @@ search.rs (A*) ───┤
 
 ### A far goal round a bend: the step goes down the road (2 Dec)
 
-The 2 Dec league ([results](league-results-2026-12-02.md)): Hybrid-A* rode the calmest,
+The 2 Dec league ([results](history/league-results-2026-12-02.md)): Hybrid-A* rode the calmest,
 but missed University's "round the bend south" (`lane_route:=false`): "the planner
 failed (error 207): out of time or iterations", 5 times, then the navigator gave up.
 
@@ -280,7 +280,7 @@ campus's longest. Tests: `tests/hybrid.rs` plans `scenes::long_bend` (a 165 m ro
 line's step: no path), and the whole bend both ways (166 m, 1 ms).
 
 **Not done:** the simulator (the league's command is in
-[the results](league-results-2026-12-02.md#follow-up-hybrid-a-on-long-legs-2-dec-branch-hybrid-time));
+[the results](history/league-results-2026-12-02.md#follow-up-hybrid-a-on-long-legs-2-dec-branch-hybrid-time));
 a failed plan still sends the costmap no route (the lattice's `straight` step can still
 stall the same way with `lane_route:=false`).
 
@@ -509,7 +509,7 @@ The smooth join eases the car onto the line instead (the only join since 3 Dec; 
 
 **The default since 3 Dec**, and the only join: the lattice's join and `lane_join:=` went
 (the code as it was: the `save/lattice-join` tag). 2 Dec league: `path_lane_join` 17 of 21
-legs, the lot's sway 0.020 against ours' 0.026 ([results](league-results-2026-12-02.md)).
+legs, the lot's sway 0.020 against ours' 0.026 ([results](history/league-results-2026-12-02.md)).
 
 ### The last metres to a goal: one ease (6 Dec)
 

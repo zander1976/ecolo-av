@@ -16,8 +16,8 @@ Sway is m/s² RMS (lower is calmer). "Lot" and "Univ." are the league's tours.
 | **Foxglove and Lichtblick** (watch from a laptop) | 24 Oct | 28 Nov; for good 17 Dec | three layouts at once: 0.17 MB/s over WiFi ([bandwidth](../bandwidth.md)) | the developer window and the web page show the same, on our own code | `save/rviz-foxglove-2026-11-28`, `save/foxglove-2026-12-17` |
 | **The Python MPCs** (`mpc`, `mpc_full`, `mpc_lag`, `mpc_smooth`, `mpc_calm`) | Nov | 3 Dec | - | joined into the one MPC, in Rust | `save/mpc-variants` |
 | **Data-driven MPC** (`aav_mpc_data`) | 29 Nov | 13 Dec; for good 17 Dec | lot, 3 runs: 11/12 legs, sway 0.044 (the MPC then: 12/12, 0.054) | lost a leg; forward only; not for this project | `save/mpc-data`, `save/mpc-data-2026-12-17` |
-| **Diffusion planner** (a learned path planner) | 2 Nov | 13 Dec; for good 17 Dec | 2 Dec league: 7/7 legs, sway 0.020 lot / 0.081 Univ. (base 0.021 / 0.057) ([2 Dec](../league-results-2026-12-02.md)) | never beat the lattice it fell back on | `save/diffusion-2026-12-13`, `save/diffusion-2026-12-17` |
-| **MPPI** (sampling path follower, `aav_mppi`) | 17 Nov (Nav2's before) | 15 Dec | 13 Dec, 3 runs: lot 0.038, Univ. 0.069, campus 0.090; 30/30 legs ([13 Dec](../league-results-2026-12-13.md)) | the MPC was calmer (lot 0.021, Univ. 0.038, campus 0.093) and keeps out of round things; one follower, not two | `save/mppi-2026-12-15` |
+| **Diffusion planner** (a learned path planner) | 2 Nov | 13 Dec; for good 17 Dec | 2 Dec league: 7/7 legs, sway 0.020 lot / 0.081 Univ. (base 0.021 / 0.057) ([2 Dec](league-results-2026-12-02.md)) | never beat the lattice it fell back on | `save/diffusion-2026-12-13`, `save/diffusion-2026-12-17` |
+| **MPPI** (sampling path follower, `aav_mppi`) | 17 Nov (Nav2's before) | 15 Dec | 13 Dec, 3 runs: lot 0.038, Univ. 0.069, campus 0.090; 30/30 legs ([13 Dec](league-results-2026-12-13.md)) | the MPC was calmer (lot 0.021, Univ. 0.038, campus 0.093) and keeps out of round things; one follower, not two | `save/mppi-2026-12-15` |
 | **The safety filter** (`aav_safety_filter`) | 1 Dec | 15 Dec | in shadow, 13,263 commands: would have trimmed 2 %; switched on, the MPC reached 9 of 12 legs (12 of 12 without) | its job moved into the MPC's own limits; it cost legs | `save/safety-filter-2026-12-15` |
 | **The Python fall-backs** (`*_impl:=python`: ego, behaviour, the watchdog, localization health, the muxes, GPS heading, and others) | Oct-Nov | 20 Nov-15 Dec | each Rust twin gave the Python's answers on the same inputs | Rust first: one version of each node, less CPU | `save/python-behaviour`, `save/python-safety-nodes`, `save/python-fallbacks-1`, `save/python-fallbacks-2026-12-15` |
 | **CARLA** (a photo-real simulator, `aav_carla`) | 15 Oct | 17 Dec | built and tested without a server; never run against one | no Mac version, needs an NVIDIA computer; Ravensim draws the cameras | `save/carla-2026-12-17` |
@@ -29,7 +29,7 @@ Sway is m/s² RMS (lower is calmer). "Lot" and "Univ." are the league's tours.
 The trials stripped on 13 Dec (the calm and smooth MPPI, `lattice_rs_strong`,
 `lattice_rs_smooth`, `lane_lanelet2`, `kiss_ekf`, `kinematic_ekf`, `patchwork`,
 `on_per_kind`, `ours_chunks`) have their own table:
-[the league, "Removed 13 Dec"](../league.md#removed-13-dec).
+[the league, "Removed 13 Dec"](league-2026-12.md#removed-13-dec).
 
 ## What we took from them
 

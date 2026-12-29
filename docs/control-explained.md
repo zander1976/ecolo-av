@@ -392,7 +392,7 @@ c_k = sample k's cost, ε_k = its wiggle, λ = how picky.
 
 **Our change:** the noise is **correlated** (smooth wiggles, AR(1) 0.8). White noise
 averages away through the slow steering, so every sample drives alike and MPPI learns
-nothing ([mppi.md](mppi.md#why-the-noise-is-correlated)).
+nothing ([mppi.md](history/mppi.md#why-the-noise-is-correlated)).
 
 ### On our car
 

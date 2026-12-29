@@ -4,7 +4,7 @@ The night of 2-3 Dec. Branch `one-mpc` (a6bb2823): the coasting fix, the new def
 (the trajectory, its speed, keep-the-line, the smooth lane join) and the one MPC.
 Both followers (`mppi_lag`, the one MPC `mpc_lag_rs`), 2 runs each, the lot (4 legs) and
 University Drive (3 legs), with `--reversing`. Results in `~/aav-tests/2026-12-03-night/`.
-How the league works: [league](league.md). The day before: [2 Dec](league-results-2026-12-02.md).
+How the league works: [league](../league.md). The day before: [2 Dec](league-results-2026-12-02.md).
 
 ## The headline
 
@@ -46,7 +46,7 @@ How the league works: [league](league.md). The day before: [2 Dec](league-result
 | **Hybrid-A\* + MPPI is the calmest pair** (0.014, 0.024) | but the MPC sways badly on Hybrid's paths (0.097): they don't go together yet |
 | **The trajectory costs little now** | 5-19 % more time than flat speed, the same sway; it was twice as slow on 1 Dec |
 | **The firm loop is worse** for MPPI (lot 0.031, side changes 24 /100 m) | keep `default`; the gentle slow-down latch needs another fix (TODO 1.1) |
-| **Lanelet2 is still worse on University** (0.062, 0.065) | as on 2 Dec: our own lane map replaces it ([design](designs/2026-12-03_lane-map.md)) |
+| **Lanelet2 is still worse on University** (0.062, 0.065) | as on 2 Dec: our own lane map replaces it ([design](../designs/2026-12-03_lane-map.md)) |
 
 ## What next
 

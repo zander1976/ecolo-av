@@ -230,7 +230,7 @@ the hardware lead for anything on the car's hardware; Arsh for GitHub, CI and pu
 | **Maps and world** | the bakes, the map editor, campus areas, the map joiner | the Places tab; the editor; RavenTiles; the map joiner's steps 1-7 | every bake on real data; the editor by a person | 2, 16, 11 | [RavenWorld](arch-world.md), [Map tiles](map-tiles.md), [Maps from drives](maps-from-drives.md) |
 | **Screens** | the web page, the HUD, the views | the web page, the HUD's new face, the views in a browser, the little robot | Safari; the HUD on the dash's screens | 8, 7, 14 | [RavenView](arch-view.md), [HUD](hud.md), [Try the car, the web pages](try-the-car.md#the-web-pages) |
 | **Simulation and P2P** | Ravensim, virtual cars, the shared world | up to 4 virtual cars on one computer; the world link | two computers; the real car joining | 6, 9, 11 | [RavenBody](arch-virtual.md), [The real car = the virtual car](arch-real-and-virtual.md), [aav_peer](../ros/sim/aav_peer/README.md) |
-| **Profiling and performance** | network traffic, ROS message rates and delays, the Orin's load, start-up time | the tools: `measure bandwidth`, `measure timing`, `profile`, `latency`, `drop-in` | every number on the car | 23, 24, 25 (then 26) | [Bandwidth](bandwidth.md), [Load check](load-check-2026-12-13.md) |
+| **Profiling and performance** | network traffic, ROS message rates and delays, the Orin's load, start-up time | the tools: `measure bandwidth`, `measure timing`, `profile`, `latency`, `drop-in` | every number on the car | 23, 24, 25 (then 26) | [Bandwidth](bandwidth.md), [Load check](history/load-check-2026-12-13.md) |
 
 Code too? Each track also has code to own: the [Code map](codemap.md) lists every package by
 area. Card 13 is a first Rust change for anyone.
@@ -1148,7 +1148,7 @@ the first and fail the third.
 | **Suits** | some Linux |
 | **Time** | 2 hours |
 | **Needs** | the Orin with our stack (card 5) |
-| **Read** | [Load check, 13 Dec](load-check-2026-12-13.md), [Results 0.5](results-0.5.md), [Car day 4d: RF-DETR on the GPU](car-day.md#4d-rf-detr-on-the-orins-gpu) |
+| **Read** | [Load check, 13 Dec](history/load-check-2026-12-13.md), [Results 0.5](history/results-0.5.md), [Car day 4d: RF-DETR on the GPU](car-day.md#4d-rf-detr-on-the-orins-gpu) |
 
 **How we test it.** A computer that is too busy runs every loop late: the controller, the
 stop zone. We want headroom: under half of every resource, so a busy moment never starves the

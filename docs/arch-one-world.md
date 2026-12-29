@@ -82,7 +82,7 @@ it **into** the campus tiles, one area at a time, after a person approves it in 
 editor. Each join is a new folder; `maps/campus/current` points at the newest approved one.
 Proposed 15 Dec, nothing built: [the map joiner](designs/2026-12-15_map-joiner.md).
 
-## The one voxel map (a challenger)
+## The one voxel map (the simulator only, for now)
 
 One map of hashed blocks for every reader: the costmap, NDT, the things and the bakes;
 fine near the car, coarse far away; its top level is one RavenTiles chunk.
@@ -93,7 +93,7 @@ fine near the car, coarse far away; its top level is one RavenTiles chunk.
 | the voxel map as the costmap | 5 of 5 | 1.50 m | 320-430 MB |
 
 **Verdict so far: lost as the costmap.** It drives the course, but slower and nearer the
-cones. Memory first, then three runs each ([Trials](trials.md#the-one-voxel-map-feeds-the-costmap-15-dec);
+cones. Memory first, then three runs each ([Trials](history/trials-2026-12.md#the-one-voxel-map-feeds-the-costmap-15-dec);
 [the design](designs/2026-12-14_one-voxel-map.md)).
 
 ## Lanes
@@ -103,7 +103,7 @@ cones. Memory first, then three runs each ([Trials](trials.md#the-one-voxel-map-
 | The route along lanes | `lanes.yaml` (`lane_route`) | our own lane layer in the tiles ([build plan](designs/2026-12-15_lane-layer-plan.md)) |
 | The path in the lane | `path:=lane`: the right lane's centre, in the sim | the car, once it has a lane map |
 | Lanelet2 | an `.osm` importer only; never the default | - |
-| Lanes from the camera | `lane_finder` → `lane_pose` → `ekf_global` | the learned lane finder, a challenger |
+| Lanes from the camera | `lane_finder` → `lane_pose` → `ekf_global` | - |
 | Drives fix lanes | - | the map joiner |
 
 ## Read more

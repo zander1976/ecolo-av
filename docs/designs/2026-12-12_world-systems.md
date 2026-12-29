@@ -290,7 +290,7 @@ Rapier comes in behind `sim-core`'s feature `physics`, **off by default**. Only 
 | W1d | `gps_guard`'s `cov_scale` (`gps-guard-core`, the node, its docstring); `gps_cov_scale:=` in `sim.launch.py`, `car.launch.py`, `localization.launch.py`; default 1.0 | `gps-guard-core` tests: 1.0 leaves the message as it was, bit for bit; 3 multiplies the covariance by 9 |
 | W1e | the league: `pixi run campus`, then A, B, C (section 1), 5 runs each; the reruns at tau 60 and 900 s | G1 (b), (c) and G2 read from `results.json`; the table into `docs/league.md` ("GPS drift, NEO-M9N") and this file |
 
-**W1e's results (12 Dec)**, in full on [league results, 12 Dec](../league-results-2026-12-12.md):
+**W1e's results (12 Dec)**, in full on [league results, 12 Dec](../history/league-results-2026-12-12.md):
 
 
 | Choice | How | Runs | Legs reached | EKF off: mean | 95 % | worst | over 1 m |

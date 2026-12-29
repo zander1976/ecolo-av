@@ -29,7 +29,7 @@ Every algorithm has the same card:
 | **What it is** | in a sentence or two |
 | **Main goal** | the one job it does |
 | **What it adds** | why our project has it |
-| **From** | the paper or project, and its licence ([Acknowledgements](acknowledgements.md)) |
+| **From** | the paper or project, and its licence ([Acknowledgements](../acknowledgements.md)) |
 | **What we found** | real numbers from the repo, with where and when; or "not tested yet" |
 | **Strengths**, **Weaknesses** | short |
 | **Status** | one of the words below |
@@ -39,12 +39,12 @@ Every algorithm has the same card:
 | **Default** | runs in `stack:=ours`, the simulator's default: the league's best whole car (16 Nov) |
 | **Car champion** | `stacks.yaml`'s champion: what `car.launch.py` runs today. Named only where it differs from the default |
 | **In use** | always runs; not a league level (ego, the EKFs, the safety locks) |
-| **Challenger** | built, scored beside the default; swaps in only when it wins ([the league](league.md)) |
+| **Challenger** | built, scored beside the default; swaps in only when it wins ([the league](../league.md)) |
 | **Retired** | no longer runs; why is in the card |
 | **Studied** | read, not built |
 
-The numbers come from these pages: [the league's scores](history/league-results-2026-11-16.md),
-[the trials](history/trials-log.md), [Features](features.md), and the area pages linked in
+The numbers come from these pages: [the league's scores](league-results-2026-11-16.md),
+[the trials](trials-log.md), [Features](../features.md), and the area pages linked in
 each section.
 
 ## 1. The self-driving field in one page
@@ -84,17 +84,17 @@ each section.
 |---|---|---|---|
 | **Autoware** | the Autoware Foundation, Apache-2.0 | a full open stack for road cars, on ROS 2 | ideas only: the map levels, the lane-centre path, its MPC design, its smooth stop, its camera-lidar matching, YabLoc. Set aside as a whole on 4 Nov: too big, ROS 2 Humble, C++, needs an HD map |
 | **Baidu Apollo** | Baidu, Apache-2.0 | a full open stack for road cars, not on ROS | ideas only: routing on a lane graph, map tiles, the piecewise-jerk path (studied) |
-| **Nav2** | S. Macenski and the Nav2 authors, Apache-2.0 | navigation for mobile robots, on ROS 2 | ported to Rust: the costmap, the lattice and Hybrid-A*, MPPI, the stop zone, AMCL. Nav2 itself ran until 17 Nov ([as it was](history/nav2-as-it-was.md)) |
+| **Nav2** | S. Macenski and the Nav2 authors, Apache-2.0 | navigation for mobile robots, on ROS 2 | ported to Rust: the costmap, the lattice and Hybrid-A*, MPPI, the stop zone, AMCL. Nav2 itself ran until 17 Nov ([as it was](nav2-as-it-was.md)) |
 | **openpilot** | comma.ai, MIT | driver assistance on production cars, with a learned driving model | nothing: set aside on 4 Nov (highways, its own hardware) |
 
 ### Where we sit, and why
 
 | Choice | Why |
 |---|---|
-| **Modular**, each part a drop-in | every part is scored on the same routes, and the winner swaps in ([the league](league.md)) |
+| **Modular**, each part a drop-in | every part is scored on the same routes, and the winner swaps in ([the league](../league.md)) |
 | **A small car at low speed** | ego's top speed is 1.0 m/s to start; the campus tours run at 2.5 m/s. Simple models are enough at that speed |
 | **Our own code, mostly Rust** | Ben, 14 Nov: "We want to run everythign ourselves in rust and/or python"; 16 Nov: "I trust rust more then python" |
-| **Ideas from the big projects, not their code** | we learn their designs and credit them ([Acknowledgements](acknowledgements.md)) |
+| **Ideas from the big projects, not their code** | we learn their designs and credit them ([Acknowledgements](../acknowledgements.md)) |
 | **Learned parts only behind a guard** | a model's answer must pass plain checks, or a classic part's answer is used |
 
 ## 2. Our stack in one picture
@@ -135,12 +135,12 @@ The **default** in each box (`stack:=ours`). Challengers in brackets.
  THE CAR        ESP32 actuators today (UART); the CAN spine later
 ```
 
-How each box talks to the next: [How it fits](how-it-fits.md).
+How each box talks to the next: [How it fits](../how-it-fits.md).
 
 ## 3. Localization: where am I?
 
-The full story: [Maps and position](maps-and-position.md), [Learn: localization](learn-localization.md),
-[Maps from drives](maps-from-drives.md), [the trials](history/trials-log.md).
+The full story: [Maps and position](../maps-and-position.md), [Learn: localization](../learn-localization.md),
+[Maps from drives](../maps-from-drives.md), [the trials](trials-log.md).
 
 ```text
  wheels + IMU ─────────────▶ ekf_local  ─▶ odom → base_link   (smooth, drifts)
@@ -198,7 +198,7 @@ The full story: [Maps and position](maps-and-position.md), [Learn: localization]
 | **What we found** | Gazebo, 3 runs each: the EKF's error **17 cm → 1.6 cm**. GPS off: 1.2 m drift without NDT; 1-3 cm with it. League, 16 Nov: University Drive sway 0.046 against 0.064 m/s², off the path 0.03 against 0.10 m. But a stop on the last leg in 2 of 3 runs, and one reverse at the box |
 | **Strengths** | calmer on every tour; the best combination in the league |
 | **Weaknesses** | not better on every column; needs an NDT map; the GPS still leads, so a drift still pulls |
-| **Status** | **Challenger**: "close", not a swap by the rule ([league](history/league-results-2026-11-16.md#final-configuration)) |
+| **Status** | **Challenger**: "close", not a swap by the rule ([league](league-results-2026-11-16.md#final-configuration)) |
 
 ### NDT leads, the GPS checks (`pose_source:=ndt`, `aav_pose_check`)
 
@@ -278,8 +278,8 @@ The full story: [Maps and position](maps-and-position.md), [Learn: localization]
 
 ## 4. Perception: what is around me?
 
-The full story: [Perception](perception.md), [Model comparison](model-comparison.md),
-[ONNX](onnx.md), [Kerbs](kerbs.md).
+The full story: [Perception](../perception.md), [Model comparison](../model-comparison.md),
+[ONNX](../onnx.md), [Kerbs](../kerbs.md).
 
 ### RF-DETR Nano (the object and stop-sign detector)
 
@@ -410,9 +410,9 @@ The full story: [Perception](perception.md), [Model comparison](model-comparison
 ## 5. Planning: which way, and how fast?
 
 Three levels (Ben, 14 Nov): "Zoomed out is routes, middle is how we get from cube to cube
-and finally close up is obstical avoidance". The full story: [Costmaps](costmaps.md),
-[Our own planner](own-planner.md), [Controllers](controllers.md), [MPPI with lag](mppi.md),
-[Routes](routes.md), [How the car stops](stopping.md).
+and finally close up is obstical avoidance". The full story: [Costmaps](../costmaps.md),
+[Our own planner](../own-planner.md), [Controllers](../controllers.md), [MPPI with lag](mppi.md),
+[Routes](../routes.md), [How the car stops](../stopping.md).
 
 ```text
  route (streets, lanes) ─▶ path (the line to the goal) ─▶ motion (follow it, 20 times a second)
@@ -524,7 +524,7 @@ and finally close up is obstical avoidance". The full story: [Costmaps](costmaps
 | **What it is** | a small flow-matching model (3.9 M weights) draws 16 paths; a guard checks each against eight rules; the cheapest that passes is the plan, else the lattice's |
 | **Main goal** | try a learned planner safely |
 | **What it adds** | our first learned part, behind a guard |
-| **From** | flow matching and diffusion planners (papers in [Acknowledgements](acknowledgements.md)); trained on our lattice's and Hybrid-A*'s paths |
+| **From** | flow matching and diffusion planners (papers in [Acknowledgements](../acknowledgements.md)); trained on our lattice's and Hybrid-A*'s paths |
 | **What we found** | Ravensim's lot, 8 Nov, 3 runs: **88 %** of plans from the model; 171-175 s a tour against the lattice's 180-185; never tighter than full lock. A plan on a Mac CPU: 95 ms mean, 141 ms at the 95th percentile; the Orin's budget is 100 ms, so it needs the GPU |
 | **Strengths** | quicker tours; the guard makes it safe to try |
 | **Weaknesses** | copies the lattice, so at best equals it; needs a GPU; not scored in the 16 Nov league |
@@ -593,7 +593,7 @@ Pure pursuit, Stanley and LQR: removed 26 Nov (Ben), tag
 |---|---|---|---|
 | **From** | the 2025-26 team's `Lane_Detection_ROS2` | R. C. Coulter, 1992 | S. Thrun et al., 2006 |
 | **What we found** (19 Nov, 3 runs; Library Road RMS) | 3.9-4.1 cm, 187 flips a minute | **2.4 cm**, 1 flip a minute | 3.0 cm, 6 flips |
-| **Why retired** | Ben, 19 Nov: "drop there code all together": lanes are perception, the costmap prices them, navigation drives (TODO 264). Git tag `save/lane-followers`; [their scores](history/lane-followers.md) | the same | the same |
+| **Why retired** | Ben, 19 Nov: "drop there code all together": lanes are perception, the costmap prices them, navigation drives (TODO 264). Git tag `save/lane-followers`; [their scores](lane-followers.md) | the same | the same |
 
 ### The navigator and the smoother (`aav_navigator`, `aav_smoother`)
 
@@ -632,8 +632,8 @@ Pure pursuit, Stanley and LQR: removed 26 Nov (Ben), tag
 
 ## 6. Control and the car
 
-The full story: [Controllers](controllers.md), [Car model](car-model.md),
-[Learn: control](learn-control.md), [The car as a linear model](vehicle-model.md).
+The full story: [Controllers](../controllers.md), [Car model](../car-model.md),
+[Learn: control](../learn-control.md), [The car as a linear model](../vehicle-model.md).
 
 ### ego, the virtual car (`aav_ego`)
 
@@ -697,12 +697,12 @@ tune it, don't replace it.
 
 ## 7. Safety: the locks that are never swapped
 
-The full story: [How it fits, section 7](how-it-fits.md#7-safety-layers),
-[The safety case](safety-case.md), [Geofence](geofence.md).
+The full story: [How it fits, section 7](../how-it-fits.md#7-safety-layers),
+[The safety case](../safety-case.md), [Geofence](../geofence.md).
 
 | Lock | What it does | What we found | Status |
 |---|---|---|---|
-| **The e-stop chain** | joystick deadman; `/safety/estop`; ego's 0.3 s timeout; the backend brakes when ego is quiet; the firmware's 100 ms watchdog; the hardware stop | layer by layer in the [safety case](safety-case.md); today's 2025-26 ESP32 firmware has no timeout, so programs are locked out | **In use** |
+| **The e-stop chain** | joystick deadman; `/safety/estop`; ego's 0.3 s timeout; the backend brakes when ego is quiet; the firmware's 100 ms watchdog; the hardware stop | layer by layer in the [safety case](../safety-case.md); today's 2025-26 ESP32 firmware has no timeout, so programs are locked out | **In use** |
 | **The command mux** (twist_mux) | the highest priority that spoke in 0.5 s wins; locks hold every driver below them | stock (Apache-2.0); `aav_mux_state` names who drives (226 of 227 checks agreed) | **In use** |
 | **The output gate** (output and sensor muxes) | the real car gets commands only while every source is REAL | a simulator on the network can't drive the car | **In use** |
 | **The sensor watchdog** | stops navigation when a sensor goes quiet, sends NaN, freezes or jumps; latches STUCK steering and OVERSPEED | `sim-check --faults` 15 of 15; stuck steering noticed 3.6 s after (before: never) | **In use** (Python); the Rust twin a **challenger**: a person's call |
@@ -712,8 +712,8 @@ The full story: [How it fits, section 7](how-it-fits.md#7-safety-layers),
 
 ## 8. Simulators
 
-The full story: [Ravensim](own-simulator.md),
-[Gazebo, as it was](history/gazebo-as-it-was.md).
+The full story: [Ravensim](../own-simulator.md),
+[Gazebo, as it was](gazebo-as-it-was.md).
 
 | Simulator | What it is | From, licence | What we found | Status |
 |---|---|---|---|---|
@@ -725,7 +725,7 @@ The full story: [Ravensim](own-simulator.md),
 ## 9. Learned, for later (studied only)
 
 Each needs training data and GPUs we don't have this year (Ben, 28 Oct). For the 2027-28
-team ([TODO](../TODO.md)).
+team ([TODO](../../TODO.md)).
 
 | Idea | One line |
 |---|---|
@@ -755,4 +755,4 @@ team ([TODO](../TODO.md)).
 
 **Remember:** every number above is from a simulator, the bench or unit tests. The car is
 being upgraded (18 Nov); the stands, the hallway and a mapping drive come next
-([The testing plan](testing-plan.md)).
+([The testing plan](../testing-plan.md)).

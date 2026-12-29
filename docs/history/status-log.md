@@ -90,7 +90,7 @@ page. All of these are trials or sim-only unless the row says "default".
 | **Navigation** | | |
 | The State Lattice planner: the default (1 Nov) | Nav2's until 17 Nov (deleted, with `hybrid`, `smac2d`, `navfn`, `theta_star`); ours since, `aav_planner` | [[works]] in Gazebo, 30 Oct, reversing, 3-4 runs: every leg, 184 s a tour (Hybrid-A* 213 s) ([Switches](../switches.md)) |
 | Trial path followers (29 Oct) | `aav_track`, `tracker:=mpc`, `mpc_full`, `mpc_lag` (pure pursuit, Stanley, LQR removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26`) | [[works]] in Gazebo, 29 Oct: pure pursuit, Stanley and MPC 12 of 12 legs. `mpc` in Ravensim, 8 Nov: 6 of 12. Forward only; none reads the costmap |
-| MPPI that knows the lag (7 Nov) | `aav_mppi` (Rust), `tracker:=mppi` | [[works]] in Ravensim, 8 Nov, 3 runs: 11 of 12 legs (Nav2's MPPI 8). **Open:** overshoots the campus's first goal at 2.5 m/s; twice Nav2's CPU. [[untested]] on the Orin ([page](../mppi.md)) |
+| MPPI that knows the lag (7 Nov) | `aav_mppi` (Rust), `tracker:=mppi` | [[works]] in Ravensim, 8 Nov, 3 runs: 11 of 12 legs (Nav2's MPPI 8). **Open:** overshoots the campus's first goal at 2.5 m/s; twice Nav2's CPU. [[untested]] on the Orin ([page](mppi.md)) |
 | Our own costmap (8 Nov) | `aav_costmap` (Rust), `costmap:=own` | [[works]] in Ravensim: 100 % of 40,000 cells as Nav2's; the lidar obstacle 3 of 3 ([page](../own-costmap.md)) |
 | Our own planner (8 Nov) | `aav_planner` (Rust), `planner:=own` | [[works]] in Ravensim: test lot 12 of 12 legs, as Nav2's lattice. On long campus plans slower: 168-195 ms against 138-151 (TODO 152) ([page](../own-planner.md)) |
 | Our own navigator (8 Nov) | `aav_navigator` (Rust), `navigator:=own` | [[works]] in Ravensim, forward only: test lot 7 of 12 legs (Nav2 8); campus 4 of 6 (Nav2 2); `sim-check` all ours 13 of 13 ([page](../own-navigator.md)) |
@@ -175,3 +175,70 @@ The work list is [TODO.md](../../TODO.md): first the plan "A clean slate, then o
 | 3 | The GPS retune for the NEO-M9N, and the EKF against a drifting GPS ([world systems](../designs/2026-12-12_world-systems.md), step 1) |
 | 4 | The browser takes the last local windows' jobs; each window deleted once its twin works |
 | 5 | The car: the Orin on JetPack 7.2, then the ladder rung by rung |
+
+## Since 13 December, as it was (moved 29 Dec)
+
+The real car runs the same stack as the virtual car (Ben, 13 Dec: "Car = ours"). None of
+it has run on the car yet: [car day A15](../car-day.md#a15-car-equals-ours).
+
+| Box | Implemented by | Status |
+|---|---|---|
+| The car runs ours' picks | `car.launch.py stack:=car` (the default); `stacks.yaml`'s car stack copies ours' | [[works]] in the launch tests: the car's defaults equal ours' picks, each can be turned back by hand, `stack:=best` gives the car as before. [[untested]] on the car |
+| The car's lane map | `car.launch.py lane_map:=` (empty: `~/aav/maps/campus/lanes.yaml`, from `pixi run campus --to-orin`) | [[works]] in the launch tests: with the file the lane pose, the lane route and the road ahead's lane run; without it each falls back and one log line says so. [[untested]] on the Orin |
+| The lane pose in Rust | `aav_lane_pose` (the Python went 15 Dec) | [[works]] against `lane_fix.py`'s answers on shared vectors (every gate), and a process test. [[untested]] in a Ravensim drive and on the car |
+
+## Since 20 November, as it was (moved 29 Dec)
+
+Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
+
+| Box | Implemented by | Status |
+|---|---|---|
+| The test ladder (22 Nov) | `pixi run ladder`, the tests window (`ladder-core`) | [[works]] the tool and the window's tests; rungs 1, 2, 3, 4, 5 and 7 PASS in one simulator on the proving ground (`ladder all --sim`, 29 Nov); the window redone to Ben's layout (29 Nov). [[untested]] Linux (TODO 271, 277); every rung on the car |
+| The car on jacks (22 Nov) | `pixi run jacks up/down --sim`, `on_stands:=true` | [[works]] `car-test --stands --sim`: 12 PASS, 2 SKIPPED. The free wheels' mass is a guess (TODO 272, 285) |
+| The virtual car (25-26 Nov) | `pixi run virtualcar` (`setup:=car`): the ESP32 stand-in, the Pi's bridge, the Orin's nodes | [[works]] `pixi run check virtual`: 0 failed; drive-to-point through the UART bridge stopped 0.06 m from B (TODO 278, 288) |
+| Our navigation view (23 Nov) | `pixi run nav-view`, `nav-core` | [[works]] beside `barrier-watch`; some layers only with pretend data (TODO 276) |
+| The corridor (26 Nov) | `mpc_corridor:=true`, a challenger | [[works]] University Drive: 5 of 6 legs, 100 % in the lane (TODO 284) |
+| The Orin's web page (27-28 Nov) | `aav_web` (`aav_hud`), started by `virtualcar` | [[works]] on the virtual car: CAR all OK, ROS 65 of 65 live, the hops ego, mux and Pi OK; the ESP32 hop NOT TESTED (version 1 frames). [[untested]] on the Orin (TODO 289) |
+| The ESP32 page's bench (27 Nov; the hardware panel's features 28 Nov) | `bench-core` (firmware) | [[works]] in its 37 tests and on the virtual car's ESP32 in Ravensim (`esp32:=true`, the only stand-in since 17 Dec); no board runs it yet (TODO 289, step 5) |
+| The radar survives a short frame (28 Nov) | `aav_radar_ti` | [[works]] in its test; [[untested]] on the radar (TODO 290) |
+
+| The follower corrects its line slowly (29 Nov) | `map_correction:=slow`, the default in the sim and on the car | [[works]] the straight-line wander 0.63 to 0.18 m RMS, every leg on the lot and the box ([league](league-results-2026-11-29.md)) |
+| The weak points (30 Nov) | every area scored once ([weak points](weak-points-2026-11-30.md)) | five ranked; TODO 316-321 |
+| A held car backs up and looks (30 Nov) | the navigator's 4.94 m back up; the kerb memory's `forget_seen_gone` | [[works]] `sim-check --kerb-only` 2 of 2 (was 0 of 2), `--lidar-obstacle`, `--rear-obstacle` ([kerbs](../kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319)) |
+
+## Since 16 November, as it was (moved 29 Dec)
+
+Ravensim on a Mac unless the row says so; none of it on the car yet.
+
+| Box | Implemented by | Status |
+|---|---|---|
+| **Our own stack, the only one** (Nav2 deleted 17 Nov, Gazebo 16 Nov) | `stack:=ours`: our costmap, planner, navigator, the one MPC (`mpc`, since 13 Dec; `mppi` before), smoother, stop zone, map server | [[works]] in Ravensim: the league's final, 16 Nov, 30 of 30 legs on three tours ([League scores](league-results-2026-11-16.md)) |
+| Rust by default (16-18 Nov) | ego, behaviour, the watchdog, localization_health, the muxes, the Motor Pi's bridge and RC, `lidar_scan`, things, `joy_alive`, the stop-sign watcher, the lane finder, the point driver, `arm_when_open`, `camera_stream`, AMCL. The Python nodes were removed on 20 and 22 Nov; the camera stream's and the detector's last on 17 Dec (`save/camera-stream-detector-py-2026-12-17`) | [[works]] against the Python's answers (shared vectors) and in Ravensim; [[untested]] on the car ([Languages](../languages.md)) |
+| AMCL in Rust (18 Nov) | `aav_amcl`, `amcl_impl:=rust` (stock removed 20 Nov) | [[works]] the lot, 3 runs each: a tie with stock (5-9 cm a leg). `nav2_amcl` still in `pixi.toml` (TODO 232) |
+| The lane's centre as the path (16 Nov) | `path:=lane`, ours' default | [[works]] University Drive, 3 runs: 0 % over the centre line ([Our planner](../own-planner.md)) |
+| Stop for anything moving (17 Nov) | the behaviour planner, `moving_*` parameters | [[works]] `sim-check --movers --moving`: every mover held the car, the parked box never ([Stopping](../stopping.md)) |
+| Kerbs (16 Nov) | `kerbs:=true`: the Rust voxels' step finder, the costmap's `kerb_layer` | [[works]] a 0.15 m kerb, at 1 m/s; a 0.10 m one never seen ([Kerbs](../kerbs.md)). [[untested]] on a real kerb |
+| The pedal waits to change direction (17-18 Nov) | ego's `pedal_shift_hold` | [[works]] in tests and the rehearsal; [[untested]] on the car |
+| The speed loop and its model apart (18 Nov) | `speed_loop_model:=` | [[works]]: `firm` car, `smooth` model stops best, sways a little more; not the default (TODO 163) |
+| The navigator's follow call (18 Nov) | `aav_navigator` `call.rs` | [[works]] here, with software GL and load; CI's nightly to be counted (TODO 240) |
+| The watchdog reads our nodes' status (18 Nov) | `kind: status`, warn only | [[works]] in tests, Python and Rust tick by tick (TODO 171) |
+| The detector in Rust, through ONNX (17 Nov) | `aav_detector`, `detector_impl:=auto`, the default since 10 Dec: Rust where it is built and has its model (a Mac today), else Python | [[works]] `sim-check --perception` on Core ML; TensorRT on the Orin [[untested]] ([ONNX](../onnx.md)) |
+| A prettier Ravensim (17 Nov) | `graphics:=pretty` | [[works]]: the scored checks pass as before |
+| Grass blades and Christmas (29 Nov) | with pretty; `season:=` auto, christmas or none | [[works]] on Ben's Mac, cameras at 10 Hz; tests pin `graphics:=simple season:=none` |
+
+## Builds and tests, as of 26 Dec (moved 29 Dec)
+
+| Check | Result |
+|---|---|
+| `colcon build`, Jazzy | [[works]] on Linux and the Mac: 37 packages on 25 Oct; 51 on 13 Nov; 72 on 18 Nov (counted by `package.xml`), plus two Bevy crates outside colcon |
+| `pixi run test`: build, tests, lint, `colcon test` | [[works]] 26 Dec (0.9, `next-09`, the version for the car): 2,233 tests, 0 failures, 5 skipped (fewer than 0.5: the Python twins went). 12 Dec (0.5, the fork's `checks`): 2,374 tests, 0 failures, 8 skipped, 81 packages. 25 Oct: 1110 tests, 0 failures, 4 skipped, 37 packages. 3 Nov (0.2): 1575 tests, 0 failures. 15 Nov: 1934 tests, 0 failures, 6 skipped, 54 packages. CI runs it on Linux (x86_64 and 64-bit ARM) for every pull request and every push to `main` |
+| Live graph vs `docs/interfaces.yaml`: turtle, sim, road, replay and bench | [[works]] 0 failures each (sim and road again on 15 Oct, after the topic renaming) |
+| `pixi run bench-check` (`--perception`, `--lane`, `--obstacle`) | [[works]] on `main`, 11 Oct: the default checks, the stop sign, lane keeping and the obstacle |
+| Sim, headless: drive commands (the keyboard's topic) and goals | [[works]] (Ravensim) |
+| Replay of a recorded drive | [[works]] the EKFs match the recording within 0.03 m |
+| Car, with no hardware attached | comes up; only the missing sensors (IMU, GPS) fail the graph check, as expected. Checked again on 11 Oct, with the perception parts |
+| The same `pixi.toml` on macOS | [[works]] on an Apple Silicon Mac (macOS 27), 10 Oct: build 18 s, `pixi run test` all green after one fix (GNU `coreutils`, see [Your Mac](../mac.md)) |
+| On the Mac: the turtle, Ravensim headless, a goal, the docs, `pixi run doctor`, recording a drive | [[works]] |
+| On the Mac: Ravensim's developer window | [[untested]] by a person: `pixi run ravensim` opens it beside the sim (17 Nov) |
+| On the Mac: rqt_graph | [[untested]] it opens; nobody has looked at it yet (RViz went 28 Nov) |
+| The same `pixi.toml` on 64-bit ARM Linux | [[works]] in CI on Ubuntu 24.04 ARM (25 Oct): `pixi run test`, and the car kit installed with no network. [[untested]] on the car's own computers (Ubuntu 22.04, JetPack 6) |

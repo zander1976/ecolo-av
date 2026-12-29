@@ -857,7 +857,7 @@ every one takes the same tests.
 | A ghost ahead | does it stop, and how far before? | `sim-check --ghost` | 🟡 runs; it reports FAIL for every follower (it listens for the costmap on an old name) |
 | The time of a tick | does it answer inside its period? | the follower's status | ✅ per follower; ⬜ one table |
 
-A challenger replaces the default only by [the league's rules](league.md#how-a-challenger-wins).
+A challenger replaces the default only by [the league's rules](history/league-2026-12.md#how-a-challenger-wins).
 
 ## What is missing
 

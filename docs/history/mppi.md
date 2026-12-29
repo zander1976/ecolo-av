@@ -12,9 +12,9 @@ steering's and pedals' lag in its model. It was **the default path follower** un
 since then the one MPC (`tracker:=mpc`) is, and MPPI its challenger ([13 Dec](league-results-2026-12-13.md)).
 
 History: a trial beside Nav2's MPPI from 7 Nov, the sim's follower 14 Nov, the only MPPI
-since Nav2 went on 17 Nov ([as it was](history/nav2-as-it-was.md)). The first scores against
-Nav2's MPPI (Gazebo 7 Nov, Ravensim 8 Nov) are in [the log](history/mppi-lag-log.md#in-gazebo)
-and [trials' log](history/trials-log.md#results-our-simulator-8-nov-the-lot-tour-3-runs-each).
+since Nav2 went on 17 Nov ([as it was](nav2-as-it-was.md)). The first scores against
+Nav2's MPPI (Gazebo 7 Nov, Ravensim 8 Nov) are in [the log](mppi-lag-log.md#in-gazebo)
+and [trials' log](trials-log.md#results-our-simulator-8-nov-the-lot-tour-3-runs-each).
 
 > **The short version**
 > - **Switch:** `tracker:=mppi` (a challenger since 13 Dec). Package `aav_mppi`.
@@ -28,16 +28,16 @@ and [trials' log](history/trials-log.md#results-our-simulator-8-nov-the-lot-tour
 > - **At vehicle.yaml's guesses** both stay within a few cm: the lag is small there.
 > - **Fast:** 1.7 ms a tick on an M4 Max (2000 samples x 56 steps); about 10 ms on the Orin.
 > - **CPU, 8 Nov:** twice Nav2's MPPI's (33-39 % against 17-18 %:
->   [the log](history/own-stack-log.md#the-verdict)). Open: TODO 152 (fewer futures, time
+>   [the log](own-stack-log.md#the-verdict)). Open: TODO 152 (fewer futures, time
 >   it on the Orin).
-> - **Costmap:** our local costmap ([page](own-costmap.md)).
+> - **Costmap:** our local costmap ([page](../own-costmap.md)).
 > - **No wiggle at speed** (15 Nov, TODO 168): at 2.5 m/s the steering noise sized for
 >   1 m/s made the steering jump side to side; it now shrinks with the speed
->   ([Oscillation](history/mppi-lag-log.md#oscillation-the-cause)).
+>   ([Oscillation](mppi-lag-log.md#oscillation-the-cause)).
 > - **Sways no more than Nav2** (15 Nov, the `ours` stack): the plan's staircase
 >   smoothed out, a steering control cost, the map's corrections taken slowly. Lot
 >   0.021 m/s² (Nav2 0.018), campus 0.099 (Nav2 0.131), every leg
->   ([The sway that was left](history/mppi-lag-log.md#the-sway-that-was-left)).
+>   ([The sway that was left](mppi-lag-log.md#the-sway-that-was-left)).
 
 ## How it fits
 
@@ -103,7 +103,7 @@ pub trait CarModel: Sync {
 |---|---|---|---|
 | Samples | (vx, wz), each step clipped to ax, az | (speed, steering), clipped to the range only | ego's ramps are in the model; Nav2's clipping drifts samples slower |
 | Noise | white | **correlated**, AR(1) 0.8 | see below |
-| Steering noise at speed | `wz_std`: the angle's shrinks as 1 / speed | 0.15 rad up to 1 m/s, then x (1 / speed)² | the same sideways spread at every speed ([Oscillation](history/mppi-lag-log.md#oscillation-the-cause)) |
+| Steering noise at speed | `wz_std`: the angle's shrinks as 1 / speed | 0.15 rad up to 1 m/s, then x (1 / speed)² | the same sideways spread at every speed ([Oscillation](mppi-lag-log.md#oscillation-the-cause)) |
 | Control cost | gamma / std² x Σ u e | gamma x u' Σ⁻¹ e, Σ the AR(1) noise's covariance; Nav2's for white noise | Nav2's form on correlated noise stopped the car ([Cusps](#cusps)) |
 | Sent | element 1 | element 0 | the dead times already hold what was sent |
 | Critics | the eight in nav2.yaml | the same eight, same weights; PathAngle's three modes; and our `LaneCritic` with a lane map ([below](#the-lane)) | Nav2 has no critic for a lane |
@@ -183,7 +183,7 @@ Half the work a tick. Whether it steers as well is stage 2's score.
 
 ## In Gazebo
 
-Moved to [the MPPI log](history/mppi-lag-log.md#in-gazebo) on 18 Nov (a dated record).
+Moved to [the MPPI log](mppi-lag-log.md#in-gazebo) on 18 Nov (a dated record).
 
 ## Reversing
 
@@ -310,7 +310,7 @@ Left: the cause itself, the plan's cusps nearer a wall than the stop zone allows
 
 ## The campus junction: the geofence, not MPPI
 
-Moved to [the MPPI log](history/mppi-lag-log.md#the-campus-junction-the-geofence-not-mppi) on 18 Nov (a dated record).
+Moved to [the MPPI log](mppi-lag-log.md#the-campus-junction-the-geofence-not-mppi) on 18 Nov (a dated record).
 
 ## Oscillation: the cause
 
@@ -318,14 +318,14 @@ In short (15 Nov, TODO 168): the steering noise, sized for 1 m/s, spread the fut
 times as wide at 2.5 m/s, so the steering jumped side to side. The fix: above 1 m/s the
 noise shrinks with the speed squared (`steer_std_speed`), never under 0.024 rad
 (`steer_std_min`).
-Moved to [the MPPI log](history/mppi-lag-log.md#oscillation-the-cause) on 18 Nov (a dated record).
+Moved to [the MPPI log](mppi-lag-log.md#oscillation-the-cause) on 18 Nov (a dated record).
 
 ## The sway that was left
 
 In short (15 Nov): the sway came from the follower: the plan's staircase on angled roads
 and MPPI's sampling jitter. The sim's `ours` stack takes three fixes:
 `plan_smoothing:=strong`, `mppi_steer_gamma:=0.05` and `map_correction:=slow`.
-Moved to [the MPPI log](history/mppi-lag-log.md#the-sway-that-was-left) on 18 Nov (a dated record).
+Moved to [the MPPI log](mppi-lag-log.md#the-sway-that-was-left) on 18 Nov (a dated record).
 
 ## Follow in odom, correct slowly
 
@@ -356,7 +356,7 @@ to 9 cm beside the car. The follower sees a cross-track error and steers at it.
 | Measured at the car | a 1° turn about odom's origin 100 m away is 1.7 m there, but 0 at the car |
 | The snap | past `map_correction_snap_distance` (2 m) or `_snap_angle` (10°): taken at once |
 | Off | `map_correction:=newest` (the launch's default): each new path by the newest. On: `map_correction:=slow` |
-| Status | **the sim's `ours` stack takes it** (15 Nov, with the [two sway fixes](history/mppi-lag-log.md#the-sway-that-was-left)); `navigation.launch.py` and the car keep `newest`. The obstacle check's stall (TODO 193) happens with `newest` too |
+| Status | **the sim's `ours` stack takes it** (15 Nov, with the [two sway fixes](mppi-lag-log.md#the-sway-that-was-left)); `navigation.launch.py` and the car keep `newest`. The obstacle check's stall (TODO 193) happens with `newest` too |
 | Watch it | `map_gap_m` on `/drivers/nav/track/status`: the held one's gap at the car |
 
 Why 0.1 m/s: odometry drifts 1-2 % of the distance (0.05 m/s at 2.5 m/s), so the held
@@ -470,7 +470,7 @@ cd ros/control/aav_mppi && cargo test --release -p mppi-core
 | The goal at speed, the CPU | passes a goal at 2.5 m/s; twice Nav2's MPPI's CPU (8 Nov; TODO 152) |
 | A gap in odometry | gives up after 1 s (Nav2's MPPI drove on) |
 | A live swap | it is its own node: `tracker:=` at launch only |
-| The lane's soft edge, opened | ✅ 16 Nov: while our planner passes something parked (status `how: pass`), the road ahead follows the pass and its left soft edge opens to the kerb there; `LaneCritic` reads it as sent ([own-planner.md](own-planner.md#passing-something-parked-16-nov)). Not yet driven with `lane_map:=` on |
+| The lane's soft edge, opened | ✅ 16 Nov: while our planner passes something parked (status `how: pass`), the road ahead follows the pass and its left soft edge opens to the kerb there; `LaneCritic` reads it as sent ([own-planner.md](../own-planner.md#passing-something-parked-16-nov)). Not yet driven with `lane_map:=` on |
 
 Code: `ros/control/aav_mppi`, removed on 15 Dec (git tag `save/mppi-2026-12-15`). Ported
 from Nav2 (Apache-2.0): its `PROVENANCE.md` is in that tag.
