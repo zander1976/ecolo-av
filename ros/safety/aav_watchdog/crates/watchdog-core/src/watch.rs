@@ -7,12 +7,12 @@ use std::str::FromStr;
 use ego_core::fmt_g;
 
 use crate::wheels::{radians, CrossCheck, WheelCheck, EARTH_RADIUS};
-use crate::{hypot, py_max};
+use crate::{hypot, py_max, py_sum};
 
 /// m/s: faster than this, a camera's picture or a cloud (the lidar's) must change.
 pub const MOVING: f64 = 0.2;
-/// s: the overspeed check's look back, for "is it slowing?".
-pub const SLOWING_WINDOW: f64 = 0.5;
+/// s: the overspeed check looks at the last second, not at the newest reading.
+pub const SPEED_WINDOW: f64 = 1.0;
 
 /// Which message an input is, and what is in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -412,6 +412,19 @@ fn finite(values: &[f64]) -> bool {
     values.iter().all(|v| v.is_finite())
 }
 
+/// A speed input's two speeds (m/s, as sizes) at one time.
+#[derive(Debug, Clone, Copy)]
+struct Speeds {
+    at: f64,
+    command: f64,
+    measured: f64,
+}
+
+/// The mean of one of them (NaN for none: every comparison with it is false).
+fn mean(speeds: &[Speeds], of: impl Fn(&Speeds) -> f64) -> f64 {
+    py_sum(speeds.iter().map(of)) / speeds.len() as f64
+}
+
 /// One input's state, from what arrived.
 #[derive(Debug, Clone)]
 pub struct Watch {
@@ -428,7 +441,7 @@ pub struct Watch {
     stuck: Option<String>,
     over_since: Option<f64>,
     over_words: String,
-    speeds: Vec<(f64, f64)>,
+    speeds: Vec<Speeds>,
     overspeed: Option<String>,
     /// Status: the newest message, if it says min_level or worse.
     said: Option<(Severity, String)>,
@@ -607,14 +620,28 @@ impl Watch {
             self.speeds.clear();
             return;
         }
-        let (command, measured) = (values[0].abs(), values[1].abs());
-        self.speeds.retain(|(t, _)| now - t <= SLOWING_WINDOW);
-        let oldest = self.speeds.first().copied();
-        self.speeds.push((now, measured));
-        // Only a full window says whether it is slowing: a shorter one is noise.
-        let slowing = oldest.is_some_and(|(t, v)| {
-            now - t >= 0.8 * SLOWING_WINDOW && (v - measured) / (now - t) >= rule.over_slowing
+        self.speeds.retain(|s| now - s.at <= SPEED_WINDOW);
+        self.speeds.push(Speeds {
+            at: now,
+            command: values[0].abs(),
+            measured: values[1].abs(),
         });
+        // The mean measured, not the newest: 8 pulses a turn make the wheels' speed jump by
+        // 0.36 m/s ten times a second, and each low reading started the count again, so a
+        // dead brake or a stuck throttle was never said (30 Dec). Against the most that was
+        // asked: counted pulses come late, so a car slowing gently reads faster than it is.
+        let command = self.speeds.iter().map(|s| s.command).fold(0.0, f64::max);
+        let measured = mean(&self.speeds, |s| s.measured);
+        // Only a full window says whether it is slowing: a shorter one is noise.
+        let oldest = self.speeds.first().map_or(now, |s| s.at);
+        let slowing = now - oldest >= 0.8 * SPEED_WINDOW && {
+            let middle = (oldest + now) / 2.0;
+            let (before, after) = self
+                .speeds
+                .split_at(self.speeds.partition_point(|s| s.at < middle));
+            mean(before, |s| s.measured) - mean(after, |s| s.measured)
+                >= rule.over_slowing * (mean(after, |s| s.at) - mean(before, |s| s.at))
+        };
         if measured <= command + rule.over_margin || slowing {
             self.over_since = None;
             return;
@@ -1274,6 +1301,31 @@ mod tests {
         assert_eq!(state(&mut d, "speed", t), State::Overspeed);
         d.clear();
         let t = drive(&mut d, t, 0.1, |_| 1.0, |_| 1.0);
+        assert_eq!(state(&mut d, "speed", t), State::Ok);
+    }
+
+    #[test]
+    fn wheels_that_jump_between_two_speeds_still_say_overspeed() {
+        // 8 pulses a turn: the car at 1.36 m/s reads 1.07 and 1.43 by turns, ten a second.
+        let jumps = |low: f64, high: f64, share: f64| {
+            move |t: f64| {
+                if (t * 10.0).fract() < share {
+                    high
+                } else {
+                    low
+                }
+            }
+        };
+        let mut d = dog(vec![speed()]);
+        let t = drive(&mut d, 0.0, 3.0, |_| 1.0, jumps(1.07, 1.43, 0.8));
+        assert_eq!(state(&mut d, "speed", t), State::Overspeed);
+        // A dead brake: asked 0, rolling on at 0.5 m/s.
+        let mut d = dog(vec![speed()]);
+        let t = drive(&mut d, 0.0, 3.0, |_| 0.0, jumps(0.36, 0.71, 0.4));
+        assert_eq!(state(&mut d, "speed", t), State::Overspeed);
+        // The right speed, read the same way, is no fault.
+        let mut d = dog(vec![speed()]);
+        let t = drive(&mut d, 0.0, 10.0, |_| 1.0, jumps(0.71, 1.07, 0.8));
         assert_eq!(state(&mut d, "speed", t), State::Ok);
     }
 

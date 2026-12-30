@@ -682,6 +682,73 @@ def test_a_gentle_slow_down_never_latches():
                             profile, top, end, ramp, t)
 
 
+class PulseWheels:
+    """The car's wheel speed: whole pulses, 8 a turn, counted over the last 0.5 s."""
+
+    PULSE = math.pi * 0.455 / 8     # m
+
+    def __init__(self, start=0.03):
+        self.rolled, self.counts = start, []
+
+    def __call__(self, speed, dt):
+        self.rolled += speed * dt
+        self.counts.append(math.floor(self.rolled / self.PULSE))
+        n = round(0.5 / dt)
+        before = self.counts[-1 - n] if len(self.counts) > n else 0
+        return (self.counts[-1] - before) * self.PULSE / 0.5
+
+
+def pulse_run(top, end, ramp, fault=None, profile='default', start=0.03):
+    """Up to top (m/s), at 12 s down to end by ramp; return when OVERSPEED latched, or None."""
+    car_model = pytest.importorskip('aav_description.car_model')
+    dog = Watchdog([SPEED])
+    car = car_model.Actuators(loop=car_model.speed_loop_profile(profile))
+    wheels, command, dt = PulseWheels(start), 0.0, 0.02
+    for i in range(int(25 / dt)):
+        t = i * dt
+        target = top if t < 12.0 else end
+        command = (min(target, command + 0.5 * dt) if target > command
+                   else max(target, command - ramp * dt))
+        s = car.step(command, 0.0, dt, fault(car_model, t) if fault else None)
+        dog.watches['speed'].arrived(t, (command, wheels(s.speed, dt)))
+        if state(dog, 'speed', t) == watchdog.OVERSPEED:
+            return t
+    return None
+
+
+@pytest.mark.parametrize('top', [0.3, 0.5, 0.9, 1.5, 2.0])
+def test_a_dead_brake_is_said_with_the_cars_own_wheels(top):
+    """
+    30 Dec: with 8 pulses a turn the car rolled 29 s and the watchdog said nothing.
+
+    The wheels' speed jumps 0.36 m/s ten times a second; each low reading began the count
+    again, and each fall between two readings looked like slowing down.
+    """
+    def dead(car_model, t):
+        return None if t < 12.0 else (
+            lambda d, steer: (car_model.Demand(d.throttle, 0.0, d.reverse), steer))
+    said = pulse_run(top, 0.0, 1.0, dead)
+    assert said is not None and said < 16.0, said
+
+
+@pytest.mark.parametrize('stuck', [0.3, 0.4, 0.5])
+def test_a_stuck_throttle_is_said_with_the_cars_own_wheels(stuck):
+    def open_(car_model, t):
+        return None if t < 1.0 else (
+            lambda d, steer: (car_model.Demand(stuck, d.brake, d.reverse), steer))
+    said = pulse_run(1.0, 1.0, 1.0, open_)
+    assert said is not None and said < 8.0, said
+
+
+def test_healthy_drives_never_latch_with_the_cars_own_wheels():
+    for start in (0.0, 0.06, 0.12):
+        for top in (0.8, 1.0, 1.5, 2.5):
+            for end in (0.0, 0.1, 0.23, 0.4):
+                for ramp in (0.1, 0.15, 0.2, 0.25, 0.3, 0.5, 1.0, 100.0):
+                    said = pulse_run(top, end, ramp, start=start)
+                    assert said is None, (start, top, end, ramp, said)
+
+
 def test_only_a_speed_input_has_an_overspeed_check():
     with pytest.raises(ValueError, match='speed input'):
         Rule('odom', '/vehicle/odom', 'odom', max_age=0.5, over_margin=0.2)

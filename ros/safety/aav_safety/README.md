@@ -142,7 +142,7 @@ The watchdog works through a twist_mux lock (priority 30, in `aav_command_mux`).
 | `DISAGREE` | the wheels' speed or turn against the IMU and the GPS (`wheel_check.py`). Latched |
 | `STUCK` | an actuator (`/vehicle/steering`) more than `follow_tolerance` off its command for `follow_persist` s (TODO 207). Latched; NaN on a side is no check, not a fault |
 | `OVER` | the car more than `over_margin` over ego's speed for `over_warn` s while not slowing (TODO 207). A warning only |
-| `OVERSPEED` | the same for `over_persist` s: a stuck throttle. Latched. A stale wheel speed or command is no check |
+| `OVERSPEED` | the same for `over_persist` s: a stuck throttle, a dead brake. Latched. Over the last second: the mean wheel speed against the most that was asked, as 8 pulses a turn make it jump (30 Dec). A stale wheel speed or command is no check |
 | `LOST` | a `latch` input (the HUD) dropped out after its start-up. Latched |
 | `FAULT` | a `status` input: one of our nodes says `min_level` or worse in its own status (the costmap waiting for odometry, the planner finding no path). Not latched |
 

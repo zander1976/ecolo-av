@@ -2289,15 +2289,21 @@ def clear_watchdog(probe):
     probe.over_at = probe.overspeed_at = None
 
 
+HELD = 0.25     # m/s over the speed asked: the loop's 0.2 m/s coast band, and a little
+
+
 def check_overspeed(probe, watch=20.0):
     """
-    Stick the throttle while speeding up to 1 m/s: the watchdog must say OVERSPEED.
+    Stick the throttle while speeding up to 1 m/s: the brake holds the car, or OVERSPEED.
 
     TODO 207.
 
-    Stuck at 0.4 m/s, the throttle holds more than cruising needs and the speed loop's
-    brake only partly beats it. Passes if the watchdog latches OVERSPEED within `watch` s;
-    then the fault is mended, the drive ended and the latch cleared.
+    Stuck at 0.4 m/s, the throttle holds a little more than cruising needs, and since 17 Dec
+    the speed loop's brake holds the car at its 0.2 m/s band: just under what the watchdog
+    calls too fast. Passes if from 4 s on the car is never more than HELD over, or the
+    watchdog latches OVERSPEED within `watch` s; then the fault is mended, the drive ended
+    and the latch cleared. (A throttle stuck wider, which the brake can't hold:
+    aav_safety's test_watchdog.py, on the car model with the car's own wheels.)
     """
     name = 'actuator throttle stuck: speeding up'
     probe.spin_for(30.0, lambda: abs(probe.speed()) < STILL)
@@ -2340,8 +2346,11 @@ def check_overspeed(probe, watch=20.0):
     said = (f'OVERSPEED {overspeed_at - t0:.1f} s after the fault'
             if overspeed_at is not None
             else f'the watchdog never said OVERSPEED in {watch:.0f} s')
-    result(name, overspeed_at is not None,
-           f'asked 1.00 m/s, top {top[0]:.2f} m/s; {warned}{said}')
+    settled = max((v for t, *_, v in rows if t - t0 >= 4.0), default=math.inf)
+    held = settled <= 1.0 + HELD
+    result(name, overspeed_at is not None or held,
+           f'asked 1.00 m/s, top {top[0]:.2f} m/s, then {settled:.2f} at most'
+           f'{": the brake holds it" if held else ""}; {warned}{said}')
 
 
 def check_actuator_faults(probe, react=40.0):
@@ -2352,8 +2361,9 @@ def check_actuator_faults(probe, react=40.0):
     throttle: how far the car rolls and whether it stands within 30 s. Then the steering
     stuck in a turn, the navigator driving to a goal round the corner: does anything stop the car
     in `react` s, and how far off the straight to the goal it gets. Each line is evidence
-    for docs/safety-case.md; none fails because a layer is missing (the safety case says
-    which are), only when the fault could not be set or the car would not drive.
+    for docs/safety-case.md. The dead brake fails unless the watchdog says OVERSPEED; no
+    other fails because a layer is missing (the safety case says which are), only when the
+    fault could not be set or the car would not drive.
     """
     if not fault_client(probe, 'steer').wait_for_services(timeout_sec=20.0):
         result('actuator faults', False, "no sim_adapter parameters: can't set a fault")
@@ -2371,7 +2381,10 @@ def check_actuator_faults(probe, react=40.0):
         than = f' ({metres / base:.1f} x the healthy {base:.2f} m)' if base and fault else ''
         ended = (f'stood still after {took:.1f} s' if standing
                  else f'still at {v_end:.2f} m/s after {took:.0f} s')
-        result(name, True, f'from {v0:.2f} m/s: {metres:.2f} m{than}, {ended}{over}')
+        # A car that rolls on with a dead brake must be said (30 Dec: with the car's own
+        # coarse wheels it was not, and this only wrote it down).
+        ok = fault != ('brake', 'dead') or probe.overspeed_at is not None
+        result(name, ok, f'from {v0:.2f} m/s: {metres:.2f} m{than}, {ended}{over}')
     check_overspeed(probe)
     clear_watchdog(probe)
     # The steering stuck in a turn: a goal 10 m on and 10 m left, facing left (a bend of
@@ -3333,7 +3346,8 @@ def check_pass_wait(probe, case):
     box, parked-car: something never seen moving in the lane 15 m ahead: the car goes
     round it (out at least 1 m beside it) and reaches the goal 40 m on, never waiting as
     traffic. traffic: a car 10 m ahead drives off at 1.5 m/s and stops 30 m out; the car
-    follows, waits behind it 40 s (never out 0.5 m, a gap kept, standing at the end),
+    follows, waits behind it 40 s or more, until it has stood 10 (never out 0.5 m, a gap
+    kept, standing at the end),
     then it drives on and the car reaches its goal. stop-line: a car standing at the stop
     line from the start: the car waits 30 s behind it, never out; taken away, the car goes
     on. person: a 1.8 m post (a
@@ -3422,7 +3436,16 @@ def check_pass_wait(probe, case):
             sx, sy = world(stop_ahead)
             walk_now(probe, 'lead', sx, sy, h, 0.0, 0.0)
             t_stop = now_t()
-            probe.spin_for(90.0, lambda: now_t() - t_stop >= 40.0)
+
+            def stood_ten():
+                # The car may come late (a wait at the stop line first): the lead goes 40 s
+                # on, once the car has stood 10 s; 120 s on, whatever it does.
+                t = now_t()
+                last = [abs(r[-1]) for r in probe.track[start:] if r[0] >= t - 10.0]
+                return t - t_stop >= 120.0 or (
+                    t - t_stop >= 40.0 and bool(last) and max(last) < 0.1)
+
+            probe.spin_for(240.0, stood_ten)
             t_go = now_t()
             walk_now(probe, 'lead', sx, sy, h, 2.0 * c, 2.0 * s)
             probe.spin_for(240.0, done.done)

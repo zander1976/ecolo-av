@@ -45,7 +45,7 @@ The locks are in `ros/safety/aav_command_mux/config/twist_mux.yaml`.
 |---|---|---|---|---|---|
 | 1 | A person or obstacle ahead | stop zone + stop hold | stopped 0.16-0.55 m before a post | sim | ❌ |
 | 2 | An obstacle behind, reversing | the rear stop zone | stopped 0.75-0.85 m before a post | sim | ❌ |
-| 3 | Runaway speed | ego's cap; the spine's overspeed rule; the watchdog's OVERSPEED | **14 % over** the command; throttle stuck: OVERSPEED 4.6 s after | sim | 🟡 |
+| 3 | Runaway speed | ego's cap; the spine's overspeed rule; the watchdog's OVERSPEED | **14 % over** the command; a dead brake: OVERSPEED about 3 s after | sim | 🟡 |
 | 4 | The e-stop | `/safety/estop`; Kar-Tech; red button | brake within 2-12 ms (spine) | sim | ❌ |
 | 5 | A dead or frozen node | sensor watchdog; mux timeouts; respawn | 15 faults stop within 6 s (the lidar's since 19 Nov) | sim | ❌ |
 | 6 | Commands to the spine lost | the firmware's 100 ms timeout | brakes 111-120 ms after | QEMU | ❌ |
@@ -122,7 +122,7 @@ command's.
 | The ESP32's own speed limit | the wheel speed goes to it in frame version 4: past 1.25 m/s, throttle off and brake (26 Dec; needs the flash) | `spine-core`, `car.launch.py` |
 | ESP32 throttle cap | DAC at most 700 of 1023; open-loop cap 1.0 / 3.0 (3.0 a guess) | `esp32-umod` |
 | Actuator tests | stop on a speed rising while the command falls (`runaway`) | `aav_actuator_tests` |
-| Watchdog (OVERSPEED) | the wheels over ego's speed by 0.2 m/s while not slowing (under 0.3 m/s²): OVER (a warning) after 1 s, OVERSPEED after 2 s, latched, holds the programs (TODO 207). Only fresh numbers count: a wheel speed older than the input's `max_age` (1 s), or a command after a gap longer than that, is no check; quiet wheels are odometry's own fault, STALE (16 Nov) | `aav_safety` `watchdog.py`, input `speed`; the sim, and the car's launch since 12 Dec (untested on the car) |
+| Watchdog (OVERSPEED) | the wheels over ego's speed by 0.2 m/s while not slowing (under 0.3 m/s²), over the last second: OVER (a warning) after 1 s, OVERSPEED after 2 s, latched, holds the programs (TODO 207). Only fresh numbers count: a wheel speed older than the input's `max_age` (1 s), or a command after a gap longer than that, is no check; quiet wheels are odometry's own fault, STALE (16 Nov) | `aav_safety` `watchdog.py`, input `speed`; the sim, and the car's launch since 12 Dec (untested on the car) |
 
 | Number | Where, when | Who |
 |---|---|---|
@@ -135,6 +135,8 @@ command's.
 | the throttle stuck while speeding up (at 0.4 m/s, `--actuator-faults`): the car held 1.37 m/s for 1.00 asked; the watchdog said OVER 3.6 s after, OVERSPEED 4.6 s after | sim (ours), 16 Nov, 2 runs | Ben |
 | OVERSPEED never in a healthy drive or stop: every loop profile on the car model; the healthy, weak-brake and stuck-throttle e-stops in the sim | the car model (tests); sim (ours), 16 Nov, 3 runs | Ben |
 | **Fixed 16 Nov:** with the wheels quiet (`--faults`' odom stop), the watchdog kept their last 0.5 m/s against ego's 0 and latched OVERSPEED, so the ten fault cases after it found the lock already on. Now a stale wheel speed is no check: `sim-check --faults` passed all 14 fault cases and `--actuator-faults` all 6 (the Python watchdog, first run); a test in each language; the shared vectors replay it. In 4 runs since (Python and Rust watchdogs), OVERSPEED never latched after the odom stop, but 1-4 cases a run failed "Nav2 would not drive before the fault": the global EKF jumps 9 m as the wheels come back and the path follower loses its path (a navigation flake, TODO 207) | sim (ours), 16 Nov | Ben |
+| **Fixed 30 Dec: with the car's own wheels, OVERSPEED was never said.** They give 8 pulses a turn, so their speed jumps by 0.36 m/s ten times a second. Each low reading started the 2 s again: a dead brake rolled the car 29 s in silence. The older rows here had smooth wheels. Now the last second counts: its mean speed, against the most that was asked | found by `--actuator-faults` in the sim; the car model with those wheels: a dead brake said 5 of 5, about 3 s after; a throttle the brake can't hold 3 of 3; 384 healthy drives, none stopped (tests in both languages) | Ben |
+| a throttle stuck a little open while speeding up: the brake (since 17 Dec) holds the car at 1.20 m/s for 1.00 asked | sim (ours), 30 Dec | Ben |
 | stuck wide open | not measured | |
 | the car | not measured | |
 

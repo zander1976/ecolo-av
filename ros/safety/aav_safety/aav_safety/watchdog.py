@@ -33,8 +33,10 @@ What counts as wrong, per input (each check only where its rule asks for it):
           whose measured speed has been more than over_margin above the command for
           over_warn seconds while the car was not slowing: a warning only, for people
   OVERSPEED  the same for over_persist seconds: a throttle stuck open, or a speed loop
-          that runs away (TODO 207). Latched, as a jump. "Not slowing": the measured speed
-          fell by less than over_slowing m/s^2 over the last SLOWING_WINDOW s, so a
+          that runs away (TODO 207). Latched, as a jump. Over the last SPEED_WINDOW
+          s: the mean measured speed against the most that was asked, as the wheels count
+          whole pulses, and late. "Not slowing": the measured speed fell by less than
+          over_slowing m/s^2 from the window's first half to its second, so a
           healthy stop, which lags its command by up to 0.7 m/s for a second (the car
           model), never counts. Speeds compare as sizes, so reversing counts the same.
           Only fresh numbers count (16 Nov): a wheel speed older than the speed input's
@@ -112,7 +114,7 @@ LEVELS = {1: 'WARN', 2: 'ERROR', 3: 'STALE'}    # diagnostic_msgs/DiagnosticStat
 EARTH_RADIUS = 6371000.0    # m
 MOVING = 0.2                # m/s: faster than this, a camera's picture or a cloud must change
 MOVING_KINDS = ('image', 'cloud')    # frozen only while the car moves
-SLOWING_WINDOW = 0.5        # s: the overspeed check's look back, for "is it slowing?"
+SPEED_WINDOW = 1.0          # s: the overspeed check looks at the last second, not the newest
 
 
 @dataclass(frozen=True)
@@ -199,6 +201,11 @@ def ground_distance(a: Tuple[float, float], b: Tuple[float, float]) -> float:
     return math.hypot(dx, dy)
 
 
+def mean(rows, column: int) -> float:
+    """Return the mean of one column of some rows."""
+    return sum(row[column] for row in rows) / len(rows)
+
+
 class Watch:
     """One input's state, from what arrived."""
 
@@ -215,7 +222,7 @@ class Watch:
         self.stuck = None          # actuator: what latched STUCK, as text, until clear()
         self.over_since = None     # speed: when it went over (and not slowing), or None
         self.over_words = ''       # speed: what is over, as text, while over_since is set
-        self.speeds = []           # speed: (now, |measured|) over the last SLOWING_WINDOW
+        self.speeds = []           # speed: (now, |command|, |measured|), SPEED_WINDOW s
         self.overspeed = None      # speed: what latched OVERSPEED, as text, until clear()
         self.said = None           # status: (level, words) of a newest message at min_level+
         # Latch rules (rule.latch), kept by update().
@@ -318,13 +325,21 @@ class Watch:
         if rule.over_margin <= 0.0 or len(values) < 2 or not finite(values[:2]) or stale:
             self.over_since, self.speeds = None, []
             return
-        command, measured = abs(values[0]), abs(values[1])
-        self.speeds = [(t, v) for t, v in self.speeds if now - t <= SLOWING_WINDOW]
-        oldest = self.speeds[0] if self.speeds else None
-        self.speeds.append((now, measured))
+        self.speeds = [s for s in self.speeds if now - s[0] <= SPEED_WINDOW]
+        self.speeds.append((now, abs(values[0]), abs(values[1])))
+        # The mean measured, not the newest: 8 pulses a turn make the wheels' speed jump by
+        # 0.36 m/s ten times a second, and each low reading started the count again, so a
+        # dead brake or a stuck throttle was never said (30 Dec). Against the most that was
+        # asked: counted pulses come late, so a car slowing gently reads faster than it is.
+        command, measured = max(s[1] for s in self.speeds), mean(self.speeds, 2)
         # Only a full window says whether it is slowing: a shorter one is noise.
-        slowing = (oldest is not None and now - oldest[0] >= 0.8 * SLOWING_WINDOW
-                   and (oldest[1] - measured) / (now - oldest[0]) >= rule.over_slowing)
+        oldest, slowing = self.speeds[0][0], False
+        if now - oldest >= 0.8 * SPEED_WINDOW:
+            middle = (oldest + now) / 2.0
+            before = [s for s in self.speeds if s[0] < middle]
+            after = [s for s in self.speeds if s[0] >= middle]
+            slowing = ((mean(before, 2) - mean(after, 2))
+                       >= rule.over_slowing * (mean(after, 0) - mean(before, 0)))
         if measured <= command + rule.over_margin or slowing:
             self.over_since = None
             return
