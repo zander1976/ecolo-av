@@ -1507,14 +1507,14 @@ impl BehaviourNode {
 
     /// The last road ahead's line in base_link (by the global pose), or none.
     fn road_here(&self) -> Vec<Point> {
-        self.from_map(&self.road_line)
+        self.in_base_link(&self.road_line)
     }
 
     /// The line the oncoming check looks along, in base_link: the whole plan. The road ahead
     /// ends at a held car: its last 2 m, run on straight, pointed across the verge, where
     /// nothing comes and a car in the other lane is missed (30 Dec, Ravensim).
     fn oncoming_line(&self) -> Vec<Point> {
-        let plan = self.from_map(&self.plan_ahead);
+        let plan = self.in_base_link(&self.plan_ahead);
         if plan.len() < 2 {
             self.road_here()
         } else {
@@ -1523,7 +1523,7 @@ impl BehaviourNode {
     }
 
     /// A line in the map, in base_link (by the global pose), or none.
-    fn from_map(&self, line: &[Point]) -> Vec<Point> {
+    fn in_base_link(&self, line: &[Point]) -> Vec<Point> {
         let Some((gx, gy)) = self.pose else {
             return Vec::new();
         };
