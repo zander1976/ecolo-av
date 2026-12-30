@@ -35,8 +35,20 @@ tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS
 
 | Branch | Fixes | For us today |
 |---|---|---|
-| `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | worked around: `namespace='/'` on every Rust node ([Launch overrides](languages.md)) |
-| `fix/read-only-parameter-lifetime` | a read-only parameter stays in `ros2 param` once read ([#720](https://github.com/ros2-rust/ros2_rust/issues/720)); the maintainers have not agreed to it yet | our 25 read-only parameters vanish; nothing breaks |
+| `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | in the version we build on since 29 Dec. `namespace='/'` stays on our nodes: a launch file with `SetParameter` still needs it ([Launch overrides](languages.md)) |
+| `fix/read-only-parameter-lifetime` | a read-only parameter stays in `ros2 param` once read ([#720](https://github.com/ros2-rust/ros2_rust/issues/720)); the maintainers have not agreed to it yet | in the version we build on since 29 Dec |
+
+**Checked again 29 Dec** on a Mac, on their latest `main` (`be285c8`), Jazzy and Humble: each
+new test fails without its fix and passes with it. Their unit tests, 100 runs each on Jazzy, one test at a time:
+
+| Code | Runs that failed | Of those, crashed |
+|---|---|---|
+| their `main` | 6 | 1 |
+| with #756 | 10 | 3 |
+| with #757 | 5 | 1 |
+
+Every crash was in the same logging test, on their `main` too. The other failures were tests
+of the graph, actions, logging and parameter services. 6 against 10 in 100 is within chance.
 
 ### #755: the Humble checks
 
