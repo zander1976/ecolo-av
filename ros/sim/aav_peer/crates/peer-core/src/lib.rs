@@ -9,11 +9,13 @@
 //! | [`link`] | the world link's own side: the car's body from its pose, a virtual car's wall stamp, its pace |
 //! | [`placing`] | others' bodies into a virtual car's Ravensim: spawn, place (with the twist), delete |
 //! | [`things`] | virtual things into a car: on/off, who is let in, the scan; they only add caution |
+//! | [`hints`] | what others see, as warnings to show: degrees of trust, one hop on, fading |
 //! | [`pads`] | which computer's controller drives this virtual car: the car picks |
 //! | [`physics`] | one body's physics: the `BodyPhysics` trait, `Walker`, `Still` |
 
 pub mod body;
 pub mod clock;
+pub mod hints;
 pub mod link;
 pub mod map_id;
 pub mod pads;

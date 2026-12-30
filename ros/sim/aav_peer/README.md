@@ -14,7 +14,7 @@ Design: [`docs/designs/2026-12-14_p2p-world.md`](../../../docs/designs/2026-12-1
 
 | Part | Kind | What it does | Switch |
 |---|---|---|---|
-| `peer-core` | Rust crate, no ROS | bodies; the table (accept, refuse, move to now, hold, drop); the clock check; the map check; walkers and still bodies; virtual things | - |
+| `peer-core` | Rust crate, no ROS | bodies; the table (accept, refuse, move to now, hold, drop); the clock check; the map check; walkers and still bodies; virtual things; the rules for hints (`hints.rs`, no node uses them yet) | - |
 | `world_link` | node | sends the car's own body to 101; pulls the others' into `/world/virtual/bodies`. `car_kind`: real, virtual, or (RavenBody) drone and robot, whose body goes as `<peer>/drone` (kind DRONE, its height in z) or `<peer>/robot` | `world_peer:=true`; `aav_sim_models` `vehicle.launch.py world_peer:=true` |
 | `sim_bodies` | node | places those bodies in a virtual car's Ravensim (a drone as `model://drone`, at its height) | `world_peer:=true` (sim only) |
 | `pad_link` | node | a controller on any computer (`/world/controllers/<computer>/joy` on 101) drives this **virtual** car, once its page picked it. Refuses the real car's domain, 42 | `pads:=true` (sim only) |

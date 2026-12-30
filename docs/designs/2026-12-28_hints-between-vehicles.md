@@ -1,7 +1,7 @@
 # Hints between vehicles: share what you see, not only where you are
 
 * **Author:** Ben Woodhead
-* **Status:** Proposed (28 Dec)
+* **Status:** Being built (29 Dec): step 2's rules are written and tested; nothing is sent yet
 * **Builds on:** [one world, many peers](2026-12-14_p2p-world.md), [RavenBody](2026-12-15_raven-body.md)
   (the drone), [join the world](../join-the-world.md), [maps from drives](../maps-from-drives.md)
 
@@ -20,6 +20,25 @@ Today each vehicle shares **where it is**. This adds **what it sees**.
           ▼                            │
         person ◀───── truck ───────────┘
 ```
+
+## Degrees of trust
+
+Ben, 29 Dec: *"First person is me, second person is someone I am talking to that sees something
+and third person is the next level. Each level gets less trusted but gives the car some
+notification that something might be wrong."*
+
+| Degree | Who saw it | The car |
+|---|---|---|
+| 1st | my own sensors | drives and stops on it |
+| 2nd | somebody I hear | shows a warning |
+| 3rd | somebody they heard | shows a fainter one, and passes it on no further |
+
+- **Joining and leaving need no sign-up.** Whoever goes quiet fades in 5 s.
+- **An echo is not a witness.** One sighting told by three vehicles is still one sighting.
+- **A second witness adds trust**, if it saw the thing itself. One sender counts once, however
+  many names it passes on.
+
+The shares (0.7 for the 2nd degree, 0.4 for the 3rd) are guesses until the demos.
 
 ## The rules
 
@@ -56,7 +75,7 @@ One `Hints` message for each vehicle, on domain 101, 5 times a second. Each hint
 | `seen_at` | when it was last seen (the wall clock) |
 | `pose`, `twist`, `size` | on the shared map |
 | `position_sigma`, `confidence` | how sure: its own doubt plus the observer's doubt about where it is itself |
-| `hops` | 0: from the observer; 1: passed on once. More than 2 is dropped |
+| `hops` | 0: from the observer (2nd degree); 1: passed on once (3rd). More is dropped |
 
 ## How a vehicle merges them
 
@@ -64,7 +83,8 @@ One `Hints` message for each vehicle, on domain 101, 5 times a second. Each hint
 2. **Move** each to now at its speed; its doubt grows with its age.
 3. **Match** it to what I see myself. The same thing: mine wins, and the hint is not drawn.
 4. **Join** two observers' hints of one thing with covariance intersection: it stays honest
-   when we can't tell whether they are independent.
+   when we can't tell whether they are independent. With a round doubt that is the surer
+   one's place.
 5. **Draw** the rest: dashed, with who and how old.
 
 A shared curb or sign can later line up two vehicles whose GPS is poor. The first version uses
@@ -138,3 +158,4 @@ timeline. Every demo also runs with the hints **off**: the car must drive exactl
 | HQ2 | May a hint ever slow the car? | no (Ben, 28 Dec: hints only) |
 | HQ3 | The real car: does it send hints on car day? | receive and draw only, at first |
 | HQ4 | Planes? | when somebody has one to fly |
+| HQ5 | News that stays true for minutes (an accident 10 cars ahead) must live longer and go further than 5 s and one hop. How? | its own kind of hint, after demo 1 |
