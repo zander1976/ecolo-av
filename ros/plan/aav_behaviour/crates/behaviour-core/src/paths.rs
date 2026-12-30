@@ -803,12 +803,16 @@ pub fn oncoming_near(
         };
         let (dx, dy) = (t.x - cx, t.y - cy);
         let (px, py) = (c * dx + s * dy, -s * dx + c * dy);
-        let along = total - path_left(&line, px, py).0;
-        // m left of the line (- right): across its heading at the thing's foot.
+        let (rest, off) = path_left(&line, px, py);
+        let along = total - rest;
+        // m left of the line (- right): across its heading at the thing's foot. And how far
+        // it really is: off the line's start or a corner, "left" alone can be small 20 m
+        // away (30 Dec, Ravensim: a walker 14 m off to the side held the car).
         let (fx, fy, hx, hy) = point_at(&line, along);
         let left = hx * (py - fy) - hy * (px - fx);
         let size = py_min(t.length, t.width) / 2.0;
-        if left > check.left + size || left < -check.right - size || along < s0 || along >= total {
+        let most = if left < 0.0 { check.right } else { check.left } + size;
+        if left.abs() > most || off > most || along < s0 || along >= total {
             continue;
         }
         // Along the road where it is, not along the car.
@@ -1214,6 +1218,45 @@ mod tests {
             oncoming_near(&[Coming::Sure(right)], car, &short, (8.0, 20.0), 0.0, check)
                 .is_infinite()
         );
+    }
+
+    #[test]
+    fn what_is_far_from_the_line_is_not_in_the_oncoming_lane() {
+        // 30 Dec, Ravensim: a line cut short at the held car points anywhere. To the right,
+        // a walker who had crossed and gone 14 m off to the left was "3.6 m left of it",
+        // and held the car 10 s.
+        let stub = [(0.0, 0.0), (0.0, -0.2)];
+        let whole: Vec<Point> = (0..=40).map(|i| (f64::from(i), 0.0)).collect();
+        let gone = Seen {
+            x: 3.6,
+            y: 13.9,
+            vx: 0.0,
+            vy: 1.0,
+            length: 0.8,
+            width: 0.8,
+        };
+        let near = |thing, road: &[Point]| {
+            let check = Oncoming::default();
+            oncoming_near(&[thing], (0.0, 0.0, 0.0), road, (0.0, 2.0), 0.0, check)
+        };
+        assert!(near(Coming::Sure(gone), &stub).is_infinite());
+        assert!(near(Coming::Unsure(gone), &stub).is_infinite());
+        // Behind the car, 20 m off: nor that.
+        let behind = Seen {
+            x: -20.0,
+            y: 3.0,
+            ..gone
+        };
+        assert!(near(Coming::Unsure(behind), &whole).is_infinite());
+        // Down the other lane it still is.
+        let coming = Seen {
+            x: 15.0,
+            y: 3.5,
+            vx: -5.0,
+            vy: 0.0,
+            ..gone
+        };
+        assert!(near(Coming::Sure(coming), &whole).is_finite());
     }
 
     #[test]
