@@ -3774,7 +3774,10 @@ def check_people(probe, case):
 
     def on_things(m):
         if 'odom' in newest and probe.truth is not None:
-            record['things'].append([probe.now(), things_in_world(probe, m, newest['odom'])])
+            # The list's own time, not when it was read: this node froze for a second now and
+            # then, and a walker listed after 0.4 s was "found after 1.01 s" (30 Dec).
+            record['things'].append([seconds(m.header.stamp),
+                                     things_in_world(probe, m, newest['odom'])])
 
     # Listening first, so "found" is the things' own delay, not this node's discovery.
     subs = [probe.create_subscription(Odometry, '/localization/odom/local',
