@@ -245,19 +245,38 @@ class WheelCheck:
             self.track.popleft()
         if not self.track:
             return None
+        # Counted pulses put the wheels up to wheel_delay behind the fixes. Setting off, that
+        # alone was two thirds of the tolerance (30 Dec), so as with the IMU a gap counts
+        # only if no lateness explains it.
+        prompt = self.against_fixes(0.0)
+        late = self.against_fixes(self.check.wheel_delay)
+        if prompt is None or late is None:
+            return None
+        (a, gps_a), (b, gps_b) = prompt, late
+        if (a - gps_a) * (b - gps_b) <= 0.0:
+            return 0.0, a, gps_a
+        if abs(a - gps_a) < abs(b - gps_b):
+            return abs(a - gps_a), a, gps_a
+        return abs(b - gps_b), b, gps_b
+
+    def against_fixes(self, late: float) -> Optional[Tuple[float, float]]:
+        """
+        Return (the wheels' fitted speed, the GPS's), the wheels taken as `late` s late.
+
+        None while there aren't enough fixes, or a jump lies between two of them.
+        """
         # Only the time both cover: the wheels may have started afresh after a hole.
-        lo = max(self.fixes[0][0], self.track[0][0])
-        hi = min(self.fixes[-1][0], self.track[-1][0])
+        lo = max(self.fixes[0][0], self.track[0][0] - late)
+        hi = min(self.fixes[-1][0], self.track[-1][0] - late)
         fixes = [f for f in self.fixes if lo <= f[0] <= hi]
-        track = [p for p in self.track if lo <= p[0] <= hi]
+        track = [p for p in self.track if lo <= p[0] - late <= hi]
         enough = 0.8 * self.check.gps_window
         if len(fixes) < 8 or len(track) < 8 or hi - lo < enough:
             return None
         for (t0, x0, y0), (t1, x1, y1) in zip(fixes, fixes[1:]):
             if math.hypot(x1 - x0, y1 - y0) > JUMP_SPEED * (t1 - t0) + JUMP_MARGIN:
                 return None
-        wheels, gps = fitted_speed(track), fitted_speed(fixes)
-        return abs(wheels - gps), wheels, gps
+        return fitted_speed(track), fitted_speed(fixes)
 
     def update(self, now: float) -> Optional[str]:
         """Look again (each tick); return why the wheels are wrong, or None if they're not."""

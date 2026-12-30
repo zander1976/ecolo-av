@@ -203,3 +203,29 @@ def test_a_hole_in_the_wheels_or_the_imu_is_not_added_up_across():
             check.gps(t, HERE[0] + rng.gauss(0.0, 0.5) / METRES_PER_DEGREE,
                       HERE[1] + east / (METRES_PER_DEGREE * math.cos(math.radians(HERE[0]))))
         assert check.update(t) is None, t
+
+
+def test_wheels_that_count_pulses_agree_with_the_gps_while_setting_off():
+    """
+    30 Dec: setting off on the campus stopped the car, the GPS 0.16 m/s faster.
+
+    8 pulses a turn, counted over 0.5 s, put the wheels 0.25 s behind: 0.6 m at 2.5 m/s.
+    The tolerance is 0.15 m/s; the lateness alone was 0.10 of it.
+    """
+    rng, pulse, dt = random.Random(3), math.pi * 0.455 / 8, 0.02
+    for accel in (0.3, 0.5, 1.0):
+        check, x, counts = WheelCheck(), 0.0, []
+        for i in range(int(25.0 / dt)):
+            t = i * dt
+            v = min(2.5, max(0.0, (t - 6.0) * accel))
+            x += v * dt
+            counts.append(math.floor(x / pulse))
+            check.wheels(t, (counts[-1] - counts[max(0, i - 25)]) * pulse / 0.5, 0.0)
+            felt = accel if 6.0 < t and v < 2.5 else 0.0
+            check.imu(t, felt + rng.gauss(0.0, 0.01), rng.gauss(0.0, 0.001))
+            if i % 5 == 0:
+                east = x + rng.gauss(0.0, 0.05)
+                lon = HERE[1] + east / (METRES_PER_DEGREE * math.cos(math.radians(HERE[0])))
+                check.gps(t, HERE[0] + rng.gauss(0.0, 0.05) / METRES_PER_DEGREE, lon)
+                assert check.update(t) is None, (accel, t)
+        assert check.worst[2] < 0.05, (accel, check.worst)

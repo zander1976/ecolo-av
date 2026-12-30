@@ -16,7 +16,7 @@
 //! the 0.3 m/s allowed, and normal driving latched. Counting makes them late too:
 //! 0 s for exact wheels, 0.25 s for today's. A gap counts only if no lateness from 0 to
 //! `wheel_delay` explains it (27 Dec: one fixed number, 0.12 s, left normal driving at 0.25
-//! m/s, and setting off again soon after a stop latched).
+//! m/s, and setting off again soon after a stop latched; 30 Dec: the GPS's gap too).
 //!
 //! Any gap over its tolerance for `persist` s: DISAGREE, latched until [`WheelCheck::clear`].
 //! Units: m/s, m/s², rad/s, seconds on the node's clock (a GPS fix: its own stamp).
@@ -416,11 +416,29 @@ impl WheelCheck {
         while self.track.len() > 2 && self.track[1].0 <= start {
             self.track.pop_front();
         }
+        // Counted pulses put the wheels up to wheel_delay behind the fixes. Setting off, that
+        // alone was two thirds of the tolerance (30 Dec), so as with the IMU a gap counts
+        // only if no lateness explains it.
+        let (a, gps_a) = self.against_fixes(0.0)?;
+        let (b, gps_b) = self.against_fixes(self.check.wheel_delay)?;
+        let (prompt, late) = (a - gps_a, b - gps_b);
+        Some(if prompt * late <= 0.0 {
+            (0.0, a, gps_a)
+        } else if prompt.abs() < late.abs() {
+            (prompt.abs(), a, gps_a)
+        } else {
+            (late.abs(), b, gps_b)
+        })
+    }
+
+    /// (the wheels' fitted speed, the GPS's), the wheels taken as `late` s late; `None`
+    /// while there aren't enough fixes, or a jump lies between two of them.
+    fn against_fixes(&self, late: f64) -> Option<(f64, f64)> {
         let (track_first, track_last) = (*self.track.front()?, *self.track.back()?);
         // Only the time both cover: the wheels may have started afresh after a hole.
         let (fix_first, fix_last) = (*self.fixes.front()?, *self.fixes.back()?);
-        let lo = py_max(fix_first.0, track_first.0);
-        let hi = py_min(fix_last.0, track_last.0);
+        let lo = py_max(fix_first.0, track_first.0 - late);
+        let hi = py_min(fix_last.0, track_last.0 - late);
         let fixes: Vec<_> = self
             .fixes
             .iter()
@@ -430,7 +448,7 @@ impl WheelCheck {
         let track: Vec<_> = self
             .track
             .iter()
-            .filter(|p| lo <= p.0 && p.0 <= hi)
+            .filter(|p| lo <= p.0 - late && p.0 - late <= hi)
             .copied()
             .collect();
         if fixes.len() < 8 || track.len() < 8 || hi - lo < 0.8 * self.check.gps_window {
@@ -443,8 +461,7 @@ impl WheelCheck {
         if jumped {
             return None;
         }
-        let (wheels, gps) = (fitted_speed(&track), fitted_speed(&fixes));
-        Some(((wheels - gps).abs(), wheels, gps))
+        Some((fitted_speed(&track), fitted_speed(&fixes)))
     }
 
     /// Look again (each tick): why the wheels are wrong, or `None` if they're not.
