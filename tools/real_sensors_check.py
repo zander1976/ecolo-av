@@ -162,7 +162,7 @@ def run(name, picture, args, alone=False):
                 room.show(args.ahead)
             wall = time.monotonic()
             stopped = probe.spin_for(20.0, lambda: probe.speed() < 0.05)
-            say(stopped, f'it stops ({time.monotonic() - wall:.1f} s)')
+            say(stopped, f'it stops ({time.monotonic() - wall:.1f} s, {probe.speed():.2f} m/s)')
             at = x()
             probe.spin_for(2.0)
             named = boxes if sign else seen
