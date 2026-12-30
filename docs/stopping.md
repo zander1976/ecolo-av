@@ -482,6 +482,7 @@ All 8 passed. Rung 7 (2 m/s) scores the same rule:
 | Stop | Result |
 |---|---|
 | Stop sign | **passed**: APPROACH(sign) 2.0 m out, the lock fired at 0.50 m/s, the bumper 4.0 m before the sign. One run |
+| The campus lot's sign (30 Dec) | aimed 1 m past the lock's line (`SIGN_PAST`): first leg 36-64 s, was 149-161 s or failed; university and campus tours **18/18 legs**, 3 rounds |
 | After the sign's hold | its old point came back as APPROACH(sign) at the floor, until "sign lost": **fixed**, a sign already stopped for is dropped (`test_a_sign_stopped_for_never_brings_the_approach_back`) |
 | Obstacle | the car went round the box: no stop to score |
 | Goal | passed: APPROACH, lowest cap 0.47 m/s |
