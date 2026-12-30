@@ -54,7 +54,7 @@ comes next. 29 December 2026. The detail: [Status](status.md).
 | Three tours of the campus and the lot | 30 of 30 legs | 13 Dec |
 | Wait, or go round what is in the lane | 18 of 18 | 22 Dec |
 | 10 people walking about at random | 10 of 10, never closer than 0.40 m | 26 Dec |
-| The whole test, `pixi run test` | 2,253 tests, 0 failures | 30 Dec |
+| The whole test, `pixi run test` | 2,254 tests, 0 failures | 30 Dec |
 
 ## What the real car has done
 

@@ -558,7 +558,8 @@ def test_named_things_need_the_road_users(hud_package, detector_model):
     labels = named['detector.launch.py']['labels'].split(',')
     assert labels[0] == 'stop sign' and 'car' in labels and 'person' in labels
     plain = included(started(SIM, world='road', perception='true'))
-    assert plain['detector.launch.py']['labels'] == 'stop sign'
+    # No vehicles; the people are for camera_people (30 Dec).
+    assert plain['detector.launch.py']['labels'] == 'stop sign,person'
     # 14 Dec: named, the detector sends weak boxes too (a still thing's vehicle name).
     assert named['detector.launch.py']['confidence'] == '0.3'
     assert plain['detector.launch.py']['confidence'] == '0.5'

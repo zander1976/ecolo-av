@@ -71,7 +71,7 @@ All of it tried on virtual cars or in tests. **None of it on the real car.**
 
 | Check | Result |
 |---|---|
-| `pixi run test` | [[works]] 2,253 tests, 0 failures (30 Dec, on a Mac) |
+| `pixi run test` | [[works]] 2,254 tests, 0 failures (30 Dec, on a Mac) |
 | CI: Linux (Intel and 64-bit ARM), every pull request | [[works]] |
 | The whole stack in the simulator, 22-30 Dec | [[works]]: [every check and its number](release-0.9.md#tested-again-on-30-december) |
 | The car's kit installed with no network | [[works]] in CI on ARM; [[untested]] on the car's computers |
