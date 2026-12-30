@@ -15,6 +15,10 @@ picture file as the camera. Each run, on this computer only:
   3. the person stays: the car stays; they leave, or the sign's wait is over: it goes on;
   4. the lidar unplugged: the car stops.
 
+With --approach 12, one run more: the person stands still 12 m from the camera, which alone
+sees them. The picture grows as the car comes nearer, as theirs would: the car must slow
+first, then stop short of them.
+
 --person and --sign are pictures through a 1.5 rad lens, the thing in the middle. One run
 for each given. The real sensors are tried by hand: docs/real-sensors.md.
 """
@@ -31,6 +35,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 VIEW = 2.0 * math.atan(320.0 / 343.0)     # rad: the virtual camera's own
 PORT = 2369
+STEP = 0.25     # m: how often --approach shows the picture from nearer
 
 
 def start(cmd, log):
@@ -51,14 +56,25 @@ def stop(proc):
             continue
 
 
-def film(picture, path, seconds=10, hz=10):
-    """Write the picture (None: grey) as a video with grain: a still one is a frozen camera."""
+def film(picture, path, seconds=10, hz=10, scale=1.0):
+    """
+    Write the picture (None: grey) as a video with grain: a still one is a frozen camera.
+
+    `scale` grows it about its middle, the horizon of a level camera: what stood at d m then
+    stands at d / scale.
+    """
     import cv2
     import numpy
     still = (numpy.full((360, 640, 3), 125, numpy.uint8) if picture is None
              else cv2.imread(os.path.abspath(picture)))
     if still is None:
         raise SystemExit(f'{picture}: not a picture')
+    if scale != 1.0:
+        h, w = still.shape[:2]
+        grow = numpy.float32([[scale, 0.0, w / 2 * (1.0 - scale)],
+                              [0.0, scale, h / 2 * (1.0 - scale)]])
+        still = cv2.warpAffine(still, grow, (w, h), flags=cv2.INTER_AREA,
+                               borderValue=(125, 125, 125))
     rng = numpy.random.default_rng(1)
     out = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*'MJPG'), hz, still.shape[1::-1])
     for _ in range(seconds * hz):
@@ -196,11 +212,125 @@ def run(name, picture, args, alone=False):
     return results
 
 
+def approach(picture, args):
+    """
+    Drive at a person who stands still and only the camera sees; return (ok, words) each.
+
+    The room stays empty for the lidar. The camera's picture is swapped every STEP m, for the
+    one from there.
+    """
+    from aav_interfaces.msg import Things
+    from rcl_interfaces.srv import SetParameters
+    import rclpy
+    from sim_check import Probe             # puts our packages on the path
+    from aav_description import vehicle  # noqa: I100
+    car_is = vehicle.load()
+    body = car_is['vehicle']['body']
+    camera_x = car_is['sensors']['camera_left_link']['xyz'][0]
+    nose = body['length'] - body['rear_overhang'] - camera_x    # m, camera to bumper
+    far = [args.approach - STEP * i for i in range(int((args.approach - 1.5) / STEP) + 1)]
+    films = [film(picture, f'/tmp/real-sensors-approach-{i}.avi', scale=args.picture_at / d)
+             for i, d in enumerate(far)]
+    empty = film(None, '/tmp/real-sensors-approach-empty.avi')
+    results = []
+
+    def say(ok, words):
+        results.append((ok, words))
+        print(f"  {'PASS' if ok else 'FAIL'}  approach: {words}", flush=True)
+
+    with open('/tmp/real-sensors-approach.log', 'w') as log:
+        room = Room(log)
+        car = start(['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'setup:=car',
+                     'world:=road', 'lidar:=real', 'cameras:=real',
+                     'real_lidar_ip:=127.0.0.1', f'real_lidar_port:={PORT}',
+                     f'real_camera:={empty}', f'real_camera_view:={VIEW:.4f}',
+                     *args.launch], log)
+        rclpy.init()
+        probe = Probe()
+        first = []
+
+        def heard(msg):
+            people = ('person' in (t.named, t.kind) for t in msg.things)
+            if not first and shown and any(people):
+                first.append(left())
+        shown = []
+        probe.create_subscription(Things, '/world/things', heard, 10)
+        driver = probe.create_client(SetParameters, '/real_camera_driver/set_parameters')
+        stands = [0.0]
+
+        def x():
+            return probe.xy(probe.truth)[0]
+
+        def left():
+            """Return how far the person is from the camera (m)."""
+            return stands[0] - x() - camera_x
+        try:
+            ready = probe.spin_for(120.0, lambda: probe.truth and probe.glob
+                                   and probe.output_mux.startswith('OPEN'))
+            say(ready, f"the car is ready (output mux {probe.output_mux or 'silent'})")
+            if not ready:
+                return results
+            probe.spin_for(5.0)
+            x0 = x()
+            probe.go_to(x0 + args.goal, 0.0, 0.0)
+            moved = probe.spin_for(40.0, lambda: x() - x0 > 4.0)
+            cruise = probe.speed()
+            say(moved, f'nobody there: it drives ({cruise:.2f} m/s)')
+            probe.behaviour.clear()
+            stands[0] = x() + camera_x + args.approach
+            drove, wall, still = [], time.monotonic(), None
+            while time.monotonic() - wall < 60.0:
+                i = min(len(far) - 1, max(0, round((args.approach - left()) / STEP)))
+                if shown[-1:] != [i]:
+                    shown.append(i)
+                    show(probe, driver, films[i])
+                probe.spin_for(0.05)
+                drove.append((left(), probe.speed()))
+                if probe.speed() >= 0.05:
+                    still = None
+                elif still is None:
+                    still = time.monotonic()
+                elif time.monotonic() - still > 10.0:
+                    break
+            for d in range(int(args.approach), 0, -1):
+                near = [v for at, v in drove if d - 0.5 <= at < d + 0.5]
+                if near:
+                    print(f'        {d:2d} m away: {min(near):.2f} to {max(near):.2f} m/s')
+            say(bool(first), 'the car lists them '
+                + (f'{first[0]:.1f} m from the camera' if first else ': never'))
+            gap = left() - nose
+            say(still is not None and gap > 0.5,
+                f'it stops, and stays 10 s: {gap:.1f} m from its bumper to them')
+            slow = [at for at, v in drove if v < 0.75 * cruise]
+            say(bool(slow) and slow[0] - left() > 0.5,
+                'it slows first: under three quarters of its speed '
+                + (f'{slow[0] - left():.1f} m before it stands' if slow else ': never'))
+            reasons = sorted({str(b[2]) for b in probe.behaviour})
+            say(not probe.lock and any('person' in r for r in reasons),
+                f'that is why it stands: {reasons}, sensors {probe.state}')
+            show(probe, driver, empty)
+            here = x()
+            on = probe.spin_for(40.0, lambda: x() - here > 2.0)
+            say(on, f'they leave: it goes on ({x() - here:.1f} m)')
+        finally:
+            probe.destroy_node()
+            rclpy.shutdown()
+            stop(car)
+            room.close()
+            for path in films:
+                os.remove(path)
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--person', help='a picture with a person in the middle')
     ap.add_argument('--alone', action='store_true',
                     help='with --person: once more, to the camera alone')
+    ap.add_argument('--approach', type=float, default=0.0, metavar='M',
+                    help='with --person: they stand still M m from the camera, seen by it alone')
+    ap.add_argument('--picture-at', type=float, default=5.0,
+                    help='m: how far off the person in the picture is, for --approach')
     ap.add_argument('--sign', help='a picture with a stop sign in the middle')
     ap.add_argument('--ahead', type=float, default=2.8,
                     help='m ahead of the lidar: 1.6 m from the bumper')
@@ -215,6 +345,8 @@ def main():
     if not runs:
         ap.error('give --person or --sign (or both)')
     results = [r for name, picture, alone in runs for r in run(name, picture, args, alone)]
+    if args.person and args.approach:
+        results += approach(args.person, args)
     failed = [w for ok, w in results if not ok]
     print(f'{len(results) - len(failed)} passed, {len(failed)} failed')
     return 1 if failed else 0

@@ -78,7 +78,7 @@ The lidar is on the bench's laptop and the virtual car on yours. No commands:
 
 ## What is tested
 
-`pixi run real-sensors-check --person <picture> --alone --sign <picture>`: a pretend Velodyne through
+`pixi run real-sensors-check --person <picture> --alone --approach 12 --sign <picture>`: a pretend Velodyne through
 the real one's driver, and a picture with a camera's grain.
 
 | Checked, 28 Dec, Ben's MacBook | Result |
@@ -86,6 +86,7 @@ the real one's driver, and a picture with a camera's grain.
 | nobody there: it drives | yes |
 | a person 2.8 m ahead of the lidar, seen by both | stopped in 1.4-1.5 s for the **person**, stayed, then went on |
 | a person, seen by the camera **alone** (`--alone`, 30 Dec) | stopped in 1.4 s for the **person**, stayed, then went on |
+| a person standing still 12 m away, seen by the camera **alone** (`--approach 12`, 30 Dec, one run) | listed from 11.6 m; slowed over the last 1.0 m, stopped **3.0 m** from the bumper, stayed 10 s, then went on |
 | a stop sign, seen by the camera alone | stopped in 1.1-1.2 s for the **sign**, waited, then went on |
 | the lidar unplugged | stopped: lidar STALE |
 | The real Velodyne, a live camera, a real person | [[untested]] |

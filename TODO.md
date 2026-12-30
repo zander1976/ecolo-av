@@ -148,6 +148,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | A22 | `split_gap`: a person beside a long thing seen as a thing. Built, off; try it on recorded clouds | 🟡 |
 | A63 | Recording always on, with the commit and the launch arguments: built 29 Dec ([how](docs/drive-and-record.md#always-recording)). **On the Orin**: how many GB an hour, and how much processor? Then press KEEP after something odd | 🟡 |
 | A68 | **A person only the camera sees**: built, on by default ([how](docs/stopping.md#only-the-camera-sees-them-30-dec)); passes with a photo as the camera. **Try it with a real camera**: in the Garage pick your camera and leave the lidar virtual, then step in front. Does it slow, then stop? How often does it stop for nobody? | 🟡 anyone with a laptop camera |
+| A69 | **Now and then the car slows or stops for nothing**, on the lidar alone (30 Dec): `sim-check --people-only`, 6 runs, camera detector off. Once it held twice for the oncoming lane beside a walker on the sidewalk; once it took a parked box for a person for about 1 s. It reached its goal both times. Find out why: repeat it and keep the launch logs | 🟡 anyone with a laptop |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |
