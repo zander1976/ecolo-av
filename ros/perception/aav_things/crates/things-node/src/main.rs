@@ -13,9 +13,12 @@
 //!                                         off, gives the nearest thing its speed along the
 //!                                         ray (radar:=true only, best effort)
 //!             /localization/odom/local    nav_msgs/Odometry: the car's speed (for the radar)
-//!             /perception/detections      vision_msgs/Detection2DArray (names true only): a
-//!                                         thing whose box overlaps one takes its label
-//!             camera_info_topics          sensor_msgs/CameraInfo (names true only): each lens
+//!             /perception/detections      vision_msgs/Detection2DArray (names or
+//!                                         camera_people true only): a thing whose box
+//!                                         overlaps one takes its label (names); a person
+//!                                         the lidar doesn't have is a thing of their own,
+//!                                         their distance guessed (camera_people)
+//!             camera_info_topics          sensor_msgs/CameraInfo (as the detections): each lens
 //!             /map                        nav_msgs/OccupancyGrid, transient local (background
 //!                                         true, no background_chunks): cubes on its walls
 //!                                         (grown background_slack m) are dropped before
@@ -29,7 +32,7 @@
 //!                                         again within 2 s of a new bake
 //!             /tf, /tf_static             odom <- base_link at each cloud's stamp; odom <-
 //!                                         the radar; map <- base_link (background); base_link
-//!                                         <- each camera (names)
+//!                                         <- each camera (names, camera_people)
 //! Publishes   /world/things               aav_interfaces/Things, odom, at `rate` (10 Hz):
 //!                                         every confirmed thing, moved on its speed to the
 //!                                         stamp, and where it will be 0.5, 1, 2, 3 s on
@@ -48,7 +51,10 @@
 //!             name_hold, name_min_side, name_ceiling, name_min_score,
 //!             name_still_vehicle_score (0.3: a vehicle box names a still thing from
 //!             this score; the detector must send that low), name_vehicle_side (0.9 m:
-//!             a thing narrower never takes a vehicle's name), camera_info_topics.
+//!             a thing narrower never takes a vehicle's name), camera_info_topics;
+//!             camera_people (false), camera_people_range (15 m), camera_people_confirm
+//!             (3 pictures), camera_people_keep (2 s unseen), camera_people_keep_near
+//!             (10 s, their feet below the picture), camera_people_doubt (0.1 m per m).
 //!
 //! A cloud newer than /tf waits for it (things_core::tf_wait), never blocking. No serving,
 //! no calls. The maths is the `things-core` crate, with no ROS.

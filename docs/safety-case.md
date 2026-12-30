@@ -66,6 +66,7 @@ The locks are in `ros/safety/aav_command_mux/config/twist_mux.yaml`.
 | Stop hold | holds the stop until the zone stays clear 1 s, so it can't flicker (twist_mux 21) | `aav_safety` `stop_hold.py` |
 | Costmap | the follower's own collision check can stop first | `aav_costmap` (the follower's own check went with `aav_mppi`, 15 Dec; the MPC's barriers keep out of what the lidar sees) |
 | Behaviour planner | slows before the stop zone (a trial, off) | `aav_behaviour` |
+| **A person only the camera sees** (30 Dec) | the behaviour planner slows, then stops for them; the stop zone never sees them ([how](stopping.md#only-the-camera-sees-them-30-dec)) | `aav_things`, `aav_behaviour` |
 
 | Number | Where, when | Who |
 |---|---|---|
@@ -78,6 +79,7 @@ The locks are in `ros/safety/aav_command_mux/config/twist_mux.yaml`.
 | the cubes trial again: 0.20 and 0.19 m before the post, 2 of 2 | sim (ours), 15 Nov, TODO 93 | Ben |
 | a 0.3 m kerb across the road (`--kerb`): **not seen**, the car drove into it, lidar alone and with the radar | sim (ours), 15 Nov, TODO 119 | Ben |
 | the same kerb with the step finder (`kerbs:=true`): stopped 0.80-0.82 m before it ([13](#13-a-kerb)) | sim (ours), 16 Nov, TODO 119 | Ben |
+| a person only the camera sees: stopped in 1.4 s from 1 m/s | sim (ours), a photo as the camera, 30 Dec | Ben |
 | the car | not measured | |
 
 **Gaps:** the stop zone and the stop hold hold only navigation and the AI slot. The point driver

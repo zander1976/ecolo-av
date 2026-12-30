@@ -98,7 +98,7 @@ The raw list, straight from the file: `pixi task list`. A command's own options:
 | Command | What it does |
 |---|---|
 | `real-sensors` | a real lidar and camera on a virtual car: step in front, it stops ([how](real-sensors.md)) |
-| `real-sensors-check` | the same with pretend sensors: `--person`, `--sign` |
+| `real-sensors-check` | the same with pretend sensors: `--person`, `--alone` (the person to the camera only), `--sign` |
 | `lab-mac` | the Lab on a Mac: the real lidar, a USB camera (`camera:=1`), the Lab page. Nothing drives ([how](lab-on-the-mac.md)) |
 | `cam-check` | the camera and the detector live, on <http://localhost:8791>. `--camera 1`: a USB one. The camera closes when it stops |
 | `detect` | the detector on one picture: `detect picture:=<file>` |

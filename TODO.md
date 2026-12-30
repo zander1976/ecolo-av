@@ -147,7 +147,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | - | The heading as the car sets off after a long wait (30 s and more) with a gyro that drifts: up to 20° wrong for a moment in Ravensim ([why](docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). Measure the real gyro standing (step 5), then learn its offset while the car stands | ⬜ |
 | A22 | `split_gap`: a person beside a long thing seen as a thing. Built, off; try it on recorded clouds | 🟡 |
 | A63 | Recording always on, with the commit and the launch arguments: built 29 Dec ([how](docs/drive-and-record.md#always-recording)). **On the Orin**: how many GB an hour, and how much processor? Then press KEEP after something odd | 🟡 |
-| A68 | **A person only the camera sees.** Today they are shown, and the car does not stop; a stop sign only the camera sees does stop it, and so does anything the lidar sees. Should one sensor be enough for a person too? A false sighting would then stop the car | ⬜ Ben decides |
+| A68 | **A person only the camera sees**: built, on by default ([how](docs/stopping.md#only-the-camera-sees-them-30-dec)); passes with a photo as the camera. **Try it with a real camera**: in the Garage pick your camera and leave the lidar virtual, then step in front. Does it slow, then stop? How often does it stop for nobody? | 🟡 anyone with a laptop camera |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |

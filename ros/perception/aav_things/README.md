@@ -40,6 +40,7 @@ reader, `behaviour-core`'s TF buffer, `voxels`' point type.
 |---|---|---|
 | `groups` | `group`, `to_frame`, `Group`, `GroupShape` (`along_sight`, `joins`: far off, the gap reaches further along the line of sight, 19 Dec) | `groups.py` |
 | `ahead` | `ahead`, `Ahead`, `Seconds`, `HORIZONS`, `widest_sigma`: where each thing will be 0.5, 1, 2, 3 s on, its filter run on with no sightings, so the doubt grows (rung 7, 29 Nov) | new |
+| `camera_people` | `CameraPeople` (`look`, `listed`), `stands`, `feet_below`, `Held`: people only the camera sees (30 Dec, below) | new |
 | `memory` | `Memory` (moved, still for, where it last moved, its last name), `MemoryShape`, `Lost`, `inherit` (19 Dec, TODO 0.8 5e) | new |
 | `tracker` | `Tracker` (`step`, `radar`, `expire`, `at`, `rename`), `Track`, `TrackerShape`, `predict` (the motion model per kind, TODO 217, went on 13 Dec: tag `save/things-per-kind-2026-12-13`) | `tracker.py` |
 | `radar` | `clusters`: a cluster cloud's rows as speeds along rays, in odom | `things_node.py` `use_clusters` |
@@ -262,6 +263,30 @@ The scores: [docs/trials.md](../../../docs/history/trials-2026-12.md#the-percept
 Walkers and an oncoming car are found moving as soon as before (`sim-check
 --people-only`, `--movers-only`). Grouping costs 0.25 ms for a 695-cube cloud, not 0.15
 (`--example timing`). The scores: [docs/trials.md](../../../docs/history/trials-2026-12.md#moving-statics-and-the-parked-cars-box-19-dec).
+
+### People only the camera sees
+
+30 Dec (TODO A68). The lidar makes the things; a person it missed was only drawn, and the car
+drove on. With `camera_people:=true` (the default in the simulator, with perception, and on
+the car) they are on the list too, so [the stop for people](../../../docs/stopping.md#only-the-camera-sees-them-30-dec)
+slows the car, then stops it.
+
+```
+a box named person ─► where they stand, guessed ─► the lidar has them? ─► yes: its thing is enough
+                                                             └─► no: 3 pictures ─► listed
+```
+
+| Rule | Why |
+|---|---|
+| The distance: the **nearer** of where the feet meet a flat road and how far someone 1.7 m tall would look that big | feet cut off read too far; a child reads too far by height |
+| The doubt: 0.1 m for each metre (`camera_people_doubt`) | added to how far they may walk |
+| Kept 2 s unseen; 10 s while their feet would be below the picture | the camera can't see the road at the bumper |
+| No speed, and `still_for` 0 | the place wobbles, so no speed can be trusted; and the car waits for them, never goes round |
+| Their `id` is 500 000 000 or more | the screens say *camera only* |
+
+**What it can't do:** a poster of a person is a person. A flat road is assumed. A camera with
+no lens (`camera_info`), so not yet calibrated, gives nobody. Logic: `things-core`'s
+`camera_people.rs`.
 
 ## Invariants
 

@@ -397,6 +397,24 @@ What it gives (the car's half width 0.5 m + 0.2 m margin):
 The state says it: `APPROACH: person`, and the road ahead has a `person` stop.
 Rust: `behaviour-core`'s `people.rs` (`meets`, `Reach`, `Who`), with its tests.
 
+#### Only the camera sees them (30 Dec)
+
+**One sensor is enough**, for a person as for a stop sign (Ben, 30 Dec; TODO A68). A person the
+camera names and the lidar misses is a person here too: the car slows, then stops.
+
+| What | How |
+|---|---|
+| A false sighting | needs 3 pictures in a row, about 0.2 s, before it counts |
+| How far they are | a guess, so its doubt is added to their circle: the car slows sooner |
+| They stand still for long | the car **waits**; it never goes round someone whose place is a guess |
+| They leave | it goes on after 2 s; 10 s if they were too near the bumper to see |
+| A picture of a person, on a wall or a bus | stops the car too. A person at the joystick drives past |
+| Off | `camera_people:=false` |
+
+It needs the camera's lens, so on the real car it does nothing until the cameras are
+calibrated (Q22). How the place is guessed:
+[aav_things](../ros/perception/aav_things/README.md#people-only-the-camera-sees).
+
 **The things' prediction** (`aav_things`'s `ahead.rs`): each thing on `/world/things`
 carries `ahead`, where it will be 0.5, 1, 2 and 3 s on: its constant-velocity Kalman filter
 run on with no new sightings, so the doubt (`sigma`) grows with time. For the screens and

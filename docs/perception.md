@@ -31,7 +31,7 @@ a person can still look at it in the developer window.
 | Radar | the driver, or a stand-in | `/sensors/radar/points` | the local costmap's `obstacle_layer`; the stop zone; the sensor watchdog (all with `radar:=true`: the bench and the simulators. Off on the car: no radar part yet) |
 | Radar | `radar_clusters` | `/perception/radar/clusters`, `/cluster_boxes` | `things`: each cluster's speed; the screens |
 | Roof lidar | `things` (`aav_things`) | `/world/things`, `/markers` | `behaviour`; the MPC; the screens |
-| Front cameras | `object_detector`, or `camera_stream_<camera>` on the car | `/perception/detections` | `stop_sign_watcher`; `camera_obstacles` (off by default); the sensor watchdog (streamed cameras) |
+| Front cameras | `object_detector`, or `camera_stream_<camera>` on the car | `/perception/detections` | `stop_sign_watcher`; `things` (a person only the camera sees); `camera_obstacles` (off by default); the sensor watchdog (streamed cameras) |
 | | `object_detector` | `/perception/detections/image` | **nobody**: for a screen |
 | | `stop_sign_watcher` | `/perception/stop_sign` | twist_mux's lock (priority 30); the HUD; `behaviour` |
 | | `stop_sign_watcher` | `/perception/stop_sign/distance` | `behaviour` |
@@ -41,8 +41,9 @@ a person can still look at it in the developer window.
 | Front left camera | the camera itself | `/sensors/camera/front_left/image_raw` | the detector, `lane_finder`, the HUD's picture, the sensor watchdog |
 | Front right, rear cameras | the simulators | their `image_raw` | **nobody** (on the car the front right one's detector runs inside its `camera_stream` node) |
 
-- **Labels:** only "stop sign" does anything by default. People, cars and the rest reach
-  navigation only through `camera_obstacles`, which is off everywhere until the cameras are
+- **Labels:** "stop sign" and "person" do something by default: a person only the camera
+  sees [slows, then stops the car](stopping.md#only-the-camera-sees-them-30-dec). Cars and the
+  rest reach navigation only through `camera_obstacles`, which is off everywhere until the cameras are
   calibrated (Q22).
 - **Objects with an ID and a speed** (`aav_things`): the cubes grouped, one Kalman filter
   each, the radar's speed, a memory for the blind zone.
