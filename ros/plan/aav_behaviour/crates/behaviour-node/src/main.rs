@@ -132,7 +132,7 @@ use behaviour_core::paths::{
 use behaviour_core::people::{self, Braking, Person, Reach, SafeSpeed, Seconds, Speed, Who};
 use behaviour_core::py_min;
 use behaviour_core::road::{build, capped, resample, BuildOptions, Strip};
-use behaviour_core::stop_lines::{StopLineSettings, StopLines};
+use behaviour_core::stop_lines::{sign_left, StopLineSettings, StopLines};
 use behaviour_core::tf::Buffer;
 use behaviour_core::traffic::{self as traffic, Answer, Kind, Patience, People, TrafficSettings};
 use behaviour_core::trajectory::{self, Direction, Limits, Start, Trajectory as Profile};
@@ -1616,12 +1616,13 @@ impl BehaviourNode {
 
     // --- each tick ---------------------------------------------------------------------
 
-    /// m from the sign's camera now to the sign, less the stop distance.
+    /// m to the sign's stop: from its camera now to the sign, less the stop distance, and on
+    /// past the watcher's line (`stop_lines::SIGN_PAST`).
     fn sign_left(&self) -> Option<f64> {
         let (sx, sy, frame) = self.sign.as_ref()?;
         let t = self.tf.lookup("odom", frame, None).ok()?;
         let range = hypot(sx - t.translation[0], sy - t.translation[1]);
-        Some(range - self.p.stop_distance)
+        Some(sign_left(range, self.p.stop_distance))
     }
 
     /// The plan the car drives, and whose: the point driver's line, or /plan.

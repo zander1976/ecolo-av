@@ -78,7 +78,7 @@ a lock or the navigator's goal check makes every final stop.
 
 | Stop for | `left` | The final stop |
 |---|---|---|
-| A stop sign | camera range to the sign − 4.7 m | the `stop_sign` lock |
+| A stop sign | camera range to the sign − 3.7 m: 1 m past where its lock goes on (`SIGN_PAST`, 30 Dec: aimed at the lock's 4.7 m, the car stood 0.4-0.6 m short, the lock never went on, and it waited there about a minute) | the `stop_sign` lock, at 4.7 m |
 | An obstacle in the lane | lidar: nearest point ahead − bumper − stop zone | collision_monitor, then the `stop_zone` lock |
 | A kerb on the road ahead (`kerbs:=true`, TODO 219) | along the road ahead to the kerb − bumper − stop zone (an `obstacle` stop) | the stop zone (its `steps` source), then the `stop_zone` lock |
 | A moving thing (`things:=true`) | to the thing, in the lane now **or walking into it** before the car gets there (below) | the `stop_zone` lock |

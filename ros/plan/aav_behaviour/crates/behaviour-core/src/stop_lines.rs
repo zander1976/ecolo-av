@@ -30,6 +30,21 @@ use std::f64::consts::PI;
 use crate::hypot;
 use crate::paths::{path_left, Point};
 
+/// m past the watcher's line that the car aims to stop for a seen sign.
+///
+/// The watcher's lock is what stops the car and serves the sign, and it goes on only past
+/// that line. Aimed at the line itself, the car stood 0.36 to 0.55 m short of it, the lock
+/// never went on, and it waited there (30 Dec, Ravensim's campus: about a minute, then the
+/// leg failed or luck freed it). So the car still rolls as it crosses the line.
+pub const SIGN_PAST: f64 = 1.0;
+
+/// m to a seen sign's stop: its `range` from the camera, less the watcher's `stop_distance`,
+/// and [`SIGN_PAST`] on.
+#[must_use]
+pub fn sign_left(range: f64, stop_distance: f64) -> f64 {
+    range - stop_distance + SIGN_PAST
+}
+
 /// When a stop line counts as stopped at. m, m/s, s.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StopLineSettings {
@@ -242,6 +257,16 @@ impl StopLines {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_car_still_rolls_where_the_signs_lock_goes_on() {
+        // At the watcher's line the stop is still ahead, by more than the 0.55 m the car
+        // stood short (30 Dec); and it is metres before the sign.
+        let watcher = 4.7;
+        assert!(sign_left(watcher, watcher) > 0.55 + 0.3);
+        assert!(sign_left(watcher - SIGN_PAST, watcher).abs() < 1e-9);
+        assert!(watcher - SIGN_PAST > 3.0);
+    }
 
     #[test]
     fn stop_stand_then_go_and_stop_again_next_lap() {
