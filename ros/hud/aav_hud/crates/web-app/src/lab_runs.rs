@@ -346,16 +346,13 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_still_run_records_then_fits_and_a_driver_spoils_it() {
-        use std::os::unix::fs::PermissionsExt as _;
         let d = repo("still");
         // A stand-in recorder: makes its bag, then waits for Ctrl-C.
         let script = d.join("tools/record.sh");
-        std::fs::write(
+        crate::test_script::write(
             &script,
             "#!/bin/sh\nmkdir -p \"bags/2026-12-20_100000_$1\"\ntrap 'exit 0' INT TERM\nwhile :; do sleep 0.05; done\n",
-        )
-        .expect("w");
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        );
         let mut strip = Strip::new(true, d.clone());
         let mut process = Processing::new(d.clone());
         let mut runs = LabRuns::default();

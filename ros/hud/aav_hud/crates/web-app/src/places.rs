@@ -2122,13 +2122,7 @@ mod tests {
         let tools = dir.join("tools");
         std::fs::create_dir_all(&tools).expect("dir");
         let script = tools.join("record.sh");
-        std::fs::write(&script, "#!/bin/sh\necho recording \"$@\"\n").expect("script");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-                .expect("chmod");
-        }
+        crate::test_script::write(&script, "#!/bin/sh\necho recording \"$@\"\n");
         let mut p = Places::new(true, false, dir.clone(), dir.join("hall"));
         let now = Instant::now();
         p.input(

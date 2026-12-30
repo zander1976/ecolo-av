@@ -102,6 +102,8 @@ mod record;
 mod results;
 mod snapshot;
 mod streets;
+#[cfg(test)]
+mod test_script;
 mod views;
 #[cfg(feature = "ros")]
 mod views_ros;

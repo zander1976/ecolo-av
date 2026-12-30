@@ -624,12 +624,12 @@ mod tests {
 
     /// A folder whose `tools/car_test.sh` is this script.
     fn repo(name: &str, script: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt as _;
         let dir = std::env::temp_dir().join(format!("aav-cartest-{}-{name}", std::process::id()));
         std::fs::create_dir_all(dir.join("tools")).expect("a folder");
-        let file = dir.join("tools/car_test.sh");
-        std::fs::write(&file, format!("#!/bin/sh\n{script}\n")).expect("a script");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        crate::test_script::write(
+            &dir.join("tools/car_test.sh"),
+            &format!("#!/bin/sh\n{script}\n"),
+        );
         dir
     }
 
