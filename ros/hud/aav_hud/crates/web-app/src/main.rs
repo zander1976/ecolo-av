@@ -2504,7 +2504,7 @@ mod feed {
             opts.parts,
             Arc::clone(&parts_news),
             keeper_rx,
-            cars,
+            Arc::clone(&cars),
             Arc::clone(&stop),
         )?;
         let parts_tab = PartsTab::new(opts.parts);
@@ -2830,6 +2830,12 @@ mod feed {
                 }
                 if now >= next_snapshot {
                     next_snapshot = now + EVERY;
+                    // The page's own car in the picker: heard here, with or without --views.
+                    if let Some(&at) = ros.heard().get(crate::cars::POSE).and_then(|v| v.last()) {
+                        cars.lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .hear_pose(own, at);
+                    }
                     let parts = {
                         let news = parts_news.lock().unwrap_or_else(|p| p.into_inner());
                         parts_tab.view(&news, state.kind())

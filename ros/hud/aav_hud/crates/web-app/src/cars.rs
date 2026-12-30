@@ -73,6 +73,8 @@ impl FromStr for CarId {
     }
 }
 
+/// The topic whose messages say a car is there: its pose, in the map.
+pub const POSE: &str = "/localization/odom/global";
 /// Grey: a car not heard yet.
 const UNHEARD_COLOUR: &str = "#a0a0a0";
 
