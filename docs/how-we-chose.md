@@ -124,6 +124,11 @@ Its job moved inside the MPC.
 On 22 December these drives found three bugs that 2,196 unit tests had missed
 ([which](release-0.9.md#found-and-fixed-on-22-dec)). That is why we need both.
 
+It happened again on 30 December. Every unit test passed, but in the whole car a **dead
+brake was never reported**. The unit tests used smooth, perfect wheels. The real car's wheels
+count 8 pulses a turn, so their speed jumps about, and that hid the fault. It is
+[fixed](release-0.9.md#tested-again-on-30-december), and tested with the car's own wheels now.
+
 ## Characteristics: making the virtual car the real one
 
 A simulator is only as good as its numbers. So we measure what the real car is like, and put

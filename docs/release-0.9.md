@@ -70,6 +70,18 @@ under 6).
 | the drone and the robot | pass |
 | `rust-lint`, the docs build | clean, pass |
 
+### Tested again on 30 December
+
+The version of the pull request, on the same Mac. One run each unless it says more.
+
+| Check | Result |
+|---|---|
+| `sim-check`; `--faults`; `--movers`; `--people-only` | all pass |
+| `--pass-wait`, 6 cases | 5 of 6: the traffic drove off before our car had stood long enough to count. The check now waits for our car; 3 of 3 since |
+| **`--actuator-faults`** | **found a real fault**: with the car's own coarse wheels, a dead brake was never said ([safety case](safety-case.md)). Fixed; said in 2 of 2 since |
+| `lab-sim`; `course s-course` (twice), `s-course-walker`; the parked car | all pass |
+| The tours: the lot, University Drive, the campus | 10 of 10 legs; sway 0.019, 0.035, 0.082 (13 Dec: 0.021, 0.038, 0.093) |
+
 ### Latency (medians, from the lidar's picture)
 
 | Lidar | Cubes | Costmap | Plan | Steering | The car moves |
