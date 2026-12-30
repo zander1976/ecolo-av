@@ -168,7 +168,7 @@ brake does with no power ([ESP32 safety](esp32-safety.md), row 7; tests 3.5, 3.8
 | Layer | What | Where |
 |---|---|---|
 | Sensor watchdog | a sensor stale, NaN, frozen or jumped: holds the point driver, navigation and the AI slot (twist_mux 30). It sends 10 times a second: 1 s of its own silence holds them too. The roof lidar too since 19 Nov (TODO 246): STALE after 1 s, FROZEN while moving | `aav_safety` `sensor_watchdog.py` |
-| Wheels cross-check | frozen wheels caught against the IMU and GPS | `aav_safety` `wheel_check.py` |
+| Wheels cross-check | frozen wheels caught against the IMU and GPS, allowing for a pulse count that runs late | `aav_safety` `wheel_check.py` |
 | twist_mux | every driver counts only for 0.5 s after its last message | `twist_mux.yaml` |
 | ego | stops on 0.3 s of quiet | `aav_ego` |
 | Joystick alive | `SILENT` after 0.5 s, `FROZEN` after 2 s of the same values | `aav_safety` `joy_alive.py` |

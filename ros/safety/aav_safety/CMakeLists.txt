@@ -54,7 +54,8 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_joy_alive_vectors test/test_joy_alive_vectors.py)
   ament_add_pytest_test(test_leash test/test_leash.py)
   ament_add_pytest_test(test_safety_vectors test/test_safety_vectors.py)
-  ament_add_pytest_test(test_watchdog test/test_watchdog.py)
+  # 10 s on a Mac; past the default 60 s on a slow GitHub runner (30 Dec).
+  ament_add_pytest_test(test_watchdog test/test_watchdog.py TIMEOUT 300)
   # Most of a minute on a Mac: pure Python over long drives. GitHub's runners take three to
   # four times as long, and a slow one ran past 240 s (28 Dec).
   ament_add_pytest_test(test_wheel_check test/test_wheel_check.py TIMEOUT 600)

@@ -25,7 +25,7 @@ campus end to end, and the tools for a team to take it onto the real car one ste
 | Where am I, with the lidar's map: the error | **1.8 cm** (17 cm on GPS alone) |
 | Going round a parked car: a new plan in | **1-2 s** |
 | Python programs on the car | **0** |
-| Tests | **2,243**, 0 failures (30 Dec) |
+| Tests | **2,253**, 0 failures (30 Dec) |
 
 ## The picture
 

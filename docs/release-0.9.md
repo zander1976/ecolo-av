@@ -81,6 +81,7 @@ The version of the pull request, on the same Mac. One run each unless it says mo
 | **`--actuator-faults`** | **found a real fault**: with the car's own coarse wheels, a dead brake was never said ([safety case](safety-case.md)). Fixed; said in 2 of 2 since |
 | `lab-sim`; `course s-course` (twice), `s-course-walker`; the parked car | all pass |
 | The tours: the lot, University Drive, the campus | 10 of 10 legs; sway 0.019, 0.035, 0.082 (13 Dec: 0.021, 0.038, 0.093) |
+| **The tours again** | the lot and University Drive 7 of 7; **the campus 1 of 3: a false stop**. Setting off, the wheels' count runs up to 0.25 s late, and the GPS check took that for a wrong wheel. Fixed: it now allows for the lateness, as the IMU check already did. Since then: the campus 9 of 9 legs in 3 tours, the lot and University Drive 7 of 7 |
 
 ### Latency (medians, from the lidar's picture)
 
