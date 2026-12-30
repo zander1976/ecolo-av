@@ -337,17 +337,24 @@ fn from_car(t: &Seen, (cx, cy, yaw): Car) -> (f64, f64) {
     (c * dx + s * dy, -s * dx + c * dy)
 }
 
-/// What may be coming, for the log.
-fn coming_words(things: &[Coming], car: Car) -> String {
-    let words: Vec<String> = things
+/// What may be coming, for the log: the two best fitting what was found `near` m on.
+fn coming_words(things: &[Coming], car: Car, near: f64) -> String {
+    let mut by_fit: Vec<_> = things
         .iter()
-        .take(4)
         .map(|thing| {
             let (t, sure) = match thing {
                 Coming::Sure(t) => (t, "surely"),
                 Coming::Unsure(t) => (t, "unsure"),
             };
-            let (ahead, left) = from_car(t, car);
+            (from_car(t, car), t, sure)
+        })
+        .collect();
+    let miss = |&(ahead, left): &(f64, f64)| (ahead - near).hypot(left);
+    by_fit.sort_by(|a, b| miss(&a.0).total_cmp(&miss(&b.0)));
+    let words: Vec<String> = by_fit
+        .into_iter()
+        .take(2)
+        .map(|((ahead, left), t, sure)| {
             format!(
                 "{ahead:.1} m ahead {left:+.1} m left, {:.1} x {:.1} m, {:.1} m/s, {sure}",
                 t.length,
@@ -1197,7 +1204,7 @@ impl BehaviourNode {
                     log_info!(
                         &self.logger,
                         "the pass waits for the oncoming lane: something {near:.0} m along; the car {out:.1} m out, the line {outward:.1} m further out ahead, in that lane from {from:.0} to {to:.0} m on; may be coming: {}",
-                        coming_words(&for_oncoming, car)
+                        coming_words(&for_oncoming, car, near)
                     );
                 }
                 near

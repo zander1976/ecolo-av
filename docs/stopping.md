@@ -219,6 +219,21 @@ Parked things, and things going the car's way, still don't count.
 | an unsure thing counted as coming at 1 m/s: a car first seen 28 m on, doing 6 m/s, was "missed" for 2 s | it holds the pass, whatever its speed |
 | "towards us" was measured against the car's heading: round a 78° bend, an oncoming car didn't count | against the **road's** heading where the thing is |
 
+**The line it looks along (30 Dec).** The road ahead ends at a held car. The check ran its
+last 2 m on straight for 60 m, whichever way they pointed: it held the car about 10 s for a
+walker already 14 m off to the side, and could have looked past a car really coming.
+
+| Was | Now |
+|---|---|
+| the road ahead, cut at the car | the whole plan |
+| "beside the line" by the sideways distance alone | and really that near it |
+
+| People drives (`sim-check --people-only`), Ravensim | Before | Now |
+|---|---|---|
+| with a false oncoming-lane hold | 5 of 8 | 0 of 8 |
+
+The log names what it waits for.
+
 The pass itself is off on the real car (`go_round:=false`): it sees 30 m, too little for a
 car coming at 5 m/s, and it has no way to break off. It stays off until both are solved.
 
