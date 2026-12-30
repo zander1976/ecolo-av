@@ -538,7 +538,7 @@ it". Stuck for an hour? Ask.
 
 | # | What | Who |
 |---|---|---|
-| 1 | Review and merge pull request #87 | a teammate |
+| 1 | Review and merge pull request [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88) | a teammate |
 | 2 | A yes to take the lidar off the car for B6 | the hardware lead |
 | 3 | B1, the backup: nothing on the car starts before it | laptop person, hardware lead |
 | 4 | B19, the ESP32 | Ben, the hardware lead |

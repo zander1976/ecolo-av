@@ -59,11 +59,11 @@ pixi run virtualcar           # terminal 1; Ctrl-C stops it
 pixi run check virtual        # terminal 2: 0 failed
 ```
 
-**Until pull request [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) is merged**,
+**Until pull request [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88) is merged**,
 the cards need its code, not `main`'s. After the clone, before `pixi install`:
 
 ```bash
-git fetch upstream pull/87/head:next-09 && git switch next-09
+git fetch upstream pull/88/head:next-10 && git switch next-10
 ```
 
 No graphics card (a Linux laptop without one): `tools/software_gl.sh pixi run virtualcar`.

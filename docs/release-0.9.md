@@ -3,7 +3,7 @@
 <p class="release-line">The AAV 2026–27 autonomy stack · 26 December 2026, with what came after</p>
 
 > **0.9 is a phase, not a tag** (Ben, 17 Nov: the numbers are "just for me to make sense of
-> the phases"). It is 0.6 to 0.9 together, on Ben's fork, branch `next-09`, waiting for the
+> the phases"). It is 0.6 to 0.9 together, in pull request [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88), waiting for the
 > team to review (winter break). What is true right now: [Status](status.md) and
 > [Features](features.md).
 
@@ -211,7 +211,7 @@ Tried on virtual cars and in tests. **None of it on the real car.**
 
 | # | What | State |
 |---|---|---|
-| 1 | One pull request, 0.5 to 0.9 ([#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87), `next-09`), reviewed and merged | ⬜ needs a teammate (winter break) |
+| 1 | One pull request with everything ([#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88), `next-10`; it holds #87, 0.5 to 0.9), reviewed and merged | ⬜ needs a teammate (winter break) |
 | 2 | The car kit on the Orin and the Motor Pi, then the ladder on stands | ⬜ needs the car |
 | 3 | The safety questions for the hardware lead: what each stop cuts, the brake on power loss, the e-stop input (B3, B4, Q3, Q6) | ⬜ |
 | 4 | A licence (TODO, upstream 1) | ⬜ the team decides |

@@ -31,7 +31,7 @@ How we chose what runs: [how we chose](docs/how-we-chose.md); what we tried and 
 |---|---|---|---|
 | **An hour and a laptop** | install it, run `pixi run virtualcar`, drive it from the page that opens ([start here](docs/team-tasks.md#start-here)) | 1 h | tell us where you got stuck: that is a real job |
 | **A laptop with a camera** | how far away does it still know a person? ([card 1](docs/team-tasks.md#1-camera-finds-a-person)) | 1 h | a table in your issue |
-| **A GitHub account** | **review pull request #87.** Everybody waits for it | an evening | approve it, or say what is wrong |
+| **A GitHub account** | **review pull request [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88).** Everybody waits for it | an evening | approve it, or say what is wrong |
 | **A friend with a laptop** | two cars from two laptops in one world. **Never been tried** ([card 6](docs/team-tasks.md#6-two-virtual-cars-one-world)) | 2 h | did each see the other? |
 | **You like being in charge** | **lead a part**: the computers, the sensors, measuring, the bench, the hall, the lot, the roads ([the empty boxes](docs/every-step.md#who-does-it)) | a few evenings | your name in the box |
 | **An evening at the car** | one job from [Set up the car](docs/steps-1-setup.md) or [the bench](docs/steps-2-bench.md), with the hardware lead | 2 to 3 h | your name on its row |
@@ -50,7 +50,7 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 
 | # | What | Who | Status |
 |---|---|---|---|
-| 1 | Run `virtualcar` again for another car | Ben | 🟡 on `main` of Ben's fork; it comes to the team after #87 ([row 1b](#before-car-day)) |
+| 1 | Run `virtualcar` again for another car | Ben | 🟡 in [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88), waiting for review ([row 1](#before-car-day)) |
 | 2 | One page: every car, its world and sensors in dropdowns | Ben | 🟡 the same |
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
 | 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
@@ -71,10 +71,9 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 
 | # | What | Who | Status |
 |---|---|---|---|
-| 1 | Pull request #87 (0.5 to 0.9 in one) reviewed and merged | a teammate | ⬜ |
-| 1b | Then a second, smaller pull request: `main` of Ben's fork, all that is newer than #87 (the Garage, Eyes, always recording, the map editor, every step) | Ben, then a teammate | ⬜ waits for row 1 |
+| 1 | Pull request [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88) reviewed and merged. It is everything: all of #87 (0.5 to 0.9), and the Garage, Eyes, always recording, the map editor and every step. Merging it merges #87 too | a teammate | ⬜ |
 | 2 | The car kit made from the newest `main` of Ben's fork (`pixi run car-kit`), then `pixi run car-day-check` | Ben | ⬜ last, after any change |
-| 3 | Once #87 is merged: each laptop that drives the campus runs `pixi run campus` once, from the merged code (true metres, the lane layer). Ben's Mac: ✅ 27 Dec. On the older `main` it makes the old map | everyone | ⬜ |
+| 3 | Once #88 is merged: each laptop that drives the campus runs `pixi run campus` once, from the merged code (true metres, the lane layer). Ben's Mac: ✅ 27 Dec. On the older `main` it makes the old map | everyone | ⬜ |
 | 4 | The ESP32 flashed on the bench: arming, the speed limit, open mode's brake, full brake at 3200 ([the bench](docs/esp32-bench.md)). QEMU passes; no board has run it | Ben, the hardware lead | ⬜ |
 
 ## At the car

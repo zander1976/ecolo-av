@@ -10,7 +10,7 @@ order of the places is [From the bench to the road](bench-to-road.md); the full 
 
 | Step | Who | Check |
 |---|---|---|
-| [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) reviewed and merged | a teammate approves it | CI green |
+| [#88](https://github.com/AAV-2025-2026/ecolo-av/pull/88) reviewed and merged | a teammate approves it | CI green |
 | `pixi run test` on the laptop that goes | laptop person | all green |
 | `pixi run ladder all --sim` on that laptop | laptop person | rungs 1, 2, 3, 4, 5 and 7 PASS |
 | [Car day A0](car-day.md#session-0-before-leaving-at-home) | laptop person | its list |
