@@ -2,7 +2,7 @@
 """
 Check a real lidar and camera on a virtual car, without either: does it stop for me.
 
-    pixi run real-sensors-check --person person.jpg --sign sign.jpg
+    pixi run real-sensors-check --person person.jpg --alone --sign sign.jpg
 
 It starts the virtual car on the test road with lidar:=real cameras:=real, fed by a pretend
 Velodyne (fake_vlp16.py: the stock driver reads its UDP packets as the real one's) and a
@@ -11,6 +11,7 @@ picture file as the camera. Each run, on this computer only:
   1. nobody there: the car sets off for its goal;
   2. a person steps in front of both: a thing named person, and the car stops for them;
      a stop sign, to the camera alone: the car stops for the sign, not for a thing;
+     with --alone, the person to the camera alone too: one sensor is enough (TODO A68);
   3. the person stays: the car stays; they leave, or the sign's wait is over: it goes on;
   4. the lidar unplugged: the car stops.
 
@@ -97,7 +98,7 @@ def show(probe, client, path):
     return asked.done() and asked.result().results[0].successful
 
 
-def run(name, picture, args):
+def run(name, picture, args, alone=False):
     """
     One run; return its results as (ok, words).
 
@@ -109,15 +110,16 @@ def run(name, picture, args):
     import rclpy
     from sim_check import Probe
     from vision_msgs.msg import Detection2DArray
-    slug = name.replace(' ', '-')
     sign = name == 'stop sign'
+    both = not sign and not alone
+    slug = name.replace(' ', '-') + ('-alone' if alone else '')
     film_of = {'empty': film(None, f'/tmp/real-sensors-{slug}-empty.avi'),
                'there': film(picture, f'/tmp/real-sensors-{slug}.avi')}
     results = []
 
     def say(ok, words):
         results.append((ok, words))
-        print(f"  {'PASS' if ok else 'FAIL'}  {name}: {words}", flush=True)
+        print(f"  {'PASS' if ok else 'FAIL'}  {slug}: {words}", flush=True)
 
     with open(f'/tmp/real-sensors-{slug}.log', 'w') as log:
         room = Room(log)
@@ -156,7 +158,7 @@ def run(name, picture, args):
             boxes.clear()
             probe.behaviour.clear()
             say(show(probe, driver, film_of['there']), 'the camera shows it')
-            if not sign:
+            if both:
                 room.show(args.ahead)
             wall = time.monotonic()
             stopped = probe.spin_for(20.0, lambda: probe.speed() < 0.05)
@@ -164,7 +166,7 @@ def run(name, picture, args):
             at = x()
             probe.spin_for(2.0)
             named = boxes if sign else seen
-            say(name in named, f"its name from {'the camera' if sign else 'both'}: "
+            say(name in named, f"its name from {'both' if both else 'the camera'}: "
                                f'{sorted(named)}')
             reasons = sorted({str(b[2]) for b in probe.behaviour})
             why = name.replace(' ', '_')
@@ -181,7 +183,7 @@ def run(name, picture, args):
             on = probe.spin_for(40.0, lambda: x() - here > 2.0)
             say(on, f"{'then' if sign else 'they leave:'} it goes on ({x() - here:.1f} m)")
             say(not probe.contacts, f'nothing touched ({probe.contacts[:2]})')
-            if not sign:
+            if both:
                 # The real lidar unplugged: the car must not drive on without it.
                 room.close()
                 stood = probe.spin_for(20.0, lambda: probe.speed() < 0.05 and probe.lock)
@@ -197,6 +199,8 @@ def run(name, picture, args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--person', help='a picture with a person in the middle')
+    ap.add_argument('--alone', action='store_true',
+                    help='with --person: once more, to the camera alone')
     ap.add_argument('--sign', help='a picture with a stop sign in the middle')
     ap.add_argument('--ahead', type=float, default=2.8,
                     help='m ahead of the lidar: 1.6 m from the bumper')
@@ -204,10 +208,13 @@ def main():
     ap.add_argument('--debug', action='store_true', help='say more')
     ap.add_argument('launch', nargs='*', help='name:=value for sim.launch.py')
     args = ap.parse_args()
-    runs = [(n, p) for n, p in (('person', args.person), ('stop sign', args.sign)) if p]
+    runs = [(n, p, alone) for n, p, alone in (
+        ('person', args.person, False),
+        ('person', args.person if args.alone else '', True),
+        ('stop sign', args.sign, False)) if p]
     if not runs:
         ap.error('give --person or --sign (or both)')
-    results = [r for name, picture in runs for r in run(name, picture, args)]
+    results = [r for name, picture, alone in runs for r in run(name, picture, args, alone)]
     failed = [w for ok, w in results if not ok]
     print(f'{len(results) - len(failed)} passed, {len(failed)} failed')
     return 1 if failed else 0

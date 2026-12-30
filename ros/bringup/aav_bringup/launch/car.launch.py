@@ -65,6 +65,9 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            car file's world.accept into the stack: their own stop zone
                            source and costmap layer, a second behaviour tracker, the MPC's
                            circles; they only add caution. Never yet run on the car)
+      [camera_people:=true] (the car slows, then stops, for a person only the camera sees
+                           (TODO A68), where the things run and the camera has its lens;
+                           false: only for those the lidar sees. Never yet run on the car)
       [stands_twin:=false] (true: the stands model, the digital twin, step 7 (aav_stands):
                            the car on its stands thinks it drives on the campus. target:=
                            stands; the lidar driver's cloud moves to
@@ -602,11 +605,12 @@ def detector_images(settings):
     return [str(settings.get('image', image_topic('front_left'))), *extra]
 
 
-def stream_labels(obstacles):
+def stream_labels(obstacles, people=False):
     """
     Return the labels the detector keeps: stop signs, and with camera_obstacles its classes.
 
-    stop_sign_watcher needs only stop signs; camera_obstacles needs the road users too.
+    stop_sign_watcher needs only stop signs; camera_obstacles needs the road users too, and
+    camera_people the people.
     """
     labels = ['stop sign']
     if obstacles:
@@ -615,6 +619,8 @@ def stream_labels(obstacles):
         with open(path) as f:
             classes = yaml.safe_load(f)['camera_obstacles']['ros__parameters']['classes']
         labels += [c for c in classes if c not in labels]
+    if people and 'person' not in labels:
+        labels.append('person')
     return ','.join(labels)
 
 
@@ -991,7 +997,7 @@ def launch_setup(context):
     if run_detector:
         started, read = detector(context, machine, config.get('detector') or {},
                                  [image_topic(c) for c in intended],
-                                 stream_labels(on('camera_obstacles')))
+                                 stream_labels(on('camera_obstacles'), flag('camera_people')))
     reads_streams = [c for c in intended if image_topic(c) in read]
     streams, streaming = [], []
     if on('camera_stream'):
@@ -1301,6 +1307,7 @@ def launch_setup(context):
                                # one typed by hand winning; the lane parts' files above.
                                behaviour=str(flag('behaviour')).lower(),
                                things=str(things).lower(),
+                               camera_people=str(flag('camera_people')).lower(),
                                # The real car waits behind what stands in a lane, never
                                # passes into the other lane: the pass trusts 30 m of sight
                                # and has no abort (Ben, 23 Dec; the audit's section 9).
@@ -1432,6 +1439,11 @@ def generate_launch_description():
                               description="arming (/spine/arm) waits for the boot self-test's "
                                           'READY: auto (yes, but not on motor_pi_alone), '
                                           'true or false. The refusal says which check fails'),
+        DeclareLaunchArgument('camera_people', default_value='true',
+                              description='the car slows, then stops, for a person only the '
+                                          'camera sees (where the things run and the camera '
+                                          'has its lens); false: for the lidar only. Never '
+                                          'yet run on the car'),
         DeclareLaunchArgument('virtual_things', default_value='false',
                               description='true (needs world_peer): virtual people and cones '
                                           'from the allow-list into the stack; they only add '

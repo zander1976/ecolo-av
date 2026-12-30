@@ -30,6 +30,7 @@ use scene_core::Scene;
 use things_core::{
     ahead::{ahead, HORIZONS},
     background::{new_only, Background, ChunkBackground},
+    camera_people::{self, CameraPeople, Guess, Held, Shape, Spotted},
     cloud::{read_columns, CloudView, Field},
     group, looks,
     naming::{rotation, Axes, Camera, CameraMount, Lens, Namer, Place, Seen, Standing, STILL},
@@ -58,6 +59,8 @@ struct Settings {
     below: Option<f64>,
     scene: String,
     names: bool,
+    /// People only the camera sees join the things (`camera_people`).
+    people: Option<Shape>,
     namer: Namer,
     min_score: f64,
     camera_topics: Vec<String>,
@@ -139,7 +142,16 @@ fn settings(d: &mut Declarer<'_>) -> Result<Settings> {
     namer.still_vehicle_score = d.number("name_still_vehicle_score", namer.still_vehicle_score)?;
     // A piece of a car is never named one (19 Dec).
     namer.vehicle_side = d.number("name_vehicle_side", namer.vehicle_side)?;
-    let camera_topics = if names {
+    let shape = Shape::default();
+    let people = d.flag("camera_people", false)?.then_some(Shape {
+        max_range: d.number("camera_people_range", shape.max_range)?,
+        confirm: d.count("camera_people_confirm", shape.confirm)?,
+        keep_tentative: shape.keep_tentative,
+        keep: d.number("camera_people_keep", shape.keep)?,
+        keep_near: d.number("camera_people_keep_near", shape.keep_near)?,
+        doubt: d.number("camera_people_doubt", shape.doubt)?,
+    });
+    let camera_topics = if names || people.is_some() {
         let default: Vec<String> = ["front_left", "front_right", "rear"]
             .iter()
             .map(|c| format!("/sensors/camera/{c}/camera_info"))
@@ -161,6 +173,7 @@ fn settings(d: &mut Declarer<'_>) -> Result<Settings> {
         below: (below > 0.0).then_some(below),
         scene,
         names,
+        people,
         namer,
         min_score,
         camera_topics,
@@ -267,6 +280,7 @@ pub fn build(node: &Node, sources: Sources) -> Result<Running> {
             .transpose()?,
         scene: (!s.scene.is_empty()).then(|| SceneFile::new(PathBuf::from(&s.scene))),
         names: s.names,
+        people: s.people.map(CameraPeople::new),
         namer: s.namer,
         wholes: Wholes::new(s.groups.beam_step),
         min_score: s.min_score,
@@ -305,7 +319,7 @@ pub fn build(node: &Node, sources: Sources) -> Result<Running> {
             ),
         )?));
     }
-    if s.names {
+    if s.names || s.people.is_some() {
         for topic in &s.camera_topics {
             keep.push(Box::new(worker.create_subscription(
                 topic.as_str().keep_last(10),
@@ -386,6 +400,7 @@ pub struct ThingsNode {
     /// Says which scene is in use, each time it is read (`/system/maps_loaded`).
     scene_loaded: Option<map_loaded::Speaker>,
     names: bool,
+    people: Option<CameraPeople>,
     namer: Namer,
     /// Each named vehicle's box, grown the way first chosen while it stays still.
     wholes: Wholes,
@@ -571,8 +586,9 @@ impl ThingsNode {
                     area: [cx - hw, cy - hh, cx + hw, cy + hh],
                 })
             })
-            .collect();
+            .collect::<Vec<Seen>>();
         let stamp = self.now();
+        self.spot_people(ns(&msg.header.stamp), &lens, &mount, &seen, stamp);
         self.namer.set_camera(
             frame,
             Camera {
@@ -582,6 +598,98 @@ impl ThingsNode {
                 stamp,
             },
         );
+    }
+
+    /// The car in odom: at `at` (ns), or now where TF hasn't got that far.
+    fn car_pose(&self, at: Option<i64>) -> Option<Pose2> {
+        let then = at.and_then(|at| self.tf.lookup(ODOM, BASE, Some(at)).ok());
+        then.or_else(|| self.tf.lookup(ODOM, BASE, None).ok())
+            .map(|t| pose_of(&t))
+    }
+
+    /// The picture's people whom the lidar doesn't have, at the picture's own time.
+    fn spot_people(
+        &mut self,
+        taken: i64,
+        lens: &Lens,
+        mount: &CameraMount,
+        seen: &[Seen],
+        now: f64,
+    ) {
+        if self.people.is_none() {
+            return;
+        }
+        let Some(car) = self.car_pose(Some(taken)) else {
+            return;
+        };
+        let held = self.held(now, car);
+        let found: Vec<([f64; 2], f64)> = seen
+            .iter()
+            .filter(|s| s.label == PERSON && s.score >= self.min_score)
+            .filter_map(|s| camera_people::stands(lens, mount, &s.area))
+            .filter(|g| !held.iter().any(|h| h.is(*g)))
+            .map(|g| (to_odom(car, g), g.x.hypot(g.y)))
+            .collect();
+        if let Some(people) = self.people.as_mut() {
+            people.look(&found, now);
+        }
+    }
+
+    /// The lidar's listed things at `t` (s), as the car at `car` sees them.
+    fn held(&self, t: f64, car: Pose2) -> Vec<Held> {
+        self.tracker
+            .at(t)
+            .iter()
+            .map(|track| Held {
+                at: to_base(car, track.x[0], track.x[1]),
+                long: track.length.max(track.width),
+                tall: track.height,
+                person: track.kind == PERSON,
+                unnamed: track.kind == things_core::UNKNOWN,
+            })
+            .collect()
+    }
+
+    /// Everyone only the camera sees, as things, at `t` (s).
+    fn camera_only(&mut self, t: f64) -> Vec<Thing> {
+        if self.people.is_none() {
+            return Vec::new();
+        }
+        let Some(car) = self.car_pose(None) else {
+            return Vec::new();
+        };
+        let held = self.held(t, car);
+        let cameras: Vec<(Lens, CameraMount)> = self
+            .namer
+            .cameras
+            .iter()
+            .map(|(_, c)| (c.lens, c.mount))
+            .collect();
+        let Some(people) = self.people.as_mut() else {
+            return Vec::new();
+        };
+        let listed = people.listed(
+            t,
+            |x, y| {
+                let at = to_base(car, x, y);
+                cameras
+                    .iter()
+                    .any(|(lens, mount)| camera_people::feet_below(lens, mount, at))
+            },
+            |x, y| {
+                let at = to_base(car, x, y);
+                held.iter().any(|h| h.is(at))
+            },
+        );
+        if let Some(p) = listed.first() {
+            let at = to_base(car, p.x, p.y);
+            log_info!(
+                self.logger.throttle(Duration::from_secs(5)),
+                "a person only the camera sees, about {:.0} m away: listed",
+                at.x.hypot(at.y)
+            );
+        }
+        listed.iter().map(|p| thing_of(p, t)).collect()
     }
 
     /// What TF says about a cloud's stamp (tf_wait's `look`).
@@ -848,6 +956,7 @@ impl ThingsNode {
             },
             frame_id: ODOM.into(),
         };
+        let camera_only = self.camera_only(t);
         let listed = self.tracker.at(t);
         let ids: Vec<u32> = listed.iter().map(|track| track.id).collect();
         self.wholes.keep_only(&ids);
@@ -894,6 +1003,7 @@ impl ThingsNode {
                         })
                         .collect(),
                 })
+                .chain(camera_only)
                 .collect(),
         };
         let array = markers(&out);
@@ -909,6 +1019,48 @@ impl ThingsNode {
                 "/world/things/markers: {e}"
             );
         }
+    }
+}
+
+/// The camera's name for a person.
+const PERSON: &str = "person";
+
+/// A place in `base_link` in odom.
+fn to_odom(car: Pose2, g: Guess) -> [f64; 2] {
+    let (c, s) = (car.yaw.cos(), car.yaw.sin());
+    [car.x + c * g.x - s * g.y, car.y + s * g.x + c * g.y]
+}
+
+/// A place in odom in `base_link`.
+fn to_base(car: Pose2, x: f64, y: f64) -> Guess {
+    let (c, s) = (car.yaw.cos(), car.yaw.sin());
+    let (dx, dy) = (x - car.x, y - car.y);
+    Guess {
+        x: c * dx + s * dy,
+        y: -s * dx + c * dy,
+    }
+}
+
+/// Someone only the camera sees as a thing: no speed (their place is a guess), and never
+/// still for any time, so the behaviour waits for them and never goes round.
+fn thing_of(p: &Spotted, t: f64) -> Thing {
+    Thing {
+        id: p.id,
+        kind: PERSON.into(),
+        x: p.x as f32,
+        y: p.y as f32,
+        length: camera_people::WIDE as f32,
+        width: camera_people::WIDE as f32,
+        height: camera_people::TALL as f32,
+        position_sigma: p.sigma as f32,
+        confidence: if p.last < t - 0.5 { 0.5 } else { 1.0 },
+        last_seen: stamp_of(p.last),
+        seen: p.seen,
+        coasting: p.last < t - 0.5,
+        moved_x: f32::NAN,
+        moved_y: f32::NAN,
+        named: PERSON.into(),
+        ..Thing::default()
     }
 }
 

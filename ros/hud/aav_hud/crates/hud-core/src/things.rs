@@ -89,7 +89,17 @@ pub struct Thing {
     pub coasting: bool,
 }
 
+/// The first number of a person only the camera sees: `things-core`'s
+/// `camera_people::FIRST_ID`.
+pub const CAMERA_ONLY_ID: u32 = 500_000_000;
+
 impl Thing {
+    /// Whether only the camera sees it: its place is a guess.
+    #[must_use]
+    pub fn camera_only(&self) -> bool {
+        self.id >= CAMERA_ONLY_ID
+    }
+
     /// What it is, from its name.
     #[must_use]
     pub fn kind(&self) -> Kind {

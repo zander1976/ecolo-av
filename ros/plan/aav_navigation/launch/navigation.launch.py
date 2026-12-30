@@ -123,7 +123,7 @@ Switches:
                           our costmap's lanes and chunks, our planner's lane-centre route
                           (TODO 148, 175; docs/own-costmap.md, docs/own-planner.md)
   things:=true            (with lidar:=true) aav_things: the cubes as tracked things on
-                          /world/things; things_background*, things_names: theirs
+                          /world/things; things_background*, things_names, camera_people: theirs
                           (the Python node went on 20 Nov)
   replan_hz:=0            the navigator plans a to-pose goal once (a test: TODO 149)
   replan_from:=car        the fallback: a replan for the same goal starts at the car
@@ -663,6 +663,7 @@ def nodes(context):
                                 LaunchConfiguration('things_background_below'
                                                     ).perform(context) or 0.0),
                             'names': flag(context, 'things_names'),
+                            'camera_people': flag(context, 'camera_people'),
                             # A baked room (the web page's Lab): its cubes are not things.
                             'background_scene': LaunchConfiguration(
                                 'things_scene').perform(context),
@@ -884,6 +885,10 @@ def generate_launch_description():
         DeclareLaunchArgument('things_names', default_value='false',
                               description='with things:=true: things take the camera '
                                           "detector's labels (TODO 192)"),
+        DeclareLaunchArgument('camera_people', default_value='false',
+                              description='with things:=true: a person only the camera sees '
+                                          'is a thing too, so the car slows, then stops '
+                                          '(TODO A68)'),
         DeclareLaunchArgument('cube_floor', default_value='',
                               description="m above the road: the cubes' floor (empty: the "
                                           "car's obstacle height)"),

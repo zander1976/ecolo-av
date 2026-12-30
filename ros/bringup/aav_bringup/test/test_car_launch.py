@@ -719,7 +719,7 @@ def test_the_orin_streams_both_front_cameras_and_the_detector_reads_them(orin_ki
     assert detector['extra_images'] == '/sensors/camera/front_right/image_raw'
     assert detector['model'] == str(orin_kit / 'models' / 'rf-detr-nano.onnx')
     assert detector['node_name'] == 'object_detector_orin'
-    assert detector['labels'] == 'stop sign'
+    assert detector['labels'] == 'stop sign,person'   # camera_people (30 Dec)
     # The watchdog, next to the mux here, watches both through the detector's boxes.
     inputs = sent['watchdog.launch.py']['inputs'].split(',')
     assert inputs[-2:] == ['front_left_stream', 'front_right_stream']

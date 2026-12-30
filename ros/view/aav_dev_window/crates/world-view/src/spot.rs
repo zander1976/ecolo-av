@@ -142,7 +142,9 @@ pub fn of_things(things: &[Thing], car: CarPose, body: &CarShape) -> Vec<Spot> {
             if far > RANGE {
                 return None;
             }
-            let words = if t.is_named() {
+            let words = if t.camera_only() {
+                format!("{}, camera only, ~{far:.0} m", t.name.trim())
+            } else if t.is_named() {
                 format!("{}, {far:.0} m", t.name.trim())
             } else {
                 String::new()

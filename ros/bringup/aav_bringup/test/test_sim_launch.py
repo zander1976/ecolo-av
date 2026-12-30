@@ -564,17 +564,30 @@ def test_named_things_need_the_road_users(hud_package, detector_model):
     assert plain['detector.launch.py']['confidence'] == '0.5'
 
 
+def test_a_person_only_the_camera_sees_is_a_thing(hud_package, detector_model):
+    # 30 Dec, TODO A68: one sensor is enough to stop for a person.
+    sent = included(started(SIM, world='road', perception='true', things='true'))
+    assert sent['navigation.launch.py']['camera_people'] == 'true'
+    assert sent['detector.launch.py']['labels'] == 'stop sign,person'
+    off = included(started(SIM, world='road', perception='true', things='true',
+                           camera_people='false'))
+    assert off['navigation.launch.py']['camera_people'] == 'false'
+    assert off['detector.launch.py']['labels'] == 'stop sign'
+    blind = included(started(SIM, world='road', perception='false', things='true'))
+    assert blind['navigation.launch.py']['camera_people'] == 'false'   # no detector
+
+
 @pytest.mark.parametrize('lidar, cameras, names', [
     ('real', 'real', 'true'), ('true', 'real', 'false'), ('real', 'true', 'false')])
 def test_a_real_camera_names_only_a_real_lidars_things(hud_package, detector_model,
                                                        lidar, cameras, names):
     # 28 Dec: a real camera and a virtual lidar: the real person's name was on a stop
-    # sign's post. The detector still looks for people wherever the camera is real.
+    # sign's post. The detector still looks for road users wherever the camera is real.
     sent = included(started(SIM, world='road', perception='true', things='true',
                             things_names='true', lidar=lidar, cameras=cameras))
     assert sent['navigation.launch.py']['things_names'] == names
-    people = 'person' in sent['detector.launch.py']['labels'].split(',')
-    assert people == (cameras == 'real')
+    users = 'bicycle' in sent['detector.launch.py']['labels'].split(',')
+    assert users == (cameras == 'real')
 
 
 def test_the_road_worlds_full_graph(hud_package, detector_model):

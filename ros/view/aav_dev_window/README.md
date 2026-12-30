@@ -122,8 +122,9 @@ wireframe over the 3D picture for each (key K, the Lidar row's SEE):
 
 - Distances are from the car's body: the front bumper, for what is ahead.
 - **Camera only is a guess**: it can't see feet cut off by the picture's edge.
-- It is a drawing: the car doesn't stop for a camera-only person unless
-  `camera_obstacles:=true`.
+- The car slows, then stops, for a camera-only **person** (30 Dec, `camera_people:=true`,
+  [how](../../perception/aav_things/README.md#people-only-the-camera-sees)). The other
+  camera-only boxes are drawings.
 - With a real camera and a virtual lidar the camera no longer names the lidar's things: they
   look at two different worlds.
 

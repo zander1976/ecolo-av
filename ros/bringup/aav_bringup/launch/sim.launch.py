@@ -18,7 +18,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [ndt_map:=maps/ndt/test_lot.pcd]
       [gps_cov_scale:=3.0] [start_yaw_sigma:=]
       [lane_pose:=false]
-      [plan_around:=true] [things:=false]
+      [plan_around:=true] [things:=false] [camera_people:=true]
       [watchdog:=true] [geofence:=true] [geofence_radius:=]
       [watch_hud:=false] [faults:=false] [spine:=false] [arm:=true]
       [esp32:=false] [esp32_loop:=pi] [esp32_status_port:=8766]
@@ -548,14 +548,14 @@ NAMES_CONFIDENCE = '0.3'
 
 
 # The parts that read the camera, so need a world that renders it.
-def detector_labels(context, road_users):
+def detector_labels(context, road_users, people=False):
     """
     Return the labels the detector keeps: stop signs, and the road users when asked.
 
     stop_sign_watcher needs only the stop sign (it picks it out itself). The things' names
     (things_names:=true) and camera_obstacles need the road users too: camera_obstacles.yaml's
     classes, as car.launch.py's stream_labels. Without them a parked car is never named
-    (sim-check --parked-car, 12 Dec).
+    (sim-check --parked-car, 12 Dec). camera_people needs the people.
     """
     labels = ['stop sign']
     if road_users:
@@ -564,6 +564,8 @@ def detector_labels(context, road_users):
         with open(path) as f:
             classes = yaml.safe_load(f)['camera_obstacles']['ros__parameters']['classes']
         labels += [c for c in classes if c not in labels]
+    if people and 'person' not in labels:
+        labels.append('person')
     return ','.join(labels)
 
 
@@ -766,7 +768,8 @@ def launch_setup(context):
                       'map', 'reversing', 'watchdog', 'faults',
                       'ghost', 'plan_around', 'watch_hud', 'geofence', 'voxels',
                       'screen_cubes', 'behaviour', 'things', 'kerbs', 'lidar_group',
-                      'world_peer', 'virtual_things', 'pads', 'nav_group', 'level_body', 'deskew')}
+                      'world_peer', 'virtual_things', 'pads', 'nav_group', 'level_body', 'deskew',
+                      'camera_people')}
     if flag['virtual_things'] and not flag['world_peer']:
         raise ValueError('virtual_things:=true needs world_peer:=true: the world link '
                          'brings the virtual things in')
@@ -1111,6 +1114,8 @@ def launch_setup(context):
                                    arg('things_background_chunks'))
                                if arg('things_background_chunks') else '',
                                things_names=things_names,
+                               camera_people=str(flag['perception']
+                                                 and flag['camera_people']).lower(),
                                # The web page's Lab: its baked room is not things. Only in the
                                # Lab: on the road, what stood where a lab wall is was hidden
                                # (29 Dec; places:=true alone turned it on).
@@ -1304,7 +1309,9 @@ def launch_setup(context):
             names = flag['things'] and things_names.lower() == 'true'
             actions.append(include(context, 'aav_detector', 'detector.launch.py',
                                    labels=detector_labels(context, names or real_camera
-                                                          or flag['camera_obstacles']),
+                                                          or flag['camera_obstacles'],
+                                                          flag['things']
+                                                          and flag['camera_people']),
                                    use_sim_time='true',
                                    # Named things (14 Dec): the weak vehicle boxes too, for
                                    # a still thing (things' name_still_vehicle_score); the
@@ -1765,6 +1772,10 @@ def generate_launch_description():
         DeclareLaunchArgument('things_names', default_value='false',
                               description='with things:=true: things take the camera '
                                           "detector's labels (TODO 192)"),
+        DeclareLaunchArgument('camera_people', default_value='true',
+                              description='with things and perception: the car slows, then '
+                                          'stops, for a person only the camera sees '
+                                          '(TODO A68); false: for the lidar only'),
         DeclareLaunchArgument('planner_search', default_value=stacks.CHOSEN,
                               description='lattice, the State Lattice; '
                                           "hybrid, Nav2's Hybrid-A* in Rust (a challenger). "

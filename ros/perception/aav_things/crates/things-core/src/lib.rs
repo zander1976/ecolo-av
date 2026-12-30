@@ -21,6 +21,7 @@
 //! | [`background`] | [`Background`], [`ChunkBackground`], [`new_only`] | `background.py` |
 //! | [`tf_wait`] | [`Waiting`], [`Step`], [`decide`] | `tf_wait.py` |
 //! | [`naming`] | [`Namer`], [`Lens`], [`CameraMount`], [`Standing`], [`thing_box`], [`iou`] | `naming.py`, `aav_detector_py`'s `ground.py` (the pinhole) |
+//! | [`camera_people`] | [`camera_people::CameraPeople`]: people only the camera sees, where they stand guessed (30 Dec, TODO A68) | new |
 //! | [`memory`] | [`Memory`], [`MemoryShape`], [`Lost`]: has a thing really moved, how long it has stood, where it last moved, its last name; a new thing in a lost one's place takes its memory | new (19 Dec, TODO 0.8 5e) |
 //! | [`looks`] | [`looks::colour`], [`looks::caption`] | `looks.py` |
 //! | [`cubes_from`] | [`CubesFrom`]: the live cloud's cubes, or only those not on the baked map (`/perception/voxel_map/new`) | new (17 Dec) |
@@ -33,6 +34,7 @@
 
 pub mod ahead;
 pub mod background;
+pub mod camera_people;
 pub mod cloud;
 pub mod cubes_from;
 pub mod groups;
