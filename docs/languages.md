@@ -174,8 +174,18 @@ its dicts under `/legacy_uart_bridge` too, and the later file wins in both langu
 and no namespace; `aav_bringup`'s `test_rust_overrides.py` starts ego, the legacy bridge and
 the output mux in both languages and reads the values back.
 
-**Also:** rclrs matches only `/**` and the exact name. A YAML key such as `/**/joy_alive`
-reaches the Python node and **not** the Rust one: name a Rust node in full.
+**Since 29 Dec our rclrs has the fix** ([which version](rclrs-upstream.md)): it takes the
+files in the order C++ and Python do, and names such as `/**/joy_alive` match. **Keep
+`namespace='/'` all the same.** All three languages put a second `/**` with the first, so in
+the last row the node's own name still wins:
+
+| Files, in order | C++, Python and our rclrs use |
+|---|---|
+| the name, then `/**` | `/**` |
+| `/**`, then the name | the name |
+| `/**`, the name, then `/**` again (a launch file with `SetParameter`) | **the name** |
+
+`aav_bringup`'s `test_rclrs_parameters.py` checks all three beside a Python node.
 
 What the audit found (18 Nov, every launch profile run without starting anything):
 
