@@ -328,6 +328,35 @@ fn path_points(msg: &Path) -> Vec<Point> {
         .collect()
 }
 
+/// m ahead of base_link and to the left of it.
+fn from_car(t: &Seen, (cx, cy, yaw): Car) -> (f64, f64) {
+    let (dx, dy) = (t.x - cx, t.y - cy);
+    let (s, c) = yaw.sin_cos();
+    (c * dx + s * dy, -s * dx + c * dy)
+}
+
+/// What may be coming, for the log.
+fn coming_words(things: &[Coming], car: Car) -> String {
+    let words: Vec<String> = things
+        .iter()
+        .take(4)
+        .map(|thing| {
+            let (t, sure) = match thing {
+                Coming::Sure(t) => (t, "surely"),
+                Coming::Unsure(t) => (t, "unsure"),
+            };
+            let (ahead, left) = from_car(t, car);
+            format!(
+                "{ahead:.1} m ahead {left:+.1} m left, {:.1} x {:.1} m, {:.1} m/s, {sure}",
+                t.length,
+                t.width,
+                t.vx.hypot(t.vy)
+            )
+        })
+        .collect();
+    words.join("; ")
+}
+
 fn main() -> Result<()> {
     let context = Context::default_from_env()?;
     let mut executor = context.create_basic_executor();
@@ -1029,6 +1058,7 @@ impl BehaviourNode {
                 )
             })
             .collect();
+        let free = self.person.is_infinite();
         self.person = match &self.p.people {
             Some(reach) => {
                 let people: Vec<Person> = msg
@@ -1065,6 +1095,13 @@ impl BehaviourNode {
             }
             None => f64::INFINITY,
         };
+        if free && self.person.is_finite() {
+            log_info!(
+                &self.logger,
+                "slowing for a person: {}",
+                self.who_words(msg, &seen, &who, car)
+            );
+        }
         self.near_moving = if self.p.moving_hold {
             // With people on, their 10 m hold is the person stop's: only what moves onto
             // the road's first person_hold_ahead m holds the car for them (Nearby's
@@ -1155,7 +1192,8 @@ impl BehaviourNode {
                 if let (Some((from, to)), true, false) = (stretch, near.is_finite(), held) {
                     log_info!(
                         &self.logger,
-                        "the pass waits for the oncoming lane: something {near:.0} m along; the car {out:.1} m out, the line {outward:.1} m further out ahead, in that lane from {from:.0} to {to:.0} m on"
+                        "the pass waits for the oncoming lane: something {near:.0} m along; the car {out:.1} m out, the line {outward:.1} m further out ahead, in that lane from {from:.0} to {to:.0} m on; may be coming: {}",
+                        coming_words(&for_oncoming, car)
                     );
                 }
                 near
@@ -1163,6 +1201,35 @@ impl BehaviourNode {
             _ => f64::INFINITY,
         };
         self.things_time = self.now();
+    }
+
+    /// Who may be a person, the nearest first, for the log: a false stop is found by it.
+    fn who_words(&self, msg: &Things, seen: &[Seen], who: &[Option<Who>], car: Car) -> String {
+        let mut near: Vec<(f64, String)> = msg
+            .things
+            .iter()
+            .zip(seen)
+            .zip(who)
+            .filter(|(_, w)| w.is_some())
+            .map(|((t, s), _)| {
+                let (ahead, left) = from_car(s, car);
+                let words = format!(
+                    "{} {} {ahead:.1} m ahead {left:+.1} m left, {:.1} x {:.1} x {:.1} m, {:.1} m/s{}, seen {}",
+                    t.kind,
+                    t.id,
+                    s.length,
+                    s.width,
+                    t.height,
+                    s.vx.hypot(s.vy),
+                    if self.moving_for.is_sure(t.id) { " surely" } else { "" },
+                    t.seen
+                );
+                (ahead.hypot(left), words)
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let words: Vec<String> = near.into_iter().take(3).map(|(_, w)| w).collect();
+        words.join("; ")
     }
 
     /// The virtual things (`/world/virtual/things`): their own tracker only.
