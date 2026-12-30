@@ -6,7 +6,8 @@ car and in the simulator. Written 22 November 2026 by Ben Woodhead (Ben: "Testin
 Not just feelings. Systematic").
 
 The detail is in [the testing plan](testing-plan.md), [Every test](tests.md),
-[Actuator tests](actuator-tests.md) and [what the car runs](league.md). This page adds nothing to
+[Actuator tests](actuator-tests.md) and [what the car runs](league.md); what we learned by
+doing it is [How we chose](how-we-chose.md). This page adds nothing to
 run: it is the map, and the list of what is missing.
 
 > **The short version**

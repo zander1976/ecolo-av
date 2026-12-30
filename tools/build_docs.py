@@ -100,6 +100,8 @@ PAGES = [
      'How the tests fit together: the ladder, the algorithm tests, the same test in the sim'),
     ('league.md', 'What the car runs',
      'One algorithm for each job, why it was picked, and its score'),
+    ('how-we-chose.md', 'How we chose',
+     'Different algorithms, maps and settings, alone and then together, until one car was left'),
     ('switches.md', 'Switches', 'What you can change when you start, and what runs if you do not'),
     ('car-day.md', 'Car day', 'The order: Day A changes nothing, Day B upgrades'),
     ('real-sensors.md', 'Real sensors, virtual car',

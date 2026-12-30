@@ -1,7 +1,7 @@
 # What we built
 
 The software for Carleton's autonomous car (AAV), by the 2026-27 capstone team, as it
-stands on 29 December 2026. About 5 minutes to read.
+stands on 30 December 2026. About 5 minutes to read.
 
 !!! warning "The numbers come from our simulator"
     Every number here comes from **Ravensim** (our simulator) or from tests, unless it says
@@ -91,7 +91,9 @@ The real car obeys only real data: one lock checks where every sensor comes from
 | the 2025-26 team's C++ firmware on the ESP32 | our Rust firmware | it brakes by itself when the computer goes quiet |
 | Python on the car | Rust | less CPU, fewer surprises |
 
-Everything we tried and dropped, with its last score: [Lessons learned](history/lessons-learned.md).
+How we tested our way to it, algorithm against algorithm and then all together:
+[How we chose](how-we-chose.md). Everything we dropped, with its last score:
+[Lessons learned](history/lessons-learned.md).
 Small, proven parts we kept: `robot_localization`, `twist_mux`, the teleop packages.
 
 ## What's next

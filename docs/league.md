@@ -6,6 +6,7 @@ One algorithm for each job. The real car and the virtual car run the same ones (
 | Looking for | Page |
 |---|---|
 | the switches you give when you start | [Switches](switches.md) |
+| how we got to these: the kinds of test, and the surprises | [How we chose](how-we-chose.md) |
 | what we tried and took out, with its last score | [Lessons learned](history/lessons-learned.md) |
 | the rules for trying something new | [Trials](trials.md) |
 

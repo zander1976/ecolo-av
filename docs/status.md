@@ -1,6 +1,6 @@
 # Status: what works and what doesn't yet
 
-29 December 2026. With pictures, on one page: [Status in pictures](status-pictures.md).
+30 December 2026. With pictures, on one page: [Status in pictures](status-pictures.md).
 
 > **The short answer**
 > - **In the simulator**, the whole stack drives itself.
@@ -16,6 +16,7 @@
 | "On the bench" | the car's own software, with stand-ins for the hardware ([Bench mode](bench.md)) |
 | [[untested]] | it is built, but hasn't run there yet |
 
+**The software is finished for now** (30 Dec): what is left needs people, or the car.
 The work left: `TODO.md`, and every step as a job anyone can take ([Every step](every-step.md)).
 
 ## Part by part
@@ -79,7 +80,7 @@ All of it tried on virtual cars or in tests. **None of it on the real car.**
 
 | # | Next | Needs |
 |---|---|---|
-| 1 | [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) reviewed and merged | a teammate |
+| 1 | [#87](https://github.com/AAV-2025-2026/ecolo-av/pull/87) reviewed and merged, then the smaller pull request with all that is newer | a teammate |
 | 2 | The bench: each sensor alone, then together | the car's sensors on a table |
 | 3 | The car's computers get today's software; the ESP32 gets one flash | the hardware lead |
 | 4 | On stands: every stop timed | the car, and people |

@@ -28,6 +28,7 @@ moves the car.**
 | after the current release: what's new, how to run it, what's left | [Release 0.9](release-0.9.md) |
 | after what works today, and what's next | [Status](status.md), or [in pictures](status-pictures.md); the work list is `TODO.md` |
 | after which algorithm does each job, and why | [What the car runs](league.md) |
+| after how we tested our way to that choice | [How we chose](how-we-chose.md) |
 | after what we tried and dropped, and the final scores | [Lessons learned](history/lessons-learned.md) |
 | after where it's heading | [the digital twin](designs/2026-12-03_digital-twin.md) (built), [world systems](designs/2026-12-12_world-systems.md) (proposed) |
 | after the older releases | [0.5](history/release-0.5.md), [0.4-rc1](history/release-0.4-rc1.md), [0.2 and 0.3](history/release-notes.md) |

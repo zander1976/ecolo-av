@@ -56,7 +56,8 @@ a real sensor, a virtual one, or a recording.
 | [RavenBody](docs/arch-virtual.md) | a virtual car's body: physics and sensors |
 | [RavenView](docs/arch-view.md) | every screen |
 
-What we tried before we got here, and how it ended: [Lessons learned](docs/history/lessons-learned.md).
+How we picked each algorithm, by driving them against each other: [How we chose](docs/how-we-chose.md).
+What we dropped, and why: [Lessons learned](docs/history/lessons-learned.md).
 
 ## Your first day
 

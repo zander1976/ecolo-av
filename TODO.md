@@ -1,9 +1,13 @@
 # TODO
 
+**30 Dec: the software for the first car days is written.** What is left needs a person, or
+the car. Most of it is testing.
+
 Only what is left (Ben, 17 Dec). Finished work is in git and in
 [features](docs/features.md); the list as it was before, with every audit row and what was
 done for it: [todo-done](docs/history/todo-done.md#the-whole-list-as-it-was-on-26-dec-before-the-finish).
-What we tried and removed: [lessons learned](docs/history/lessons-learned.md).
+How we chose what runs: [how we chose](docs/how-we-chose.md); what we tried and removed:
+[lessons learned](docs/history/lessons-learned.md).
 
 - Ben's messages, word for word: `docs/history/messages-*.md`.
 - Status: ⬜ not started · 🔧 started · 🟡 built, not yet proven · ✅ done (then the row goes).
@@ -46,7 +50,7 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 
 | # | What | Who | Status |
 |---|---|---|---|
-| 1 | Run `virtualcar` again for another car | Ben | 🟡 on Ben's branch, not in a pull request yet |
+| 1 | Run `virtualcar` again for another car | Ben | 🟡 on `main` of Ben's fork; it comes to the team after #87 ([row 1b](#before-car-day)) |
 | 2 | One page: every car, its world and sensors in dropdowns | Ben | 🟡 the same |
 | 2b | **Try it**: three and four cars; a real camera; a real lidar; Windows and Linux laptops | **anyone** | ⬜ |
 | 3a | Download a recording from the car's page: built. **Try it on the Orin**, over the car's WiFi | **anyone** at the car | ⬜ |
@@ -68,7 +72,8 @@ Ben, 28 Dec: one command, then dropdowns. [The design](docs/designs/2026-12-28_t
 | # | What | Who | Status |
 |---|---|---|---|
 | 1 | Pull request #87 (0.5 to 0.9 in one) reviewed and merged | a teammate | ⬜ |
-| 2 | The car kit made from the newest `next-09` (`pixi run car-kit`), then `pixi run car-day-check` | Ben | ⬜ last, after any change |
+| 1b | Then a second, smaller pull request: `main` of Ben's fork, all that is newer than #87 (the Garage, Eyes, always recording, the map editor, every step) | Ben, then a teammate | ⬜ waits for row 1 |
+| 2 | The car kit made from the newest `main` of Ben's fork (`pixi run car-kit`), then `pixi run car-day-check` | Ben | ⬜ last, after any change |
 | 3 | Once #87 is merged: each laptop that drives the campus runs `pixi run campus` once, from the merged code (true metres, the lane layer). Ben's Mac: ✅ 27 Dec. On the older `main` it makes the old map | everyone | ⬜ |
 | 4 | The ESP32 flashed on the bench: arming, the speed limit, open mode's brake, full brake at 3200 ([the bench](docs/esp32-bench.md)). QEMU passes; no board has run it | Ben, the hardware lead | ⬜ |
 
@@ -143,6 +148,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | - | The heading as the car sets off after a long wait (30 s and more) with a gyro that drifts: up to 20° wrong for a moment in Ravensim ([why](docs/learn-localization.md#why-the-filter-trusts-the-gps-3-times-less-26-dec)). Measure the real gyro standing (step 5), then learn its offset while the car stands | ⬜ |
 | A22 | `split_gap`: a person beside a long thing seen as a thing. Built, off; try it on recorded clouds | 🟡 |
 | A63 | Recording always on, with the commit and the launch arguments: built 29 Dec ([how](docs/drive-and-record.md#always-recording)). **On the Orin**: how many GB an hour, and how much processor? Then press KEEP after something odd | 🟡 |
+| A68 | **A person only the camera sees.** Today they are shown, and the car does not stop; a stop sign only the camera sees does stop it, and so does anything the lidar sees. Should one sensor be enough for a person too? A false sighting would then stop the car | ⬜ Ben decides |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |
@@ -166,6 +172,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | 4 | [RavenBody](docs/designs/2026-12-15_raven-body.md): a partner team's robot (PQ6) and its last sensor nodes (step 14) | ⬜ |
 | 5 | [Watching ROS](docs/designs/2026-12-21_watching-ros.md): the safety locks and the screens (W10, Ben), its step 8 | 🔧 |
 | 6 | The things tracker: a parked car 30 m off read at 0.7-1.15 m/s for 3-4 looks. Needs its cubes recorded | ⬜ |
+| 6b | **The algorithm tests again, on the real car** ([how we chose](docs/how-we-chose.md)): the same routes, 3 runs each, first with the car's measured numbers in the simulator, then on the lot. Is our choice still the best one? | ⬜ |
 | 7 | Perception scored on the real car: a few hundred hand-labelled frames | ⬜ |
 
 ### Beside the car: seeing further
@@ -177,7 +184,7 @@ Ben, 28 Dec. None is needed for A to B; each library comes in with the feature t
 | # | What | Library | Status |
 |---|---|---|---|
 | 1 | The drone's eyes: a camera under it, people named, the tilt taken out. **Built and flown in Ravensim 29 Dec**; left: does the detector name people from above? | - | 🟡 |
-| 3 | Hints between vehicles: the hidden person, the blind hill, the red light | - | ⬜ |
+| 3 | Hints between vehicles: the hidden person, the blind hill, the red light. **Built, tested alone**: how far a hint is trusted, passed on and forgotten (`peer-core` `hints.rs`). Left: the messages, the node, drawing them. Only ever shown: a warning, not a fact | - | 🔧 |
 | 4 | Two vehicles' recordings on one timeline | `rerun` | ⬜ |
 | 5 | A recorded moment played again in the rebuilt street | - | ⬜ |
 | 6 | The road with no painted lines; a distance from one camera | TwinLiteNet, Depth Anything V2 Small (licences first) | ⬜ |

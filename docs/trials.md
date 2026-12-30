@@ -1,7 +1,7 @@
 # Trials: how we try something new
 
 We tried a lot from October to December, and picked one of each
-([what the car runs](league.md)). When you have a better idea, this is how it gets in.
+([what the car runs](league.md); the story: [How we chose](how-we-chose.md)). When you have a better idea, this is how it gets in.
 
 ## The rules
 
