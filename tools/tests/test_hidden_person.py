@@ -48,6 +48,16 @@ def test_told_again_only_while_its_own_eyes_are_closed():
     assert not d.eyes_closed(13.95)
 
 
+def test_a_van_that_is_wrong_is_measured_not_judged():
+    d = drive(off_by=[1.9, 2.1], shown_in_vain=[8.0, 9.0, 12.5])
+    lines = hp.measure(d, 2.0, False)
+    assert '1.9 to 2.1 m' in lines[0]
+    assert '4.5 s with the real person in plain view' in lines[1]
+    assert '8.0 s before its own sensors' in lines[2]
+    assert 'nobody was there: shown for no time' in hp.measure(drive(), 0.0, True)[1]
+    assert hp.measure(drive(warned=None), 2.0, False) == ['INFO  the car was never warned']
+
+
 def test_without_hints_a_warning_is_a_fault():
     assert hp.judge(drive(warned=None), hints=False)[0]
     assert not hp.judge(drive(), hints=False)[0]

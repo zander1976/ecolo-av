@@ -43,13 +43,38 @@ at a time: the car lost its own sight of them, and rightly showed the hint again
 **What it does not show:**
 
 - **Real radios, two computers, a real car:** not tried. Both cars ran on one Mac.
-- **Poor GPS:** the places agreed to 0.3 m here, though each car said it was sure of its own
-  only to about 5 m (the ring in the picture). Next: the same drive with the van's GPS off by 1, 2 and
-  5 m, with late hints, and with a false one.
+- **A real poor GPS:** only a van made wrong on purpose (below).
 - **Second-hand hints on the road:** tested with a pretend third vehicle. On one network
   everybody hears everybody, so nobody needs passing on yet.
 - **The drone:** it shares through the same node, but nobody has shown that the detector knows
   a person from above.
+
+### When the other one is wrong (31 Dec)
+
+The same drive, with the van's words changed on their way to the car: moved along the road, as
+if its GPS were off and it didn't know, or late. Or the van sees somebody who isn't there.
+Three drives each (2 m: two, the car didn't set off in the third).
+
+| The van is | The warning's place | Sooner than its own sensors | Then shown beside the real person, in plain view |
+|---|---|---|---|
+| right | 0.2 to 0.3 m off | 18 to 23 s | no time |
+| 1 s late | 0.1 to 0.3 m off | 17 to 27 s | no time |
+| 3 s late | 0.1 to 0.3 m off | 15 to 31 s | no time |
+| 1 m off | 1.1 to 1.2 m off | 18 to 19 s | **0 to 6 s** |
+| 2 m off | 2.1 to 2.2 m off | 18 to 19 s | **14 s**: until it had driven past |
+| 5 m off | 5.1 to 5.2 m off | 18 to 19 s | **14 s** |
+| wrong: nobody is there | - | - | **14 to 37 s** |
+
+- **Late is cheap here:** somebody standing still is still there 3 s on. Somebody walking was
+  not tried: at 1.5 m/s, 3 s is 4.5 m.
+- **Wrong about its place still warns in time**, but from about 2 m on the car can't tell that
+  the warning and the person it sees are one, and shows both.
+- **A false one stays** as long as the other vehicle says so. Nothing yet says "I can see that
+  spot, and nobody is there".
+- **It hangs on the camera's names.** With the simulated van and all it saw moved 1 m, its
+  camera named the person in 25 of 344 looks, not in all: nothing was told, and nobody warned.
+
+Try it: `pixi run -e ml hidden-person --van-off 2`, `--late 3`, `--false-one`.
 
 **Found on the way:**
 
@@ -175,7 +200,7 @@ timeline. Every demo also runs with the hints **off**: the car must drive exactl
 | 2 ✅ | `Hint.msg`, `Hints.msg`; the merge, in Rust with no ROS | the rules above, one test each; a hint that comes back is dropped |
 | 3 🟡 | The node `world_hints` | two peers on one laptop ✅, then two laptops |
 | 4 🟡 | The viewer draws hints ✅; SEE & HEAR gets a row for them | seen |
-| 5 🟡 | Demo 1 ✅ (a van in the drone's place), then 2; then demo 1 with poor GPS, late hints and a false one | PASS, and the number |
+| 5 🟡 | Demo 1 ✅ (a van in the drone's place), then 2; then demo 1 with poor GPS, late hints and a false one ✅ (31 Dec, made wrong on purpose) | PASS, and the number |
 | 6 | Tracks from a bag into the crowd: demo 4 | 0.3 m |
 | 7 | A virtual traffic light that says its colour: demo 3 | PASS |
 

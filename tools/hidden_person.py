@@ -9,6 +9,9 @@ appears behind the truck: the van, standing up the road, sees them; the car can'
     pixi run -e ml hidden-person              # PASS or FAIL, and the seconds
     pixi run -e ml hidden-person --no-hints   # the same drive, the cars telling each other nothing
     pixi run -e ml hidden-person --watch      # and see it in a browser (the car's 3D view)
+    pixi run -e ml hidden-person --van-off 2  # the van is 2 m wrong about where it is
+    pixi run -e ml hidden-person --late 1     # what it tells comes 1 s late
+    pixi run -e ml hidden-person --false-one  # only the van sees them: nobody is there
     pixi run -e ml hidden-person --hold       # leave both cars standing afterwards, to look
 
     y   3.5            ◁ van (30, 3.5) looks this way
@@ -21,6 +24,11 @@ appears behind the truck: the van, standing up the road, sees them; the car can'
 | the warning is in the right place | within 1 m |
 | its own eyes win | the warning goes within 2 s of the car seeing them itself |
 
+With --van-off, --late and --false-one it measures and never judges. The van then talks on a
+world domain of its own, and this program carries its words to the car: all of them moved
+that far along the road, as if its GPS were wrong and it didn't know, or that much later. Or
+the person stands in the van's world only. How long is the driver shown somebody who isn't there?
+
 A hint is shown only: it never moves or stops the car, so the two drives (with and without)
 differ only as any two drives do. Needs the ml environment (the van's camera names them).
 This computer only: private domains in 61-80, the world domain on LOCALHOST.
@@ -31,6 +39,7 @@ Calls       /vehicle/sim/spawn_entity on both (simulation_interfaces/SpawnEntity
 """
 
 import argparse
+from collections import deque
 from dataclasses import dataclass, field
 import json
 import math
@@ -41,6 +50,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 from _source_tree import ROOT
@@ -56,9 +66,11 @@ VAN = (30.0, 3.5, math.atan2(PERSON[1] - 3.5, PERSON[0] - 30.0))
 APPEARS_AT = -8.0               # the person appears once the car's x is past this
 SOONER = 1.0                    # s
 RIGHT_PLACE = 1.0               # m
+LOOKS = 15.0                    # m: past this x the truck hides the person's place no more
 EYES_WIN = 2.0                  # s
 NEAR = 4.0                      # m: what is written in the log
 SAME = 1.5                      # m: a thing this near the person is the person
+WORLD, VANS_WORLD = 101, 102    # the world domain, and the van's own when it is wrong
 EYES_CLOSED = 0.4               # s without its own sight of them: it can't see them
 EYES_OPEN = 1.0                 # s its sight must have been back before a warning is a fault
 FRESH = 0.3                     # s: seen now, not remembered
@@ -84,6 +96,7 @@ class Drive:
     seen_since: float = None    # when that sight began, or came back after a gap
     last_warned: float = None   # the last warning while the car could see them
     words: dict = None          # the first warning
+    shown_in_vain: list = field(default_factory=list)    # when, while the car could look there
     arrived: float = None
     log: list = field(default_factory=list)      # every warning and thing near them, as rows
 
@@ -151,6 +164,24 @@ def judge(drive, hints=True):
     return good, lines
 
 
+def measure(drive, off, false_one, late=0.0):
+    """Return the lines for a drive with a van that is wrong."""
+    if drive.warned is None:
+        return ['INFO  the car was never warned']
+    lines = [f'INFO  warned of somebody {min(drive.off_by):.1f} to {max(drive.off_by):.1f} m '
+             'from the right place']
+    vain = drive.shown_in_vain
+    lasted = f'{vain[-1] - vain[0]:.1f} s' if vain else 'no time'
+    if false_one:
+        lines.append(f'INFO  nobody was there: shown for {lasted} with that place in plain view')
+        return lines
+    lines.append(f'INFO  the van was {off:.1f} m off and {late:.1f} s late: shown for {lasted} '
+                 'with the real person in plain view')
+    if drive.saw is not None:
+        lines.append(f'INFO  still {drive.saw - drive.warned:.1f} s before its own sensors')
+    return lines
+
+
 def planar(msg):
     """Return an Odometry's (x, y, yaw)."""
     p, q = msg.pose.pose.position, msg.pose.pose.orientation
@@ -173,6 +204,7 @@ class Ear:
         self.node = rclpy.create_node('hidden_person_check', context=self.context)
         self.executor = SingleThreadedExecutor(context=self.context)
         self.executor.add_node(self.node)
+        self.van_off = 0.0
         self.first, self.drive, self.appeared = car.number == 1, drive, None
         self.own = self.map = self.truth = None
         sub = self.node.create_subscription
@@ -222,13 +254,15 @@ class Ear:
         for w in msg.warnings:
             at = (w.pose.position.x, w.pose.position.y)
             off = math.dist(at, PERSON)
-            if off < NEAR:
+            if off < NEAR + self.van_off:
                 self.note('warned', w.number, w.kind, at, w.age, sigma=w.position_sigma,
                           size=(w.size.x, w.size.y))
-            if w.kind != self.person_kind or off > 2 * SAME:
+            if w.kind != self.person_kind or off > 2 * SAME + self.van_off:
                 continue
             d = self.drive
             d.off_by.append(off)
+            if self.truth[0] > LOOKS and not d.eyes_closed(self.since()):
+                d.shown_in_vain.append(self.since())
             # Its own list stalled (a busy computer): then it can't see them, and is told, and
             # for a moment after.
             if not d.eyes_closed(self.since()):
@@ -245,6 +279,64 @@ class Ear:
         r.initial_pose.pose.orientation.z = math.sin(yaw / 2)
         r.initial_pose.pose.orientation.w = math.cos(yaw / 2)
         return self.spawn.call_async(r)
+
+
+class Between:
+    """Carries the van's words to the car's world domain, wrong or late; the car's unchanged."""
+
+    def __init__(self, off, late):
+        from aav_interfaces.msg import Hints, PeerInfo, WorldBodies
+        import rclpy
+        from rclpy.context import Context
+        from rclpy.executors import SingleThreadedExecutor
+        from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+        fast = QoSProfile(depth=64, reliability=ReliabilityPolicy.BEST_EFFORT)
+        kept = QoSProfile(depth=64, reliability=ReliabilityPolicy.RELIABLE,
+                          durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.off, self.late, self.waiting = off, late, deque()
+        nodes = []
+        for domain in (WORLD, VANS_WORLD):
+            context = Context()
+            rclpy.init(context=context, domain_id=domain)
+            nodes.append(rclpy.create_node('hidden_person_between', context=context))
+            executor = SingleThreadedExecutor(context=context)
+            executor.add_node(nodes[-1])
+            threading.Thread(target=self.turn, args=(executor,), daemon=True).start()
+        cars, vans = nodes
+        for kind, topic, qos in ((Hints, '/world/hints', fast),
+                                 (WorldBodies, '/world/bodies', fast),
+                                 (PeerInfo, '/world/peers', kept)):
+            to_car = cars.create_publisher(kind, topic, qos)
+            to_van = vans.create_publisher(kind, topic, qos)
+            vans.create_subscription(kind, topic, self.carry(to_car, self.wrong), qos)
+            cars.create_subscription(kind, topic, self.carry(to_van, lambda m: m), qos)
+        cars.create_timer(0.02, self.send)
+
+    @staticmethod
+    def turn(executor):
+        while executor.context.ok():
+            executor.spin_once(timeout_sec=0.1)
+
+    def carry(self, out, change):
+        def take(m):
+            # Each domain hears what this program says there itself: not back again.
+            if m.peer.endswith('/van') != (change == self.wrong):
+                return
+            if hasattr(m, 'hints') and change == self.wrong:
+                self.waiting.append((time.monotonic(), out, change(m)))
+            else:       # who is there, and the clock check's pings: never late
+                out.publish(change(m))
+        return take
+
+    def wrong(self, m):
+        for thing in [*getattr(m, 'hints', []), *getattr(m, 'bodies', [])]:
+            thing.pose.position.x += self.off
+        return m
+
+    def send(self):
+        while self.waiting and time.monotonic() - self.waiting[0][0] >= self.late:
+            _, out, m = self.waiting.popleft()
+            out.publish(m)
 
 
 def spin(ears, seconds, done=lambda: False):
@@ -316,22 +408,28 @@ def run(args, folder, processes):
         except RuntimeError:
             return False
 
+    wrong = bool(args.van_off or args.late)
     # things_names: a thing that never moved is told only once a camera has named it.
     extra = [f'hints:={str(not args.no_hints).lower()}', 'things_names:=true', *args.launch]
     domains = vc.pick_domains(2, free)
     cars = [vc.Car(number=n, follower='mpc', domain=d, name=name, colour=vc.COLOURS[n - 1],
                    web_port=vc.WEB_PORT + n, esp32_port=vc.ESP32_PORT + n, start=at)
-            for n, d, name, at in zip((1, 2), domains, ('car', 'van'), (START, VAN),
+            for n, d, name, at in zip((1, 2), domains, ('car', 'van'),
+                                      (START, VAN),
                                       strict=True)]
     for car in cars:
         print(f'hidden-person: the {car.name}: domain {car.domain}, '
               f'http://127.0.0.1:{car.web_port}, {folder / f"{car.name}.log"}')
-        processes.append(start(car, folder, extra))
+        own = [f'world_domain:={VANS_WORLD}'] if car.name == 'van' and wrong else []
+        processes.append(start(car, folder, extra + own))
         wait_ready(car, folder, processes[-1])
+    if wrong:
+        Between(args.van_off, args.late)
     if args.watch:
         processes.append(watch(cars[0], folder))
     drive = Drive()
     ears = [Ear(car, drive) for car in cars]
+    ears[0].van_off = abs(args.van_off)
     truck = folder / 'truck.sdf'
     truck.write_text(TRUCK_SDF.format(l=TRUCK_SIZE[0], w=TRUCK_SIZE[1], h=TRUCK_SIZE[2],
                                       half=TRUCK_SIZE[2] / 2))
@@ -345,7 +443,8 @@ def run(args, folder, processes):
         raise RuntimeError(f'the car never set off ({folder / "car-goal.log"})')
     if not hidden(car.truth[:2]):
         raise RuntimeError(f'the car at {car.truth[:2]} could see them already')
-    place_all(ears, 'person', MODELS / 'person/model.sdf', *PERSON, math.pi / 2)
+    place_all(ears[1:] if args.false_one else ears, 'person', MODELS / 'person/model.sdf', *PERSON,
+              math.pi / 2)
     now = time.monotonic()
     for ear in ears:
         ear.appeared = now
@@ -361,11 +460,21 @@ def main(argv=None):
     sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__.strip().split('\n\n')[0])
     parser.add_argument('--no-hints', action='store_true', help='the cars tell each other nothing')
+    parser.add_argument('--van-off', type=float, default=0.0, metavar='M',
+                        help='the van is wrong about its place by M m (-5 to 5); only measures')
+    parser.add_argument('--late', type=float, default=0.0, metavar='S',
+                        help='what the van tells comes S s late (0 to 5); only measures')
+    parser.add_argument('--false-one', action='store_true',
+                        help='only the van sees the person: nobody is there; it only measures')
     parser.add_argument('--watch', action='store_true', help="the car's 3D view in a browser")
     parser.add_argument('--hold', action='store_true', help='leave both cars running (Ctrl-C)')
     parser.add_argument('--launch', action='append', default=[], metavar='NAME:=VALUE',
                         help='for both cars')
     args = parser.parse_args(argv)
+    if not -5.0 <= args.van_off <= 5.0:
+        parser.error('--van-off: -5 to 5 m')
+    if not 0.0 <= args.late <= 5.0:
+        parser.error('--late: 0 to 5 s')
     if args.watch and not (VIEWS / 'index.html').is_file():
         parser.error('--watch: build the views first: pixi run web-views')
     signal.signal(signal.SIGINT, vc.interrupted)
@@ -376,7 +485,11 @@ def main(argv=None):
         drive = run(args, folder, processes)
         (folder / 'near-them.jsonl').write_text(
             ''.join(json.dumps(row) + '\n' for row in drive.log))
-        good, lines = judge(drive, not args.no_hints)
+        measured = args.van_off or args.late or args.false_one
+        if measured:
+            good, lines = True, measure(drive, args.van_off, args.false_one, args.late)
+        else:
+            good, lines = judge(drive, not args.no_hints)
         if drive.van_saw is not None:
             print(f'INFO  the van saw them {drive.van_saw:.1f} s after they appeared')
         if drive.warned is not None:
@@ -387,7 +500,8 @@ def main(argv=None):
         print('\n'.join(lines))
         print(f'INFO  the drive took {drive.arrived:.1f} s from there '
               f'({(folder / "car-goal.log").read_text().strip().splitlines()[-1]})')
-        print(f'{"PASS" if good else "FAIL"}  hidden-person (logs in {folder})')
+        word = 'DONE' if measured else 'PASS' if good else 'FAIL'
+        print(f'{word}  hidden-person (logs in {folder})')
         while args.hold:
             time.sleep(1.0)
         return 0 if good else 1
