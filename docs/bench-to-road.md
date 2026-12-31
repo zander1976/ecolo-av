@@ -558,7 +558,7 @@ project for one or two people. The design for most:
 |---|---|---|---|
 | **The drone's eyes** | a camera under the virtual drone that names people | the camera on its model | none new |
 | **Land on a target** | it finds a printed marker, tilted or not, and lands on it | the marker, in still air | an AprilTag reader |
-| **Hints between vehicles** | a drone or a car says "person behind that truck". Shown, never obeyed | the message | none; then `postcard` for slow radios, `ed25519-dalek` to sign them |
+| **Hints between vehicles** | a drone or a car says "person behind that truck". Shown, never obeyed. **Works between virtual cars** (`pixi run -e ml hidden-person`) | two laptops, then poor GPS | none; then `postcard` for slow radios, `ed25519-dalek` to sign them |
 | **Watch two cars at once** | both views on one timeline | open one bag: `pixi run -e rerun view-bag <file>` | `rerun` (here already) |
 | **Play a real moment again** | the recorded person walks again in the rebuilt street | tracks from a bag into the crowd | none new |
 | **Where is the road?** | roads with no painted lines | try it on our pictures | TwinLiteNet, once its licences are checked |

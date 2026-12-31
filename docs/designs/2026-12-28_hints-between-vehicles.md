@@ -1,7 +1,8 @@
 # Hints between vehicles: share what you see, not only where you are
 
 * **Author:** Ben Woodhead
-* **Status:** Being built (29 Dec): step 2's rules are written and tested; nothing is sent yet
+* **Status:** Working between virtual cars (30 Dec): shared, drawn, and demo 1 passes. Off on
+  the real car; never tried on one
 * **Builds on:** [one world, many peers](2026-12-14_p2p-world.md), [RavenBody](2026-12-15_raven-body.md)
   (the drone), [join the world](../join-the-world.md), [maps from drives](../maps-from-drives.md)
 
@@ -20,6 +21,44 @@ Today each vehicle shares **where it is**. This adds **what it sees**.
           ▼                            │
         person ◀───── truck ───────────┘
 ```
+
+## How well it works (30 Dec)
+
+`pixi run -e ml hidden-person`: two whole virtual cars, a parked truck, and somebody who
+appears behind it. The van up the road sees them. The car can't.
+
+![The car's view: a parked truck, and behind it a dashed outline marked PERSON, van sees them, 0.2 s ago](../img/hidden-person.png)
+
+| | Six drives |
+|---|---|
+| Warned after they appeared | 0.5 to 0.9 s |
+| Before its own sensors found them | **19 to 22 s** (25 m away, against 8 m) |
+| The warning's place | 0.2 to 0.3 m off |
+| Once the car saw them itself | the warning went at once |
+
+The seconds are this street's, at 1 m/s: a faster car, or a shorter truck, gives fewer. What
+carries over is **25 m against 8 m**. In a seventh drive the Mac itself stalled for a second
+at a time: the car lost its own sight of them, and rightly showed the hint again.
+
+**What it does not show:**
+
+- **Real radios, two computers, a real car:** not tried. Both cars ran on one Mac.
+- **Poor GPS:** the places agreed to 0.3 m here, though each car said it was sure of its own
+  only to about 5 m (the ring in the picture). Next: the same drive with the van's GPS off by 1, 2 and
+  5 m, with late hints, and with a false one.
+- **Second-hand hints on the road:** tested with a pretend third vehicle. On one network
+  everybody hears everybody, so nobody needs passing on yet.
+- **The drone:** it shares through the same node, but nobody has shown that the detector knows
+  a person from above.
+
+**Found on the way:**
+
+| Found | Now |
+|---|---|
+| An echo's stamp can seem a few ms newer than the original's (each vehicle moves it to its own clock), so it took the original's place and its trust | the same look within 0.4 s: the shorter way wins |
+| Two vehicles each see an end of a truck, their middles over 2 m apart: a second vehicle was shown | long things are matched by their boxes. A person never is: somebody against the truck is still shown |
+| The one behind me sees my car, and tells me | a vehicle of the world is never told of, nor shown |
+| A thing that never moved is told only once a camera has named it, or every pole would be a warning | in the simulator that takes `things_names:=true` |
 
 ## Degrees of trust
 
@@ -57,20 +96,21 @@ The shares (0.7 for the 2nd degree, 0.4 for the 3rd) are guesses until the demos
 |---|---|---|
 | Vehicles share their own place | yes: `/world/bodies`, domain 101, 20 Hz | |
 | A drone flies and joins the world | yes: `pixi run drone`; its camera looking down is built (29 Dec) | the detector not tried from above |
-| Each car lists what it sees | yes: `/world/things` | the drone's list |
-| Sharing that list | | **`/world/hints`** and the node that sends and receives it |
-| Drawing it in the scene | the viewer's wireframes (28 Dec) | a hint's own look |
+| Each car lists what it sees | yes: `/world/things`; the drone's `/world/people` | |
+| Sharing that list | yes: `/world/hints` and `world_hints` (30 Dec) | two computers |
+| Drawing it in the scene | yes: dashed, seen through walls, with who and how old (30 Dec) | SEE & HEAR's row; the car's own HUD |
 | A plane | | its physics; later, when somebody needs one |
 | The real moving things, played again | the street: `map-drive`, `twin-world` | tracks from a bag into the crowd's paths |
 
 ## The message
 
-One `Hints` message for each vehicle, on domain 101, 5 times a second. Each hint:
+One `Hints` message for each vehicle, on domain 101, 5 times a second: at most the nearest
+100 things it sees now and is sure of, that a camera named or that really moved. Each hint:
 
 | Field | Means |
 |---|---|
 | `observer` | who saw it first, with their own eyes |
-| `id` | the observer's number for it: with `observer`, one of a kind |
+| `number` | the observer's number for it: with `observer`, one of a kind |
 | `kind` | person, car, stop sign, animal, unknown |
 | `seen_at` | when it was last seen (the wall clock) |
 | `pose`, `twist`, `size` | on the shared map |
@@ -132,10 +172,10 @@ timeline. Every demo also runs with the hints **off**: the car must drive exactl
 |---|---|---|
 | 1 | The drone's eyes: a camera looking down on the quad, the detector, its things on the map | it names a person standing in the open, within 1 m, hovering and tilted |
 | 1b | Land on a target: the marker, the landing, rotational inertia, then wind | 20 landings from 10 m, each within 0.2 m of the middle |
-| 2 | `Hint.msg`, `Hints.msg`; the merge, in Rust with no ROS | the rules above, one test each; a hint that comes back is dropped |
-| 3 | The node `world_hints` | two peers on one laptop, then two laptops |
-| 4 | The viewer draws hints; SEE & HEAR gets a row for them | seen |
-| 5 | Demo 1, then 2 | PASS, and the number |
+| 2 ✅ | `Hint.msg`, `Hints.msg`; the merge, in Rust with no ROS | the rules above, one test each; a hint that comes back is dropped |
+| 3 🟡 | The node `world_hints` | two peers on one laptop ✅, then two laptops |
+| 4 🟡 | The viewer draws hints ✅; SEE & HEAR gets a row for them | seen |
+| 5 🟡 | Demo 1 ✅ (a van in the drone's place), then 2; then demo 1 with poor GPS, late hints and a false one | PASS, and the number |
 | 6 | Tracks from a bag into the crowd: demo 4 | 0.3 m |
 | 7 | A virtual traffic light that says its colour: demo 3 | PASS |
 

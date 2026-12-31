@@ -149,6 +149,7 @@ Hardware choices are the hardware lead's ([hardware layer](docs/hardware-layer.m
 | A63 | Recording always on, with the commit and the launch arguments: built 29 Dec ([how](docs/drive-and-record.md#always-recording)). **On the Orin**: how many GB an hour, and how much processor? Then press KEEP after something odd | 🟡 |
 | A68 | **A person only the camera sees**: built, on by default ([how](docs/stopping.md#only-the-camera-sees-them-30-dec)); passes with a photo as the camera. **Try it with a real camera**: in the Garage pick your camera and leave the lidar virtual, then step in front. Does it slow, then stop? How often does it stop for nobody? | 🟡 anyone with a laptop camera |
 | A69 | **A parked box taken for a person**, once in 23 drives past it (30 Dec, `sim-check --people-only`, the lidar alone): the car slowed about 1 s, then went on. The behaviour's log now names what it slows for (`slowing for a person: ...`): if you see it again, keep the launch log. The other false stop, the oncoming lane's, is [fixed](docs/stopping.md#a-pass-waits-for-the-oncoming-lane-14-dec) | 🟡 anyone with a laptop |
+| A70 | **The follower sticks beside a parked truck and somebody past its end** (30 Dec, `hidden-person`, 3 drives of 13, with and without hints): "the plan's QP didn't converge" for 20 s and more; the car stands, tries again, and once gave the goal up. It is safe, and slow. Find which of the barriers leaves it no answer | ⬜ |
 | A64 | The web page's heartbeat off WiFi, or with priority (the hardware lead) | ⬜ |
 | A65 | The rclrs fork mirrored in the team's org (Arsh) | ⬜ |
 | A66 | Less to review: fewer switches, smaller pull requests, one "what runs where" table | ⬜ |
@@ -184,7 +185,7 @@ Ben, 28 Dec. None is needed for A to B; each library comes in with the feature t
 | # | What | Library | Status |
 |---|---|---|---|
 | 1 | The drone's eyes: a camera under it, people named, the tilt taken out. **Built and flown in Ravensim 29 Dec**; left: does the detector name people from above? | - | 🟡 |
-| 3 | Hints between vehicles: the hidden person, the blind hill, the red light. **Built, tested alone**: how far a hint is trusted, passed on and forgotten (`peer-core` `hints.rs`). Left: the messages, the node, drawing them. Only ever shown: a warning, not a fact | - | 🔧 |
+| 3 | Hints between vehicles. **Works between virtual cars** (30 Dec, `pixi run -e ml hidden-person`): warned of somebody behind a truck 19 to 22 s before its own sensors ([how well, and what it doesn't show](docs/designs/2026-12-28_hints-between-vehicles.md#how-well-it-works-30-dec)). Only ever shown: a warning, not a fact. **Try it on two laptops** (`world_range:=SUBNET`). Left: the same drive with poor GPS, late hints and a false one; the blind hill; the red light | - | 🟡 anyone with two laptops |
 | 4 | Two vehicles' recordings on one timeline | `rerun` | ⬜ |
 | 5 | A recorded moment played again in the rebuilt street | - | ⬜ |
 | 6 | The road with no painted lines; a distance from one camera | TwinLiteNet, Depth Anything V2 Small (licences first) | ⬜ |

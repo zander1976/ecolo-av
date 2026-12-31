@@ -1,0 +1,39 @@
+"""The hidden person demo's own sums: who is hidden, and what passes."""
+
+import math
+
+import hidden_person as hp
+import pytest
+
+
+def drive(**over):
+    d = {'warned': 1.0, 'off_by': [0.2, 0.4, 0.3], 'saw': 9.0, 'last_warned': 9.4}
+    return hp.Drive(**{**d, **over})
+
+
+def test_the_truck_hides_them_until_the_car_is_nearly_past_it():
+    assert all(hp.hidden((x, 0.0)) for x in range(-12, 11))
+    assert not hp.hidden((15.0, 0.0))
+    assert not hp.hidden(hp.VAN[:2]), 'the van must see them'
+
+
+def test_a_thing_goes_onto_the_map():
+    x, y = hp.on_map((5.0, 0.0), (2.0, 0.0, 0.0), (10.0, 20.0, math.pi / 2))
+    assert (x, y) == (pytest.approx(10.0), pytest.approx(23.0))
+
+
+@pytest.mark.parametrize(('over', 'good'), [
+    ({}, True),
+    ({'warned': None}, False),
+    ({'saw': None}, False),
+    ({'warned': 8.5}, False),            # half a second is no help
+    ({'off_by': [0.2, 1.4, 0.3]}, False),
+    ({'last_warned': 12.0}, False),      # its own eyes must win
+])
+def test_what_passes(over, good):
+    assert hp.judge(drive(**over))[0] is good
+
+
+def test_without_hints_a_warning_is_a_fault():
+    assert hp.judge(drive(warned=None), hints=False)[0]
+    assert not hp.judge(drive(), hints=False)[0]
