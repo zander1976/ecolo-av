@@ -7,6 +7,7 @@
 //!
 //! Cameras are not here: they plug in through [`SensorPlugin`] (see its notes).
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use crate::car::{CarModel, CarState, Command};
@@ -446,6 +447,9 @@ pub struct Simulator {
     /// The car's motion at the last IMU reading: the next one averages over the time
     /// between, as a real IMU's filter does (None: the first, or the car was placed).
     imu_last: Option<ImuMemory>,
+    /// `sensor_noise:=measured`: the readings of the last [`IMU_FILTER_NS`], oldest first,
+    /// for the acceleration.
+    imu_recent: VecDeque<ImuMemory>,
     /// On the ground, or on stands: the wheels spin and the body stays put (`jacks`).
     stance: Stance,
     /// Which wheels the odometry reads: on stands only the driven rear ones turn.
@@ -688,6 +692,7 @@ impl Simulator {
             drift: [0.0; 3],
             movers: Vec::new(),
             imu_last: None,
+            imu_recent: VecDeque::new(),
             settings,
             world,
             vehicle,
@@ -783,6 +788,7 @@ impl Simulator {
         self.vehicle.model_mut().hold(&here);
         // Not a motion: the IMU starts afresh.
         self.imu_last = None;
+        self.imu_recent.clear();
     }
 
     /// Which wheels the odometry reads (vehicle.yaml `speed_wheels`): it matters on stands.
@@ -1085,6 +1091,7 @@ impl Simulator {
         self.settle();
         // A jump, not a motion: the IMU and the springs' ground start afresh.
         self.imu_last = None;
+        self.imu_recent.clear();
         self.ground_z = None;
     }
 
@@ -1469,7 +1476,7 @@ impl Simulator {
             }
         }
         let last = self.imu_last.replace(now);
-        let motion = match last {
+        let mut motion = match last {
             Some(before) if now.time_ns > before.time_ns => {
                 Motion::between(&before, &now, (now.time_ns - before.time_ns) as f64 * 1e-9)
             }
@@ -1479,6 +1486,24 @@ impl Simulator {
                 rate: Vec3::new(0.0, 0.0, s.yaw_rate),
             },
         };
+        if self.imu_measured.is_some() {
+            // At 200 Hz the time since the last reading holds a whole step of the 50 Hz
+            // command or none: 0, 0, 0, then four times the braking (31 Dec: one spike
+            // handled late, and the watchdog said the wheels and the IMU disagree). A real
+            // IMU's low-pass filter spreads each over its neighbours.
+            while self
+                .imu_recent
+                .front()
+                .is_some_and(|m| now.time_ns.saturating_sub(m.time_ns) > IMU_FILTER_NS)
+            {
+                self.imu_recent.pop_front();
+            }
+            if let Some(m) = self.imu_recent.front().filter(|m| now.time_ns > m.time_ns) {
+                let over = Motion::between(m, &now, (now.time_ns - m.time_ns) as f64 * 1e-9);
+                (motion.accel, motion.yaw_accel) = (over.accel, over.yaw_accel);
+            }
+            self.imu_recent.push_back(now);
+        }
         // Gravity's pull, as the tilted car feels it (straight up on flat ground).
         let up = base
             .rotation
@@ -1587,6 +1612,10 @@ impl Simulator {
         }
     }
 }
+
+/// ns: the measured IMU's acceleration is the mean over this: two of `sim_adapter`'s 50 Hz
+/// commands, about a real IMU's low-pass filter at 11 Hz.
+const IMU_FILTER_NS: u64 = 40_000_000;
 
 /// The car's motion between two IMU readings, in `base_link`.
 #[derive(Debug, Clone, Copy, PartialEq)]

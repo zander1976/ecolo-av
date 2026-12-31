@@ -184,3 +184,43 @@ fn a_mount_error_tilts_what_the_imu_feels() {
         "{a:?}"
     );
 }
+
+#[test]
+fn braking_reads_as_braking_not_as_spikes() {
+    // sim_adapter brakes at 2 m/s² in 50 Hz steps, and the car catches each in 4 ms. Before
+    // 31 Dec a 200 Hz reading was 0, 0, 0, then -8 (TODO A72: the watchdog lost one and said
+    // the wheels and the IMU disagree). A real IMU reads -2 all along.
+    let mut sim = Simulator::new(
+        settings(ImuModel::default(), false, 1),
+        World::flat(200.0),
+        Box::new(TwistFollower::new(1.561, 0.5)),
+        (0.0, 0.0, 0.0),
+    );
+    let (mut braking, mut felt) = (0, 0.0);
+    for ms in 0..3000_u32 {
+        let t = f64::from(ms - ms % 20) * 1e-3;
+        let speed = if t < 1.5 {
+            2.0
+        } else {
+            (2.0 - 2.0 * (t - 1.5)).max(0.0)
+        };
+        let command = Command::Twist {
+            speed,
+            yaw_rate: 0.0,
+        };
+        for o in sim.step(&command) {
+            let Output::Imu(r) = o else { continue };
+            let a = r.linear_acceleration.x;
+            if ms > 1000 {
+                felt += a / 200.0;
+            }
+            if (1600..2400).contains(&ms) {
+                braking += 1;
+                assert!((a + 2.0).abs() < 0.3, "{a} m/s² at {ms} ms");
+            }
+        }
+    }
+    assert_eq!(braking, 160);
+    // Nothing of the braking is lost: 2 m/s in all.
+    assert!((felt + 2.0).abs() < 0.02, "{felt} m/s");
+}

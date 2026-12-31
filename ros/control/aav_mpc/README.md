@@ -304,7 +304,7 @@ exact solver).
 | Fix | with barriers, the QP is solved exactly (`exact.rs`: Goldfarb and Idnani's active set). About 30 steps, no step size to tune. The ADMM stays for a tick with no barriers, and as the fallback |
 | The pretend car, 72 drives past a truck | stuck for good: 4 before, 0 now. Plans that didn't settle: over 1,000 in each stuck drive before, 0 in all 72 now |
 | Ravensim, past the truck (`hidden-person`) | 18 of 18 drives that set off reached the goal, none stuck; all 10 of the last run in 34 to 35 s |
-| Sway on University Drive, old against new (m/s²) | the car's stack, 2 runs each: 0.035, 0.041. The plain stack, 6 runs each: 0.144, 0.158 onto the road; 0.157, 0.170 down it; 0.157, 0.154 round the bend (4 and 3 runs). Perhaps a little more, within the spread of the runs |
+| Sway on University Drive, old against new (m/s²) | the car's stack, 2 runs each: 0.035, 0.041. The plain stack, 6 runs each: 0.144, 0.158 onto the road; 0.157, 0.170 down it; 0.157, 0.154 round the bend (4 and 3 runs). With the simulator's IMU fixed the same day, 8 runs more of the new: 0.148, 0.151, 0.149, all 24 legs reached: no more than the old |
 | Tried, not kept | OSQP's moving rho (none stuck, but up to 106 plans a drive still unsettled); the slack in other units (worse: 132 unsettled at the stop beside a post, where 60 is the test's limit) |
 
 ### How it avoids (13 Dec)
