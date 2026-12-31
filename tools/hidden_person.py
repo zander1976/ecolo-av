@@ -60,6 +60,7 @@ EYES_WIN = 2.0                  # s
 NEAR = 4.0                      # m: what is written in the log
 SAME = 1.5                      # m: a thing this near the person is the person
 EYES_CLOSED = 0.4               # s without its own sight of them: it can't see them
+EYES_OPEN = 1.0                 # s its sight must have been back before a warning is a fault
 FRESH = 0.3                     # s: seen now, not remembered
 TRUCK_SDF = """<sdf version="1.9"><model name="truck"><static>true</static><link name="link">
 <visual name="v"><pose>0 0 {half} 0 0 0</pose><geometry><box><size>{l} {w} {h}</size></box>
@@ -80,10 +81,22 @@ class Drive:
     saw: float = None           # the car's own sensors first found them
     saw_at: tuple = None
     last_sight: float = None    # the car's own newest sight of them
+    seen_since: float = None    # when that sight began, or came back after a gap
     last_warned: float = None   # the last warning while the car could see them
     words: dict = None          # the first warning
     arrived: float = None
     log: list = field(default_factory=list)      # every warning and thing near them, as rows
+
+    def sight(self, now):
+        """Take the car's own sight of them, now."""
+        if self.last_sight is None or now - self.last_sight > EYES_CLOSED:
+            self.seen_since = now
+        self.last_sight = now
+
+    def eyes_closed(self, now):
+        """Return whether its own sight had a gap just now: being told is then right."""
+        return self.last_sight is not None and (
+            now - self.last_sight > EYES_CLOSED or now - self.seen_since < EYES_OPEN)
 
 
 def on_map(thing, own, on_the_map):
@@ -199,7 +212,7 @@ class Ear:
                 if self.drive.van_saw is None:
                     self.drive.van_saw = self.since()
                 continue
-            self.drive.last_sight = self.since()
+            self.drive.sight(self.since())
             if self.drive.saw is None:
                 self.drive.saw, self.drive.saw_at = self.since(), self.truth[:2]
 
@@ -216,8 +229,9 @@ class Ear:
                 continue
             d = self.drive
             d.off_by.append(off)
-            # Its own list stalled (a busy computer): then it can't see them, and is told.
-            if d.last_sight is None or self.since() - d.last_sight <= EYES_CLOSED:
+            # Its own list stalled (a busy computer): then it can't see them, and is told, and
+            # for a moment after.
+            if not d.eyes_closed(self.since()):
                 d.last_warned = self.since()
             if d.warned is None:
                 d.warned, d.warned_at = self.since(), self.truth[:2]
@@ -243,10 +257,15 @@ def spin(ears, seconds, done=lambda: False):
 
 def place_all(ears, *what):
     """Put the same model in every car's world; exit if one refuses."""
-    futures = [ear.place(*what) for ear in ears]
-    if not spin(ears, 15.0, lambda: all(f.done() for f in futures)) or \
-            any(f.result().result.result != 1 for f in futures):
-        raise RuntimeError(f'{what[0]}: a simulator did not take it')
+    for ear in ears:
+        # A request can get lost while a busy computer's programs still find each other: ask
+        # again. The first may have been heard after all: then the name is taken (101).
+        for good in ((1,), (1, 101)):
+            future = ear.place(*what)
+            if spin(ears, 15.0, future.done):
+                break
+        if not future.done() or future.result().result.result not in good:
+            raise RuntimeError(f'{what[0]}: a simulator did not take it')
 
 
 def start(car, folder, extra):

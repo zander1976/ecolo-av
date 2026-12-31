@@ -34,6 +34,20 @@ def test_what_passes(over, good):
     assert hp.judge(drive(**over))[0] is good
 
 
+def test_told_again_only_while_its_own_eyes_are_closed():
+    d = drive()
+    assert not d.eyes_closed(5.0), 'it has not seen them yet: every warning counts'
+    for i in range(20):
+        d.sight(10.0 + 0.1 * i)
+    assert not d.eyes_closed(12.0)
+    assert d.eyes_closed(12.6)          # a stalled computer
+    d.sight(12.7)
+    assert d.eyes_closed(12.8)          # the warning made meanwhile arrives just after
+    for i in range(12):
+        d.sight(12.8 + 0.1 * i)
+    assert not d.eyes_closed(13.95)
+
+
 def test_without_hints_a_warning_is_a_fault():
     assert hp.judge(drive(warned=None), hints=False)[0]
     assert not hp.judge(drive(), hints=False)[0]
