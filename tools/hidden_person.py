@@ -199,6 +199,7 @@ class Ear:
         from rclpy.executors import SingleThreadedExecutor
         from rclpy.qos import qos_profile_sensor_data as best
         from simulation_interfaces.srv import SpawnEntity
+        from vision_msgs.msg import Detection2DArray
         self.context, self.person_kind = Context(), Body.PERSON
         rclpy.init(context=self.context, domain_id=car.domain)
         self.node = rclpy.create_node('hidden_person_check', context=self.context)
@@ -207,15 +208,20 @@ class Ear:
         self.van_off = 0.0
         self.first, self.drive, self.appeared = car.number == 1, drive, None
         self.own = self.map = self.truth = None
+        self.pictures = 0       # its detector has answered this many: boxes, or none
         sub = self.node.create_subscription
         sub(Odometry, '/localization/odom/local', lambda m: setattr(self, 'own', planar(m)), best)
         sub(Odometry, '/localization/odom/global', lambda m: setattr(self, 'map', planar(m)), best)
         sub(Odometry, '/vehicle/sim/truth', lambda m: setattr(self, 'truth', planar(m)), best)
         sub(Things, '/world/things', self.on_things, best)
+        sub(Detection2DArray, '/perception/detections', self.on_detections, best)
         if self.first:
             sub(Warnings, '/world/warnings', self.on_warnings, 10)
         self.spawn = self.node.create_client(SpawnEntity, '/vehicle/sim/spawn_entity')
         self.request = SpawnEntity.Request
+
+    def on_detections(self, _):
+        self.pictures += 1
 
     def since(self):
         return None if self.appeared is None else time.monotonic() - self.appeared
@@ -436,6 +442,10 @@ def run(args, folder, processes):
     if not all(ear.spawn.wait_for_service(timeout_sec=20.0) for ear in ears):
         raise RuntimeError('no spawn service')
     place_all(ears, 'truck', truck, *TRUCK)
+    # A van that names nobody tells nothing: that is its camera's fault, not the warning's.
+    if not spin(ears, 30.0, lambda: ears[1].pictures > 0):
+        raise RuntimeError("the van's detector answered no picture in 30 s, so it can name "
+                           f'nobody ({folder / "van.log"})')
     goal = vc.start_sender(cars[0], GOAL, folder, 1)
     processes.append(goal)
     car = ears[0]

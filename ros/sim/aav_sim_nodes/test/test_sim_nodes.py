@@ -191,11 +191,10 @@ def test_sim_lidar_relay_passes_on_and_freezes_with_fresh_stamps(ros):
         assert 'successful' in param_set('sim_lidar_relay', 'fault.lidar', 'freeze')
         later = cloud(('x', 'y', 'z'), [(7.0, 0.0, 0.0)])
         later.header.stamp.sec = 42
-        got.clear()
-        assert spin_until(ros, lambda: got, each=lambda: lidar.publish(later))
-        frozen = got[-1]
-        assert list(point_cloud2.read_points(frozen))[0][0] == 1.0
-        assert frozen.header.stamp.sec == 42
+        # One of the first may still be on its way: wait for one stamped as the later ones.
+        assert spin_until(ros, lambda: got and got[-1].header.stamp.sec == 42,
+                          each=lambda: lidar.publish(later)), 'no fresh stamp'
+        assert list(point_cloud2.read_points(got[-1]))[0][0] == 1.0
     ros.destroy_subscription(sub)
     ros.destroy_publisher(lidar)
 
