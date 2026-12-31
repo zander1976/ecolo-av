@@ -53,6 +53,7 @@ mod camera;
 mod campus;
 mod car_lights;
 mod cubes;
+mod hints;
 mod lamps;
 mod map;
 mod overlay;
@@ -296,9 +297,10 @@ fn main() {
         .init_gizmo_group::<CarGizmos>()
         .init_gizmo_group::<trajectory::BoldGizmos>()
         .init_gizmo_group::<trajectory::FaintGizmos>()
+        .init_gizmo_group::<hints::HintGizmos>()
         .init_resource::<camera::CameraChoice>()
         .add_plugins(overlay::OverlayPlugin)
-        .add_systems(Startup, (setup, trajectory::setup))
+        .add_systems(Startup, (setup, trajectory::setup, hints::setup))
         .add_systems(
             Update,
             (
@@ -310,6 +312,7 @@ fn main() {
                     info_layers,
                     draw_lines,
                     trajectory::draw,
+                    hints::draw,
                     sync_bodies,
                     sync_things,
                     sync_lidar,
@@ -328,7 +331,7 @@ fn main() {
             .add_systems(Update, car_lights::sync_car_lights.after(sync_bodies))
             .add_systems(
                 bevy_egui::EguiPrimaryContextPass,
-                (camera::panel, trajectory::panel),
+                (camera::panel, trajectory::panel, hints::words),
             );
     }
     if panel.draws_debug() {

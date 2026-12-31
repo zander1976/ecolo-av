@@ -8,6 +8,7 @@
 //! |---|---|---|---|
 //! | pose | `/localization/odom/global` (map) | at most 10 Hz | every socket (selected) |
 //! | plan | `/plan` (map), a point every 0.5 m | on change | selected |
+//! | hints | `/world/warnings` (map): what other vehicles see and this one doesn't | as it comes, 5 Hz | selected |
 //! | things | `/world/things` (odom), moved into map with the two odometries | at most 10 Hz | selected |
 //! | ahead | the trajectory line's news (TODO 16): `/drivers/nav/behaviour/state` read by map-core's `trajectory::planner` (the HUD's rule), `/ego/ahead`'s stop, `/ego/trace` moved onto the map | at most 10 Hz | selected |
 //! | others | `/vehicle/sim/entities`, `/vehicle/sim/entity_poses` (map): the other virtual cars | at most 10 Hz | selected |
@@ -38,8 +39,8 @@ use map_core::trajectory::{self, Look, Said};
 use serde_json::Value;
 use tokio::sync::broadcast;
 use views_wire::{
-    Ahead, Band, Camera, Frame, Kind, Lidar, MapVoxel, Other, Others, Plan, Pose, Thing, Things,
-    Voxel, Wire,
+    Ahead, Band, Camera, Frame, Hinted, Hints, Kind, Lidar, MapVoxel, Other, Others, Plan, Pose,
+    Thing, Things, Voxel, Wire,
 };
 use world_view::feed::Update;
 
@@ -367,6 +368,8 @@ pub enum Heard {
     /// `/world/virtual/things` (odom): the P2P world's people and cones, sent with the
     /// next real list.
     VirtualThings(Vec<HeardThing>),
+    /// `/world/warnings` (map): what others see and this car doesn't.
+    Hinted(Vec<Hinted>),
     /// `/perception/voxels/cubes`: base_link points.
     Voxels(Vec<[f32; 3]>),
     /// `/perception/voxel_map/lod`: base_link rows x, y, z, size, level, ground (0 when
@@ -717,6 +720,8 @@ impl Views {
                 self.due("things", POSE_EVERY, now)
                     .then_some(Frame::Things(things))?
             }
+            // Every list, empty too: that is how a warning goes.
+            Heard::Hinted(list) => Frame::Hints(Hints { list }),
             Heard::Others(cars) => {
                 if !self.due("others", POSE_EVERY, now) {
                     return None;

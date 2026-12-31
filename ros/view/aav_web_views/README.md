@@ -41,6 +41,10 @@ and shown in its **Views** tab. Any laptop at the car opens it; nothing to insta
 | night too dark; water too light; the lot's paint shimmers | a moonlight floor at night; a darker December river; far paint fades instead of flickering (`world-look`) |
 | 15 Dec: the voxel map a carpet of solid cubes in level colours; "the ground is part of the mapping"; couldn't find the folded ATTACH | the voxel map's cubes see-through (fill 0.15) with outlines, blue, lighter the higher above the road (`cells::lod_shell`, `voxel_colour`), each still its own size; the road's own (the node's `ground` field) the same look fainter (0.05, edges 0.3), the 5,000 sent are what stands on the road first, then the road. 16 Dec ("I didn't see at any point where that was useful"): the voxel map **off by default**, one switch: SHOW VOXEL MAP, key **V**, or `#voxels` in the address (`#voxels=ground` with the road's cubes); the SHOW GROUND box went (Safari's clicks didn't reach the panel). `?panel=debug` attaches by itself to a virtual car; on a real car its ATTACH opens with a hint (the WiFi stays asked for) |
 
+**What other vehicles see** (30 Dec, `hints:=true`): a **dashed magenta** outline, seen through
+what hides it, with who sees it and how long ago. The ring is how unsure its place is; the
+fainter, the less trusted. Nothing dashed means nobody told us, not that nobody is there.
+
 | Key (the canvas focused) | Does |
 |---|---|
 | I | the debug: the lidar's points in both 3D views, the label and the stats window |

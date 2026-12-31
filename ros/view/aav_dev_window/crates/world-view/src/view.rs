@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use camera_core::SimWorld;
 use map_chunks::scene::SceneChunk;
 use serde::Deserialize;
-use views_wire::{Ahead, Car, Frame, MapVoxel, Maps, Other, Part, Pose, Thing, Voxel};
+use views_wire::{Ahead, Car, Frame, Hinted, MapVoxel, Maps, Other, Part, Pose, Thing, Voxel};
 
 use crate::campus_map::CampusMap;
 use crate::cells::{self, StaticCells};
@@ -186,6 +186,8 @@ pub const IN_FLIGHT: usize = 6;
 pub const HOLD_BYTES: usize = 96_000_000;
 /// The longest the car is carried on past its last pose, s: then it waits.
 pub const CARRY_ON: f64 = 0.3;
+/// s: a list of hints older than this is not shown (they come 5 a second).
+pub const HINTS_KEPT: f64 = 1.5;
 
 /// One camera's newest picture (the `camera` frame, attached only; the screens in the
 /// browser, step 4).
@@ -453,6 +455,8 @@ pub struct ViewModel {
     pub plan: Vec<[f64; 2]>,
     /// The things near the car.
     pub things: Vec<Thing>,
+    /// What other vehicles see and this one doesn't, and when it came.
+    pub hints: (Vec<Hinted>, f64),
     /// The other virtual cars this car's Ravensim holds (the digital twin).
     pub others: Vec<Other>,
     /// The cubes, nearest first.
@@ -582,6 +586,7 @@ impl ViewModel {
                         self.things = t.list;
                         self.changes.things += 1;
                     }
+                    Frame::Hints(h) => self.hints = (h.list, now),
                     Frame::Voxels(v) => {
                         self.voxels = v;
                         self.changes.voxels += 1;
@@ -943,6 +948,7 @@ impl ViewModel {
         self.car = None;
         self.plan.clear();
         self.things.clear();
+        self.hints.0.clear();
         self.others.clear();
         self.voxels.clear();
         self.voxel_map.clear();
@@ -1620,6 +1626,18 @@ impl ViewModel {
             .sum()
     }
 
+    /// What other vehicles see and this one doesn't, while the list is fresh: with no list
+    /// for [`HINTS_KEPT`] s, nothing (the link lost, or `hints:=false`).
+    #[must_use]
+    pub fn hints_now(&self, now: f64) -> &[Hinted] {
+        let (list, came) = &self.hints;
+        if now - came <= HINTS_KEPT {
+            list
+        } else {
+            &[]
+        }
+    }
+
     /// The car now: its last pose carried on along its heading at its speed, for at most
     /// [`CARRY_ON`] seconds (so 10 Hz poses move smoothly, and a lost link stops it).
     #[must_use]
@@ -1916,6 +1934,33 @@ mod tests {
         model.detached();
         assert!(model.voxel_map.is_empty());
         assert_eq!(model.changes.voxel_map, 2);
+    }
+
+    #[test]
+    fn a_hint_goes_with_its_list_or_when_the_lists_stop() {
+        let hint = Hinted {
+            key: "van 1".into(),
+            kind: "person".into(),
+            x: 10.0,
+            y: 0.0,
+            yaw: 0.0,
+            l: 0.5,
+            w: 0.5,
+            h: 1.8,
+            sigma: 0.3,
+            trust: 0.6,
+            degree: 2,
+            age: 0.1,
+            by: vec!["pc/van".into()],
+        };
+        let frame = |list| ViewNews::Frame(Frame::Hints(views_wire::Hints { list }));
+        let mut model = ViewModel::default();
+        model.apply(frame(vec![hint.clone()]), 10.0);
+        assert_eq!(model.hints_now(10.2).len(), 1);
+        assert!(model.hints_now(10.0 + HINTS_KEPT + 0.1).is_empty());
+        model.apply(frame(vec![hint]), 20.0);
+        model.apply(frame(Vec::new()), 20.2);
+        assert!(model.hints_now(20.3).is_empty());
     }
 
     #[test]

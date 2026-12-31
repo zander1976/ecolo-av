@@ -3858,10 +3858,10 @@ mod tests {
         }
         // The six selected topics and the pose (its own, with the picker's heard time); the
         // trajectory line's three (`/ego/trace`, `/ego/ahead`, the behaviour's state) and the
-        // virtual things; while
+        // virtual things; what other vehicles see (`/world/warnings`); while
         // attached the voxels, the voxel map and its new cubes, the lidar and a camera (raw
         // or preview). The info pages' are feed-ros's, which only subscribes too.
-        assert_eq!(node.matches("create_subscription(").count(), 17);
+        assert_eq!(node.matches("create_subscription(").count(), 18);
     }
 
     #[test]

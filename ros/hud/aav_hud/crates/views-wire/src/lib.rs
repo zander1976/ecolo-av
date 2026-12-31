@@ -6,6 +6,7 @@
 //! |---|---|
 //! | [`Frame::Pose`] | text `{"t":"pose","x","y","yaw","v","stamp"}` |
 //! | [`Frame::Plan`] | text `{"t":"plan","xy":[[x,y],...]}` |
+//! | [`Frame::Hints`] | text `{"t":"hints","list":[{"key","kind","x","y","yaw","l","w","h","sigma","trust","degree","age","by"}]}`: what others see and this car doesn't |
 //! | [`Frame::Things`] | text `{"t":"things","list":[{"id","kind","x","y","l","w","yaw"}]}` |
 //! | [`Frame::Others`] | text `{"t":"others","list":[{"name","x","y","yaw"}]}`: the other virtual cars |
 //! | [`Frame::Car`] | text `{"t":"car","id","own","name","domain","kind","colour","car_file","fake_parts","heard_s","relayed_from"}`: which car this socket follows (`aav_web`'s `/ws/car/<id>`; one `/api/cars` row) |
@@ -115,6 +116,69 @@ pub struct Thing {
 pub struct Things {
     /// One for each thing.
     pub list: Vec<Thing>,
+}
+
+/// Something another vehicle sees and this one doesn't (`/world/warnings`), in `map`: a
+/// warning to show, never a fact.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hinted {
+    /// One of a kind while it is listed: who saw it first and their number for it.
+    pub key: String,
+    /// `person`, `car`, `cyclist`, `cone`, `drone` or `other`.
+    pub kind: String,
+    /// m.
+    pub x: f64,
+    /// m.
+    pub y: f64,
+    /// rad.
+    pub yaw: f64,
+    /// Its length along `yaw`, m.
+    pub l: f64,
+    /// Its width across `yaw`, m.
+    pub w: f64,
+    /// Its height, m.
+    pub h: f64,
+    /// m, one sigma: how unsure its place is.
+    pub sigma: f64,
+    /// 0 to 1.
+    pub trust: f64,
+    /// 2: from who saw it; 3: from somebody they told.
+    pub degree: u8,
+    /// s since it was last seen.
+    pub age: f64,
+    /// Who saw it, the most trusted first: `<computer>/<name>`.
+    pub by: Vec<String>,
+}
+
+impl Hinted {
+    /// What a screen says of it, such as `PERSON · mpc-2 sees them · 0.4 s ago`.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let what = match self.kind.as_str() {
+            "other" => "SOMETHING MOVING".to_owned(),
+            kind => kind.to_uppercase(),
+        };
+        // Nobody is an it.
+        let it = match self.kind.as_str() {
+            "person" | "cyclist" => "them",
+            _ => "it",
+        };
+        let short = |peer: &String| peer.rsplit('/').next().unwrap_or(peer).to_owned();
+        let who = self.by.iter().map(short).collect::<Vec<_>>().join(" and ");
+        let how = match (self.degree, self.by.len()) {
+            (3.., _) => format!("{who} saw {it}, second-hand"),
+            (_, 0 | 1) => format!("{who} sees {it}"),
+            _ => format!("{who} see {it}"),
+        };
+        format!("{what} · {how} · {:.1} s ago", self.age)
+    }
+}
+
+/// Everything the others see and this car doesn't.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Hints {
+    /// One for each, the most trusted first.
+    pub list: Vec<Hinted>,
 }
 
 /// Another virtual car, where this car's Ravensim holds its body (the digital twin: the
@@ -373,6 +437,8 @@ pub enum Frame {
     Plan(Plan),
     /// The things.
     Things(Things),
+    /// What others see and this car doesn't.
+    Hints(Hints),
     /// The cubes, at most [`MAX_VOXELS`].
     Voxels(Vec<Voxel>),
     /// The other virtual cars.
@@ -404,6 +470,8 @@ pub enum Kind {
     Plan,
     /// [`Frame::Things`].
     Things,
+    /// [`Frame::Hints`].
+    Hints,
     /// [`Frame::Voxels`].
     Voxels,
     /// [`Frame::Others`].
@@ -428,7 +496,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind a selected socket gets, in the order a new one gets the latest of each.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Car,
         Self::Maps,
         Self::Parts,
@@ -436,6 +504,7 @@ impl Kind {
         Self::Plan,
         Self::Ahead,
         Self::Things,
+        Self::Hints,
         Self::Others,
     ];
 
@@ -501,6 +570,7 @@ enum Text {
     Pose(Pose),
     Plan(Plan),
     Things(Things),
+    Hints(Hints),
     Others(Others),
     Car(Car),
     Maps(Maps),
@@ -517,6 +587,7 @@ impl Frame {
             Self::Pose(_) => Kind::Pose,
             Self::Plan(_) => Kind::Plan,
             Self::Things(_) => Kind::Things,
+            Self::Hints(_) => Kind::Hints,
             Self::Voxels(_) => Kind::Voxels,
             Self::Others(_) => Kind::Others,
             Self::VoxelMap(_) => Kind::VoxelMap,
@@ -538,6 +609,7 @@ impl Frame {
             Self::Pose(p) => text(&Text::Pose(*p)),
             Self::Plan(p) => text(&Text::Plan(p.clone())),
             Self::Things(t) => text(&Text::Things(t.clone())),
+            Self::Hints(h) => text(&Text::Hints(h.clone())),
             Self::Voxels(v) => Wire::Binary(voxels_to_bytes(v)),
             Self::Others(o) => text(&Text::Others(o.clone())),
             Self::VoxelMap(v) => Wire::Binary(voxel_map_to_bytes(v)),
@@ -562,6 +634,7 @@ impl Frame {
             Text::Pose(p) => Self::Pose(p),
             Text::Plan(p) => Self::Plan(p),
             Text::Things(t) => Self::Things(t),
+            Text::Hints(h) => Self::Hints(h),
             Text::Others(o) => Self::Others(o),
             Text::Car(c) => Self::Car(c),
             Text::Maps(m) => Self::Maps(m),
@@ -1292,5 +1365,39 @@ mod tests {
         assert!((out[3][1] - 0.3).abs() < 1e-9);
         assert!(resample(&[], 0.5).is_empty());
         assert_eq!(resample(&[[1.0, 1.0]], 0.5), vec![[1.0, 1.0]]);
+    }
+
+    #[test]
+    fn a_hint_says_what_who_and_how_long_ago() {
+        let hint = |kind: &str, degree: u8, by: &[&str]| Hinted {
+            key: "ben-mbp/mpc-2 7".into(),
+            kind: kind.into(),
+            x: 10.0,
+            y: 2.0,
+            yaw: 0.0,
+            l: 0.5,
+            w: 0.5,
+            h: 1.8,
+            sigma: 0.4,
+            trust: 0.6,
+            degree,
+            age: 0.42,
+            by: by.iter().map(|b| (*b).to_owned()).collect(),
+        };
+        let one = hint("person", 2, &["ben-mbp/mpc-2"]);
+        assert_eq!(one.words(), "PERSON · mpc-2 sees them · 0.4 s ago");
+        let two = hint("car", 2, &["ben-mbp/mpc-2", "ben-mbp/drone_1"]);
+        assert_eq!(two.words(), "CAR · mpc-2 and drone_1 see it · 0.4 s ago");
+        let told = hint("other", 3, &["orin/real"]);
+        assert_eq!(
+            told.words(),
+            "SOMETHING MOVING · real saw it, second-hand · 0.4 s ago"
+        );
+        let frame = Frame::Hints(Hints { list: vec![one] });
+        let Wire::Text(text) = frame.to_wire() else {
+            panic!("the hints are text");
+        };
+        assert!(text.starts_with(r#"{"t":"hints","list":[{"key""#), "{text}");
+        assert_eq!(Frame::from_text(&text), Ok(frame));
     }
 }

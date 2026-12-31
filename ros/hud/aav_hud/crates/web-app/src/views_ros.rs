@@ -8,6 +8,7 @@
 //! | always | sub | `/localization/odom/global` (map: the pose) | nav_msgs/Odometry |
 //! | selected | sub | `/localization/odom/local` (odom: to move the things onto the map) | nav_msgs/Odometry |
 //! | selected | sub | `/plan` (map) | nav_msgs/Path |
+//! | selected | sub | `/world/warnings` (map; only with `hints:=true`): what other vehicles see and this one doesn't, shown dashed | aav_interfaces/Warnings |
 //! | selected | sub | `/world/things`, `/world/virtual/things` (odom; the second only with `virtual_things:=true`): drawn as one list | aav_interfaces/Things |
 //! | selected | sub | `/ego/trace` (base_link; best-effort, keep last 1): the trajectory line's faint line | nav_msgs/Path |
 //! | selected | sub | `/ego/ahead`, `/drivers/nav/behaviour/state` (best-effort, keep last 1): its stop and its colour | diagnostic_msgs/DiagnosticStatus |
@@ -42,13 +43,15 @@ use anyhow::Result;
 use cloud_view::{CloudView, Field};
 use rclrs::*;
 use ros_env::{
-    aav_interfaces::msg::Things,
+    aav_interfaces::msg::{Body, Things, Warning, Warnings},
     diagnostic_msgs::msg::DiagnosticStatus,
     geometry_msgs::msg::PoseArray,
     nav_msgs::msg::{Odometry, Path},
     sensor_msgs::msg::{CompressedImage, Image, PointCloud2},
     visualization_msgs::msg::{Marker, MarkerArray},
 };
+
+use views_wire::Hinted;
 
 use crate::views::{self, Heard, HeardThing, Planar, Views, Wants};
 
@@ -168,6 +171,34 @@ pub fn own_qos(topic: &'static str) -> QoSProfile {
     }
 }
 
+/// A warning as the views show it.
+fn hinted(w: &Warning) -> Hinted {
+    let kind = match w.kind {
+        Body::CAR => "car",
+        Body::PERSON => "person",
+        Body::CYCLIST => "cyclist",
+        Body::CONE => "cone",
+        Body::DRONE => "drone",
+        _ => "other",
+    };
+    let first = w.observers.first().map_or("", String::as_str);
+    Hinted {
+        key: format!("{first} {}", w.number),
+        kind: kind.to_owned(),
+        x: w.pose.position.x,
+        y: w.pose.position.y,
+        yaw: yaw(&w.pose.orientation),
+        l: w.size.x,
+        w: w.size.y,
+        h: w.size.z,
+        sigma: f64::from(w.position_sigma),
+        trust: f64::from(w.trust),
+        degree: w.degree,
+        age: f64::from(w.age),
+        by: w.observers.clone(),
+    }
+}
+
 /// The views' subscriptions on `node`, each message into `views`. `global`: the pose too
 /// (a watch-only domain hears it on its listed car's own subscription instead); `entities`:
 /// Ravensim's two (a virtual car's).
@@ -276,6 +307,11 @@ pub fn subscribe(
     kept.push(Box::new(node.create_subscription(
         "/world/virtual/things".qos(qos("/world/virtual/things")),
         move |m: Things| hear(&v, Heard::VirtualThings(heard(m))),
+    )?));
+    let v = Arc::clone(views);
+    kept.push(Box::new(node.create_subscription(
+        "/world/warnings".qos(qos("/world/warnings")),
+        move |m: Warnings| hear(&v, Heard::Hinted(m.warnings.iter().map(hinted).collect())),
     )?));
     if entities {
         let names = Arc::new(Mutex::new(Vec::<Option<String>>::new()));
