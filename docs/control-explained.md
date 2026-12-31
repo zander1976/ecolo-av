@@ -326,7 +326,7 @@ The cost, summed over the 30 ticks (`tracker.rs`'s header):
 |---|---|
 | Linearise | about the last plan, shifted by one tick: `X = X̄ + M ΔU` |
 | Condense | write every future state through ΔU only: a quadratic in ΔU |
-| QP | minimise ½ ΔUᵀ P ΔU + qᵀ ΔU within the limits: our own ADMM solver (`qp.rs`) |
+| QP | minimise ½ ΔUᵀ P ΔU + qᵀ ΔU within the limits: our own solvers: ADMM (`qp.rs`), and an exact one with things near (`exact.rs`) |
 | Send | u[0] and c[0] |
 
 ![X = X bar + M delta U; minimise half delta U transpose P delta U + q transpose delta U](img/control/eq-qp.svg)

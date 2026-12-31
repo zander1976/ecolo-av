@@ -679,6 +679,112 @@ fn at_a_stop_beside_a_thing_the_plan_settles_and_steers_straight() {
     );
 }
 
+/// Past a parked truck (6 m by 2.2 m) and a person beyond its end, as the node runs it
+/// (the tube, the smoothed line, the jerk's cost; a plan that didn't settle never steers,
+/// and slows the car): (whether it got to 20 m, s taken, unsettled plans, least gap to the
+/// truck's side, m). The car starts standing at (`x`, `y`).
+fn past_a_truck(x: f64, y: f64, truck_y: f64, cruise: f64) -> (bool, f64, usize, f64) {
+    let path = Path::new(&straight(21.0)).expect("a path");
+    let car = ActuatorConfig {
+        wheelbase: LIMITS.wheelbase,
+        ..ActuatorConfig::default()
+    };
+    let settings = Settings {
+        cruise,
+        tube: 0.3,
+        lateral_jerk: 0.1,
+        reference: Reference::Smooth { window: 2.0 },
+        ..Settings::default()
+    };
+    let mut mpc = MpcLag::new(LIMITS, car, settings).expect("a tracker");
+    mpc.reset(path.clone());
+    let standing = |x, y, length, width| Seen {
+        x,
+        y,
+        vx: 0.0,
+        vy: 0.0,
+        length,
+        width,
+    };
+    let circles: Vec<Circle> = [
+        standing(13.0, truck_y, 6.0, 2.2),
+        standing(18.0, -3.6, 0.5, 0.5),
+    ]
+    .iter()
+    .flat_map(|seen| {
+        Pill::of(Kind::Unknown, seen, 1.0)
+            .expect("a pill")
+            .circles(BODY_RADIUS + 0.2)
+    })
+    .map(|(x, y, r)| Circle::from_world(&path, x, y, r))
+    .collect();
+    mpc.set_barriers(rules(), &circles).expect("barriers");
+    let mut lp = SpeedLoop::new(SpeedLoopProfile::Default.config());
+    let mut state = CarState {
+        x,
+        y,
+        ..CarState::default()
+    };
+    let (mut ego_v, mut ego_steer, mut steer, mut speed) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+    let (mut t, mut unsolved, mut gap) = (0.0, 0, f64::INFINITY);
+    while t < 40.0 && state.x < 20.0 {
+        let seen = Observed {
+            x: state.x,
+            y: state.y,
+            yaw: state.yaw,
+            v: state.v,
+            steer,
+        };
+        let cmd = mpc.step(&seen, PERIOD).expect("a command");
+        if cmd.report.solved {
+            (steer, speed) = (cmd.steer, cmd.speed);
+        } else {
+            unsolved += 1;
+            speed = (speed - 2.0 * PERIOD).max(0.0);
+        }
+        for (ahead, left) in BODY {
+            let (sin, cos) = state.yaw.sin_cos();
+            let corner_x = state.x + ahead * cos - left * sin;
+            if (10.0..=16.0).contains(&corner_x) {
+                gap = gap.min(state.y + ahead * sin + left * cos - (truck_y + 1.1));
+            }
+        }
+        for _ in 0..(PERIOD / PHYSICS).round() as usize {
+            ego_v += (speed - ego_v).clamp(-2.0 * PHYSICS, PHYSICS);
+            let target = if speed > 0.05 { steer } else { ego_steer };
+            ego_steer += (target - ego_steer).clamp(-0.6 * PHYSICS, 0.6 * PHYSICS);
+            state = car
+                .step(
+                    &state,
+                    CarCommand::speed(ego_v, ego_steer),
+                    PHYSICS,
+                    Some(&mut lp),
+                )
+                .expect("a step");
+            t += PHYSICS;
+        }
+    }
+    (state.x >= 20.0, t, unsolved, gap)
+}
+
+#[test]
+fn it_drives_past_a_parked_truck_without_sticking() {
+    // TODO A70 (30 Dec): in 5 of 15 drives past a parked truck the car stood beside it for
+    // 20 s or more. A plan was there to find; the ADMM ran out of iterations (over 1000
+    // ticks running, here) and an unsettled plan never drives. The exact solver settles all.
+    for truck_y in [-3.4, -3.0] {
+        for (x, y) in [(0.0, 0.0), (0.0, -0.25), (11.0, -0.25), (11.0, -0.5)] {
+            for cruise in [1.0, 2.0] {
+                let (there, t, unsolved, gap) = past_a_truck(x, y, truck_y, cruise);
+                let what = format!("truck {truck_y}, from ({x}, {y}) at {cruise} m/s");
+                assert!(there && t < 30.0, "{what}: {t:.0} s");
+                assert_eq!(unsolved, 0, "{what}");
+                assert!(gap > 0.2, "{what}: {gap:.2} m from the truck");
+            }
+        }
+    }
+}
+
 /// A timing check, so on a quiet machine only: a busy one (a build beside it, a shared CI
 /// runner) measured 53.7 ms mean, 403 ms worst on 25 Nov, and one GitHub ARM run failed.
 /// `cargo test --release -p mpc-core --test barrier a_tick -- --ignored`.

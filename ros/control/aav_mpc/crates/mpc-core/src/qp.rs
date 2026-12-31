@@ -154,7 +154,7 @@ impl fmt::Display for QpError {
 impl std::error::Error for QpError {}
 
 /// The Cholesky factor `L` (lower, row-major) of a symmetric positive definite matrix.
-fn cholesky(m: &[f64], n: usize) -> Result<Vec<f64>, QpError> {
+pub(crate) fn cholesky(m: &[f64], n: usize) -> Result<Vec<f64>, QpError> {
     let mut l = vec![0.0; n * n];
     for i in 0..n {
         for j in 0..=i {
@@ -206,6 +206,18 @@ pub struct Problem<'a> {
 }
 
 impl Problem<'_> {
+    /// Whether the sizes fit together and no bound is crossed.
+    pub(crate) fn check(&self) -> Result<(), QpError> {
+        let (n, m) = (self.q.len(), self.a.rows());
+        if self.p.len() != n * n || self.a.cols() != n || self.lo.len() != m || self.hi.len() != m {
+            return Err(QpError::Shape);
+        }
+        if self.lo.iter().zip(self.hi).any(|(l, h)| l > h) {
+            return Err(QpError::BoundsCrossed);
+        }
+        Ok(())
+    }
+
     /// The QP's answer. `z0`, `y0`: a warm start (zeros if `None`).
     ///
     /// # Errors
@@ -220,17 +232,9 @@ impl Problem<'_> {
         let Problem { p, q, a, lo, hi } = *self;
         let n = q.len();
         let m = a.rows();
-        if p.len() != n * n
-            || a.cols() != n
-            || lo.len() != m
-            || hi.len() != m
-            || z0.is_some_and(|z| z.len() != n)
-            || y0.is_some_and(|y| y.len() != m)
-        {
+        self.check()?;
+        if z0.is_some_and(|z| z.len() != n) || y0.is_some_and(|y| y.len() != m) {
             return Err(QpError::Shape);
-        }
-        if lo.iter().zip(hi).any(|(l, h)| l > h) {
-            return Err(QpError::BoundsCrossed);
         }
         let Settings {
             rho,

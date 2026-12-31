@@ -39,6 +39,7 @@
 
 pub mod barrier;
 pub mod corridor;
+pub mod exact;
 pub mod geared;
 pub mod gears;
 pub mod model;

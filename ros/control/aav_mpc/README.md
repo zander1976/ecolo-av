@@ -282,7 +282,8 @@ pixi run virtualcar world:=test_lot tracker:=mpc ghost:=true
 pixi run ghost --local ahead 10
 ```
 
-A tick with a barrier near: 3 to 13 ms (0.5 without).
+A tick with a barrier near: 0.5 to 1 ms, under 2 ms at worst (a Mac, 31 Dec; 3 to 13 ms before the
+exact solver).
 
 | Fixed 3 Dec (TODO 3.4a) | |
 |---|---|
@@ -295,6 +296,16 @@ A tick with a barrier near: 3 to 13 ms (0.5 without).
 | What | two MPC cars met on University Drive, each stood still for the other (the behaviour's hold), and neither moved again: 60-90 s, "moved under 0.5 m in 10 s" every 10 s, the MPC sending 0 (the stop zone then sends nothing: "nobody sending") |
 | Why | each stood inside the other's keep-out circle (1 + 1.12 + 0.2 m round a 2 m car: 2.3 m), and the stop rule took "inside" as "met", whatever the way out; standing, there was no room to look along |
 | Fix | inside a circle, the body's box instead: on past or away, never nearer than the margin. `tests/barrier.rs` `a_car_that_stopped_beside_it_doesnt_hold_it_for_good` (beside or ahead in the next lane, 1 m apart: it drives on, never nearer than 0.2 m; 0.1 m apart: it waits) |
+
+| Fixed 31 Dec (TODO A70) | |
+|---|---|
+| What | driving past a parked truck with somebody beyond its end, the car stood beside it for 20 s or more in 5 of 15 drives in Ravensim: "the plan's QP didn't converge", tick after tick. Safe, and stuck |
+| Why | a safe plan was there (no barrier broken). A long thing is a row of circles, so its limits are nearly parallel, and the ADMM creeps on those: it ran out of its 1,600 turns. A plan that didn't settle never drives (1.7), so the car stood, and the next tick was the same |
+| Fix | with barriers, the QP is solved exactly (`exact.rs`: Goldfarb and Idnani's active set). About 30 steps, no step size to tune. The ADMM stays for a tick with no barriers, and as the fallback |
+| The pretend car, 72 drives past a truck | stuck for good: 4 before, 0 now. Plans that didn't settle: over 1,000 in each stuck drive before, 0 in all 72 now |
+| Ravensim, past the truck (`hidden-person`) | 18 of 18 drives that set off reached the goal, none stuck; all 10 of the last run in 34 to 35 s |
+| Sway on University Drive, old against new (m/s²) | the car's stack, 2 runs each: 0.035, 0.041. The plain stack, 6 runs each: 0.144, 0.158 onto the road; 0.157, 0.170 down it; 0.157, 0.154 round the bend (4 and 3 runs). Perhaps a little more, within the spread of the runs |
+| Tried, not kept | OSQP's moving rho (none stuck, but up to 106 plans a drive still unsettled); the slack in other units (worse: 132 unsettled at the stop beside a post, where 60 is the test's limit) |
 
 ### How it avoids (13 Dec)
 
@@ -348,6 +359,8 @@ at 0.00 m is the first one, made before the lidar had the car. MPPI kept 3.60 m 
 [Scores](../../../docs/history/league-results-2026-12-13.md#how-the-mpc-avoids-13-dec).
 
 ### Why our own QP, not clarabel
+
+Since 31 Dec this ADMM solves the ticks with no barriers; with them, `exact.rs` does (above).
 
 `clarabel` (Apache-2.0, pure Rust) was the first choice. We kept a port of `qp.py`'s ADMM:
 
@@ -407,6 +420,7 @@ From `config/mpc.yaml`: `lateral_accel`, `odom_timeout`, the map correction's ra
 | `path.rs` | `Path`: the foot (searched forward from the last), the curvature, `wrap` | `path.py` |
 | `model.rs` | `step`: the car with its lags in the path's frame; `PiLoop` (the spine's PI in f64) | `lag_model.py` |
 | `qp.rs` | `Problem::solve`: OSQP's ADMM; `RowMatrix` (sparse rows) | `qp.py` |
+| `exact.rs` | the same `Problem` solved exactly (Goldfarb and Idnani 1983): with barriers | none |
 | `tracker.rs` | `MpcLag`: the estimate, the nominal plan, linearise, condense, one QP, the command; `set_speed_reference` (a trajectory's speed, step 3) | `trackers/mpc_lag.py` |
 | `gears.rs` | `Gears`: the path cut at its cusps, which stretch the car is on; `mirror` | `gears.py` |
 | `barrier.rs` | `Circle`, `Rules`: keep-out circles and their rule | none |
@@ -447,12 +461,13 @@ cargo test --release -p mpc-core --test closed_loop -- --nocapture   # prints th
 |---|---|
 | `tests/vectors.rs` | the model against `lag_model.step` (frozen): 240 states, three cars, both PI loops (worst 4e-15). The tracker's commands no longer match the Python's (smoothed, jerk-costed, the deadband planned) |
 | `qp.rs` | hand answers: free, a box, an equality, a coupling row; the warm start (the same 400 and 50 iterations as `qp.py`); bad problems |
+| `exact.rs` | a hand answer; limits that can't all hold, a number that isn't one: no answer; 200 random problems with nearly parallel rows, each answer checked to be the best; the same as the ADMM's |
 | `path.rs`, `model.rs`, `tracker.rs` | the foot past the ends, a circle's curvature; the motor's rate, the brake never reversing, the drift on a bend; `interp`, `D'D`, the queues |
 | `gears.rs`, `geared.rs` | the cut at each cusp, the mirror, when the next stretch is taken (and not while rolling); a reversing path refused forward only; backwards within the reverse limit; a forward path gives `MpcLag`'s own commands |
 | `smooth.rs`, `tests/closed_loop.rs` (calm) | a straight line stays straight, its ends put; a cell's step becomes a slope; a bend moves in under 0.06 m; raw is the path itself, a bad window refused; on the pretend car: raw, smooth and smooth + jerk on a staircase, a wiggly bend, a clean bend and the U-turn at 1 and 2 m/s (half the sway or less where the path wiggles, never more anywhere, within 0.12 m of the raw path, 0.22 m on the U-turn); a negative jerk weight refused |
 | `corridor.rs`, `tests/closed_loop.rs` (corridor) | the room on a straight, lopsided and too-narrow lane, none known (the tube), shrinking to the goal, the lane map through a frame; on the pretend car: held inside, back from outside, the same commands with no lane |
 | `scene-core`'s `pill.rs` | kinds by name; a parked car a long pill as wide as it is, turned with its box; a moving car pointing its way and reaching on; a walker short along its way, a circle standing; a cone a circle, unnamed things by size; the circles cover the pill's whole edge, never 20 % beyond; bad boxes refused |
-| `barrier.rs`, `tests/barrier.rs` | a parked car is a pill, not a circle: 2 m beside the path, its circle asks a stop on 19 ticks, its pill none; H's sign and slope, the reach, the bend held, the room to stop, the rule's induction; the body's box, and inside a circle on past but never nearer (5 Dec); on the pretend car: through the object without barriers and never touching with (3 objects, 1 and 3 m/s, with 0.2 s of dead time), round it at speed and back on the path, stopped short when slow and head on, a smaller gamma turning sooner, the stop rule alone, a far object changing nothing, bad rules refused; a stop line beside a post (3 Dec, TODO 3.4a): the QP settles (under 60 of 600 ticks unsolved, 248 before) and the wheels stay straight at the stop |
+| `barrier.rs`, `tests/barrier.rs` | a parked car is a pill, not a circle: 2 m beside the path, its circle asks a stop on 19 ticks, its pill none; H's sign and slope, the reach, the bend held, the room to stop, the rule's induction; the body's box, and inside a circle on past but never nearer (5 Dec); on the pretend car: through the object without barriers and never touching with (3 objects, 1 and 3 m/s, with 0.2 s of dead time), round it at speed and back on the path, stopped short when slow and head on, a smaller gamma turning sooner, the stop rule alone, a far object changing nothing, bad rules refused; a stop line beside a post (3 Dec, TODO 3.4a): the QP settles (under 60 of 600 ticks unsolved, 248 before) and the wheels stay straight at the stop; past a parked truck and a person, 16 ways: never stuck, every plan settled (31 Dec) |
 | `tests/closed_loop.rs` (steering) | a pretend car whose steering ignores changes under 0.01, 0.02, 0.04 rad: the MPC told the band sways less than not told, on four paths at 1 and 2 m/s, as close to the path |
 | `tests/closed_loop.rs` | a pretend car (ego's ramps, the shared car model at 100 Hz): straight at 1 and 3 m/s, no speed overshoot, a 1 m offset, an 8 m bend, the U-turn at 2 m/s with vehicle.yaml's lags (0.21 m off the raw path, the smoothed line cutting its 3.6 m bends) and doubled (0.15 m), the stop at the end, the dead-time queues, the tick time, bad numbers. Forward and back (a pretend ego both ways): 8 m straight back (under 0.05 m off), 6 m on, a stop at the cusp (0.02 m short, 0.03 m/s), back round a 5 m bend (0.007 m off); forward, back, forward (each gear changed within 0.11 m of its cusp, standing). A trajectory's speed (step 3, `follow-core`'s `trajectory.rs`): 1 m/s held on a 3 m/s cruise, 0 asked before the trajectory's stop at 12 m and held |
 

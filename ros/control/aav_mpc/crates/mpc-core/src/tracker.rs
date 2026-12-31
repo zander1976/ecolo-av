@@ -44,6 +44,7 @@ use spine_core::speed_loop::SpeedLoopProfile;
 
 use crate::barrier::{room_to_stop, Circle, Rules};
 use crate::corridor::{self, Corridor, Room};
+use crate::exact;
 use crate::model::{self, row, Input, PiLoop, State, NU, NX};
 use crate::path::{wrap, Foot, Path};
 use crate::qp::{self, RowMatrix};
@@ -1189,15 +1190,24 @@ impl MpcLag {
             rho: s.rho,
             ..qp::Settings::default()
         };
-        let zeros = vec![0.0; nz];
-        let res = qp::Problem {
+        let problem = qp::Problem {
             p: &p,
             q: &qv,
             a: &am,
             lo: &lo,
             hi: &hi,
-        }
-        .solve(Some(&zeros), warm, &settings)?;
+        };
+        // Barriers: the exact way first (exact.rs). The ADMM ran out of iterations beside a
+        // long thing, though a plan was there to find, and the car stood (TODO A70).
+        let exact = if fenced {
+            exact::solve(&problem)?
+        } else {
+            None
+        };
+        let res = match exact {
+            Some(answer) => answer,
+            None => problem.solve(Some(&vec![0.0; nz]), warm, &settings)?,
+        };
         let plan: Vec<Input> = u_bar
             .iter()
             .enumerate()
