@@ -1,6 +1,6 @@
 [package]
 name = "peer-node"
-description = "The peer-to-peer world's ROS 2 nodes: world_link, sim_bodies, pad_link, sensor_link, crowd, virtual_things"
+description = "The peer-to-peer world's ROS 2 nodes: world_link, world_hints, sim_bodies, pad_link, sensor_link, crowd, virtual_things"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,10 @@ publish.workspace = true
 [[bin]]
 name = "world_link"
 path = "src/bin/world_link.rs"
+
+[[bin]]
+name = "world_hints"
+path = "src/bin/world_hints.rs"
 
 [[bin]]
 name = "sim_bodies"
@@ -46,7 +50,7 @@ watch-rclrs = { path = "../../../../bringup/aav_watch/crates/watch-rclrs" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The world domain's context: its own discovery range and static peers (world-ros), from
-# the world's plan (world-core's guard: only /world/bodies and /world/peers cross).
+# the world's plan (world-core's guard: only /world/bodies, /world/peers and /world/hints cross).
 world-core = { path = "../../../../view/aav_world/crates/world-core" }
 world-ros = { path = "../../../../view/aav_world/crates/world-ros" }
 

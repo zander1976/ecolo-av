@@ -371,6 +371,9 @@ bench's argument names:
                       virtual_things:=true (with it): the others as virtual things, into
                       perception (their own stop zone source and costmap layer, a second
                       behaviour tracker, the MPC's circles) instead of this Ravensim
+                      hints:=true (with it): this car tells the others what it sees, and its
+                      page shows what they see (world_hints). Shown only: it never moves or
+                      stops the car
   actuator_model:=false  the old instant car instead of the actuator model (sim_adapter;
                       vehicle.yaml's actuators:), to compare the two
   actuators:="throttle_lag=0.3,drag=0.2"  the simulated car's own actuator numbers, over
@@ -768,11 +771,15 @@ def launch_setup(context):
                       'map', 'reversing', 'watchdog', 'faults',
                       'ghost', 'plan_around', 'watch_hud', 'geofence', 'voxels',
                       'screen_cubes', 'behaviour', 'things', 'kerbs', 'lidar_group',
-                      'world_peer', 'virtual_things', 'pads', 'nav_group', 'level_body', 'deskew',
+                      'world_peer', 'virtual_things', 'hints', 'pads',
+                      'nav_group', 'level_body', 'deskew',
                       'camera_people')}
     if flag['virtual_things'] and not flag['world_peer']:
         raise ValueError('virtual_things:=true needs world_peer:=true: the world link '
                          'brings the virtual things in')
+    if flag['hints'] and not flag['world_peer']:
+        raise ValueError('hints:=true needs world_peer:=true: the others know this car '
+                         'by its world link')
     if flag['pads'] and (flag['teleop'] or not flag['world_peer']):
         raise ValueError('pads:=true needs world_peer:=true (the pads are on the world '
                          "domain) and not teleop:=true (that is this computer's own pad)")
@@ -1354,6 +1361,7 @@ def launch_setup(context):
             # Ravensim, so the real car's path runs on a laptop.
             sim_bodies=str(not flag['virtual_things']).lower(),
             virtual_things=str(flag['virtual_things']).lower(),
+            hints=str(flag['hints']).lower(),
             pads=str(flag['pads']).lower(), use_sim_time='true'))
     if stands_twin:
         # The stands model on this car's wheels, on the simulated clock, from where this
@@ -1572,6 +1580,10 @@ def generate_launch_description():
                                           '(aav_peer virtual_things) into perception, not '
                                           "this Ravensim: the real car's path on a laptop. "
                                           'They only add caution'),
+        DeclareLaunchArgument('hints', default_value='false',
+                              description='world_peer only: tell the others what this car '
+                                          'sees and show what they see (aav_peer '
+                                          'world_hints). Shown only, never driven on'),
         DeclareLaunchArgument('pads', default_value='false',
                               description='world_peer only: a controller on any computer may '
                                           'drive this car once picked on its page (aav_peer '

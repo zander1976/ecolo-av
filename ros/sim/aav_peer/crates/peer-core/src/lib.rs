@@ -10,6 +10,7 @@
 //! | [`placing`] | others' bodies into a virtual car's Ravensim: spawn, place (with the twist), delete |
 //! | [`things`] | virtual things into a car: on/off, who is let in, the scan; they only add caution |
 //! | [`hints`] | what others see, as warnings to show: degrees of trust, one hop on, fading |
+//! | [`telling`] | what I tell the others I see, put on the shared map; what I show of what they told me |
 //! | [`pads`] | which computer's controller drives this virtual car: the car picks |
 //! | [`physics`] | one body's physics: the `BodyPhysics` trait, `Walker`, `Still` |
 
@@ -22,4 +23,5 @@ pub mod pads;
 pub mod physics;
 pub mod placing;
 pub mod table;
+pub mod telling;
 pub mod things;

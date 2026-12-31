@@ -6,10 +6,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, Result};
 use peer_core::body::{Body, BodyKind, Message, Seconds, Shape, Size, State};
 use peer_core::clock::Ping;
+use peer_core::hints::{Degree, Hint, Warning};
 use peer_core::map_id::Datum;
 use peer_core::table::{Note, PeerKind};
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{Body as BodyMsg, PeerInfo, WorldBodies};
+use ros_env::aav_interfaces::msg::{
+    Body as BodyMsg, Hint as HintMsg, PeerInfo, Warning as WarningMsg, WorldBodies,
+};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::geometry_msgs::msg::{Point, Pose, Quaternion, Twist, Vector3};
 use world_core::guard::{Discovery, Plan};
@@ -20,6 +23,9 @@ pub const CONTRACT: u8 = 1;
 pub const WORLD_BODIES: &str = "/world/bodies";
 /// `/world/peers`.
 pub const WORLD_PEERS: &str = "/world/peers";
+
+/// `/world/hints`.
+pub const WORLD_HINTS: &str = "/world/hints";
 
 /// The wall clock (UTC), seconds.
 #[must_use]
@@ -75,21 +81,8 @@ pub fn body_from(m: &BodyMsg) -> Body {
         id: m.id.clone(),
         kind: BodyKind::from_code(m.kind),
         shape: Shape::from_code(m.shape),
-        size: Size {
-            length: m.size.x,
-            width: m.size.y,
-            height: m.size.z,
-        },
-        state: State {
-            x: m.pose.position.x,
-            y: m.pose.position.y,
-            z: m.pose.position.z,
-            yaw: yaw_of(&m.pose.orientation),
-            vx: m.twist.linear.x,
-            vy: m.twist.linear.y,
-            vz: m.twist.linear.z,
-            wz: m.twist.angular.z,
-        },
+        size: size_from(&m.size),
+        state: state_from(&m.pose, &m.twist),
         colour: m.colour.clone(),
     }
 }
@@ -102,25 +95,109 @@ pub fn body_msg(b: &Body) -> BodyMsg {
         id: b.id.clone(),
         kind: b.kind.code(),
         shape: b.shape.code(),
-        size: Vector3 {
-            x: b.size.length,
-            y: b.size.width,
-            z: b.size.height,
-        },
+        size: size_msg(&b.size),
         pose: pose(s.x, s.y, s.z, s.yaw),
-        twist: Twist {
-            linear: Vector3 {
-                x: s.vx,
-                y: s.vy,
-                z: s.vz,
-            },
-            angular: Vector3 {
-                x: 0.0,
-                y: 0.0,
-                z: s.wz,
-            },
-        },
+        twist: twist_msg(s),
         colour: b.colour.clone(),
+    }
+}
+
+/// Where a thing is and how it moves, from its messages.
+fn state_from(at: &Pose, moves: &Twist) -> State {
+    State {
+        x: at.position.x,
+        y: at.position.y,
+        z: at.position.z,
+        yaw: yaw_of(&at.orientation),
+        vx: moves.linear.x,
+        vy: moves.linear.y,
+        vz: moves.linear.z,
+        wz: moves.angular.z,
+    }
+}
+
+fn size_from(m: &Vector3) -> Size {
+    Size {
+        length: m.x,
+        width: m.y,
+        height: m.z,
+    }
+}
+
+fn size_msg(s: &Size) -> Vector3 {
+    Vector3 {
+        x: s.length,
+        y: s.width,
+        z: s.height,
+    }
+}
+
+fn twist_msg(s: &State) -> Twist {
+    Twist {
+        linear: Vector3 {
+            x: s.vx,
+            y: s.vy,
+            z: s.vz,
+        },
+        angular: Vector3 {
+            x: 0.0,
+            y: 0.0,
+            z: s.wz,
+        },
+    }
+}
+
+/// A hint from its message, its stamp put on our clock (`ahead`: how far the sender's is
+/// ahead of it). `None`: passed on too often.
+#[must_use]
+pub fn hint_from(m: &HintMsg, ahead: Seconds) -> Option<Hint> {
+    Some(Hint {
+        observer: m.observer.clone(),
+        number: m.number,
+        kind: BodyKind::from_code(m.kind),
+        seen_at: Seconds(seconds(&m.seen_at).0 - ahead.0),
+        state: state_from(&m.pose, &m.twist),
+        size: size_from(&m.size),
+        sigma: f64::from(m.position_sigma),
+        confidence: f64::from(m.confidence),
+        degree: Degree::from_hops(m.hops)?,
+    })
+}
+
+/// A hint's message.
+#[must_use]
+pub fn hint_msg(h: &Hint) -> HintMsg {
+    let s = &h.state;
+    HintMsg {
+        observer: h.observer.clone(),
+        number: h.number,
+        kind: h.kind.code(),
+        seen_at: time(h.seen_at),
+        pose: pose(s.x, s.y, s.z, s.yaw),
+        twist: twist_msg(s),
+        size: size_msg(&h.size),
+        position_sigma: h.sigma as f32,
+        confidence: h.confidence as f32,
+        hops: h.degree.hops(),
+    }
+}
+
+/// A warning's message.
+#[must_use]
+pub fn warning_msg(w: &Warning) -> WarningMsg {
+    let s = &w.state;
+    WarningMsg {
+        number: w.number,
+        kind: w.kind.code(),
+        pose: pose(s.x, s.y, s.z, s.yaw),
+        twist: twist_msg(s),
+        size: size_msg(&w.size),
+        position_sigma: w.sigma as f32,
+        trust: w.trust as f32,
+        // As people say it: the first is my own eyes.
+        degree: w.degree.hops() + 2,
+        age: w.age.0 as f32,
+        observers: w.observers.clone(),
     }
 }
 

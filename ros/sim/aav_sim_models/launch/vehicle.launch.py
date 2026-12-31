@@ -65,8 +65,12 @@ ROVER = os.path.join('robots', 'rover', 'rover.yaml')
 PEER_KIND = {'diff_drive': 'robot', 'drone': 'drone'}
 
 
-def peer_node(context, car, urdf, physics, world, space):
-    """aav_peer's world_link: this vehicle's body on the world domain, this computer only."""
+def peer_nodes(context, car, urdf, physics, world, space):
+    """
+    Return aav_peer's world_link: this vehicle's body on the world domain, this computer only.
+
+    With hints:=true its world_hints too: a drone tells the cars of the people it sees.
+    """
     with open(urdf) as f:
         shape = bodies.outline(f.read())
     navsat = os.path.join(get_package_share_directory('aav_localization'), 'config',
@@ -76,14 +80,24 @@ def peer_node(context, car, urdf, physics, world, space):
     name = LaunchConfiguration('name').perform(context) or car['name']
     computer = socket.gethostname().split('.')[0] or 'computer'
     world_name = os.path.splitext(os.path.basename(world))[0]
-    return Node(package='aav_peer', executable='world_link', name='world_link',
-                output='screen',
-                parameters=[{'peer': f'{computer}/{name}', 'car_kind': PEER_KIND[physics],
-                             'pose_topic': f'/{space}/vehicle/sim/truth', 'sim_time': True,
-                             'colour': car.get('colour', '#911eb4'),
-                             'map_id': world_map.map_id(world_name, world_file=world),
-                             'datum_lat': lat, 'datum_lon': lon,
-                             'world_range': 'LOCALHOST', 'whole_map': True, **shape}])
+    truth = f'/{space}/vehicle/sim/truth'
+    who = {'peer': f'{computer}/{name}', 'car_kind': PEER_KIND[physics], 'sim_time': True,
+           'map_id': world_map.map_id(world_name, world_file=world),
+           'datum_lat': lat, 'datum_lon': lon, 'world_range': 'LOCALHOST',
+           'length': shape['length'], 'rear_overhang': shape['rear_overhang']}
+    peers = [Node(package='aav_peer', executable='world_link', name='world_link',
+                  output='screen',
+                  parameters=[{**who, **shape, 'pose_topic': truth, 'whole_map': True,
+                               'colour': car.get('colour', '#911eb4')}])]
+    if LaunchConfiguration('hints').perform(context).lower() == 'true':
+        if physics != 'drone':
+            raise ValueError(f'{physics}: hints:=true is for a drone: a robot lists nothing')
+        # Its list (drone_eyes) is on the map already: its own place isn't read.
+        peers.append(Node(package='aav_peer', executable='world_hints', name='world_hints',
+                          output='screen',
+                          parameters=[{**who, 'things_topic': f'/{space}/world/people',
+                                       'global_topic': ''}]))
+    return peers
 
 
 def drone_parts(context, path, world, models, space):
@@ -159,7 +173,7 @@ def nodes(context):
     if physics == 'drone':
         started += drone_parts(context, path, world, models, space)
     if LaunchConfiguration('world_peer').perform(context).lower() == 'true':
-        started.append(peer_node(context, car, urdf, physics, world, space))
+        started.extend(peer_nodes(context, car, urdf, physics, world, space))
     return started
 
 
@@ -209,6 +223,9 @@ def generate_launch_description():
         DeclareLaunchArgument('near_x', default_value='',
                               description='m, map: where the marker is, roughly'),
         DeclareLaunchArgument('near_y', default_value=''),
+        DeclareLaunchArgument('hints', default_value='false',
+                              description='with world_peer: a drone tells the others what '
+                                          'its eyes see (people:=true)'),
         DeclareLaunchArgument('world_peer', default_value='false',
                               description='share its body on the world domain (101, '
                               'this computer only)'),

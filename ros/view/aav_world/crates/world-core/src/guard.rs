@@ -13,7 +13,7 @@
 //! they cross the WiFi; the rest is poses at 10 Hz).
 //!
 //! The **world domain** (101, the peer-to-peer world, `docs/designs/2026-12-14_p2p-world.md`)
-//! is a third kind: [`Plan::world`]. Only `/world/bodies` and `/world/peers` live there;
+//! is a third kind: [`Plan::world`]. Only `/world/bodies`, `/world/peers` and `/world/hints` live there;
 //! its discovery is SUBNET with the static peers the car file lists ([`Plan::peers`], set
 //! for that context alone by world-ros), or LOCALHOST for a test on one computer.
 //!
@@ -44,6 +44,8 @@ pub const LOCAL_POSE: &str = "/localization/odom/local";
 pub const PATH: &str = "/plan";
 /// The things near it (`aav_interfaces/Things`, odom).
 pub const THINGS: &str = "/world/things";
+/// What other vehicles see and it doesn't (`aav_interfaces/Warnings`, map): for screens only.
+pub const WARNINGS: &str = "/world/warnings";
 /// The models a virtual car's Ravensim placed (`visualization_msgs/MarkerArray`), latched.
 pub const ENTITIES: &str = "/vehicle/sim/entities";
 /// Where they stand (`geometry_msgs/PoseArray`, map), latched.
@@ -58,6 +60,8 @@ pub const SET_STATE: &str = "/vehicle/sim/set_entity_state";
 pub const WORLD_BODIES: &str = "/world/bodies";
 /// The world domain: every peer's note (`aav_interfaces/PeerInfo`), latched, every 2 s.
 pub const WORLD_PEERS: &str = "/world/peers";
+/// The world domain: what each vehicle sees, as hints (`aav_interfaces/Hints`), 5 Hz each.
+pub const WORLD_HINTS: &str = "/world/hints";
 
 /// How far discovery reaches: `ROS_AUTOMATIC_DISCOVERY_RANGE`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,8 +259,8 @@ impl Plan {
         }
     }
 
-    /// The world domain's plan ([`WORLD_DOMAIN`]): `/world/bodies` and `/world/peers`
-    /// published and read, nothing else; rosout and parameter services off. `discovery`:
+    /// The world domain's plan ([`WORLD_DOMAIN`]): `/world/bodies`, `/world/peers` and
+    /// `/world/hints` published and read, nothing else; rosout and parameter services off. `discovery`:
     /// SUBNET (with `peers`, the car file's `world.peers`, where multicast is blocked), or
     /// LOCALHOST for a test on one computer, which takes no peers.
     ///
@@ -278,6 +282,10 @@ impl Plan {
             durability: Durability::Volatile,
             when: When::Always,
         };
+        let hints = Subscription {
+            topic: WORLD_HINTS,
+            ..bodies
+        };
         let notes = Subscription {
             topic: WORLD_PEERS,
             reliability: Reliability::Reliable,
@@ -290,9 +298,9 @@ impl Plan {
             discovery,
             rosout: false,
             parameter_services: false,
-            publishers: vec![WORLD_BODIES, WORLD_PEERS],
+            publishers: vec![WORLD_BODIES, WORLD_PEERS, WORLD_HINTS],
             clients: Vec::new(),
-            subscriptions: vec![bodies, notes],
+            subscriptions: vec![bodies, notes, hints],
             peers,
         }
     }
@@ -350,6 +358,7 @@ impl Plan {
             stream(LOCAL_POSE, When::Selected),
             stream(PATH, When::Selected),
             stream(THINGS, When::Selected),
+            stream(WARNINGS, When::Selected),
         ]);
         // A virtual car's Ravensim: the other cars' bodies in it (latched, as /system/car).
         if kind == Kind::Virtual {
@@ -433,13 +442,13 @@ impl Plan {
         Ok(())
     }
 
-    /// Only bodies and peer notes cross (the design's privacy NFR).
+    /// Only bodies, peer notes and hints cross (the design's privacy NFR).
     fn check_world(&self) -> Result<(), GuardError> {
         let world = |why: String| Err(GuardError::World(why));
-        let allowed = [WORLD_BODIES, WORLD_PEERS];
+        let allowed = [WORLD_BODIES, WORLD_PEERS, WORLD_HINTS];
         if let Some(topic) = self.publishers.iter().find(|t| !allowed.contains(t)) {
             return world(format!(
-                "a publisher on {topic}: only bodies and peers cross"
+                "a publisher on {topic}: only bodies, peers and hints cross"
             ));
         }
         if let Some(s) = self
@@ -549,7 +558,7 @@ mod tests {
         let topics = |upto| -> Vec<_> { plan.held(upto).map(|s| s.topic).collect() };
         assert_eq!(topics(When::Always), vec![CAR, PARTS, POSE, ALGORITHMS]);
         let selected = topics(When::Selected);
-        for t in [LOCAL_POSE, PATH, THINGS, ENTITIES, ENTITY_POSES] {
+        for t in [LOCAL_POSE, PATH, THINGS, WARNINGS, ENTITIES, ENTITY_POSES] {
             assert!(selected.contains(&t), "{t}");
         }
         // The heavy streams only behind Attach (the screens in the browser, step 4).
@@ -563,11 +572,14 @@ mod tests {
     }
 
     #[test]
-    fn the_world_domain_carries_only_bodies_and_peers() {
+    fn the_world_domain_carries_only_bodies_peers_and_hints() {
         let world = plan(WORLD_DOMAIN).unwrap();
         assert_eq!(world.kind, Kind::World);
         assert_eq!(world.discovery, Discovery::Subnet);
-        assert_eq!(world.publishers, vec![WORLD_BODIES, WORLD_PEERS]);
+        assert_eq!(
+            world.publishers,
+            vec![WORLD_BODIES, WORLD_PEERS, WORLD_HINTS]
+        );
         assert!(world.clients.is_empty());
         assert!(!world.rosout && !world.parameter_services);
         let with_peers = Plan::world(Discovery::Subnet, vec!["ben-mbp.local".into()]).unwrap();

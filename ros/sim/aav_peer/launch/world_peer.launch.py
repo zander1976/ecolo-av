@@ -11,6 +11,8 @@ is the whole map. Otherwise only those within 150 m of the car.
 sim.launch.py and car.launch.py include this with world_peer:=true (off by default).
 
   world_link   the car's own body -> /world/bodies (domain 101); others' -> /world/virtual/bodies
+  world_hints  what this car sees -> /world/hints (domain 101); what the others see and it
+               doesn't -> /world/warnings, for the screens only (hints:=true)
   pad_link     the picked controller, /world/controllers/<computer>/joy -> /drivers/joy/joy
                (pads:=true, a virtual car only)
   sim_bodies   /world/virtual/bodies -> this car's Ravensim (a virtual car only)
@@ -46,6 +48,8 @@ ARGS = {
     'sim_bodies': ('true', 'place the others in this Ravensim (a virtual car only)'),
     'virtual_things': ('false', 'the others as virtual things into the stack (they only add '
                        'caution): virtual_things, the scan, the list, the markers'),
+    'hints': ('false', 'tell the others what this car sees, and show what they see '
+              '(world_hints): shown only, it never moves or stops the car'),
     'pads': ('false', 'a controller on any computer may drive this virtual car, once '
              'picked: pad_link, into /drivers/joy/joy'),
     'use_sim_time': ('true', 'sim_bodies on the simulated clock'),
@@ -105,6 +109,23 @@ def setup(context):
                           output='screen',
                           parameters=[{**shape,
                                        'use_sim_time': arg('use_sim_time') == 'true'}]))
+    if arg('hints').lower() == 'true':
+        nodes.append(Node(
+            package='aav_peer', executable='world_hints', name='world_hints', output='screen',
+            parameters=[{
+                'peer': f"{computer()}/{arg('car_name')}",
+                'car_kind': kind,
+                'sim_time': not real,
+                'map_id': world_map.map_id(name, world_file=world or None),
+                'datum_lat': lat,
+                'datum_lon': lon,
+                'world_domain': int(arg('world_domain')),
+                'world_range': arg('world_range'),
+                'world_peers': arg('world_peers'),
+                'accept': arg('accept') if real else '',
+                'length': shape['length'],
+                'rear_overhang': shape['rear_overhang'],
+            }]))
     if arg('virtual_things').lower() == 'true':
         nodes.append(Node(package='aav_peer', executable='virtual_things',
                           name='virtual_things', output='screen',

@@ -294,6 +294,30 @@ impl Table {
         }
     }
 
+    /// Whether anything `peer` sends may be taken: the rules of its bodies, for its other
+    /// messages (`/world/hints`). Gives how far its clock is ahead of ours: take that from
+    /// every stamp in the message.
+    ///
+    /// # Errors
+    ///
+    /// Why it is refused.
+    pub fn admit(
+        &mut self,
+        peer: &str,
+        stamp: Seconds,
+        arrived: Seconds,
+    ) -> Result<Seconds, Refusal> {
+        if peer == self.rules.own_peer {
+            return Err(Refusal::OwnPeer);
+        }
+        let rules = self.rules.clone();
+        let entry = self.peers.get_mut(peer).ok_or(Refusal::NoNote)?;
+        entry.last_heard = arrived;
+        let verdict = judge_sender(&rules, entry, peer, stamp, arrived);
+        entry.refused.clone_from(&verdict.as_ref().err().cloned());
+        verdict.map(|()| entry.clock.offset().unwrap_or_default())
+    }
+
     /// Our next `PeerInfo`'s ping list: each peer heard, its last note's stamp, and when.
     #[must_use]
     pub fn pings(&self) -> Vec<Ping> {
@@ -397,9 +421,24 @@ impl Table {
     }
 }
 
-/// The rules for one message from a known peer.
+/// The rules for one message of bodies from a known peer.
 fn judge(rules: &Rules, peer: &Peer, message: &Message, arrived: Seconds) -> Result<(), Refusal> {
-    if !rules.accept.allows(&message.peer) {
+    judge_sender(rules, peer, &message.peer, message.stamp, arrived)?;
+    if let Some(body) = message.bodies.iter().find(|b| !owns(&message.peer, &b.id)) {
+        return Err(Refusal::NotOwned(body.id.clone()));
+    }
+    Ok(())
+}
+
+/// The rules for a known peer, whatever it sends.
+fn judge_sender(
+    rules: &Rules,
+    peer: &Peer,
+    name: &str,
+    stamp: Seconds,
+    arrived: Seconds,
+) -> Result<(), Refusal> {
+    if !rules.accept.allows(name) {
         return Err(Refusal::NotAllowed);
     }
     let note = peer.note.as_ref().ok_or(Refusal::NoNote)?;
@@ -407,16 +446,10 @@ fn judge(rules: &Rules, peer: &Peer, message: &Message, arrived: Seconds) -> Res
         return Err(Refusal::OtherDatum);
     }
     match peer.clock {
-        ClockVerdict::Refuse(o) => return Err(Refusal::ClockOff(o)),
-        ClockVerdict::Unknown if clock::ahead(message.stamp, arrived) => {
-            return Err(Refusal::ClockAhead);
-        }
-        _ => {}
+        ClockVerdict::Refuse(o) => Err(Refusal::ClockOff(o)),
+        ClockVerdict::Unknown if clock::ahead(stamp, arrived) => Err(Refusal::ClockAhead),
+        _ => Ok(()),
     }
-    if let Some(body) = message.bodies.iter().find(|b| !owns(&message.peer, &b.id)) {
-        return Err(Refusal::NotOwned(body.id.clone()));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -704,6 +737,25 @@ mod tests {
         assert_eq!(kept[0].id, format!("{OTHER}/p0"));
         assert!(kept.iter().all(|b| b.state.distance_to(0.0, 0.0) <= RADIUS));
         assert!(kept.windows(2).all(|w| w[0].state.x <= w[1].state.x));
+    }
+
+    #[test]
+    fn other_messages_are_taken_by_the_same_rules() {
+        let at = |t: f64| Seconds(t);
+        let mut t = table(Accept::Everyone);
+        assert_eq!(t.admit(OTHER, at(10.0), at(10.0)), Err(Refusal::NoNote));
+        t.hear_note(note(OTHER, 10.0), at(10.0)).unwrap();
+        assert_eq!(t.admit(OTHER, at(10.1), at(10.1)), Ok(Seconds(0.0)));
+        assert_eq!(
+            t.admit("ben-mbp/twin-1", at(10.1), at(10.1)),
+            Err(Refusal::OwnPeer)
+        );
+        let mut nobody = table(Accept::Only(Vec::new()));
+        nobody.hear_note(note(OTHER, 10.0), at(10.0)).unwrap();
+        assert_eq!(
+            nobody.admit(OTHER, at(10.0), at(10.0)),
+            Err(Refusal::NotAllowed)
+        );
     }
 
     #[test]

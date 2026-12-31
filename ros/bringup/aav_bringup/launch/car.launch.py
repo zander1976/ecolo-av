@@ -65,6 +65,10 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            car file's world.accept into the stack: their own stop zone
                            source and costmap layer, a second behaviour tracker, the MPC's
                            circles; they only add caution. Never yet run on the car)
+      [hints:=false] (true, with world_peer: tell the others what this car sees, and show
+                           on its page what those on the car file's world.accept see
+                           (aav_peer world_hints). Shown only: it never moves or stops the
+                           car. Never yet run on the car)
       [camera_people:=true] (the car slows, then stops, for a person only the camera sees
                            (TODO A68), where the things run and the camera has its lens;
                            false: only for those the lidar sees. Never yet run on the car)
@@ -1407,6 +1411,8 @@ def launch_setup(context):
             self_test_clocks='imu,odom' + (',gps' if flag('gps') else '')))
     if flag('virtual_things') and not flag('world_peer'):
         raise ValueError('virtual_things:=true needs world_peer:=true')
+    if flag('hints') and not flag('world_peer'):
+        raise ValueError('hints:=true needs world_peer:=true')
     if on('navigation') and flag('world_peer'):
         # The peer-to-peer world (aav_peer; docs/designs/2026-12-14_p2p-world.md), off by
         # default and never yet run on the car: world_link sends the car's body to the
@@ -1419,7 +1425,8 @@ def launch_setup(context):
             world_peers=','.join(world_car['world']['peers']),
             accept=','.join(world_car['world']['accept']),
             world_range='SUBNET', world_domain='101', sim_bodies='false',
-            virtual_things=str(flag('virtual_things')).lower(), use_sim_time='false'))
+            virtual_things=str(flag('virtual_things')).lower(),
+            hints=str(flag('hints')).lower(), use_sim_time='false'))
     return actions
 
 
@@ -1444,6 +1451,11 @@ def generate_launch_description():
                                           'camera sees (where the things run and the camera '
                                           'has its lens); false: for the lidar only. Never '
                                           'yet run on the car'),
+        DeclareLaunchArgument('hints', default_value='false',
+                              description='true (needs world_peer): tell the others what '
+                                          'the car sees and show what they see; shown '
+                                          'only, never driven on; never yet run on the '
+                                          'car'),
         DeclareLaunchArgument('virtual_things', default_value='false',
                               description='true (needs world_peer): virtual people and cones '
                                           'from the allow-list into the stack; they only add '

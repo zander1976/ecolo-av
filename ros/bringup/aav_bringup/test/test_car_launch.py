@@ -1526,6 +1526,12 @@ def test_the_peer_world_is_off_by_default_and_needs_its_link():
     on = included(started(CAR, machine='orin', world_peer='true'))
     assert on['world_peer.launch.py']['car_kind'] == 'real'
     assert on['world_peer.launch.py']['virtual_things'] == 'false'
+    # Hints between vehicles: off unless asked for, and only beside the link.
+    assert on['world_peer.launch.py']['hints'] == 'false'
+    with pytest.raises(ValueError, match='world_peer'):
+        started(CAR, machine='orin', hints='true')
+    told = included(started(CAR, machine='orin', world_peer='true', hints='true'))
+    assert told['world_peer.launch.py']['hints'] == 'true'
 
 
 def test_the_level_body_runs_on_the_car_only_when_asked():

@@ -10,6 +10,7 @@
 //! A [`Warning`] is for showing. Nothing here says a place is clear: no warning only means
 //! that nobody told me. There is no joining or leaving either: whoever goes quiet fades.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use crate::body::{BodyKind, Seconds, Size, State};
@@ -25,6 +26,14 @@ pub const MOST_EACH: usize = 100;
 pub const WANDER: f64 = 1.0;
 /// m: two sightings further apart than this are never called one thing.
 pub const SAME_THING: f64 = 2.0;
+/// m: a vehicle whose middle is this near the box of one I see is that one. Two that look at
+/// a truck from its two ends each see an end: their middles can be a truck's length apart.
+pub const ON_ITS_BOX: f64 = 0.5;
+
+/// Two stamps of one sighting this close are the same look. Each vehicle that passes a hint
+/// on moves its stamp to its own clock, so an echo can seem a few ms newer than the original:
+/// it must not take the original's place, nor its trust. Two rounds of `/world/hints`.
+pub const SAME_LOOK: Seconds = Seconds(0.4);
 
 /// How far a sighting is from my own eyes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -93,6 +102,9 @@ pub struct Seen {
     pub y: f64,
     /// m: one sigma.
     pub sigma: f64,
+    /// Its box as I see it, and the way it lies (rad).
+    pub size: Size,
+    pub yaw: f64,
 }
 
 /// Why a hint was not taken.
@@ -114,6 +126,8 @@ pub enum Refusal {
 /// Something to show: somebody else sees it and I don't.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Warning {
+    /// The most trusted observer's number for it: with `observers[0]`, a screen's key.
+    pub number: u32,
     pub kind: BodyKind,
     /// Moved to now.
     pub state: State,
@@ -178,8 +192,12 @@ impl HintBook {
         self.forget(now);
         let key = (hint.observer.clone(), hint.number);
         if let Some(old) = self.told.get(&key) {
-            let better = hint.seen_at > old.hint.seen_at
-                || (hint.seen_at == old.hint.seen_at && hint.degree < old.hint.degree);
+            let newer = hint.seen_at.0 - old.hint.seen_at.0;
+            let better = match hint.degree.cmp(&old.hint.degree) {
+                Ordering::Less => newer >= -SAME_LOOK.0,
+                Ordering::Equal => newer > 0.0,
+                Ordering::Greater => newer > SAME_LOOK.0,
+            };
             if !better {
                 return Ok(());
             }
@@ -254,6 +272,7 @@ impl HintBook {
                 warnings.remove(i);
             }
         }
+        warnings.retain(|w| !mine.iter().any(|seen| on_its_box(seen, w)));
         warnings.sort_by(|a, b| b.trust.total_cmp(&a.trust));
         warnings
     }
@@ -263,6 +282,7 @@ impl HintBook {
 #[derive(Clone, Debug)]
 struct Told {
     observer: String,
+    number: u32,
     sender: String,
     kind: BodyKind,
     state: State,
@@ -279,6 +299,7 @@ impl Told {
         let age = Seconds((now.0 - hint.seen_at.0).max(0.0));
         Self {
             observer: hint.observer.clone(),
+            number: hint.number,
             sender: entry.sender.clone(),
             kind: hint.kind,
             state: hint.state.advanced(age),
@@ -308,6 +329,27 @@ fn seen_gap(seen: &Seen, warning: &Warning) -> Option<f64> {
             warning.sigma,
         ),
     )
+}
+
+/// Whether a warning is another part of a long thing I see. Never of a person, a cyclist or
+/// a cone: somebody against the side of a truck is exactly who I want to hear of.
+fn on_its_box(seen: &Seen, w: &Warning) -> bool {
+    let long = |k: BodyKind| matches!(k, BodyKind::Car | BodyKind::Other);
+    if !(long(seen.kind) && long(w.kind)) {
+        return false;
+    }
+    let (sx, sy, wx, wy) = (seen.x, seen.y, w.state.x, w.state.y);
+    off_box((sx, sy, seen.yaw), seen.size, (wx, wy)) <= ON_ITS_BOX
+        || off_box((wx, wy, w.state.yaw), w.size, (sx, sy)) <= ON_ITS_BOX
+}
+
+/// How far a point is from a box lying at (x, y, yaw), m; 0 on it.
+fn off_box((x, y, yaw): (f64, f64, f64), size: Size, point: (f64, f64)) -> f64 {
+    let (s, c) = yaw.sin_cos();
+    let (dx, dy) = (point.0 - x, point.1 - y);
+    let along = (dx * c + dy * s).abs() - size.length / 2.0;
+    let across = (dy * c - dx * s).abs() - size.width / 2.0;
+    along.max(0.0).hypot(across.max(0.0))
 }
 
 /// How far apart two sightings (kind, x, y, sigma) are, if they may be one thing.
@@ -343,6 +385,7 @@ fn join(group: &[Told]) -> Warning {
         .find(|k| *k != BodyKind::Other)
         .unwrap_or(BodyKind::Other);
     Warning {
+        number: group[0].number,
         kind: named,
         state: surest.state,
         size: surest.size,
@@ -424,6 +467,8 @@ mod tests {
             x,
             y: 0.0,
             sigma: 0.2,
+            size: Size::PERSON,
+            yaw: 0.0,
         }
     }
 
@@ -466,6 +511,44 @@ mod tests {
             ..seen(20.0)
         };
         assert_eq!(b.warnings(&[car], NOW).len(), 1);
+    }
+
+    #[test]
+    fn the_other_end_of_a_truck_i_see_is_not_a_second_one() {
+        // The van sees the truck's front; I see its side, 6 m long, its middle at 13.
+        let front = Hint {
+            kind: BodyKind::Car,
+            size: Size {
+                length: 0.9,
+                width: 1.5,
+                height: 2.5,
+            },
+            ..person("van", 17, 15.9)
+        };
+        let truck = Seen {
+            kind: BodyKind::Other,
+            size: Size {
+                length: 6.0,
+                width: 2.2,
+                height: 2.5,
+            },
+            ..seen(13.0)
+        };
+        let mut b = book();
+        b.hear("van", front.clone(), NOW).unwrap();
+        assert_eq!(b.warnings(&[], NOW).len(), 1);
+        assert_eq!(b.warnings(&[truck], NOW), []);
+        // Somebody against its front is still shown, and so is the car parked beyond it.
+        b.hear("van", person("van", 18, 16.2), NOW).unwrap();
+        let next = Hint {
+            number: 19,
+            state: State::at(19.0, 0.0, 0.0),
+            ..front
+        };
+        b.hear("van", next, NOW).unwrap();
+        let left: Vec<BodyKind> = b.warnings(&[truck], NOW).iter().map(|w| w.kind).collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(left.contains(&BodyKind::Person));
     }
 
     #[test]
@@ -572,6 +655,29 @@ mod tests {
         assert!((b.warnings(&[], NOW)[0].state.x - 20.0).abs() < 1e-9);
         b.hear("drone", person("drone", 1, 20.0), NOW).unwrap();
         assert_eq!(b.warnings(&[], NOW)[0].degree, Degree::Second);
+    }
+
+    #[test]
+    fn an_echo_a_little_newer_does_not_take_the_originals_place() {
+        let mut b = book();
+        b.hear("drone", person("drone", 1, 20.0), NOW).unwrap();
+        // The van's clock is 20 ms ahead of the drone's as we work them out.
+        let echo = Hint {
+            seen_at: Seconds(NOW.0 + 0.02),
+            ..third(person("drone", 1, 20.0))
+        };
+        b.hear("van", echo, NOW).unwrap();
+        let w = &b.warnings(&[], NOW)[0];
+        assert_eq!(w.degree, Degree::Second);
+        assert_eq!(b.pass_on(NOW).len(), 1, "and it is still mine to pass on");
+        // The original out of reach: the echo's later looks do take over.
+        let later = Seconds(NOW.0 + 1.0);
+        let echo = Hint {
+            seen_at: later,
+            ..third(person("drone", 1, 20.0))
+        };
+        b.hear("van", echo, later).unwrap();
+        assert_eq!(b.warnings(&[], later)[0].degree, Degree::Third);
     }
 
     #[test]
