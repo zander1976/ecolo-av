@@ -9,6 +9,7 @@
 //! | the red bar | the bold line's end, while the car controls for something |
 //! | the orange capsule, its name and distance | the `things` frame: the one the planner's `reason` is about |
 //! | the panel: DRIVING, road is clear | the `ahead` frame's `headline` and `why` |
+//! | the panel: clear for us, but van sees a person | `why` while it is green and a warning shows (the `hints` frame); the colour and the line stay |
 //!
 //! An `ahead` frame older than [`STALE_S`] is no news: the panel says so, the line goes grey.
 
@@ -81,10 +82,16 @@ pub fn line(model: &ViewModel, now: f64) -> Option<LineView> {
     let capsule = (look == Look::Reacting)
         .then(|| in_the_way(model, car, &ahead.reason))
         .flatten();
+    // Green beside a dashed person must not say that the road is clear: this car sees nobody,
+    // somebody else does.
+    let why = match (look, model.hints_now(now).first()) {
+        (Look::Clear, Some(hint)) => hint.clear_but(),
+        _ => ahead.why.clone(),
+    };
     Some(LineView {
         look,
         headline: ahead.headline.clone(),
-        why: ahead.why.clone(),
+        why,
         line,
         capsule,
     })
@@ -121,7 +128,7 @@ fn in_the_way(model: &ViewModel, car: Pose, reason: &str) -> Option<(Capsule, St
 
 #[cfg(test)]
 mod tests {
-    use views_wire::{Ahead, Pose as WirePose, Thing};
+    use views_wire::{Ahead, Hinted, Pose as WirePose, Thing};
 
     use super::*;
 
@@ -194,6 +201,62 @@ mod tests {
         let l = v.line.expect("a line");
         assert_eq!((l.intent, l.bar), (trajectory::Intent::Driving, None));
         assert!(v.capsule.is_none());
+    }
+
+    fn hint(kind: &str, by: &[&str], degree: u8) -> Hinted {
+        Hinted {
+            key: "van 1".into(),
+            kind: kind.into(),
+            x: 10.0,
+            y: 0.0,
+            yaw: 0.0,
+            l: 0.5,
+            w: 0.5,
+            h: 1.8,
+            sigma: 0.3,
+            trust: 0.6,
+            degree,
+            age: 0.1,
+            by: by.iter().map(|&b| b.into()).collect(),
+            empty: 0.0,
+        }
+    }
+
+    #[test]
+    fn green_beside_a_warning_says_who_sees_somebody() {
+        let mut m = model("clear", "", None);
+        let plain = line(&m, 10.0).expect("a view");
+        assert_eq!(plain.why, "something in the way", "the planner's own words");
+        m.hints = (vec![hint("person", &["pc/van"], 2)], 10.0);
+        let warned = line(&m, 10.0).expect("a view");
+        assert_eq!(warned.why, "clear for us, but van sees a person");
+        // Only the words: the same colour, headline and line.
+        let why = plain.why.clone();
+        assert_eq!(LineView { why, ..warned }, plain);
+        // The warnings stop coming: the planner's words again.
+        m.ahead.as_mut().expect("ahead").1 = 20.0;
+        assert_eq!(line(&m, 20.0).expect("a view").why, plain.why);
+    }
+
+    #[test]
+    fn a_warning_never_hides_why_the_car_reacts() {
+        let mut m = model("reacting", "obstacle", Some(9.0));
+        m.hints = (vec![hint("person", &["pc/van"], 2)], 10.0);
+        let v = line(&m, 10.0).expect("a view");
+        assert_eq!(v.why, "something in the way");
+    }
+
+    #[test]
+    fn the_words_fit_who_saw_what() {
+        let says = |kind, by: &[&str], degree| hint(kind, by, degree).clear_but();
+        assert_eq!(
+            says("other", &["pc/van", "pc/mpc-2"], 2),
+            "clear for us, but van and mpc-2 see something moving"
+        );
+        assert_eq!(
+            says("car", &["pc/van"], 3),
+            "clear for us, but van saw a car"
+        );
     }
 
     #[test]

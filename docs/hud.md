@@ -212,6 +212,7 @@ light HUD of 10 Dec).
 | Panel | Trajectory line | When |
 |---|---|---|
 | green **DRIVING**, road is clear | **blue** | the navigator drives, nothing ahead |
+| the same green **DRIVING**, "clear for us, but van sees a person" (the browser's views only) | **blue** | the same, while another vehicle's warning shows. Words only: a warning never changes the driving |
 | orange **SLOWING**, **STOPPED**, **WAITING**: person ahead, stop sign ahead, oncoming lane... | **orange**, ending at a **red bar** where the bumper stops | the behaviour planner controls for something, or a passing lock (stop sign, stop zone) holds |
 | red **E-STOP**, **STOP**, **AUTO STOP**, **LOCKED**, **FAULT** | grey | the car is held: the GO / STOP panel's rules, and every lock |
 | white **MANUAL**, **DRIVING** (a person: joystick), **REVERSING** | blue, the car's own 2 s | someone else drives |

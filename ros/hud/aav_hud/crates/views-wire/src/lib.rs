@@ -171,8 +171,7 @@ impl Hinted {
             "person" | "cyclist" => "them",
             _ => "it",
         };
-        let short = |peer: &String| peer.rsplit('/').next().unwrap_or(peer).to_owned();
-        let who = self.by.iter().map(short).collect::<Vec<_>>().join(" and ");
+        let who = self.who();
         let how = match (self.degree, self.by.len()) {
             (3.., _) => format!("{who} saw {it}, second-hand"),
             (_, 0 | 1) => format!("{who} sees {it}"),
@@ -184,6 +183,28 @@ impl Hinted {
             (true, _) => " · we see nothing there",
         };
         format!("{what} · {how} · {:.1} s ago{we}", self.age)
+    }
+
+    /// Who saw it, by their short names: `van and mpc-2`.
+    fn who(&self) -> String {
+        let short = |peer: &String| peer.rsplit('/').next().unwrap_or(peer).to_owned();
+        self.by.iter().map(short).collect::<Vec<_>>().join(" and ")
+    }
+
+    /// What the green panel says instead of "road is clear" while this shows: `clear for us,
+    /// but van sees a person`. Words only: it changes nothing that drives.
+    #[must_use]
+    pub fn clear_but(&self) -> String {
+        let what = match self.kind.as_str() {
+            "other" => "something moving".to_owned(),
+            kind => format!("a {kind}"),
+        };
+        let sees = match (self.degree, self.by.len()) {
+            (3.., _) => "saw",
+            (_, 0 | 1) => "sees",
+            _ => "see",
+        };
+        format!("clear for us, but {} {sees} {what}", self.who())
     }
 }
 
