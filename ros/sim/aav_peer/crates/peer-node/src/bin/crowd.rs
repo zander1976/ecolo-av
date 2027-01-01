@@ -27,6 +27,7 @@ use std::{
 };
 
 use anyhow::{anyhow, Context as _, Result};
+use kept_param::Keep as _;
 use peer_core::body::{Body, BodyKind, Message, Seconds, Shape, Size, State};
 use peer_core::map_id::{Datum, MapId};
 use peer_core::physics::{BodyPhysics, Still, Then, Walker};
@@ -113,14 +114,14 @@ fn main() -> Result<()> {
             .declare_parameter(name)
             .default(Arc::from(default))
             .read_only()?
-            .get())
+            .keep())
     };
     let number = |name: &str, default: f64| -> Result<f64> {
         Ok(node
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let peer = text("peer", "")?.to_string();
     if !peer.contains('/') {
@@ -137,7 +138,7 @@ fn main() -> Result<()> {
         node.declare_parameter("world_domain")
             .default(101)
             .read_only()?
-            .get(),
+            .keep(),
     )
     .map_err(|_| anyhow!("world_domain"))?;
     let plan = world_plan(

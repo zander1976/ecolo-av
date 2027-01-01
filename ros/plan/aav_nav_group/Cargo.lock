@@ -343,6 +343,7 @@ dependencies = [
  "car-timer",
  "costmap",
  "ctrlc",
+ "kept-param",
  "lanelet-map",
  "map-chunks",
  "map-loaded",
@@ -782,6 +783,13 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "kept-param"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
 ]
 
 [[package]]

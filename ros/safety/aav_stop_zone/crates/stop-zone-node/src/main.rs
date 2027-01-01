@@ -54,6 +54,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 use car_timer::CarTime;
+use kept_param::Keep as _;
 use rclrs::*;
 use std::collections::VecDeque;
 
@@ -173,7 +174,7 @@ fn main() -> Result<()> {
             .declare_parameter::<Arc<str>>(name)
             .default(default.into())
             .read_only()?;
-        Ok(p.get().to_string())
+        Ok(p.keep().to_string())
     };
     let json = text("settings", "")?;
     let cmd_in = text("cmd_in", "/control/cmd_vel_smoothed")?;

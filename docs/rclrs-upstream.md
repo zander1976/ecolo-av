@@ -38,6 +38,18 @@ tests that fail without it. All of rclrs's tests pass on Jazzy and Humble (macOS
 | `fix/parameter-override-order` | a parameter under both the node's name and `/**`: the later one wins, as in C++ and Python; names such as `/**/my_node` match | in the version we build on since 29 Dec. `namespace='/'` stays on our nodes: a launch file with `SetParameter` still needs it ([Launch overrides](languages.md)) |
 | `fix/read-only-parameter-lifetime` | a read-only parameter stays in `ros2 param` once read ([#720](https://github.com/ros2-rust/ros2_rust/issues/720)); the maintainers have not agreed to it yet | in the version we build on since 29 Dec |
 
+**31 Dec: #753 is merged, and #757 goes another way.** A maintainer asked us to leave the rule
+alone: a dropped handle cleans up after itself, or a node that fails half-way through its start
+leaves parameters behind. They are right. Keeping one should be asked for, as their
+[#692](https://github.com/ros2-rust/ros2_rust/pull/692) does for a group (`load_parameters`).
+Ours now ask for it too:
+
+| | |
+|---|---|
+| Our 25 parameters that are read once, in 11 files | `.read_only()?.keep()` (`aav_watch`'s `kept-param`): the value, and `ros2 param` still sees it |
+| Checked with | rclrs without #757 (`15d1e8f`), and with their #692 (`e0e81c8`): passes on both |
+| #757 in the version we build on | not needed any more: leave it out at the next one |
+
 **Checked again 29 Dec** on a Mac, on their latest `main` (`be285c8`), Jazzy and Humble: each
 new test fails without its fix and passes with it. Their unit tests, 100 runs each on Jazzy, one test at a time:
 
@@ -100,7 +112,7 @@ The top five, by value to us:
 | PR [#753](https://github.com/ros2-rust/ros2_rust/pull/753) | wait_set: execute only the entities rcl_wait marked ready | ours (opened 22 Dec); every node tries a take on every entity after each wake |
 | PR [#742](https://github.com/ros2-rust/ros2_rust/pull/742) | a timeout from rcl_wait is not an error when no timeout was given | the #741 fix; we carry a better one in the fork |
 | [#741](https://github.com/ros2-rust/ros2_rust/issues/741) | a clock step back makes `rcl_wait` time out, and the wait set stops | fixed in our fork (`97588cf`); hits any build without it |
-| [#720](https://github.com/ros2-rust/ros2_rust/issues/720) | dropping a handle tears the entity down | 25 read-only parameters in 11 files vanish from `ros2 param` |
+| [#720](https://github.com/ros2-rust/ros2_rust/issues/720) | dropping a handle tears the entity down | nothing since 31 Dec: our 25 that are read once ask to be kept (`kept-param`) |
 | [#627](https://github.com/ros2-rust/ros2_rust/issues/627) | each `spin()` starts a thread | `aav_web`, `arm_when_open`, `drive_to_point` spin in loops; harmless at our rates |
 
 ## Triage: could hit us
@@ -326,7 +338,7 @@ Our rev + #753 + #719 + #751 + #638 + #726, plus two fixes already in `main`: #7
 ### #720: dropped handles
 
 - **Root cause:** an entity lives as long as its handle (`parameter.rs:348`), by design.
-- **Ours:** keep the 25 parameter handles in the node's state.
+- **Ours:** ✅ 31 Dec: `.keep()` on the 25 (`kept-param`).
   `tools/tests/test_rclrs_handles.py` already counts them.
 - **Upstream sketch:** a `log_debug!` in each entity's `Drop` naming it, and a line on
   every `create_*`: "dropping the handle removes it".
@@ -391,7 +403,7 @@ reuses the last build and tests the wrong code), a `ROS_DOMAIN_ID` of your own a
 5. **#719 and #726:** a short "tested on 0.8 and main, our nodes need this".
 6. **Ours:** `panic = "abort"` in release (#613): ✅ 23 Dec, the car's workspaces; 27 Dec
    `aav_stands` too, a test that keeps it (`tools/tests/test_rust_panic.py`), and each
-   program crashed while the car drives (`sim-check --crashes`): #660 can wait. Keep the
-   25 parameter handles (#720).
+   program crashed while the car drives (`sim-check --crashes`): #660 can wait. The
+   25 parameter handles (#720): ✅ 31 Dec.
 7. **0.9.0:** before moving, check every timer under `use_sim_time` (#735).
 8. Later: the parameter derive stack and serialized topics, once released.

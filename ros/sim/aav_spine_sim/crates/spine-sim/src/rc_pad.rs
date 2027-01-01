@@ -25,6 +25,7 @@ use std::{
 
 use anyhow::{bail, Result};
 use bench_car::rc::{Pad, PadLayout, RcMap};
+use kept_param::Keep as _;
 use rclrs::*;
 use ros_env::sensor_msgs::msg::Joy;
 use ros_env::std_msgs::msg::UInt16MultiArray;
@@ -51,7 +52,7 @@ fn main() -> Result<()> {
         .declare_parameter::<Arc<str>>("mode_start")
         .default("high".into())
         .read_only()?
-        .get();
+        .keep();
     let mode_high = match &*mode_start {
         "high" => true,
         "low" => false,

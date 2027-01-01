@@ -52,6 +52,7 @@ use bench_car::rc::{Channels, RcMap, CHANNELS};
 use bench_car::{
     Bench, Car, MeasuredCar, PlantConfig, Pose, SpeedLoopProfile, SpineConfig, BENCH_WHEELS,
 };
+use kept_param::Keep as _;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{ActuatorState, SpineOutputs, WheelSpeeds};
 use ros_env::builtin_interfaces::msg::Time;
@@ -91,14 +92,14 @@ fn main() -> Result<()> {
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let kind = CarKind::parse(
         &node
             .declare_parameter::<Arc<str>>("car")
             .default("model".into())
             .read_only()?
-            .get(),
+            .keep(),
     )?;
     let plant = PlantConfig {
         wheelbase: param("wheelbase", 1.57)? as f32,
@@ -116,7 +117,7 @@ fn main() -> Result<()> {
         .declare_parameter::<Arc<str>>("speed_loop")
         .default("default".into())
         .read_only()?
-        .get();
+        .keep();
     let profile: SpeedLoopProfile = profile_name
         .parse()
         .map_err(|e| anyhow!("speed_loop:={profile_name}: {e}"))?;
@@ -124,7 +125,7 @@ fn main() -> Result<()> {
         .declare_parameter::<bool>("rc")
         .default(false)
         .read_only()?
-        .get();
+        .keep();
     let spine = SpineConfig {
         speed_loop: profile.config(),
         // A receiver fitted, as on the ESP32: a lost RC stops the car in normal mode too.

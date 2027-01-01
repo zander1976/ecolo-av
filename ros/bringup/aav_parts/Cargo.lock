@@ -547,6 +547,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kept-param"
+version = "0.1.0"
+dependencies = [
+ "rclrs",
+]
+
+[[package]]
 name = "kv-log-macro"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -667,6 +674,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ctrlc",
+ "kept-param",
  "libc",
  "parts-core",
  "rclrs",

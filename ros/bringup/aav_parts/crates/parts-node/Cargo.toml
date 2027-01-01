@@ -25,6 +25,8 @@ ctrlc = { version = "3", features = ["termination"] }
 # kill(2) to a part's process group (SIGINT, SIGTERM, SIGKILL).
 libc = "0.2"
 parts-core = { path = "../parts-core" }
+# A setting read once at the start, still seen by `ros2 param`.
+kept-param = { path = "../../../aav_watch/crates/kept-param" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

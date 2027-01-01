@@ -17,6 +17,8 @@ ctrlc = { version = "3", features = ["termination"] }
 run-info-core = { path = "../run-info-core" }
 # The clock its timers follow: the wall clock can jump back, and they would stop.
 car-timer = { path = "../../../aav_watch/crates/car-timer" }
+# A setting read once at the start, still seen by `ros2 param`.
+kept-param = { path = "../../../aav_watch/crates/kept-param" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Result};
 use car_timer::CarTime;
+use kept_param::Keep as _;
 use rclrs::*;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use run_info_core::{Choices, Switches};
@@ -47,7 +48,7 @@ fn flag(node: &Node, name: &str, default: bool) -> Result<bool> {
         .declare_parameter::<bool>(name)
         .default(default)
         .read_only()?
-        .get())
+        .keep())
 }
 
 /// A read-only word.
@@ -56,7 +57,7 @@ fn word(node: &Node, name: &str, default: &str) -> Result<String> {
         .declare_parameter::<Arc<str>>(name)
         .default(default.into())
         .read_only()?
-        .get()
+        .keep()
         .to_string())
 }
 
@@ -80,7 +81,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
         .declare_parameter::<f64>("period")
         .default(2.0)
         .read_only()?
-        .get();
+        .keep();
     if period.is_nan() || period <= 0.0 {
         bail!("period:={period}: seconds above 0");
     }

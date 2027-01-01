@@ -12,9 +12,9 @@ entity is gone, with nothing in the log:
   undeclares the parameter: the node runs with the right value, but `ros2 param get`
   and `ros2 param list` no longer see it.
 
-The first is in none of our nodes. The second is, in the files in `KNOWN` below (each
-with its count): until they keep their handles, these checks only stop it spreading.
-When you fix a file, lower its count or remove it.
+Neither is in our nodes. A parameter read once at the start is read with `.keep()`
+(`aav_watch`'s `kept-param`): the value, and it stays declared. rclrs's own maintainers keep
+the rule that a dropped handle cleans up (their #757, 31 Dec), so ours ask for it.
 """
 
 from pathlib import Path
@@ -35,20 +35,8 @@ DROPPED = re.compile(
     r'timer_repeating|timer_oneshot|timer_inert|action_server|action_client|'
     r'dynamic_subscription)\b[^;{]*\)\s*\?\s*;', re.M)
 
-# The parameters each file reads and drops today (21 Dec).
-KNOWN = {
-    'ros/bringup/aav_parts/crates/parts-node/src/bin/car_announcer.rs': 2,
-    'ros/bringup/aav_parts/crates/parts-node/src/bin/parts_keeper.rs': 2,
-    'ros/bringup/aav_run_info/crates/run-info-node/src/main.rs': 3,
-    'ros/plan/aav_costmap/crates/costmap-node/src/map_server.rs': 1,
-    'ros/pose/aav_pose_check/crates/pose-check-node/src/main.rs': 2,
-    'ros/safety/aav_stop_zone/crates/stop-zone-node/src/main.rs': 1,
-    'ros/sim/aav_peer/crates/peer-node/src/bin/crowd.rs': 3,
-    'ros/sim/aav_peer/crates/peer-node/src/bin/virtual_things.rs': 2,
-    'ros/sim/aav_spine_sim/crates/spine-sim/src/main.rs': 4,
-    'ros/sim/aav_spine_sim/crates/spine-sim/src/rc_pad.rs': 1,
-    'ros/sim/aav_spine_sim/crates/spine-sim/src/virtual_esp32.rs': 4,
-}
+# The parameters a file may still read and drop: none since 31 Dec.
+KNOWN = {}
 
 
 def sources():
@@ -75,7 +63,7 @@ def test_no_new_parameter_is_read_and_dropped():
     more = {name: n for name, n in counts.items() if n > KNOWN.get(name, 0)}
     assert not more, (
         f'parameters dropped right after reading, so `ros2 param` no longer sees them: '
-        f"{more}. Keep each handle while the node spins (see this test's docstring)")
+        f"{more}. Use `.keep()` (see this test's docstring)")
     fewer = {name: counts.get(name, 0) for name, n in KNOWN.items()
              if counts.get(name, 0) < n}
     assert not fewer, f'fixed, well done: lower these in KNOWN: {fewer}'

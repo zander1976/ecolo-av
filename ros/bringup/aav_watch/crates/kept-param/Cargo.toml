@@ -1,0 +1,16 @@
+[package]
+name = "kept-param"
+description = "A read-only ROS parameter read once at the start, that `ros2 param` still sees afterwards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rclrs = "0.8"
+
+[dev-dependencies]
+anyhow = "1"
+
+[lints]
+workspace = true

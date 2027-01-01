@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
+use kept_param::Keep as _;
 use pose_check_core::{Checker, Cov2, NdtState, Pose2, Report, Settings, Tick};
 use rclrs::IntoTimerOptions;
 use rclrs::*;
@@ -250,13 +251,13 @@ fn settings(node: &Node) -> Result<(Settings, f64)> {
     let d = Settings::default();
     let number = |name: &str, default: f64| -> Result<f64> {
         let p = node.declare_parameter(name).default(default).read_only()?;
-        Ok(p.get())
+        Ok(p.keep())
     };
     let pairs = node
         .declare_parameter("min_pairs")
         .default(d.min_pairs as i64)
         .read_only()?
-        .get();
+        .keep();
     let s = Settings {
         ndt_max_age: number("ndt_max_age", d.ndt_max_age)?,
         trust_score: number("trust_score", d.trust_score)?,

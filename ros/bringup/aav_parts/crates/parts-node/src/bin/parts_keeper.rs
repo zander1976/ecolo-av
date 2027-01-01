@@ -39,6 +39,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context as _, Result};
+use kept_param::Keep as _;
 use parts_core::{slot_arguments, slots_from_yaml, Car, Keeper, Kind, Order, Seen, Signal};
 use parts_node::{parts_msg, wall_now, PARTS_TOPIC};
 use rclrs::IntoTimerOptions;
@@ -97,7 +98,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Inner>>, Keep)> {
         .declare_parameter::<Arc<str>>("car_file")
         .default("".into())
         .read_only()?
-        .get()
+        .keep()
         .to_string();
     if path.is_empty() {
         bail!("car_file is empty: give the car file's path (sim.launch.py keeper:=true)");
@@ -106,7 +107,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Inner>>, Keep)> {
         .declare_parameter::<Arc<[Arc<str>]>>("arguments")
         .default(Arc::from(Vec::<Arc<str>>::new()))
         .read_only()?
-        .get()
+        .keep()
         .iter()
         .map(|s| s.to_string())
         .collect();

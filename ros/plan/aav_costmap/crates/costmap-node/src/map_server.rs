@@ -21,6 +21,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{bail, Context as _, Result};
+use kept_param::Keep as _;
 use map_chunks::files::read_map;
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::Time;
@@ -38,7 +39,7 @@ fn main() -> Result<()> {
             .default(default.into())
             .read_only()
             .with_context(|| format!("parameter {name}"))?;
-        Ok(p.get().to_string())
+        Ok(p.keep().to_string())
     };
     let yaml = text("yaml_filename", "")?;
     let topic = text("topic_name", "/map")?;

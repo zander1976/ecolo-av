@@ -15,6 +15,8 @@ anyhow = "1"
 # SIGINT, plus SIGTERM and SIGHUP: rclrs 0.8 has no signal handling of its own yet.
 ctrlc = { version = "3", features = ["termination"] }
 pose-check-core = { path = "../pose-check-core" }
+# A setting read once at the start, still seen by `ros2 param`.
+kept-param = { path = "../../../../bringup/aav_watch/crates/kept-param" }
 rclrs = "0.8"
 # The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
 ros-env = "0.3"

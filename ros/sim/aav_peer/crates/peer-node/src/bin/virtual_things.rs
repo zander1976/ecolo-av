@@ -27,6 +27,7 @@ use std::{sync::Arc, time::Duration};
 
 use anyhow::Result;
 use car_timer::CarTime;
+use kept_param::Keep as _;
 use peer_core::body::{Body, Size};
 use peer_core::link::CarShape;
 use peer_core::things::{count_words, kind_word, scan, Car, CarNow, Inside, VirtualThings, RAYS};
@@ -282,7 +283,7 @@ fn main() -> Result<()> {
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let car = Car {
         shape: CarShape {
@@ -299,7 +300,7 @@ fn main() -> Result<()> {
         .declare_parameter("start_on")
         .default(true)
         .read_only()?
-        .get();
+        .keep();
     let state = State {
         things: VirtualThings::new(car, start_on),
         bodies: Vec::new(),

@@ -64,6 +64,7 @@ use std::{
 };
 
 use anyhow::{bail, Context as _, Result};
+use kept_param::Keep as _;
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{ActuatorState, SpineOutputs, WheelSpeeds};
 use ros_env::builtin_interfaces::msg::Time;
@@ -117,28 +118,28 @@ fn main() -> Result<()> {
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let flag = |name: &str, default: bool| -> Result<bool> {
         Ok(node
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let number = |name: &str, default: f64| -> Result<f64> {
         Ok(node
             .declare_parameter(name)
             .default(default)
             .read_only()?
-            .get())
+            .keep())
     };
     let text = |name: &str, default: &str| -> Result<String> {
         let v: Arc<str> = node
             .declare_parameter(name)
             .default(default.into())
             .read_only()?
-            .get();
+            .keep();
         Ok(v.to_string())
     };
     let port = u16::try_from(int("port", 47000)?).context("port: 1 to 65535")?;

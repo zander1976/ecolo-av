@@ -27,6 +27,7 @@
 use std::{sync::Arc, time::Duration};
 
 use anyhow::{bail, Context as _, Result};
+use kept_param::Keep as _;
 use parts_core::{domain_from_env, slots_from_yaml, Car, SlotView};
 use parts_node::{parts_msg, wall_now, PARTS_TOPIC};
 use rclrs::IntoTimerOptions;
@@ -56,7 +57,7 @@ fn start(node: &Node) -> Result<Keep> {
         .declare_parameter::<Arc<str>>("car_file")
         .default("".into())
         .read_only()?
-        .get()
+        .keep()
         .to_string();
     if path.is_empty() {
         bail!("car_file is empty: give the car file's path (car_file:= in the launch)");
@@ -68,7 +69,7 @@ fn start(node: &Node) -> Result<Keep> {
         .declare_parameter::<bool>("parts")
         .default(true)
         .read_only()?
-        .get();
+        .keep();
     let domain = domain_from_env(std::env::var("ROS_DOMAIN_ID").ok().as_deref())?;
 
     let latched = || "/system/car".keep_last(1).reliable().transient_local();
