@@ -69,12 +69,52 @@ Three drives each (2 m: two, the car didn't set off in the third).
   not tried: at 1.5 m/s, 3 s is 4.5 m.
 - **Wrong about its place still warns in time**, but from about 2 m on the car can't tell that
   the warning and the person it sees are one, and shows both.
-- **A false one stays** as long as the other vehicle says so. Nothing yet says "I can see that
-  spot, and nobody is there".
+- **A false one stays** as long as the other vehicle says so. Since 31 Dec it can
+  [fade](#i-can-see-that-spot-and-nobody-is-there-31-dec).
 - **It hangs on the camera's names.** With the simulated van and all it saw moved 1 m, its
   camera named the person in 25 of 344 looks, not in all: nothing was told, and nobody warned.
 
 Try it: `pixi run -e ml hidden-person --van-off 2`, `--late 3`, `--false-one`.
+
+### I can see that spot, and nobody is there (31 Dec)
+
+A warning **fades** where the car's own lidar sees past its place. It never goes.
+
+```text
+ lidar ●──────── a beam ────────▶ ✕ the road behind
+            ╎ where they ╎
+            ╎ would stand╎   through it, under the waist: nobody met
+```
+
+| The lidar | The warning |
+|---|---|
+| beams went through **all** of where they could stand, and hit what is behind | a quarter of its trust after 2 s, and the words "we see nobody there" |
+| something stands in there | at once as strong as before |
+| a truck in the way, no beam back, or over about 26 m away | as strong as before |
+
+"Where they could stand" is two sigmas round: the other's doubt and the car's own. So
+**it works only when both know well where they are.** With a plain GPS each says "I may be 5 m
+off", and nothing fades: they may stand where the car didn't look. That is right, not a fault.
+
+Ten drives in Ravensim. "Knows its place" is the simulator's own truth, 1 cm of doubt: as a good
+RTK fix, or better.
+
+| The van | Knows its place | Drives | The warning |
+|---|---|---|---|
+| sees somebody who isn't there | yes | 3 | faded as the place came into view |
+| sees somebody who isn't there | plain GPS | 1 | never faded: 14 s at full strength |
+| right: they are behind the truck | yes | 2 | **never faded**, warned 18 to 19 s sooner |
+| right: they are behind the truck | plain GPS | 1 | the same |
+| 5 m off, and sure of its place | says so | 2 | faded, but **about 3 s too soon**: the real person was still hidden |
+| 2 m off, and sure of its place | says so | 1 | faded half a second after the place came into view; the real person was in plain view too |
+
+- **The price:** a vehicle that is wrong about its place and doesn't know it can make a true
+  warning fade early. So it only fades, and the car drives the same either way.
+- **Somebody lying down**, or a child behind a low wall, is under the beams.
+- **On a slope** the heights are measured from the road under the car: not tried.
+- What one car sees past, it doesn't tell the others.
+
+Try it: `pixi run -e ml hidden-person --false-one --launch truth_pose:=true`.
 
 **Found on the way:**
 
@@ -111,6 +151,7 @@ The shares (0.7 for the 2nd degree, 0.4 for the 3rd) are guesses until the demos
 | **A hint is shown. It never moves or stops the car** (Ben, 28 Dec) | a wrong or fake hint must not cause a crash |
 | **A hint never says "clear"** | silence means "nobody told me", not "nobody is there" |
 | The first one to see it signs it: who, when, how sure | the same person, passed round, must not become three |
+| A place the car sees past: the warning fades, and stays | its lidar can miss somebody low, and the other may be wrong about where |
 | Old hints fade, then go | a person from 10 s ago has moved |
 | No leader | each vehicle places the hints on its own map |
 | Facts only: place, speed, size, name | nobody's intentions |

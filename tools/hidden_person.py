@@ -12,6 +12,7 @@ appears behind the truck: the van, standing up the road, sees them; the car can'
     pixi run -e ml hidden-person --van-off 2  # the van is 2 m wrong about where it is
     pixi run -e ml hidden-person --late 1     # what it tells comes 1 s late
     pixi run -e ml hidden-person --false-one  # only the van sees them: nobody is there
+    pixi run -e ml hidden-person --false-one --launch truth_pose:=true  # both know where they are
     pixi run -e ml hidden-person --hold       # leave both cars standing afterwards, to look
 
     y   3.5            ◁ van (30, 3.5) looks this way
@@ -23,11 +24,14 @@ appears behind the truck: the van, standing up the road, sees them; the car can'
 | the car is warned | at least 1 s before its own sensors find them |
 | the warning is in the right place | within 1 m |
 | its own eyes win | the warning goes within 2 s of the car seeing them itself |
+| it doesn't fade | while the truck hides them: the car can't see that place |
 
 With --van-off, --late and --false-one it measures and never judges. The van then talks on a
 world domain of its own, and this program carries its words to the car: all of them moved
 that far along the road, as if its GPS were wrong and it didn't know, or that much later. Or
 the person stands in the van's world only. How long is the driver shown somebody who isn't there?
+A warning fades where the car's lidar sees past its place, but only if both know well where
+they are: with a plain GPS's 5 m of doubt they may stand where it didn't look.
 
 A hint is shown only: it never moves or stops the car, so the two drives (with and without)
 differ only as any two drives do. Needs the ml environment (the van's camera names them).
@@ -67,6 +71,7 @@ APPEARS_AT = -8.0               # the person appears once the car's x is past th
 SOONER = 1.0                    # s
 RIGHT_PLACE = 1.0               # m
 LOOKS = 15.0                    # m: past this x the truck hides the person's place no more
+FAINT = 0.5                     # the car's lidar calls the place empty: this sure, or more
 EYES_WIN = 2.0                  # s
 NEAR = 4.0                      # m: what is written in the log
 SAME = 1.5                      # m: a thing this near the person is the person
@@ -97,6 +102,10 @@ class Drive:
     last_warned: float = None   # the last warning while the car could see them
     words: dict = None          # the first warning
     shown_in_vain: list = field(default_factory=list)    # when, while the car could look there
+    faded: list = field(default_factory=list)    # when it called the place empty
+    faded_hidden: int = 0       # of those, while the truck hid the place
+    faded_early: list = field(default_factory=list)   # while the real person was hidden
+    faintest: float = None      # the least trust it was shown with
     arrived: float = None
     log: list = field(default_factory=list)      # every warning and thing near them, as rows
 
@@ -161,6 +170,8 @@ def judge(drive, hints=True):
     after = drive.last_warned - drive.saw
     good &= check(after <= EYES_WIN, f'the last warning came {after:+.1f} s from the car seeing '
                                      f'them itself (at most {EYES_WIN:.0f})')
+    good &= check(not drive.faded, 'it never faded: somebody was there' if not drive.faded else
+                  f'the car called their place empty {len(drive.faded)} times')
     return good, lines
 
 
@@ -174,11 +185,22 @@ def measure(drive, off, false_one, late=0.0):
     lasted = f'{vain[-1] - vain[0]:.1f} s' if vain else 'no time'
     if false_one:
         lines.append(f'INFO  nobody was there: shown for {lasted} with that place in plain view')
-        return lines
-    lines.append(f'INFO  the van was {off:.1f} m off and {late:.1f} s late: shown for {lasted} '
-                 'with the real person in plain view')
-    if drive.saw is not None:
-        lines.append(f'INFO  still {drive.saw - drive.warned:.1f} s before its own sensors')
+    else:
+        lines.append(f'INFO  the van was {off:.1f} m off and {late:.1f} s late: shown for '
+                     f'{lasted} with the real person in plain view')
+        if drive.saw is not None:
+            lines.append(f'INFO  still {drive.saw - drive.warned:.1f} s before its own sensors')
+    if drive.faded and vain:
+        lines.append(f'INFO  faded {drive.faded[0] - vain[0]:+.1f} s from the place coming into '
+                     f'plain view; still shown, its trust {drive.faintest:.2f} at the least')
+    else:
+        lines.append('INFO  it never faded')
+    if drive.faded_early and not false_one:
+        lines.append(f'INFO  faded {drive.faded_early[-1] - drive.faded_early[0]:.1f} s too soon: '
+                     'the real person was still hidden, and the van wrong about where')
+    if drive.faded_hidden:
+        lines.append(f'INFO  WRONG: faded {drive.faded_hidden} times while the truck hid '
+                     'the place')
     return lines
 
 
@@ -226,12 +248,13 @@ class Ear:
     def since(self):
         return None if self.appeared is None else time.monotonic() - self.appeared
 
-    def note(self, what, number, kind, at, age, sigma, size):
+    def note(self, what, number, kind, at, age, sigma, size, **more):
         self.drive.log.append({
             't': round(self.since(), 2), 'what': what, 'number': number, 'kind': kind,
             'x': round(at[0], 2), 'y': round(at[1], 2), 'age': round(age, 2),
             'sigma': round(sigma, 2), 'size': [round(v, 2) for v in size],
-            'car_x': None if self.truth is None else round(self.truth[0], 1)})
+            'car_x': None if self.truth is None else round(self.truth[0], 1),
+            **{k: round(v, 2) for k, v in more.items()}})
 
     def on_things(self, msg):
         if None in (self.own, self.map, self.appeared):
@@ -262,11 +285,17 @@ class Ear:
             off = math.dist(at, PERSON)
             if off < NEAR + self.van_off:
                 self.note('warned', w.number, w.kind, at, w.age, sigma=w.position_sigma,
-                          size=(w.size.x, w.size.y))
+                          size=(w.size.x, w.size.y), empty=w.empty, trust=w.trust)
             if w.kind != self.person_kind or off > 2 * SAME + self.van_off:
                 continue
             d = self.drive
             d.off_by.append(off)
+            d.faintest = min(w.trust, d.faintest or 1.0)
+            if w.empty >= FAINT:
+                d.faded.append(self.since())
+                d.faded_hidden += hidden(self.truth[:2], person=at)
+                if hidden(self.truth[:2]):
+                    d.faded_early.append(self.since())
             if self.truth[0] > LOOKS and not d.eyes_closed(self.since()):
                 d.shown_in_vain.append(self.since())
             # Its own list stalled (a busy computer): then it can't see them, and is told, and

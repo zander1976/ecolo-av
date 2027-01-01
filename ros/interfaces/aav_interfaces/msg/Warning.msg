@@ -12,3 +12,5 @@ float32 trust                   # 0..1: less by degree and by age, more for a se
 uint8 degree                    # 2: from who saw it; 3: from somebody they told
 float32 age                     # s since it was last seen
 string[] observers              # who saw it with their own sensors, the most trusted first
+float32 empty                   # 0..1: how sure this car's own lidar is that nobody is there: it saw
+                                # past the place. trust has lost its share already. Never "clear"

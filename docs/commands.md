@@ -135,7 +135,7 @@ All **here** (a `--world SUBNET` or `--subnet` reaches the world domain, never a
 | `check` | is every message there? `check virtual`, `turtle`, `sim`, `road`, `spine`, `car`, `replay` or `bench`, beside the one that runs |
 | `drop-in` | is each sensor as fast as we promised? Only listens |
 | `sim-check`, `bench-check` | **here.** starts the simulator (or the bench), tests all of it, about 2 minutes |
-| `hidden-person` | **here.** somebody behind a truck: another car sees them, this one can't. How many seconds sooner is it warned? With `-e ml`; `--watch` to see it, `--no-hints` for the same drive without. `--van-off 2`, `--late 3`, `--false-one`: the other car is wrong, and it measures |
+| `hidden-person` | **here.** somebody behind a truck: another car sees them, this one can't. How many seconds sooner is it warned? With `-e ml`; `--watch` to see it, `--no-hints` for the same drive without. `--van-off 2`, `--late 3`, `--false-one`: the other car is wrong, and it measures. Add `--launch truth_pose:=true` and both know where they are: then a wrong warning fades |
 | `run-all` | **here.** every measuring test on a virtual car with hidden numbers: does it find them? |
 | `lab-sim` | **here.** a whole Lab session on virtual stands ([the Lab](car-day.md#lab-the-lab-page-on-stands)) |
 | `hard-stop` | **here.** does the car invent obstacles while it dips? Scored |

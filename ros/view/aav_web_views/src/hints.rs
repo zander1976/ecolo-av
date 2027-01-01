@@ -6,7 +6,7 @@
 //! |---|---|
 //! | its outline | a **dashed** magenta cage its size, seen through walls and vehicles: what hides it is the point |
 //! | how unsure its place is | a dashed ring on the ground, one sigma round it |
-//! | how far to trust it | the fainter, the less: by degree and by age |
+//! | how far to trust it | the fainter, the less: by degree, by age, and where this car looks past its place and sees nobody |
 //! | the words over it | `PERSON · mpc-2 sees them · 0.4 s ago` |
 //!
 //! Nothing drawn means nobody told us, never that nobody is there. The words are in the

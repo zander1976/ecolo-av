@@ -85,6 +85,7 @@ def setup(context):
     # The car's softer brake: a new virtual body must be beyond its stopping distance.
     braking = float(cfg['actuators']['max_brake'])
     shape = {k: float(body[k]) for k in ('length', 'width', 'height', 'rear_overhang')}
+    lidar = cfg['sensors']['lidar_link']
     places = not real and arg('sim_bodies').lower() == 'true'
     nodes = [Node(
         package='aav_peer', executable='world_link', name='world_link', output='screen',
@@ -125,6 +126,10 @@ def setup(context):
                 'accept': arg('accept') if real else '',
                 'length': shape['length'],
                 'rear_overhang': shape['rear_overhang'],
+                # A warning fades where the car's own lidar sees past its place.
+                'lidar_topic': '/sensors/lidar/points',
+                'lidar_xyz': [float(v) for v in lidar['xyz']],
+                'lidar_rpy': [float(v) for v in lidar['rpy']],
             }]))
     if arg('virtual_things').lower() == 'true':
         nodes.append(Node(package='aav_peer', executable='virtual_things',

@@ -141,6 +141,9 @@ pub struct Warning {
     pub age: Seconds,
     /// Who saw it, the most trusted first.
     pub observers: Vec<String>,
+    /// 0 to 1: how sure my own lidar is that nobody is there ([`crate::looking`]). It has
+    /// taken its share of `trust` already.
+    pub empty: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -213,6 +216,12 @@ impl HintBook {
         let sender = sender.to_owned();
         self.told.insert(key, Entry { hint, sender });
         Ok(())
+    }
+
+    /// Whether nobody told me anything.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.told.is_empty()
     }
 
     /// Drops what is too old.
@@ -402,6 +411,7 @@ fn join(group: &[Told]) -> Warning {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .unwrap_or_default(),
         observers: group.iter().map(|t| t.observer.clone()).collect(),
+        empty: 0.0,
     }
 }
 

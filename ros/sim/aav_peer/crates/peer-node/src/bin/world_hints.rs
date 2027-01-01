@@ -21,6 +21,8 @@
 //!             `local_topic` (nav_msgs/Odometry): the car in the things' frame (odom)
 //!             /world/virtual/bodies (aav_interfaces/Bodies): the others' own places
 //!             /clock (rosgraph_msgs/Clock), with `sim_time`
+//!             `lidar_topic` (sensor_msgs/PointCloud2, lidar_link): where it sees past a
+//!             warning's place, the warning fades; it never goes. Empty: none does
 //! Publishes   /world/warnings (aav_interfaces/Warnings), 5 Hz, map: what others see and I don't
 //!             /system/world_hints (diagnostic_msgs/DiagnosticStatus), 1 Hz
 //!
@@ -35,6 +37,7 @@
 //! watch:=true also publishes system/world_hints/health (DiagnosticArray, 1 Hz).
 
 use std::{
+    collections::VecDeque,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, MutexGuard, PoisonError,
@@ -44,9 +47,11 @@ use std::{
 };
 
 use anyhow::{anyhow, Result};
+use cloud_view::{CloudView, Field};
 use peer_core::body::{BodyKind, Seconds, Size};
-use peer_core::hints::HintBook;
+use peer_core::hints::{HintBook, Warning};
 use peer_core::link::{wall_stamp, OwnKind};
+use peer_core::looking::{Look, Looking, Mount, Sweep};
 use peer_core::map_id::{Datum, MapId};
 use peer_core::table::{Accept, Refusal, Rules, Table};
 use peer_core::telling::{to_show, view, OntoMap, Planar, Sighting, View};
@@ -59,6 +64,7 @@ use ros_env::aav_interfaces::msg::{Bodies, Hints, PeerInfo, Things, Warnings};
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::nav_msgs::msg::Odometry;
 use ros_env::rosgraph_msgs::msg::Clock;
+use ros_env::sensor_msgs::msg::PointCloud2;
 use ros_env::std_msgs::msg::Header;
 use watch_rclrs::Watch;
 
@@ -71,6 +77,10 @@ const STATUS_EVERY: u64 = 5;
 const OWN_STALE: f64 = 0.5;
 /// s: the others' bodies older than this are not counted.
 const BODIES_STALE: f64 = 1.0;
+/// s: how long our own places are kept, for the lidar's turn that comes after them.
+const PLACES_KEPT: f64 = 1.0;
+/// s: a place this near the lidar's turn is where it was made.
+const SAME_MOMENT: f64 = 0.06;
 
 struct Params {
     peer: ReadOnlyParameter<Arc<str>>,
@@ -79,6 +89,9 @@ struct Params {
     things_topic: ReadOnlyParameter<Arc<str>>,
     global_topic: ReadOnlyParameter<Arc<str>>,
     local_topic: ReadOnlyParameter<Arc<str>>,
+    lidar_topic: ReadOnlyParameter<Arc<str>>,
+    lidar_xyz: ReadOnlyParameter<Arc<[f64]>>,
+    lidar_rpy: ReadOnlyParameter<Arc<[f64]>>,
     length: ReadOnlyParameter<f64>,
     rear_overhang: ReadOnlyParameter<f64>,
     datum_lat: ReadOnlyParameter<f64>,
@@ -101,6 +114,12 @@ impl Params {
         let number = |name: &str, default: f64| -> Result<ReadOnlyParameter<f64>> {
             Ok(node.declare_parameter(name).default(default).read_only()?)
         };
+        let three = |name: &str| -> Result<ReadOnlyParameter<Arc<[f64]>>> {
+            Ok(node
+                .declare_parameter(name)
+                .default(Arc::from([0.0; 3]))
+                .read_only()?)
+        };
         Ok(Self {
             peer: text("peer", "")?,
             car_kind: text("car_kind", "virtual")?,
@@ -111,6 +130,9 @@ impl Params {
             things_topic: text("things_topic", "/world/things")?,
             global_topic: text("global_topic", "/localization/odom/global")?,
             local_topic: text("local_topic", "/localization/odom/local")?,
+            lidar_topic: text("lidar_topic", "")?,
+            lidar_xyz: three("lidar_xyz")?,
+            lidar_rpy: three("lidar_rpy")?,
             length: number("length", 2.121)?,
             rear_overhang: number("rear_overhang", 0.40)?,
             datum_lat: number("datum_lat", 0.0)?,
@@ -127,6 +149,13 @@ impl Params {
     }
 }
 
+/// Three numbers of a parameter, or why not.
+fn xyz(name: &str, values: &[f64]) -> Result<[f64; 3]> {
+    values
+        .try_into()
+        .map_err(|_| anyhow!("{name}: three numbers, not {values:?}"))
+}
+
 /// Something heard, and when (our wall clock).
 type Heard<T> = Option<(T, Seconds)>;
 
@@ -139,6 +168,11 @@ struct Shared {
     own: Heard<Planar>,
     /// Where we are on the map, how unsure (m, rad).
     map: Heard<(Planar, f64, f64)>,
+    /// The same of the last second, each with its own stamp.
+    places: VecDeque<(Seconds, (Planar, f64, f64))>,
+    /// The lidar's newest turn and its stamp, until it is looked through.
+    sweep: Option<(Seconds, Sweep)>,
+    looking: Looking,
     /// The other vehicles of the world (x, y).
     vehicles: Heard<Vec<(f64, f64)>>,
     /// The sim's clock: (sim now, wall when heard).
@@ -168,6 +202,25 @@ impl Shared {
             sigma,
             heading_sigma,
         })
+    }
+
+    /// Fade what my own lidar sees past. A turn is looked through once, from where the car
+    /// was when it was made; until that place is known it waits. A place that comes with no
+    /// doubt at all doesn't say how sure it is: then nothing fades.
+    fn fade(&mut self, warnings: &mut [Warning], now: Seconds) {
+        let from = self.sweep.as_ref().and_then(|(at, _)| {
+            let off = |t: &Seconds| (t.0 - at.0).abs();
+            self.places
+                .iter()
+                .min_by(|a, b| off(&a.0).total_cmp(&off(&b.0)))
+                .filter(|(t, (_, sigma, _))| off(t) <= SAME_MOMENT && *sigma > 0.0)
+                .map(|(_, place)| *place)
+        });
+        let from = from.and_then(|place| self.sweep.take().map(|(_, sweep)| (sweep, place)));
+        let look = from.map(|(sweep, (car, sigma, heading))| {
+            move |w: &Warning| -> Look { sweep.look(w, &car, sigma, heading) }
+        });
+        self.looking.fade(warnings, look, now);
     }
 
     /// Every vehicle of the world: the others, and this one (its middle `ahead` of its axle).
@@ -234,6 +287,11 @@ fn main() -> Result<()> {
     let things_topic = p.things_topic.get();
     let global_topic = p.global_topic.get();
     let local_topic = p.local_topic.get();
+    let lidar_topic = p.lidar_topic.get();
+    let mount = Mount::new(
+        xyz("lidar_xyz", &p.lidar_xyz.get())?,
+        xyz("lidar_rpy", &p.lidar_rpy.get())?,
+    );
     let ahead = p.length.get() / 2.0 - p.rear_overhang.get();
     let datum = Datum {
         lat: p.datum_lat.get(),
@@ -262,6 +320,9 @@ fn main() -> Result<()> {
         things: Vec::new(),
         own: None,
         map: None,
+        places: VecDeque::new(),
+        sweep: None,
+        looking: Looking::default(),
         vehicles: None,
         sim_now: None,
         refused: 0,
@@ -339,7 +400,13 @@ fn main() -> Result<()> {
             watch.sub(&global_topic, move |m: Odometry| {
                 let c = &m.pose.covariance;
                 let place = sigma(c[0].max(c[7]));
-                lock(&s).map = Some(((planar(&m), place, sigma(c[35])), wall()));
+                let here = (planar(&m), place, sigma(c[35]));
+                let stamp = seconds(&m.header.stamp);
+                let mut s = lock(&s);
+                s.map = Some((here, wall()));
+                s.places
+                    .retain(|(t, _)| (0.0..PLACES_KEPT).contains(&(stamp.0 - t.0)));
+                s.places.push_back((stamp, here));
             }),
         )?)
     };
@@ -351,6 +418,25 @@ fn main() -> Result<()> {
             local_topic.as_ref().best_effort(),
             watch.sub(&local_topic, move |m: Odometry| {
                 lock(&s).own = Some((planar(&m), wall()));
+            }),
+        )?)
+    };
+    let s = Arc::clone(&shared);
+    let _lidar = if lidar_topic.is_empty() {
+        None
+    } else {
+        Some(node.create_subscription(
+            lidar_topic.as_ref().keep_last(1).best_effort(),
+            watch.sub(&lidar_topic, move |m: PointCloud2| {
+                // Nobody told us anything: nothing to look at.
+                if lock(&s).book.is_empty() {
+                    return;
+                }
+                let sweep = match xyz_of(&m) {
+                    Ok(points) => Sweep::new(&mount, points.into_iter()),
+                    Err(why) => return lock(&s).refuse("the lidar", why.to_string()),
+                };
+                lock(&s).sweep = Some((seconds(&m.header.stamp), sweep));
             }),
         )?)
     };
@@ -470,7 +556,8 @@ fn run(me: &Me, shared: &Mutex<Shared>, out: &Out, stop: &AtomicBool) {
             let seen = onto_map.map_or_else(View::default, |onto| {
                 view(&me.peer, &onto, &s.things, &vehicles, now)
             });
-            let shown = to_show(&s.book, &seen.mine, &vehicles, now);
+            let mut shown = to_show(&s.book, &seen.mine, &vehicles, now);
+            s.fade(&mut shown, now);
             let told = seen.told.len();
             let mut hints = seen.told;
             hints.extend(s.book.pass_on(now));
@@ -512,6 +599,29 @@ fn run(me: &Me, shared: &Mutex<Shared>, out: &Out, stop: &AtomicBool) {
         tick += 1;
         thread::sleep(TICK);
     }
+}
+
+/// A cloud's points.
+fn xyz_of(m: &PointCloud2) -> Result<Vec<[f64; 3]>> {
+    let cloud = CloudView {
+        fields: m
+            .fields
+            .iter()
+            .map(|f| Field {
+                name: f.name.as_str(),
+                offset: f.offset,
+                datatype: f.datatype,
+                count: f.count,
+            })
+            .collect(),
+        width: m.width,
+        height: m.height,
+        point_step: m.point_step,
+        row_step: m.row_step,
+        is_bigendian: m.is_bigendian,
+        data: &m.data,
+    };
+    Ok(cloud_view::xyz(&cloud)?.collect())
 }
 
 fn status(s: &Shared, placed: bool, told: usize, passed: usize, shown: usize) -> DiagnosticStatus {

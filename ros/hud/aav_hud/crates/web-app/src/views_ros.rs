@@ -196,6 +196,7 @@ fn hinted(w: &Warning) -> Hinted {
         degree: w.degree,
         age: f64::from(w.age),
         by: w.observers.clone(),
+        empty: f64::from(w.empty),
     }
 }
 

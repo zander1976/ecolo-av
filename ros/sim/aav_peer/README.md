@@ -14,7 +14,7 @@ Design: [`docs/designs/2026-12-14_p2p-world.md`](../../../docs/designs/2026-12-1
 
 | Part | Kind | What it does | Switch |
 |---|---|---|---|
-| `peer-core` | Rust crate, no ROS | bodies; the table (accept, refuse, move to now, hold, drop); the clock check; the map check; walkers and still bodies; virtual things; the rules for hints (`hints.rs`: what I do with what I'm told; `telling.rs`: what I tell) | - |
+| `peer-core` | Rust crate, no ROS | bodies; the table (accept, refuse, move to now, hold, drop); the clock check; the map check; walkers and still bodies; virtual things; the rules for hints (`hints.rs`: what I do with what I'm told; `telling.rs`: what I tell; `looking.rs`: a warning fades where my lidar sees past its place) | - |
 | `world_link` | node | sends the car's own body to 101; pulls the others' into `/world/virtual/bodies`. `car_kind`: real, virtual, or (RavenBody) drone and robot, whose body goes as `<peer>/drone` (kind DRONE, its height in z) or `<peer>/robot` | `world_peer:=true`; `aav_sim_models` `vehicle.launch.py world_peer:=true` |
 | `world_hints` | node | tells the others what this vehicle **sees** (`/world/hints` on 101), and shows it what they see and it doesn't (`/world/warnings`, for screens only). A warning, never a fact: nothing that plans, steers or stops may read it ([the design](../../../docs/designs/2026-12-28_hints-between-vehicles.md)). Runs beside `world_link` | `hints:=true` (`pixi run virtualcar` sets it) |
 | `sim_bodies` | node | places those bodies in a virtual car's Ravensim (a drone as `model://drone`, at its height) | `world_peer:=true` (sim only) |
@@ -83,6 +83,7 @@ on the real car only, `accept` (who may add virtual things; empty is nobody).
 |---|---|---|
 | Two links see each other; a stopped one goes in under 2.5 s | `test/test_world_link.py` | passes |
 | What one car sees, another is warned of; passed on once; its own eyes win; gone 3 to 6.5 s after the other goes quiet | `test/test_world_hints.py` (a pretend third vehicle for the second-hand part) | passes |
+| A warning fades where the lidar sees past it, comes back when it can't, never with 5 m of doubt, and never goes | `cargo test -p peer-core looking`, `test/test_world_hints.py`, `hidden-person --false-one --launch truth_pose:=true` | passes; 3 of 3 drives (31 Dec) |
 | Somebody behind a truck: warned 19 to 22 s before its own sensors | `pixi run -e ml hidden-person` | 6 of 6 drives on a quiet Mac (30 Dec) |
 | A controller comes through only once picked, and never on domain 42 | `test/test_pad_link.py` | passes |
 | Two virtual cars, one pretend controller: held before the pick, no move; picked and held, only that car drives; quiet, it stops in about 1 s, and moves again only once ✕ was let go; the same values for 2 s are a dead pad (`joy_alive`) | `pixi run virtualcar world:=road cameras:=false` and one more from the Garage | as said (29 Dec). A real gamepad, a second computer: **untested** |

@@ -1952,6 +1952,7 @@ mod tests {
             degree: 2,
             age: 0.1,
             by: vec!["pc/van".into()],
+            empty: 0.0,
         };
         let frame = |list| ViewNews::Frame(Frame::Hints(views_wire::Hints { list }));
         let mut model = ViewModel::default();

@@ -6,7 +6,7 @@
 //! |---|---|
 //! | [`Frame::Pose`] | text `{"t":"pose","x","y","yaw","v","stamp"}` |
 //! | [`Frame::Plan`] | text `{"t":"plan","xy":[[x,y],...]}` |
-//! | [`Frame::Hints`] | text `{"t":"hints","list":[{"key","kind","x","y","yaw","l","w","h","sigma","trust","degree","age","by"}]}`: what others see and this car doesn't |
+//! | [`Frame::Hints`] | text `{"t":"hints","list":[{"key","kind","x","y","yaw","l","w","h","sigma","trust","degree","age","by","empty"}]}`: what others see and this car doesn't |
 //! | [`Frame::Things`] | text `{"t":"things","list":[{"id","kind","x","y","l","w","yaw"}]}` |
 //! | [`Frame::Others`] | text `{"t":"others","list":[{"name","x","y","yaw"}]}`: the other virtual cars |
 //! | [`Frame::Car`] | text `{"t":"car","id","own","name","domain","kind","colour","car_file","fake_parts","heard_s","relayed_from"}`: which car this socket follows (`aav_web`'s `/ws/car/<id>`; one `/api/cars` row) |
@@ -148,10 +148,18 @@ pub struct Hinted {
     pub age: f64,
     /// Who saw it, the most trusted first: `<computer>/<name>`.
     pub by: Vec<String>,
+    /// 0 to 1: how sure this car's own lidar is that nobody is there. Its `trust` has lost
+    /// that share already.
+    #[serde(default)]
+    pub empty: f64,
 }
 
+/// From here a screen says that this car looked there and saw nobody.
+const LOOKED_EMPTY: f64 = 0.5;
+
 impl Hinted {
-    /// What a screen says of it, such as `PERSON · mpc-2 sees them · 0.4 s ago`.
+    /// What a screen says of it, such as `PERSON · mpc-2 sees them · 0.4 s ago`. Of a place
+    /// this car looks past: `... · we see nobody there`, which is never "clear".
     #[must_use]
     pub fn words(&self) -> String {
         let what = match self.kind.as_str() {
@@ -170,7 +178,12 @@ impl Hinted {
             (_, 0 | 1) => format!("{who} sees {it}"),
             _ => format!("{who} see {it}"),
         };
-        format!("{what} · {how} · {:.1} s ago", self.age)
+        let we = match (self.empty >= LOOKED_EMPTY, it) {
+            (false, _) => "",
+            (true, "them") => " · we see nobody there",
+            (true, _) => " · we see nothing there",
+        };
+        format!("{what} · {how} · {:.1} s ago{we}", self.age)
     }
 }
 
@@ -1383,6 +1396,7 @@ mod tests {
             degree,
             age: 0.42,
             by: by.iter().map(|b| (*b).to_owned()).collect(),
+            empty: 0.0,
         };
         let one = hint("person", 2, &["ben-mbp/mpc-2"]);
         assert_eq!(one.words(), "PERSON · mpc-2 sees them · 0.4 s ago");
@@ -1392,6 +1406,14 @@ mod tests {
         assert_eq!(
             told.words(),
             "SOMETHING MOVING · real saw it, second-hand · 0.4 s ago"
+        );
+        let faded = Hinted {
+            empty: 1.0,
+            ..one.clone()
+        };
+        assert_eq!(
+            faded.words(),
+            "PERSON · mpc-2 sees them · 0.4 s ago · we see nobody there"
         );
         let frame = Frame::Hints(Hints { list: vec![one] });
         let Wire::Text(text) = frame.to_wire() else {

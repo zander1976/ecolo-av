@@ -198,6 +198,7 @@ pub fn warning_msg(w: &Warning) -> WarningMsg {
         degree: w.degree.hops() + 2,
         age: w.age.0 as f32,
         observers: w.observers.clone(),
+        empty: w.empty as f32,
     }
 }
 
