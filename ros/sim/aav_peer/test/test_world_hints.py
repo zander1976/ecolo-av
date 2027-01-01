@@ -188,13 +188,14 @@ def test_a_warning_fades_where_the_car_sees_past_it_and_never_goes(domains):
     _, car_d, world = domains
     programs = [start('world_link', 'car', car_d, world),
                 start('world_hints', 'car', car_d, world, *LIDAR)]
-    car, third = Car(car_d, -20.0), Third(world)
-    every = [car, third]
+    every = []
 
     def told(good):
         return bool(car.warned) and len(car.warned) == 1 and good(car.warned[0])
 
-    try:
+    try:        # from here on, whatever fails, the programs are stopped
+        every += [Car(car_d, -20.0), Third(world)]
+        car, third = every
         third.tells = [('test/third', 0, -8.0)]      # 12 m ahead
         assert run_until(every, 25.0, lambda: told(lambda w: w.trust > 0.5)), car.warned
         car.beams = 9.0         # they stop short of it: it can't tell
@@ -222,9 +223,10 @@ def test_what_one_sees_another_is_warned_of(domains):
     van_d, car_d, world = domains
     programs = [start(p, n, d, world) for n, d in (('van', van_d), ('car', car_d))
                 for p in ('world_link', 'world_hints')]
-    van, car, third = Car(van_d, 0.0), Car(car_d, -20.0), Third(world)
-    every = [van, car, third]
-    try:
+    every = []
+    try:        # from here on, whatever fails, the programs are stopped
+        every += [Car(van_d, 0.0), Car(car_d, -20.0), Third(world)]
+        van, car, third = every
         van.sees = [10.0]
         assert run_until(every, 25.0, lambda: places(car) == [10]), places(car)
         w = car.warned[0]
